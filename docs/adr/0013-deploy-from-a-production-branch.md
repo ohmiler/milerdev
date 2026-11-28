@@ -1,6 +1,6 @@
 # ADR 0013: Deploy from a production branch when the owner says "deploy"
 
-- Status: Accepted (the owner chose it on 2026-10-07)
+- Status: Accepted (the owner chose it on 2026-10-07). Decision 4 is superseded by [ADR 0017](0017-deploy-merged-work-without-waiting.md): the agent now deploys after merging, without waiting for "deploy".
 - Date: 2026-10-07
 - Decision owners: MilerDev owner and engineering
 - Scope: How finished work reaches Railway production, and who merges into `master`
