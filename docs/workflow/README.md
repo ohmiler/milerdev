@@ -23,9 +23,10 @@
    - **A** เอกสารหรือเทสต์อย่างเดียว และ **B** โค้ด production อื่น: agent merge เองเมื่อ CI ผ่านจริง
    - **C** PR ที่แตะ path ใดใน [CODEOWNERS](../../.github/CODEOWNERS) (จุดเสี่ยงสูง, migration, CI, AGENTS.md): เจ้าของ merge เอง หรือสั่ง "merge" หลังอ่าน diff
    หลัง merge ดู CI ของ `master` ถ้าแดง หยุด merge แล้วแก้ `master` ก่อน เพราะ `master` ที่แดง deploy ไม่ได้
-9. Deploy เมื่อเจ้าของพิมพ์ "deploy" เท่านั้น (AGENTS.md หัวข้อ Deploying, ADR 0013):
+9. Deploy ท้ายรอบงานที่มีการ merge เข้า `master` โดยไม่ต้องรอคำสั่ง (AGENTS.md หัวข้อ Deploying, ADR 0013 และ ADR 0017) คำว่า "merge" ของเจ้าของบน PR tier C นับเป็นอนุมัติ deploy ด้วย:
    agent ตรวจ CI ของ commit ล่าสุดบน `master`, `Production Smoke` ของ deploy ครั้งก่อน และ migration ที่ลบของ
-   แล้วสรุปสิ่งที่จะขึ้น fast-forward branch `production` ไปที่ `master` จากนั้นดู Railway และ `Production Smoke` เจ้าของยืนยันผล
+   แล้ว fast-forward branch `production` ไปที่ `master` จากนั้นดู Railway และ `Production Smoke` แล้วรายงานสิ่งที่ขึ้นและผล
+   ไม่ deploy เมื่อเจ้าของสั่งให้พักการ deploy, เมื่อสิ่งที่รออยู่มีแต่เอกสารหรือเทสต์ หรือเมื่อการตรวจข้อใดไม่ผ่าน เจ้าของพิมพ์ "deploy" เองได้ทุกเมื่อ
 
 ## Verification scope
 

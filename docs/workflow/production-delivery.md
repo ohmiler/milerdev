@@ -19,7 +19,7 @@
 | คิว merge (merge queue) | ใช้ไม่ได้ตอนนี้ | GitHub merge queue ใช้ได้กับ public repo ที่เป็นของ Organization ([GitHub](https://github.blog/changelog/2023-07-12-pull-request-merge-queue-is-now-generally-available/)) แต่ `ohmiler/milerdev` อยู่ใต้บัญชีส่วนตัว ทางแทน: ไม่บังคับให้ทันกับ `master`, merge ทันทีที่ CI ผ่าน, CI บน `master` หลัง merge และด่าน deploy ตรวจ CI ของ `master` (AGENTS.md หัวข้อ Merging) | พิจารณาย้าย repo ไป Organization เมื่อ PR มากขึ้นหรือ `master` แดงบ่อย |
 | ตาข่าย test ของจุดเสี่ยง | บางส่วน | MySQL จริง: Stripe, PromptPay, ใบรับรอง, ลบ enrollment, admin ให้สิทธิ์เรียน/ออกใบรับรอง; route-policy test; admin route ที่ยังไม่มีเทสต์ของตัวเอง 13 จาก 45 (2026-10-04), webhook/ใบรับรองใน E2E ที่บังคับ | agent + เจ้าของ |
 | Migration ปลอดภัย | บางส่วน | รันเป็น pre-deploy (`npm run db:migrate`), health check `/api/health`; กติกา expand/contract อยู่ใน AGENTS.md; ลบ `db:push` ออกจาก scripts แล้ว (2026-10-04) | - |
-| รอ CI ผ่านก่อน deploy | มีแล้ว | Railway deploy จาก branch `production` ซึ่งขยับเฉพาะเมื่อเจ้าของสั่ง "deploy" และ agent ตรวจแล้วว่า CI ของ commit ล่าสุดบน `master` ผ่าน (ADR 0013) | - |
+| รอ CI ผ่านก่อน deploy | มีแล้ว | Railway deploy จาก branch `production` ซึ่ง agent ขยับท้ายรอบงานที่มีการ merge หลังตรวจแล้วว่า CI ของ commit ล่าสุดบน `master` ผ่าน (ADR 0013, ADR 0017) | - |
 | ติดตั้งแบบ lockfile เป๊ะบน production | ยังไม่มี | Railway ใช้ `npm install` ไม่ใช่ `npm ci` | เจ้าของตั้ง install command |
 | ล็อกเวอร์ชัน runtime | มีแล้ว | `.nvmrc` + `engines.node` = 22; Railway ใช้ 22.23.2 | ตรวจ deploy ถัดไปว่ายังเป็น 22 |
 | Smoke test หลัง deploy | มีแล้ว | `Production Smoke` ทำงานหลัง deployment สำเร็จ | - |
@@ -36,7 +36,7 @@
 
 ก่อน merge เข้า `master`: CI ผ่านบน commit ล่าสุด, branch up to date, PR body ระบุสิ่งที่ยังไม่ได้ตรวจและแผนย้อนกลับ การ merge ไม่ deploy
 
-ก่อน deploy (เมื่อเจ้าของสั่ง "deploy"): CI ผ่านบน commit ล่าสุดของ `master`, `Production Smoke` ของ deploy ครั้งก่อนผ่าน, ไม่มี migration ที่ลบสิ่งที่โค้ดบน production ยังใช้ แล้วสรุปรายการ PR ที่จะขึ้นและ fast-forward `production` ไปที่ `master`
+ก่อน deploy (ท้ายรอบงานที่มีการ merge หรือเมื่อเจ้าของสั่ง "deploy"): CI ผ่านบน commit ล่าสุดของ `master`, `Production Smoke` ของ deploy ครั้งก่อนผ่าน, ไม่มี migration ที่ลบสิ่งที่โค้ดบน production ยังใช้ แล้ว fast-forward `production` ไปที่ `master` และรายงานรายการ PR ที่ขึ้น
 
 หลัง deploy: ดู Railway ว่า deploy สำเร็จ (migration, health check), ดูผล `Production Smoke`, ดู log หา label `*_failed` ที่ผิดปกติ ภายในไม่กี่นาทีแรก
 
@@ -45,7 +45,7 @@
 ## Merge authority
 
 การ merge เข้า `master` ไม่ deploy (ADR 0013) AGENTS.md ใช้นโยบายสามระดับ: A เอกสาร/เทสต์อย่างเดียว และ B โค้ดนอกจุดเสี่ยงสูง agent merge เองเมื่อ CI ผ่าน; C จุดเสี่ยงสูงและ CI gate เจ้าของ merge หรือสั่ง "merge" หลังอ่าน diff
-การ deploy เกิดเมื่อเจ้าของพิมพ์ "deploy" เท่านั้น
+agent deploy เองท้ายรอบงานที่มีการ merge (ADR 0017) คำว่า "merge" ของเจ้าของบน PR tier C นับเป็นอนุมัติ deploy ด้วย เจ้าของสั่งพักการ deploy หรือพิมพ์ "deploy" เองได้ทุกเมื่อ
 
 ## ลำดับที่แนะนำให้เจ้าของลงมือ
 
