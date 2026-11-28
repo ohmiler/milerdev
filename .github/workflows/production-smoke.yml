@@ -3,12 +3,19 @@ name: Production Smoke
 on:
   deployment_status:
   workflow_dispatch:
+  # Every 30 minutes, so a site that breaks between deploys is noticed without a visitor
+  # reporting it. GitHub may start a scheduled run several minutes late, and emails the
+  # owner when one fails.
+  schedule:
+    - cron: '17,47 * * * *'
 
 permissions:
   contents: read
 
+# One group per trigger: a scheduled run must never cancel the run that follows a deploy,
+# because the deploy checks in AGENTS.md read that run's result.
 concurrency:
-  group: production-smoke
+  group: production-smoke-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
@@ -16,14 +23,19 @@ jobs:
     name: Smoke Test
     if: >-
       github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'schedule' ||
       (github.event.deployment_status.state == 'success' &&
       github.event.deployment.environment == 'beneficial-dream / production')
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
     steps:
+      # A deploy run checks out the deployed commit. A scheduled run starts from master, which
+      # can be ahead of the site, so it checks out the production branch to test what is live.
       - name: Checkout deployed commit
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'production' || '' }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
