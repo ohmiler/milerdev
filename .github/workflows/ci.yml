@@ -125,7 +125,8 @@ jobs:
 
     services:
       mysql:
-        image: mysql:8
+        # The same major version as the production database on Railway (mysql:9).
+        image: mysql:9
         env:
           MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
           MYSQL_DATABASE: milerdev_e2e
