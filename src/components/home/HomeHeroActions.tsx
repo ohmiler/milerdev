@@ -17,9 +17,12 @@ const BUYING_FACTS = [
 export default function HomeHeroActions({
   forVisitor,
   freeLessonHref,
+  onSale = false,
 }: {
   forVisitor: boolean;
   freeLessonHref: string | null;
+  /** While a promotion runs, the catalogue link says the courses are on sale. */
+  onSale?: boolean;
 }) {
   const facts = freeLessonHref ? [FREE_LESSON_FACT, ...BUYING_FACTS] : BUYING_FACTS;
 
@@ -28,7 +31,7 @@ export default function HomeHeroActions({
       <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
         <Button asChild size="hero" variant={forVisitor ? 'hero' : 'heroOutline'}>
           <Link href="/courses">
-            ดูคอร์สทั้งหมด
+            {onSale ? 'ดูคอร์สลดราคา' : 'ดูคอร์สทั้งหมด'}
             <ArrowRight data-icon="inline-end" aria-hidden="true" />
           </Link>
         </Button>

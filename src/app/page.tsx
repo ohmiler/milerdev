@@ -10,6 +10,7 @@ import { HOME_FAQ_ITEMS } from '@/app/faq/faq-data';
 import CourseCard from '@/components/course/CourseCard';
 import ContinueLearningBar from '@/components/home/ContinueLearningBar';
 import HomeAnimations from '@/components/home/HomeAnimations';
+import HomeBundleOffer from '@/components/home/HomeBundleOffer';
 import HomeHeroActions from '@/components/home/HomeHeroActions';
 import HomeCourseRow from '@/components/home/HomeCourseRow';
 import HomeFAQ from '@/components/home/HomeFAQ';
@@ -17,6 +18,8 @@ import HomeReviews from '@/components/home/HomeReviews';
 import StudioProofSection from '@/components/home/StudioProofSection';
 import Footer from '@/components/layout/Footer';
 import Navbar from '@/components/layout/Navbar';
+import PromotionCountdown from '@/components/promotion/PromotionCountdown';
+import { Badge } from '@/components/ui/badge';
 import SectionHeader from '@/components/layout/SectionHeader';
 import { Button } from '@/components/ui/button';
 import {
@@ -33,6 +36,10 @@ import { deriveCourseDecisionFacts } from '@/lib/commerce/course-decision-facts'
 import { getHomeContinueLearning } from '@/lib/home/continue-learning';
 import { describePathStep, planHomeCourses } from '@/lib/home/course-plan';
 import { getHomeFreeLessonHref } from '@/lib/home/free-lesson';
+import { pickHomeBundle } from '@/lib/home/bundle-offer';
+import { getPublishedBundles } from '@/lib/bundles/published-bundles';
+import { formatPromotionEnd } from '@/lib/courses/promotion-display';
+import { getSitePromotion } from '@/lib/courses/site-promotion';
 import { getHomeReviews, getHomeReviewSummary } from '@/lib/home/proof';
 import { cn } from '@/lib/utils';
 
@@ -137,12 +144,16 @@ const PATH_GRID_COLUMNS: Record<number, string> = {
 };
 
 export default async function HomePage() {
-  const [publishedCourses, reviews, reviewSummary, continueLearning] = await Promise.all([
+  const now = new Date();
+  const [publishedCourses, reviews, reviewSummary, continueLearning, promotion, publishedBundles] = await Promise.all([
     getPublishedCourses(),
     getHomeReviews(),
     getHomeReviewSummary(),
     getHomeContinueLearning(),
+    getSitePromotion(now),
+    getPublishedBundles(now),
   ]);
+  const bundleOffer = pickHomeBundle(publishedBundles);
   // A learner with a course in progress gets the continue bar; the visitor prompts below are not for them.
   const forVisitor = !continueLearning;
   const coursePlan = planHomeCourses(publishedCourses);
@@ -153,7 +164,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <Navbar />
+      <Navbar promotion={promotion} />
 
       <MainContent className="overflow-hidden bg-background text-foreground">
         <HomeAnimations />
@@ -165,6 +176,13 @@ export default async function HomePage() {
         >
           <div className="container grid items-center gap-10 py-12 sm:py-16 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-14 lg:py-16">
             <div className="flex max-w-2xl flex-col items-start gap-6" data-reveal>
+              {promotion ? (
+                <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm font-medium">
+                  <Badge variant="discount" className="h-7 px-3 text-sm">{promotion.label}</Badge>
+                  {promotion.endsAt ? <span>ถึง {formatPromotionEnd(promotion.endsAt)}</span> : null}
+                  {promotion.endsAt ? <PromotionCountdown endsAt={promotion.endsAt} precision="days" className="text-muted-foreground" /> : null}
+                </p>
+              ) : null}
               <p className="text-sm font-medium text-link">
                 สอนโดย {FOUNDER.name} จากช่อง YouTube MilerDev
               </p>
@@ -181,7 +199,7 @@ export default async function HomePage() {
                 ตั้งแต่พื้นฐานจนสร้างงานได้จริง
               </p>
 
-              <HomeHeroActions forVisitor={forVisitor} freeLessonHref={freeLessonHref} />
+              <HomeHeroActions forVisitor={forVisitor} freeLessonHref={freeLessonHref} onSale={promotion !== null} />
 
               <dl className="flex w-full flex-wrap gap-x-10 gap-y-4 border-t pt-5">
                 {FOUNDER.channelStats.map((stat) => (
@@ -313,6 +331,22 @@ export default async function HomePage() {
                 </EmptyContent>
               </Empty>
             )}
+
+            {bundleOffer ? (
+              <div className="mt-10" data-reveal>
+                <h3 className="text-h3 font-semibold">
+                  {bundleOffer.decisionFacts.evidence.courseCount >= coursePlan.publishedCount
+                    ? 'หรือเรียนครบทุกคอร์สในราคาเดียว'
+                    : `หรือเรียน ${bundleOffer.decisionFacts.evidence.courseCount} คอร์สเป็นชุดในราคาเดียว`}
+                </h3>
+                <div className="mt-4">
+                  <HomeBundleOffer
+                    bundle={bundleOffer}
+                    covers={new Map(publishedCourses.map((course) => [course.slug, course.thumbnailUrl]))}
+                  />
+                </div>
+              </div>
+            ) : null}
           </div>
         </section>
 
