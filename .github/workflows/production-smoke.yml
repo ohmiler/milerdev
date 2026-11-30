@@ -3,9 +3,9 @@ name: Production Smoke
 on:
   deployment_status:
   workflow_dispatch:
-  # Every 30 minutes, so a site that breaks between deploys is noticed without a visitor
-  # reporting it. GitHub may start a scheduled run several minutes late, and emails the
-  # owner when one fails.
+  # A supplement to an uptime monitor, not a replacement for one. The schedule asks for a run
+  # every 30 minutes, but GitHub does not guarantee scheduled runs: in the first day it ran
+  # this three times, about nine hours apart. GitHub emails the owner when a run fails.
   schedule:
     - cron: '17,47 * * * *'
 
