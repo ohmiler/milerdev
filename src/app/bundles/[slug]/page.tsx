@@ -9,6 +9,7 @@ import MobileActionBar from '@/components/layout/MobileActionBar';
 import BundlePriceSummary from '@/components/bundle/BundlePriceSummary';
 import Footer from '@/components/layout/Footer';
 import Navbar from '@/components/layout/Navbar';
+import { getSitePromotion } from '@/lib/courses/site-promotion';
 import NavigationBreadcrumbs from '@/components/layout/NavigationBreadcrumbs';
 import SectionHeader from '@/components/layout/SectionHeader';
 import { auth } from '@/lib/auth';
@@ -188,7 +189,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function BundleDetailPage({ params, searchParams }: Props) {
   const { slug } = await params;
   const cancelled = (await searchParams)?.payment === 'cancelled';
-  const bundle = await getBundle(slug);
+  const [bundle, promotion] = await Promise.all([getBundle(slug), getSitePromotion()]);
 
   if (!bundle) notFound();
 
@@ -248,7 +249,7 @@ export default async function BundleDetailPage({ params, searchParams }: Props) 
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(productJsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbJsonLd) }} />
-      <Navbar />
+      <Navbar promotion={promotion} />
         <MainContent className="min-h-screen bg-background text-foreground">
           {cancelled ? <PaymentCancellationNotice /> : null}
         <header className="border-b bg-muted/30">

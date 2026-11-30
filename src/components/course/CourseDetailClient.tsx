@@ -15,6 +15,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty';
+import PromotionCountdown from '@/components/promotion/PromotionCountdown';
 import { Progress } from '@/components/ui/progress';
 import { Spinner } from '@/components/ui/spinner';
 import type { CourseDecisionFacts } from '@/lib/commerce/course-decision-facts';
@@ -189,6 +190,11 @@ export default function CourseDetailClient({
               )}
             </div>
             {promoLabel && <p className="mt-2 text-sm font-medium text-link">{promoLabel}</p>}
+            {promoLabel && decisionFacts.promotion.endsAt ? (
+              <p className="mt-1 text-sm text-muted-foreground" aria-live="off">
+                <PromotionCountdown endsAt={decisionFacts.promotion.endsAt} precision="full" />
+              </p>
+            ) : null}
           </div>
         )}
 

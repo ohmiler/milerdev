@@ -8,6 +8,7 @@ import { FacebookIcon, YouTubeIcon } from '@/components/content/SocialIcons';
 import Footer from '@/components/layout/Footer';
 import MainContent from '@/components/layout/MainContent';
 import Navbar from '@/components/layout/Navbar';
+import { getSitePromotion } from '@/lib/courses/site-promotion';
 import PublicPageHeader from '@/components/layout/PublicPageHeader';
 import SectionHeader from '@/components/layout/SectionHeader';
 import { Badge } from '@/components/ui/badge';
@@ -71,12 +72,13 @@ const principles = [
 const founderLinkClass = 'inline-flex min-h-11 items-center gap-2 rounded-xl border bg-card px-4 text-sm font-medium hover:bg-muted';
 
 export default async function AboutPage() {
-  const coursePlan = planHomeCourses(await getLearningPathCourses());
+  const [pathCourses, promotion] = await Promise.all([getLearningPathCourses(), getSitePromotion()]);
+  const coursePlan = planHomeCourses(pathCourses);
   const pathSteps = coursePlan.mode === 'path' ? coursePlan.steps : [];
 
   return (
     <>
-      <Navbar />
+      <Navbar promotion={promotion} />
       <MainContent className={'bg-[var(--academy-canvas)]'}>
         <PublicPageHeader
           variant={'story'}

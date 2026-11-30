@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import Navbar from '@/components/layout/Navbar';
+import { getSitePromotion } from '@/lib/courses/site-promotion';
 import Footer from '@/components/layout/Footer';
+import { getPublishedBundles } from '@/lib/bundles/published-bundles';
 import BundleCard from '@/components/bundle/BundleCard';
 import CourseCard from '@/components/course/CourseCard';
 import {
@@ -19,12 +21,7 @@ import { FeedbackState } from '@/components/status/FeedbackState';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { db } from '@/lib/db';
-import { bundles, bundleCourses, courses, courseTags, lessons, reviews, tags, users } from '@/lib/db/schema';
-import {
-  deriveBundleDecisionFacts,
-  type BundleCourseDecisionSource,
-  type BundleDecisionFacts,
-} from '@/lib/commerce/bundle-decision-facts';
+import { courses, courseTags, lessons, reviews, tags, users } from '@/lib/db/schema';
 import { deriveCourseDecisionFacts, type CourseDecisionFacts } from '@/lib/commerce/course-decision-facts';
 import {
   buildCourseCatalogHref,
@@ -57,13 +54,6 @@ interface CourseListItem {
   thumbnailUrl: string | null;
   decisionFacts: CourseDecisionFacts;
   tags: Tag[];
-}
-
-interface BundleItem {
-  id: string;
-  title: string;
-  description: string | null;
-  decisionFacts: BundleDecisionFacts;
 }
 
 function getSingleParam(value: string | string[] | undefined): string {
@@ -109,97 +99,6 @@ async function getCatalogTopics(): Promise<{ topics: CatalogTopic[]; publishedCo
     topics: topicRows.map((row) => ({ slug: row.slug, name: row.name, count: Number(row.count) })),
     publishedCount: Number(publishedRows[0]?.total ?? 0),
   };
-}
-
-async function getPublishedBundles(now: Date): Promise<BundleItem[]> {
-  const lessonStatsSubquery = db
-    .select({
-      courseId: lessons.courseId,
-      lessonCount: count().as('bundle_lesson_count'),
-    })
-    .from(lessons)
-    .groupBy(lessons.courseId)
-    .as('bundle_lesson_stats');
-  const rows = await db
-    .select({
-      id: bundles.id,
-      title: bundles.title,
-      slug: bundles.slug,
-      description: bundles.description,
-      price: bundles.price,
-      createdAt: bundles.createdAt,
-      courseId: courses.id,
-      courseTitle: courses.title,
-      courseSlug: courses.slug,
-      coursePrice: courses.price,
-      coursePromoPrice: courses.promoPrice,
-      coursePromoStartsAt: courses.promoStartsAt,
-      coursePromoEndsAt: courses.promoEndsAt,
-      courseLessonCount: sql<number>`COALESCE(${lessonStatsSubquery.lessonCount}, 0)`.as('bundle_course_lesson_count'),
-      orderIndex: bundleCourses.orderIndex,
-    })
-    .from(bundles)
-    .leftJoin(bundleCourses, eq(bundles.id, bundleCourses.bundleId))
-    .leftJoin(courses, eq(bundleCourses.courseId, courses.id))
-    .leftJoin(lessonStatsSubquery, eq(courses.id, lessonStatsSubquery.courseId))
-    .where(eq(bundles.status, 'published'))
-    .orderBy(asc(bundles.createdAt), asc(bundleCourses.orderIndex));
-
-  const bundleMap = new Map<string, {
-    id: string;
-    title: string;
-    slug: string;
-    description: string | null;
-    price: string;
-    courses: BundleCourseDecisionSource[];
-  }>();
-
-  for (const row of rows) {
-    const existing = bundleMap.get(row.id) ?? {
-      id: row.id,
-      title: row.title,
-      slug: row.slug,
-      description: row.description,
-      price: row.price,
-      courses: [],
-    };
-
-    if (
-      row.courseId
-      && row.courseTitle
-      && row.courseSlug
-      && row.coursePrice !== null
-    ) {
-      existing.courses.push({
-        id: row.courseId,
-        title: row.courseTitle,
-        slug: row.courseSlug,
-        orderIndex: row.orderIndex,
-        regularPrice: row.coursePrice,
-        promotion: row.coursePromoPrice === null
-          ? null
-          : {
-              price: row.coursePromoPrice,
-              startsAt: row.coursePromoStartsAt,
-              endsAt: row.coursePromoEndsAt,
-            },
-        lessonCount: Number(row.courseLessonCount) || 0,
-      });
-    }
-
-    bundleMap.set(row.id, existing);
-  }
-
-  return Array.from(bundleMap.values()).map((bundle) => ({
-    id: bundle.id,
-    title: bundle.title,
-    description: bundle.description,
-    decisionFacts: deriveBundleDecisionFacts({
-      slug: bundle.slug,
-      price: bundle.price,
-      courses: bundle.courses,
-    }, { now }),
-  }));
 }
 
 async function getCoursesData(input: {
@@ -399,7 +298,7 @@ export default async function CoursesPage({ searchParams }: Props) {
   const catalogHref = buildCourseCatalogHref(normalized.query);
   const showBundles = catalogHref === '/courses';
   const now = new Date();
-  const [coursesData, bundlesList, catalogTopics] = await Promise.all([
+  const [coursesData, bundlesList, catalogTopics, promotion] = await Promise.all([
     getCoursesData({
       page: normalized.query.page,
       limit: 12,
@@ -412,6 +311,7 @@ export default async function CoursesPage({ searchParams }: Props) {
     }),
     showBundles ? getPublishedBundles(now) : Promise.resolve([]),
     getCatalogTopics(),
+    getSitePromotion(now),
   ]);
   const canonicalPage = clampCourseCatalogPage(
     normalized.query.page,
@@ -441,7 +341,7 @@ export default async function CoursesPage({ searchParams }: Props) {
 
   return (
     <>
-      <Navbar />
+      <Navbar promotion={promotion} />
       <MainContent key={catalogHref} className="bg-[var(--academy-canvas)]">
         <section className="border-b bg-background" aria-labelledby="courses-catalog-title">
           <div className="container flex flex-col gap-5 py-8 sm:py-10 lg:py-12">

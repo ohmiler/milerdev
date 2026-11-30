@@ -34,4 +34,11 @@ describe('Home hero actions', () => {
     expect(screen.queryByRole('link', { name: 'ทดลองบทเรียนฟรี' })).toBeNull();
     expect(screen.queryByText('บทเรียนทดลองเปิดดูได้โดยไม่ต้องสมัคร')).toBeNull();
   });
+
+  it('says the courses are on sale while a promotion runs', () => {
+    render(<HomeHeroActions forVisitor freeLessonHref={FREE_LESSON} onSale />);
+
+    expect(screen.getByRole('link', { name: 'ดูคอร์สลดราคา' }).getAttribute('href')).toBe('/courses');
+    expect(screen.queryByRole('link', { name: 'ดูคอร์สทั้งหมด' })).toBeNull();
+  });
 });

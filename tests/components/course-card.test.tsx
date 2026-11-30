@@ -169,4 +169,17 @@ describe('shared Home and Catalog CourseCard decision evidence', () => {
     expect(html).toContain('ดูรายละเอียด');
     expect(html).not.toContain('aria-label="ราคา');
   });
+
+  it('says until when a promotion price lasts, and says nothing for a promotion without an end', () => {
+    const ending = renderToStaticMarkup(
+      <CourseCard {...baseProps} decisionFacts={decisionFacts({ promotion: { price: 995, startsAt: null, endsAt: new Date('2026-09-30T16:59:00.000Z') } })} />,
+    );
+    const openEnded = renderToStaticMarkup(
+      <CourseCard {...baseProps} decisionFacts={decisionFacts({ promotion: { price: 995, startsAt: null, endsAt: null } })} />,
+    );
+
+    expect(ending).toContain('ราคานี้ถึง 30 ก.ย.');
+    expect(openEnded).toContain('ลด 50%');
+    expect(openEnded).not.toContain('ราคานี้ถึง');
+  });
 });
