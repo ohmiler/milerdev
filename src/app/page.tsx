@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic';
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRight, Award, Rocket } from 'lucide-react';
+import { ArrowRight, Rocket } from 'lucide-react';
 import { desc, eq, inArray, sql } from 'drizzle-orm';
 
 import { HOME_FAQ_ITEMS } from '@/app/faq/faq-data';
@@ -11,7 +11,6 @@ import CourseCard from '@/components/course/CourseCard';
 import ContinueLearningBar from '@/components/home/ContinueLearningBar';
 import HomeAnimations from '@/components/home/HomeAnimations';
 import HomeHeroActions from '@/components/home/HomeHeroActions';
-import HomeCodeEditor from '@/components/home/HomeCodeEditor';
 import HomeCourseRow from '@/components/home/HomeCourseRow';
 import HomeFAQ from '@/components/home/HomeFAQ';
 import HomeReviews from '@/components/home/HomeReviews';
@@ -27,12 +26,13 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from '@/components/ui/empty';
+import { FOUNDER } from '@/lib/content/founder';
 import { db } from '@/lib/db';
 import { courses, courseTags, lessons, tags, users } from '@/lib/db/schema';
 import { deriveCourseDecisionFacts } from '@/lib/commerce/course-decision-facts';
 import { getHomeContinueLearning } from '@/lib/home/continue-learning';
 import { describePathStep, planHomeCourses } from '@/lib/home/course-plan';
-import { getHomeReviews, hasPublishedLessonQuiz } from '@/lib/home/proof';
+import { getHomeReviews } from '@/lib/home/proof';
 import { cn } from '@/lib/utils';
 
 // The catalog is small; this cap only guards against an unexpectedly large one.
@@ -125,30 +125,8 @@ async function getPublishedCourses() {
   });
 }
 
-const LEARNING_STEPS = [
-  {
-    image: '/images/home/learn-curriculum.webp',
-    alt: 'รายการบทเรียนในหน้าเรียน แบ่งเป็นหัวข้อ พร้อมบทที่กำลังเรียนและบทที่ยังล็อกอยู่',
-    imageClassName: 'object-[50%_74%]',
-    title: 'เห็นบทเรียนทั้งคอร์สก่อนเริ่ม',
-    description: 'รู้ว่ากำลังอยู่บทไหน เหลืออะไรต้องเรียน และกลับมาเรียนต่อจากบทล่าสุดได้',
-  },
-  {
-    image: '/images/home/learn-notes.webp',
-    alt: 'ประเด็นสำคัญและโค้ดตัวอย่างใต้วิดีโอในหน้าเรียน',
-    imageClassName: 'object-left-top',
-    title: 'ดูวิดีโอและอ่านเนื้อหาประกอบในหน้าเดียว',
-    description: 'สรุปและโค้ดตัวอย่างอยู่ใต้วิดีโอ คัดลอกไปลองต่อได้ทันที',
-  },
-] as const;
-
-const QUIZ_STEP = {
-  image: '/images/home/learn-quiz.webp',
-  alt: 'คำถามแบบเลือกตอบในแบบทดสอบท้ายบท',
-  imageClassName: 'object-left-top',
-  title: 'ทบทวนด้วยแบบทดสอบท้ายบท',
-  description: 'บทที่มีแบบทดสอบ ตอบแล้วรู้ผลพร้อมคำอธิบาย ทำซ้ำได้ไม่จำกัด',
-} as const;
+// The video count in the title comes from the founder facts, so Home and About never disagree.
+const FOUNDER_VIDEO_COUNT = FOUNDER.channelStats[1].value.replace('+', '');
 
 const PATH_GRID_COLUMNS: Record<number, string> = {
   2: 'lg:grid-cols-2',
@@ -157,16 +135,14 @@ const PATH_GRID_COLUMNS: Record<number, string> = {
 };
 
 export default async function HomePage() {
-  const [publishedCourses, reviews, hasQuiz, continueLearning] = await Promise.all([
+  const [publishedCourses, reviews, continueLearning] = await Promise.all([
     getPublishedCourses(),
     getHomeReviews(),
-    hasPublishedLessonQuiz(),
     getHomeContinueLearning(),
   ]);
   // A learner with a course in progress gets the continue bar; the visitor prompts below are not for them.
   const forVisitor = !continueLearning;
   const coursePlan = planHomeCourses(publishedCourses);
-  const learningSteps = hasQuiz ? [...LEARNING_STEPS, QUIZ_STEP] : LEARNING_STEPS;
 
   return (
     <>
@@ -180,93 +156,60 @@ export default async function HomePage() {
           className="border-b bg-card"
           aria-labelledby="home-hero-title"
         >
-          <div className="container grid items-center gap-10 py-12 sm:py-16 lg:grid-cols-[minmax(0,1.17fr)_minmax(0,1fr)] xl:grid-cols-[35.5rem_minmax(0,1fr)] lg:gap-14 lg:py-16">
+          <div className="container grid items-center gap-10 py-12 sm:py-16 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-14 lg:py-16">
             <div className="flex max-w-2xl flex-col items-start gap-6" data-reveal>
-              <p className="rounded-full bg-secondary px-3.5 py-1.5 text-sm font-medium text-secondary-foreground">
-                {forVisitor ? 'คอร์สเขียนโปรแกรมภาษาไทย ลองเรียนก่อนซื้อได้' : 'คอร์สเขียนโปรแกรมภาษาไทย'}
+              <p className="text-sm font-medium text-link">
+                สอนโดย {FOUNDER.name} จากช่อง YouTube MilerDev
               </p>
-              {/* Two lines from sm up. Phrases never break mid-way: Thai has no spaces between words to wrap on. */}
+              {/* Phrases never break mid-way: Thai has no spaces between words to wrap on. */}
               <h1 id="home-hero-title" className="text-display font-bold">
-                <span className="block sm:whitespace-nowrap">
-                  <span className="inline-block">เรียนให้เข้าใจ</span>{' '}
-                  <span className="inline-block">สร้างได้จริง</span>
-                </span>{' '}
-                <span className="block text-link sm:whitespace-nowrap">
-                  <span className="inline-block">เติบโตเป็น</span>{' '}
-                  <span className="inline-block">Developer</span>
+                <span className="block">เรียนเขียนโปรแกรม</span>{' '}
+                <span className="block text-link">
+                  <span className="inline-block">กับคนที่สอนมาแล้ว</span>{' '}
+                  <span className="inline-block">กว่า {FOUNDER_VIDEO_COUNT} คลิป</span>
                 </span>
               </h1>
               <p className="max-w-xl text-lead text-pretty text-muted-foreground">
-                คอร์สภาษาไทยที่พาคุณเห็นภาพรวม เข้าใจเหตุผล และลงมือทำทีละขั้น
-                ตั้งแต่พื้นฐานจนเป็นผลงานที่นำไปต่อยอดได้จริง
+                คอร์สของ MilerDev คือการจัดลำดับความรู้จากช่องให้เรียนต่อเนื่อง
+                ตั้งแต่พื้นฐานจนสร้างงานได้จริง
               </p>
 
               <HomeHeroActions forVisitor={forVisitor} />
-            </div>
 
-            <div className="min-w-0" data-reveal data-delay="90">
-              <HomeCodeEditor />
-            </div>
-          </div>
-        </section>
-
-        <section
-          data-home-section="how"
-          className="py-16 sm:py-20 lg:py-24"
-          aria-labelledby="home-how-title"
-        >
-          <div className="container">
-            <div data-reveal>
-              <SectionHeader
-                id="home-how-title"
-                eyebrow="วิธีเรียน"
-                title="เรียนทีละขั้น ในหน้าเรียน แบบเดียวกันทุกคอร์ส"
-                description="ภาพด้านล่างมาจากหน้าเรียนจริง ทุกคอร์สใช้หน้าเรียนเดียวกัน ทั้งรายการบท วิดีโอ เนื้อหาประกอบ และความคืบหน้า"
-              />
-            </div>
-
-            <ol className={cn('mt-10 grid gap-5 md:grid-cols-2', learningSteps.length === 3 && 'lg:grid-cols-3')}>
-              {learningSteps.map((step, index) => (
-                <li
-                  key={step.title}
-                  className="flex flex-col gap-3.5 rounded-2xl border bg-card p-5"
-                  data-reveal
-                  data-delay={String(index * 55)}
-                >
-                  <div className="relative h-[232px] overflow-hidden rounded-xl border bg-card">
-                    <Image
-                      src={step.image}
-                      alt={step.alt}
-                      fill
-                      sizes="(min-width: 1024px) 360px, (min-width: 768px) 50vw, 100vw"
-                      className={cn('object-cover', step.imageClassName)}
-                    />
+              <dl className="flex w-full flex-wrap gap-x-10 gap-y-4 border-t pt-5">
+                {FOUNDER.channelStats.map((stat) => (
+                  <div key={stat.label} className="flex flex-col-reverse">
+                    <dt className="text-sm text-muted-foreground">{stat.label}</dt>
+                    <dd className="text-2xl font-bold leading-tight">{stat.value}</dd>
                   </div>
-                  <span className="self-start rounded-lg bg-secondary px-2.5 py-0.5 font-mono text-sm font-medium text-secondary-foreground">
-                    {String(index + 1).padStart(2, '0')}
-                  </span>
-                  <h3 className="text-h3 font-semibold">{step.title}</h3>
-                  <p className="leading-7 text-muted-foreground">{step.description}</p>
-                </li>
-              ))}
-            </ol>
-
-            <div className="mt-6 flex flex-wrap items-center gap-4 rounded-2xl bg-secondary px-6 py-5" data-reveal>
-              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-card text-link">
-                <Award className="size-5" aria-hidden="true" />
-              </span>
-              <p className="min-w-0 flex-1 basis-72 leading-7">
-                <strong className="font-semibold">เรียนครบทุกบท รับใบรับรองอิเล็กทรอนิกส์</strong>{' '}
-                <span className="text-muted-foreground">ดาวน์โหลดหรือแชร์ได้ และมีหน้าให้คนอื่นตรวจสอบว่าเป็นของจริง</span>
-              </p>
+                ))}
+              </dl>
             </div>
+
+            <figure className="relative m-0 min-w-0" data-reveal data-delay="90">
+              <div className="relative aspect-[4/3] overflow-hidden rounded-3xl bg-muted lg:aspect-[10/11]">
+                <Image
+                  src={FOUNDER.photo}
+                  alt={`${FOUNDER.name} ผู้สอน MilerDev ในสตูดิโอถ่ายทำบทเรียน`}
+                  fill
+                  loading="eager"
+                  fetchPriority="high"
+                  sizes="(min-width: 1024px) 520px, 100vw"
+                  className="object-cover object-[50%_20%]"
+                />
+              </div>
+              <figcaption className="absolute inset-x-4 bottom-4 rounded-2xl bg-card px-4 py-3 shadow-md">
+                <span className="block font-semibold">{FOUNDER.name}</span>
+                <span className="block text-sm text-muted-foreground">{FOUNDER.role}</span>
+              </figcaption>
+            </figure>
           </div>
         </section>
 
         <section
           id="home-courses"
           data-home-section="courses"
-          className="border-y bg-card py-16 sm:py-20 lg:py-24"
+          className="border-b bg-background py-16 sm:py-20 lg:py-24"
           aria-labelledby="home-courses-title"
         >
           <div className="container">
@@ -366,9 +309,9 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <StudioProofSection />
-
         {reviews.length > 0 ? <HomeReviews reviews={reviews} /> : null}
+
+        <StudioProofSection />
 
         <section
           data-home-section="faq"
