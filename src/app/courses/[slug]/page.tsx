@@ -7,6 +7,7 @@ import Link from 'next/link';
 // Image import removed - using native img for external URLs
 import type { Metadata } from 'next';
 import Navbar from '@/components/layout/Navbar';
+import { getSitePromotion } from '@/lib/courses/site-promotion';
 import NavigationBreadcrumbs from '@/components/layout/NavigationBreadcrumbs';
 import Footer from '@/components/layout/Footer';
 import CourseDetailClient, { CourseDetailProvider } from '@/components/course/CourseDetailClient';
@@ -148,7 +149,7 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
   const resolvedSearchParams = await searchParams;
   const cancelled = resolvedSearchParams?.payment === 'cancelled';
   const accessDenied = resolvedSearchParams?.access === 'denied';
-  const course = await getCourse(slug);
+  const [course, promotion] = await Promise.all([getCourse(slug), getSitePromotion()]);
 
   if (!course) {
     notFound();
@@ -275,7 +276,7 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(courseJsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbJsonLd) }} />
       <a className="sr-only z-50 rounded-md bg-background px-4 py-2 focus:not-sr-only focus:fixed focus:left-4 focus:top-4" href="#course-overview">ข้ามไปดูรายละเอียดคอร์ส</a>
-      <Navbar />
+      <Navbar promotion={promotion} />
 
       <CourseDetailProvider>
           <MainContent className="min-h-screen bg-background text-foreground">
