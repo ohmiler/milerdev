@@ -44,8 +44,8 @@ The how-you-learn section is removed from Home. Its certificate claim stays in t
 
 - At 1440 × 900 the hero ends at about 766px and the courses heading shows on the first screen. At 390px the courses start at about 1,100px.
 - Home no longer shows the learning workspace. Course pages and free preview lessons still do.
+- **Removed on 2026-11-30 with the owner's approval:** `src/components/home/HomeCodeEditor.tsx`, `src/lib/home/hero-editor.ts`, `src/lib/home/typed-code.ts` and their tests.
 - **Unused after this change, kept in the repository until the owner decides:**
-  - `src/components/home/HomeCodeEditor.tsx`, `src/lib/home/hero-editor.ts`, `src/lib/home/typed-code.ts` and their tests.
   - `hasPublishedLessonQuiz` in `src/lib/home/proof.ts`.
   - The screenshots in `public/images/home/`.
 - The founder appears twice: in the hero and in the studio-proof instructor card.
