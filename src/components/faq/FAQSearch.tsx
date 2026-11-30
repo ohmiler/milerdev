@@ -6,6 +6,7 @@ import { useState, type ReactNode } from 'react';
 
 import type { FAQCategory, FAQItem } from '@/app/faq/faq-data';
 import { FAQAnswer } from '@/components/faq/FAQAccordion';
+import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 
 export type FAQMatch = { category: string; item: FAQItem };
@@ -66,13 +67,13 @@ export default function FAQSearch({ categories, nav, children, footer }: FAQSear
             {matches.length > 0 ? (
               <ul className="mt-5 flex flex-col gap-3">
                 {matches.map(({ category, item }) => (
-                  <li key={item.q} className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
+                  <li key={item.q}><Card className="gap-0 p-5 shadow-sm sm:p-6">
                     <p className="text-caption font-medium text-link">{category}</p>
                     <h3 className="mt-1 text-base leading-7 font-semibold">{item.q}</h3>
                     <div className="mt-2 text-sm leading-7 text-muted-foreground sm:text-base">
                       <FAQAnswer item={item} />
                     </div>
-                  </li>
+                  </Card></li>
                 ))}
               </ul>
             ) : (

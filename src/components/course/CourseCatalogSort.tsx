@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 
+import { Button } from '@/components/ui/button';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import {
   COURSE_CATALOG_SORTS,
@@ -42,7 +43,7 @@ export default function CourseCatalogSort({ query }: { query: CourseCatalogQuery
         ))}
       </NativeSelect>
       <noscript>
-        <button type="submit" className="min-h-11 rounded-full border px-4 text-sm font-medium">เรียง</button>
+        <Button type="submit" variant="outline" className="min-h-11">เรียง</Button>
       </noscript>
     </form>
   );

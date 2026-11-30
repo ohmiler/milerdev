@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Star } from 'lucide-react';
 
 import SectionHeader from '@/components/layout/SectionHeader';
+import { Card } from '@/components/ui/card';
 import type { HomeReview, HomeReviewSummary } from '@/lib/home/proof';
 
 /** Verified learner reviews. Home leaves this section out when there are none. */
@@ -27,7 +28,7 @@ export default function HomeReviews({ reviews, summary }: { reviews: HomeReview[
         <ul className="mt-10 grid gap-5 md:grid-cols-3">
           {reviews.map((review, index) => (
             <li key={review.id} className="flex" data-reveal data-delay={String(index * 55)}>
-              <figure className="flex flex-1 flex-col gap-4 rounded-2xl border bg-card p-6">
+              <Card className="flex-1 p-6"><figure className="m-0 flex flex-1 flex-col gap-4">
                 <span role="img" aria-label={`${review.rating} จาก 5 ดาว`} className="flex gap-0.5 text-[var(--color-warning-strong)]">
                   {Array.from({ length: 5 }, (_, star) => (
                     <Star key={star} className={star < review.rating ? 'size-4 fill-current' : 'size-4'} aria-hidden="true" />
@@ -40,7 +41,7 @@ export default function HomeReviews({ reviews, summary }: { reviews: HomeReview[
                     {review.courseTitle}
                   </Link>
                 </figcaption>
-              </figure>
+              </figure></Card>
             </li>
           ))}
         </ul>

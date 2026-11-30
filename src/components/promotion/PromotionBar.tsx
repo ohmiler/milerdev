@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 
 import PromotionCountdown from '@/components/promotion/PromotionCountdown';
+import { Badge } from '@/components/ui/badge';
 import { formatPromotionEnd, type SitePromotion } from '@/lib/courses/promotion-display';
 
 /**
@@ -31,7 +32,7 @@ export default function PromotionBar({ promotion }: { promotion: SitePromotion }
         href="/courses"
         className="container flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 py-2.5 text-center text-sm focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/40 sm:gap-x-3"
       >
-        <strong className="rounded-full bg-discount px-2.5 py-0.5 font-semibold text-discount-foreground">{promotion.label}</strong>
+        <Badge variant="discount" className="h-auto px-2.5 py-0.5 text-sm font-semibold">{promotion.label}</Badge>
         {endsAt ? <span>ถึง {formatPromotionEnd(endsAt)}</span> : null}
         {endsAt ? <PromotionCountdown endsAt={endsAt} precision="days" className="text-background/75" /> : null}
         {/* The whole bar is the link; on a phone the arrow alone keeps it on one line. */}
