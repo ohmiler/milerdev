@@ -99,6 +99,47 @@ describe('Home proof on real MySQL', () => {
     expect(result.find((item) => item.id === reviewId)?.reviewerName).toBe('มิน');
   });
 
+  it('shows a learner once, telling reviews without an account apart by their shown name', async () => {
+    const [first, second, third] = [await course('published'), await course('published'), await course('published')];
+    const userId = id('u');
+    await db.insert(users).values({ id: userId, email: `${userId}@example.test`, name: 'ผู้เรียนหลายคอร์ส' });
+    created.users.push(userId);
+
+    const byAccount = [
+      await review(first, { userId, createdAt: future(700) }),
+      await review(second, { userId, createdAt: future(701) }),
+    ];
+    const byName = [
+      await review(third, { displayName: 'แพร', createdAt: future(702) }),
+      await review(first, { displayName: 'แพร', createdAt: future(699) }),
+    ];
+
+    const ids = (await proof.getHomeReviews()).map((item) => item.id);
+
+    expect(ids.filter((reviewId) => byAccount.includes(reviewId))).toHaveLength(1);
+    expect(ids.filter((reviewId) => byName.includes(reviewId))).toHaveLength(1);
+  });
+
+  it('sums every verified, visible review of a published course, as the course pages count them', async () => {
+    const before = await proof.getHomeReviewSummary();
+    const beforeCount = before?.reviewCount ?? 0;
+    const beforeTotal = (before?.averageRating ?? 0) * beforeCount;
+
+    const published = await course('published');
+    const draft = await course('draft');
+    await review(published, { rating: 5 });
+    // A rating without a comment still counts, as it does on the course page.
+    await review(published, { rating: 2, comment: null });
+    await review(published, { isHidden: true });
+    await review(published, { isVerified: false });
+    await review(draft, {});
+
+    const after = await proof.getHomeReviewSummary();
+
+    expect(after?.reviewCount).toBe(beforeCount + 2);
+    expect(after?.averageRating).toBeCloseTo((beforeTotal + 7) / (beforeCount + 2), 3);
+  });
+
   it('reports a practice quiz once a published course has one', async () => {
     const published = await course('published');
     const lessonId = id('l');
