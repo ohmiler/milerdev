@@ -7,6 +7,7 @@ import Link from 'next/link';
 // Image import removed - using native img for external URLs
 import type { Metadata } from 'next';
 import Navbar from '@/components/layout/Navbar';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { getSitePromotion } from '@/lib/courses/site-promotion';
 import NavigationBreadcrumbs from '@/components/layout/NavigationBreadcrumbs';
 import Footer from '@/components/layout/Footer';
@@ -387,12 +388,14 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
               <CourseDetailSection id="course-overview" title="คอร์สนี้เหมาะกับคุณไหม">
                 <CourseFit content={fit} />
                 {course.description ? (
-                  <details className="mt-5 rounded-xl border bg-card px-6 py-4">
-                    <summary className="flex min-h-11 cursor-pointer items-center font-semibold focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30">อ่านคำอธิบายคอร์สฉบับเต็ม</summary>
-                    <div className="mt-3">
+                  <Accordion type="single" collapsible className="mt-5 rounded-xl border bg-card">
+                    <AccordionItem value="course-description">
+                    <AccordionTrigger className="min-h-11 px-6 py-4 text-sm font-semibold hover:no-underline">อ่านคำอธิบายคอร์สฉบับเต็ม</AccordionTrigger>
+                    <AccordionContent className="px-2 pb-2">
                       <div className="rich-content text-sm leading-8 [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg [&_p]:leading-8 [&_li]:leading-8" dangerouslySetInnerHTML={{ __html: getSanitizedRichContentCached(course.description) }} />
-                    </div>
-                  </details>
+                    </AccordionContent>
+                    </AccordionItem>
+                  </Accordion>
                 ) : null}
               </CourseDetailSection>
             ) : (

@@ -4,7 +4,7 @@ import MainContent from '@/components/layout/MainContent';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowRight, Award, Check, CircleCheck, FileText, LoaderCircle, Lock } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Award, Check, CircleCheck, FileText, Lock } from 'lucide-react';
 import BunnyPlayer from '@/components/video/BunnyPlayer';
 import LearningCurriculum from './LearningCurriculum';
 import LessonQuiz from './LessonQuiz';
@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import {
@@ -416,7 +417,7 @@ export default function LearnPageClient({
                   disabled={completionSaveState === 'pending'}
                 >
                   {completionSaveState === 'pending'
-                    ? <LoaderCircle className="animate-spin motion-reduce:animate-none" data-icon="inline-start" aria-hidden="true" />
+                    ? <Spinner data-icon="inline-start" />
                     : <Check data-icon="inline-start" aria-hidden="true" />}
                   {completionSaveState === 'pending'
                     ? 'กำลังบันทึก...'

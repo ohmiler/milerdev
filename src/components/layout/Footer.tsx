@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { FacebookIcon, YouTubeIcon } from '@/components/content/SocialIcons';
 import { CONTACT_EMAIL, FACEBOOK_PAGE_URL } from '@/lib/content/contact';
+import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 
 const quickLinks = [
@@ -31,9 +32,9 @@ export default function Footer() {
             </Link>
             <p className="mt-5 max-w-md text-sm leading-7 text-muted-foreground">พื้นที่เรียนออนไลน์สำหรับพัฒนาทักษะการเขียนโปรแกรม จากความเข้าใจพื้นฐานไปสู่โปรเจกต์ที่นำไปต่อยอดได้จริง</p>
             <div className="mt-6 flex flex-wrap gap-3" aria-label="ช่องทางติดตาม MilerDev">
-              <a href={FACEBOOK_PAGE_URL} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-2 rounded-xl border bg-background px-3 text-sm font-medium hover:bg-muted"><FacebookIcon />Facebook</a>
-              <a href="https://www.youtube.com/channel/UCeKE6wQHTt5JpS9_RsH4hrg" target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-2 rounded-xl border bg-background px-3 text-sm font-medium hover:bg-muted"><YouTubeIcon />YouTube</a>
-              <a href="https://discord.gg/9Y5ZckGD2B" target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center rounded-xl border bg-background px-3 text-sm font-medium hover:bg-muted">Discord</a>
+              <Button asChild variant="outline"><a href={FACEBOOK_PAGE_URL} target="_blank" rel="noopener noreferrer"><FacebookIcon />Facebook</a></Button>
+              <Button asChild variant="outline"><a href="https://www.youtube.com/channel/UCeKE6wQHTt5JpS9_RsH4hrg" target="_blank" rel="noopener noreferrer"><YouTubeIcon />YouTube</a></Button>
+              <Button asChild variant="outline"><a href="https://discord.gg/9Y5ZckGD2B" target="_blank" rel="noopener noreferrer">Discord</a></Button>
             </div>
           </div>
 

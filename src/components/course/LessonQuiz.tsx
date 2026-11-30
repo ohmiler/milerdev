@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { useId, useState } from 'react';
-import { CircleCheck, CircleX, ClipboardCheck, LoaderCircle, RotateCcw } from 'lucide-react';
+import { CircleCheck, CircleX, ClipboardCheck, RotateCcw } from 'lucide-react';
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldLegend, FieldSet } from '@/components/ui/field';
 import type { LearnerQuizQuestion, QuizAttemptSummary, QuizGrade } from '@/lib/learning/lesson-quiz';
@@ -146,7 +147,7 @@ export default function LessonQuiz({ lessonId, questions, lastAttempt, canSubmit
               </Button>
             ) : canSubmit ? (
               <Button type="submit" disabled={!allAnswered || submitting}>
-                {submitting ? <LoaderCircle className="animate-spin motion-reduce:animate-none" data-icon="inline-start" aria-hidden="true" /> : null}
+                {submitting ? <Spinner data-icon="inline-start" /> : null}
                 {submitting ? 'กำลังตรวจ...' : 'ส่งคำตอบ'}
               </Button>
             ) : (
