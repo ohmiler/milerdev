@@ -37,8 +37,11 @@ export default function HomeCourseRow({ title, slug, thumbnailUrl: rawThumbnailU
         <span className="font-semibold leading-snug group-hover:text-link">{title}</span>
         <span className="text-sm text-muted-foreground">{meta}</span>
       </div>
-      <span className="hidden shrink-0 font-semibold sm:block">
+      <span className="hidden shrink-0 items-baseline gap-2 font-semibold sm:flex">
         {readiness === 'preparing' ? 'ยังไม่เปิด' : price.effective === 0 ? 'ฟรี' : price.effectiveFormatted}
+        {readiness === 'ready' && price.discountPercent !== null
+          ? <s className="text-sm font-normal text-muted-foreground">{price.regularFormatted}</s>
+          : null}
       </span>
       <ArrowRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1" aria-hidden="true" />
     </Link>
