@@ -4,6 +4,7 @@ import { ArrowRight, Check } from 'lucide-react';
 import CourseArtwork from '@/components/course/CourseArtwork';
 import CourseCoverImage from '@/components/course/CourseCoverImage';
 import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import type { PublishedBundle } from '@/lib/bundles/published-bundles';
 import { resolveCoverImage } from '@/lib/courses/cover-image';
@@ -26,9 +27,10 @@ export default function HomeBundleOffer({
   const showRegular = price.separateRegular > price.separateCurrent;
 
   return (
-    <article
+    <Card
+      role="group"
       aria-labelledby="home-bundle-title"
-      className="grid overflow-hidden rounded-2xl border bg-card md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]"
+      className="grid gap-0 py-0 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]"
     >
       <div className="grid grid-cols-2 gap-2 bg-navy p-3" aria-hidden="true">
         {decisionFacts.courses.slice(0, 4).map((course) => {
@@ -78,7 +80,7 @@ export default function HomeBundleOffer({
           </Button>
         </div>
       </div>
-    </article>
+    </Card>
   );
 }
 

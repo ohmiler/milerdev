@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react';
 
 import CourseArtwork from '@/components/course/CourseArtwork';
 import CourseCoverImage from '@/components/course/CourseCoverImage';
+import { Card } from '@/components/ui/card';
 import type { CourseDecisionFacts } from '@/lib/commerce/course-decision-facts';
 import { resolveCoverImage } from '@/lib/courses/cover-image';
 import { formatCourseDuration } from '@/lib/courses/duration';
@@ -26,8 +27,9 @@ export default function HomeCourseRow({ title, slug, thumbnailUrl: rawThumbnailU
   return (
     <Link
       href={`/courses/${slug}`}
-      className="group flex items-center gap-4 rounded-2xl border bg-card p-3 pr-5 transition-colors hover:border-link/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
+      className="group block rounded-2xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
     >
+      <Card size="sm" className="flex-row items-center gap-4 p-3 pr-5 transition-shadow group-hover:ring-link/40">
       <div className="relative aspect-[16/9] w-28 shrink-0 overflow-hidden rounded-xl bg-navy">
         {cover
           ? <CourseCoverImage cover={cover} alt="" width={224} height={126} sizes="7rem" className="size-full object-cover" />
@@ -44,6 +46,7 @@ export default function HomeCourseRow({ title, slug, thumbnailUrl: rawThumbnailU
           : null}
       </span>
       <ArrowRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1" aria-hidden="true" />
+      </Card>
     </Link>
   );
 }
