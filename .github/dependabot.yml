@@ -2,9 +2,9 @@ version: 2
 updates:
   - package-ecosystem: npm
     directory: /
+    # Monthly, on the first day of the month: one grouped PR to check instead of one a week.
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       time: "09:00"
       timezone: Asia/Bangkok
     open-pull-requests-limit: 5
@@ -14,9 +14,6 @@ updates:
     groups:
       npm-minor-and-patch:
         update-types: [minor, patch]
-        # A Stripe SDK release can require a newer API version, which src/lib/commerce/stripe.ts
-        # pins on purpose. Stripe gets its own PR so that one decision never blocks the rest.
-        exclude-patterns: ["stripe"]
     ignore:
       # Production runs Node 22 (.nvmrc, engines); never move the types past it.
       - dependency-name: "@types/node"
@@ -29,12 +26,18 @@ updates:
       # so lint crashes on 7. TypeScript 6 may still come through. Remove once typescript-eslint supports 7.
       - dependency-name: "typescript"
         versions: [">=7"]
+      # Stripe ships a minor release about once a month, and each one requires a newer API
+      # version than the one src/lib/commerce/stripe.ts pins on purpose, so every such PR
+      # fails CI and needs a payment change the owner must merge (#290, #301). Minor and patch
+      # releases are skipped; upgrade Stripe by hand when a feature or a fix is needed.
+      # A major release still opens a PR.
+      - dependency-name: "stripe"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       time: "09:00"
       timezone: Asia/Bangkok
     commit-message:
