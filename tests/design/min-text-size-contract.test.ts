@@ -7,8 +7,8 @@ const readSource = (path: string) => readFileSync(resolve(root, path), 'utf8');
 
 // Admin keeps its own operations UI (ADR 0007); shared primitives are checked one by one below.
 const SKIPPED_DIRECTORIES = ['src/app/admin', 'src/components/admin', 'src/components/ui'];
-// A decorative, aria-hidden mock of a code editor that copies an IDE's small chrome on purpose.
-const ALLOWED_FILES = ['src/components/home/HomeCodeEditor.tsx'];
+// Files allowed to go under 13px, each with its reason. None today.
+const ALLOWED_FILES: string[] = [];
 
 function tsxFiles(directory: string): string[] {
   return readdirSync(resolve(root, directory)).flatMap((name) => {
