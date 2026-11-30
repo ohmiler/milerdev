@@ -2,10 +2,10 @@ import Link from 'next/link';
 import { Star } from 'lucide-react';
 
 import SectionHeader from '@/components/layout/SectionHeader';
-import type { HomeReview } from '@/lib/home/proof';
+import type { HomeReview, HomeReviewSummary } from '@/lib/home/proof';
 
 /** Verified learner reviews. Home leaves this section out when there are none. */
-export default function HomeReviews({ reviews }: { reviews: HomeReview[] }) {
+export default function HomeReviews({ reviews, summary }: { reviews: HomeReview[]; summary: HomeReviewSummary | null }) {
   return (
     <section
       data-home-section="reviews"
@@ -18,7 +18,9 @@ export default function HomeReviews({ reviews }: { reviews: HomeReview[] }) {
             id="home-reviews-title"
             eyebrow="รีวิวจากผู้เรียน"
             title="ผู้เรียนพูดถึงคอร์สว่าอย่างไร"
-            description="รีวิวที่ยืนยันแล้ว พร้อมชื่อคอร์สที่เรียน"
+            description={summary
+              ? `คะแนนเฉลี่ย ${summary.averageRating.toFixed(1)} จาก ${summary.reviewCount} รีวิวที่ยืนยันแล้วในทุกคอร์ส`
+              : 'รีวิวที่ยืนยันแล้ว พร้อมชื่อคอร์สที่เรียน'}
           />
         </div>
 

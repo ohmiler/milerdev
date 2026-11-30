@@ -32,7 +32,7 @@ import { courses, courseTags, lessons, tags, users } from '@/lib/db/schema';
 import { deriveCourseDecisionFacts } from '@/lib/commerce/course-decision-facts';
 import { getHomeContinueLearning } from '@/lib/home/continue-learning';
 import { describePathStep, planHomeCourses } from '@/lib/home/course-plan';
-import { getHomeReviews } from '@/lib/home/proof';
+import { getHomeReviews, getHomeReviewSummary } from '@/lib/home/proof';
 import { cn } from '@/lib/utils';
 
 // The catalog is small; this cap only guards against an unexpectedly large one.
@@ -135,9 +135,10 @@ const PATH_GRID_COLUMNS: Record<number, string> = {
 };
 
 export default async function HomePage() {
-  const [publishedCourses, reviews, continueLearning] = await Promise.all([
+  const [publishedCourses, reviews, reviewSummary, continueLearning] = await Promise.all([
     getPublishedCourses(),
     getHomeReviews(),
+    getHomeReviewSummary(),
     getHomeContinueLearning(),
   ]);
   // A learner with a course in progress gets the continue bar; the visitor prompts below are not for them.
@@ -309,7 +310,7 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {reviews.length > 0 ? <HomeReviews reviews={reviews} /> : null}
+        {reviews.length > 0 ? <HomeReviews reviews={reviews} summary={reviewSummary} /> : null}
 
         <StudioProofSection />
 
