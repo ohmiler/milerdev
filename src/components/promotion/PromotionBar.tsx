@@ -29,13 +29,14 @@ export default function PromotionBar({ promotion }: { promotion: SitePromotion }
     <aside aria-label="โปรโมชั่น" className="bg-navy text-background">
       <Link
         href="/courses"
-        className="container flex flex-wrap items-center justify-center gap-x-3 gap-y-1 py-2.5 text-center text-sm focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/40"
+        className="container flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 py-2.5 text-center text-sm focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/40 sm:gap-x-3"
       >
         <strong className="rounded-full bg-discount px-2.5 py-0.5 font-semibold text-discount-foreground">{promotion.label}</strong>
         {endsAt ? <span>ถึง {formatPromotionEnd(endsAt)}</span> : null}
         {endsAt ? <PromotionCountdown endsAt={endsAt} precision="days" className="text-background/75" /> : null}
+        {/* The whole bar is the link; on a phone the arrow alone keeps it on one line. */}
         <span className="inline-flex items-center gap-1 font-semibold text-link-inverse underline-offset-4 hover:underline">
-          ดูคอร์ส
+          <span className="hidden sm:inline">ดูคอร์ส</span>
           <ArrowRight className="size-3.5" aria-hidden="true" />
         </span>
       </Link>
