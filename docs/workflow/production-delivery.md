@@ -20,12 +20,12 @@
 | ตาข่าย test ของจุดเสี่ยง | บางส่วน | MySQL จริง: Stripe, PromptPay, ใบรับรอง, ลบ enrollment, admin ให้สิทธิ์เรียน/ออกใบรับรอง; route-policy test; admin route ที่ยังไม่มีเทสต์ของตัวเอง 13 จาก 45 (2026-10-04), webhook/ใบรับรองใน E2E ที่บังคับ | agent + เจ้าของ |
 | Migration ปลอดภัย | บางส่วน | รันเป็น pre-deploy (`npm run db:migrate`), health check `/api/health`; กติกา expand/contract อยู่ใน AGENTS.md; ลบ `db:push` ออกจาก scripts แล้ว (2026-10-04) | - |
 | รอ CI ผ่านก่อน deploy | มีแล้ว | Railway deploy จาก branch `production` ซึ่ง agent ขยับท้ายรอบงานที่มีการ merge หลังตรวจแล้วว่า CI ของ commit ล่าสุดบน `master` ผ่าน (ADR 0013, ADR 0017) | - |
-| ติดตั้งแบบ lockfile เป๊ะบน production | ยังไม่มี | Railway ใช้ `npm install` ไม่ใช่ `npm ci` | เจ้าของตั้ง install command |
+| ติดตั้งแบบ lockfile เป๊ะบน production | มีแล้ว | ตัวแปร `RAILPACK_INSTALL_CMD=npm ci` ที่ service บน Railway (2026-11-30); build log ของ deploy รอบนั้นรัน `npm ci` | - |
 | ล็อกเวอร์ชัน runtime | มีแล้ว | `.nvmrc` + `engines.node` = 22; Railway ใช้ 22.23.2 | ตรวจ deploy ถัดไปว่ายังเป็น 22 |
-| Smoke test หลัง deploy | มีแล้ว | `Production Smoke` ทำงานหลัง deployment สำเร็จ | - |
+| Smoke test หลัง deploy | มีแล้ว | `Production Smoke` ทำงานหลัง deployment สำเร็จ และมีตารางเวลาทุก 30 นาที (2026-11-29) แต่ GitHub รันตารางจริงห่างกันราว 9 ชั่วโมงในวันแรก จึงเป็นตัวเสริม ไม่ใช่ uptime monitor | - |
 | ย้อนกลับ (rollback) | บางส่วน | revert PR ได้; schema/data ย้อนไม่ได้; ยังไม่มี runbook | เขียน runbook (ดูด้านล่าง) |
 | Staging / preview | ยังไม่มี | ทดสอบกับของจริงได้แค่หลัง deploy | พิจารณา Railway PR environment |
-| Log และ alert | บางส่วน | log redacted และมี label แยก route; ยังไม่ยืนยันว่ามี alert (error rate, health check) | เจ้าของตั้ง alert ใน Railway/uptime monitor |
+| Log และ alert | บางส่วน | log redacted และมี label แยก route; dashboard ของ Railway ไม่มี monitor (อ่านผ่าน connector 2026-11-29; monitor ของ Railway ใช้ได้เฉพาะแผน Pro และวัดแค่ทรัพยากร) ยังไม่มี uptime monitor ภายนอก | เจ้าของสมัคร uptime monitor ภายนอกที่ยิง `/api/health` |
 | Backup และการกู้คืน | บางส่วน | เคยซ้อมกู้คืนในเครื่อง; ยังไม่ยืนยันตารางสำรองและการทดสอบกู้คืนเป็นระยะ | เจ้าของยืนยัน |
 | Dependency และช่องโหว่ | บางส่วน | `.github/dependabot.yml` เปิด PR อัปเดต npm และ GitHub Actions ทุกวันจันทร์ (2026-10-04) โดย Stripe แยกเป็น PR เดี่ยว (2026-11-17); secret scanning และ push protection เปิดแล้ว ส่วน Dependabot alerts และ security updates ยังปิด (อ่านจาก GitHub API 2026-11-16) | เจ้าของเปิด Dependabot alerts และ security updates ใน Settings |
 | ป้องกัน branch ที่ deploy | ยังไม่มี | `master` มี branch protection แต่ `production` ไม่มี จึง force-push หรือลบได้ (อ่านจาก GitHub API 2026-11-16) | เจ้าของเปิด protection ของ `production`: ห้าม force-push และห้ามลบ |
@@ -49,8 +49,8 @@ agent deploy เองท้ายรอบงานที่มีการ mer
 
 ## ลำดับที่แนะนำให้เจ้าของลงมือ
 
-1. ตั้ง install command ของ Railway เป็น `npm ci` (deploy จาก branch `production` ตั้งแล้ว 2026-10-07)
-2. เพิ่ม alert พื้นฐาน (health check ล้ม, อัตรา error) และยืนยันตาราง backup
+1. สมัคร uptime monitor ภายนอกที่ยิง `/api/health`
+2. ยืนยันตาราง backup ของ volume ฐานข้อมูล และซ้อมกู้คืนหนึ่งครั้ง
 3. เปิด Dependabot alerts และ security updates ใน GitHub Settings (secret scanning เปิดแล้ว)
 4. เปิด branch protection ของ `production`: ห้าม force-push และห้ามลบ
 5. ตัดสินใจ: จะมี staging หรือไม่
@@ -58,3 +58,5 @@ agent deploy เองท้ายรอบงานที่มีการ mer
 ทำแล้ว 2026-10-08: `CI passed` เป็น required check, ปิด "Require branches to be up to date before merging" และเปิด "Automatically delete head branches"
 
 ทำแล้ว 2026-11-17: repo อนุญาตเฉพาะ squash merge (ปิด merge commit และ rebase merge) และปิด auto-merge ให้ตรงกับ AGENTS.md
+
+ทำแล้ว 2026-11-29 ถึง 2026-11-30: CI ทดสอบบน MySQL 9 (#300), `Production Smoke` มีตารางเวลา (#299), Railway ติดตั้งด้วย `npm ci`

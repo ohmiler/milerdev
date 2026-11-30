@@ -55,7 +55,7 @@
 | --- | --- |
 | Lint & Type Check | admin-text scan, ESLint, `tsc`, และ `schema.ts` ตรงกับ `drizzle/` |
 | Test | Vitest unit/component suite |
-| Required E2E | MySQL แยก, migrations, fixtures, integration tests บน MySQL จริง และ required browser journeys; PR ที่แก้เฉพาะเอกสารข้ามขั้นเหล่านี้ |
+| Required E2E | MySQL 9 แยก (รุ่นหลักเดียวกับ production), migrations, fixtures, integration tests บน MySQL จริง และ required browser journeys; PR ที่แก้เฉพาะเอกสารข้ามขั้นเหล่านี้ |
 | Build | production build |
 | CI passed | ด่านรวม: รอทุก job ข้างต้น และล้มถ้า job ใดไม่ `success` รวมถึงถูก skipped หรือถูกยกเลิก |
 
