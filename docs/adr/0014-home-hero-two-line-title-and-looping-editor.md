@@ -1,6 +1,6 @@
 # ADR 0014: Home hero, a two-line title and a looping editor that builds a page
 
-- Status: Accepted (the owner asked for it on 2026-10-07)
+- Status: Superseded by ADR 0018 on 2026-11-30 (accepted on 2026-10-07 at the owner's request)
 - Date: 2026-10-07
 - Decision owners: MilerDev product and engineering
 - Scope: The Home hero only

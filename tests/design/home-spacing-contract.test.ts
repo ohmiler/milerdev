@@ -23,7 +23,7 @@ describe('Home spacing foundation', () => {
     expect(containerRule).not.toMatch(/padding\s*:/);
   });
 
-  // ADR 0012: hero, how, courses, studio-proof, reviews (only with verified reviews), faq, final-cta.
+  // ADR 0018: hero, courses, reviews (only with verified reviews), studio-proof, faq, final-cta.
   it('marks the approved Home sections for rendered spacing checks', () => {
     const home = readSource('src/app/page.tsx');
     const studioProof = readSource('src/components/home/StudioProofSection.tsx');
@@ -31,7 +31,6 @@ describe('Home spacing foundation', () => {
 
     for (const section of [
       'hero',
-      'how',
       'courses',
       'faq',
       'final-cta',
