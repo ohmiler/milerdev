@@ -1,6 +1,6 @@
 # ADR 0016: A free handbook for developer fundamentals in the agentic-AI era
 
-- Status: Accepted (the owner chose the scope and approved the sample chapter on 2026-10-09). Launched on 2026-10-10 with all 11 chapters of the first path published; see decision 7.
+- Status: Superseded by ADR 0019 (the handbook was removed on 2026-12-01). Previously accepted on 2026-10-09 and launched on 2026-10-10 with all 11 chapters of the first path published; see decision 7.
 - Date: 2026-10-09
 - Decision owners: MilerDev owner and engineering
 - Scope: A new public section, `/handbook`, its content model and its review gate

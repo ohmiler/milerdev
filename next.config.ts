@@ -1,4 +1,3 @@
-import createMDX from "@next/mdx";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
@@ -12,6 +11,9 @@ const nextConfig: NextConfig = {
     return [
       { source: '/blog', destination: '/', permanent: true },
       { source: '/blog/:path*', destination: '/', permanent: true },
+      // The handbook was removed (ADR 0019); old chapter links and bookmarks land on the home page.
+      { source: '/handbook', destination: '/', permanent: true },
+      { source: '/handbook/:path*', destination: '/', permanent: true },
     ];
   },
   images: {
@@ -36,11 +38,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-// Handbook chapters are MDX (ADR 0016). Turbopack takes remark plugins by name; remark-gfm adds tables.
-const withMDX = createMDX({
-  options: {
-    remarkPlugins: ["remark-gfm"],
-  },
-});
-
-export default withMDX(nextConfig);
+export default nextConfig;
