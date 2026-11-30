@@ -96,7 +96,7 @@ export function CourseCatalogTopics({
 
 /**
  * Removable filters that have no chip of their own: the search term, and the price and free-preview
- * filters that links such as Home's "ทดลองบทเรียนฟรี" set in the URL.
+ * filters that links such as the dashboard's "ทดลองบทเรียนฟรี" set in the URL.
  */
 export function CourseCatalogActiveFilters({
   query,

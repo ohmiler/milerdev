@@ -32,6 +32,7 @@ import { courses, courseTags, lessons, tags, users } from '@/lib/db/schema';
 import { deriveCourseDecisionFacts } from '@/lib/commerce/course-decision-facts';
 import { getHomeContinueLearning } from '@/lib/home/continue-learning';
 import { describePathStep, planHomeCourses } from '@/lib/home/course-plan';
+import { getHomeFreeLessonHref } from '@/lib/home/free-lesson';
 import { getHomeReviews, getHomeReviewSummary } from '@/lib/home/proof';
 import { cn } from '@/lib/utils';
 
@@ -105,6 +106,7 @@ async function getPublishedCourses() {
 
     return {
       ...row,
+      freePreviewCount,
       decisionFacts: deriveCourseDecisionFacts({
         slug: row.slug,
         regularPrice: row.price,
@@ -144,6 +146,10 @@ export default async function HomePage() {
   // A learner with a course in progress gets the continue bar; the visitor prompts below are not for them.
   const forVisitor = !continueLearning;
   const coursePlan = planHomeCourses(publishedCourses);
+  // The free lesson comes from the course a newcomer starts with, then from any other published course.
+  const freeLessonHref = forVisitor
+    ? await getHomeFreeLessonHref(coursePlan.mode === 'path' ? [...coursePlan.steps, ...publishedCourses] : publishedCourses)
+    : null;
 
   return (
     <>
@@ -175,7 +181,7 @@ export default async function HomePage() {
                 ตั้งแต่พื้นฐานจนสร้างงานได้จริง
               </p>
 
-              <HomeHeroActions forVisitor={forVisitor} />
+              <HomeHeroActions forVisitor={forVisitor} freeLessonHref={freeLessonHref} />
 
               <dl className="flex w-full flex-wrap gap-x-10 gap-y-4 border-t pt-5">
                 {FOUNDER.channelStats.map((stat) => (
