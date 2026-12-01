@@ -9,7 +9,7 @@ const BUYING_FACTS = [
 ] as const;
 
 /**
- * The hero's actions on the navy hero (ADR 0021). A visitor gets the catalogue, the starting course's
+ * The hero's actions on the white hero (ADR 0021). A visitor gets the catalogue, the starting course's
  * first free lesson, and the buying facts led by the verified rating; a learner with a course in progress
  * already has "เรียนต่อ" in the bar above, so the hero steps back to one outlined link. Without a free
  * lesson to open, Home offers none.
@@ -37,12 +37,7 @@ export default function HomeHeroActions({
           </Link>
         </Button>
         {forVisitor && freeLessonHref ? (
-          <Button
-            asChild
-            size="hero"
-            variant="outline"
-            className="border-background/40 bg-transparent text-background hover:border-background/70 hover:bg-background/10 hover:text-background"
-          >
+          <Button asChild size="hero" variant="heroOutline">
             <Link href={freeLessonHref}>
               <PlayCircle data-icon="inline-start" aria-hidden="true" />
               ดูบทเรียนแรกฟรี
@@ -52,16 +47,16 @@ export default function HomeHeroActions({
       </div>
 
       {forVisitor ? (
-        <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-background/75">
+        <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
           {rating ? (
             <li className="flex items-center gap-1.5">
-              <Star className="size-4 fill-current text-amber-400" aria-hidden="true" />
+              <Star className="size-4 fill-current text-[var(--color-warning-strong)]" aria-hidden="true" />
               {rating.averageRating.toFixed(1)} จาก {rating.reviewCount} รีวิวที่ยืนยันแล้ว
             </li>
           ) : null}
           {BUYING_FACTS.map((fact) => (
             <li key={fact} className="flex items-center gap-1.5">
-              <Check className="size-4 text-link-inverse" aria-hidden="true" />
+              <Check className="size-4 text-link" aria-hidden="true" />
               {fact}
             </li>
           ))}
