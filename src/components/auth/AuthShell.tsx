@@ -4,7 +4,9 @@ import Image from 'next/image';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
+import type { PurchaseContext } from '@/lib/courses/purchase-context';
 import { cn } from '@/lib/utils';
+import PurchaseSummary from './PurchaseSummary';
 
 type EvidenceItem = { label: string; text: string };
 
@@ -17,6 +19,8 @@ type AuthShellProps = {
   evidence?: EvidenceItem[];
   children: ReactNode;
   variant?: 'login' | 'register' | 'recovery';
+  /** What the buyer came to buy, when the buy button sent them here. */
+  purchase?: PurchaseContext | null;
 };
 
 export default function AuthShell({
@@ -28,6 +32,7 @@ export default function AuthShell({
   evidence = [],
   children,
   variant = 'login',
+  purchase = null,
 }: AuthShellProps) {
   const titleId = `${pageId}-title`;
   const contextTitleId = `${pageId}-context-title`;
@@ -60,6 +65,7 @@ export default function AuthShell({
 
           <Card className={cn('justify-center border-border/70 bg-white shadow-[var(--academy-shadow-card)]', showContextPanel && 'order-1 border-0 lg:order-2')} aria-labelledby={titleId}>
             <CardHeader className="p-7 pb-3 sm:p-10 sm:pb-4">
+              {purchase ? <div className="mb-4"><PurchaseSummary purchase={purchase} /></div> : null}
               <h1 id={titleId} className="font-heading text-3xl font-medium leading-tight sm:text-4xl">{panelTitle}</h1>
               <CardDescription className="mt-2 text-base leading-7">{panelDescription}</CardDescription>
             </CardHeader>
