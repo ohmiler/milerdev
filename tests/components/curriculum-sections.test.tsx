@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import CourseLessonList from '@/components/course/CourseLessonList';
@@ -43,10 +44,22 @@ describe('curriculum sections', () => {
     expect(screen.queryAllByRole('heading')).toHaveLength(0);
   });
 
-  it('heads sections on the public course page with each section\'s full lesson count', () => {
+  it('shows sections on the public course page as chapters with their full lesson count, the first one open', async () => {
+    const user = userEvent.setup();
     render(<CourseLessonList lessons={lessons} courseSlug="course" courseId="course-1" />);
-    // Only the first 10 lessons are shown, but the heading counts the whole section.
-    expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['พื้นฐาน21 บท']);
-    expect(screen.getAllByRole('listitem')).toHaveLength(10);
+    // ADR 0022: the lessons before the first section open the curriculum as its own chapter.
+    expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual([
+      '01บทเรียนเริ่มต้น1 บท · 1 นาที',
+      '02พื้นฐาน21 บท · 21 นาที',
+      '03โปรเจกต์3 บท · 3 นาที',
+    ]);
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+
+    // A long chapter shows its first eight lessons, then the rest on request.
+    await user.click(screen.getByRole('button', { name: /พื้นฐาน/ }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(9);
+    await user.click(screen.getByRole('button', { name: 'ดูอีก 13 บทในหมวดนี้' }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(22);
+    expect(screen.getByRole('button', { name: /^บทที่ 22 บทที่ 22 / })).toBeTruthy();
   });
 });

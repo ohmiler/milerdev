@@ -196,46 +196,39 @@ export default function CourseReviews({ courseSlug, isEnrolled }: CourseReviewsP
   };
 
   return (
-    <div>
-      {/* Stats Summary */}
+    <div className="grid gap-10 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-12">
+      {/* Stats Summary: ADR 0022 puts it in its own column beside the reviews. */}
       {stats && stats.totalReviews > 0 && (
-        <Card className="mb-6 gap-0">
-          <CardHeader className="sr-only">
-            <CardTitle>สรุปคะแนนรีวิว</CardTitle>
-          </CardHeader>
-          <CardContent className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-6">
-            <div className="grid content-center justify-items-center gap-2 border-r pr-3 sm:pr-6">
-              <div className="text-4xl font-bold tracking-tight">{stats.avgRating.toFixed(1)}</div>
-              <StarRating rating={Math.round(stats.avgRating)} />
-              <div className="text-sm text-muted-foreground">{stats.totalReviews} รีวิว</div>
-            </div>
-
-            <div className="grid gap-2">
-              {[5, 4, 3, 2, 1].map(star => (
-                <Button
-                  key={star}
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => updateReviewQuery({
-                    rating: filterRating === star ? null : star,
-                    page: 1,
-                  })}
-                  className="grid h-auto grid-cols-[1rem_1rem_minmax(0,1fr)_2rem] justify-normal gap-2"
-                  data-muted={Boolean(filterRating && filterRating !== star)}
-                  aria-pressed={filterRating === star}
-                >
-                  <span className="text-right">{star}</span>
-                  <Star data-icon="inline-start" fill="currentColor" aria-hidden="true" />
-                  <ReviewBar count={stats.distribution[star] || 0} total={stats.totalReviews} />
-                  <span className="text-right text-muted-foreground">{stats.distribution[star] || 0}</span>
-                </Button>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+        <section aria-label="สรุปคะแนนรีวิว" className="grid content-start gap-2">
+          <div className="font-heading text-6xl leading-none font-bold tracking-tight">{stats.avgRating.toFixed(1)}</div>
+          <StarRating rating={Math.round(stats.avgRating)} />
+          <div className="text-sm text-muted-foreground">จาก {stats.totalReviews} รีวิว</div>
+          <div className="mt-3 grid gap-1">
+            {[5, 4, 3, 2, 1].map(star => (
+              <Button
+                key={star}
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => updateReviewQuery({
+                  rating: filterRating === star ? null : star,
+                  page: 1,
+                })}
+                className="grid h-auto grid-cols-[1rem_1rem_minmax(0,1fr)_2rem] justify-normal gap-2 px-1"
+                data-muted={Boolean(filterRating && filterRating !== star)}
+                aria-pressed={filterRating === star}
+              >
+                <span className="text-right">{star}</span>
+                <Star data-icon="inline-start" fill="currentColor" aria-hidden="true" />
+                <ReviewBar count={stats.distribution[star] || 0} total={stats.totalReviews} />
+                <span className="text-right text-muted-foreground">{stats.distribution[star] || 0}</span>
+              </Button>
+            ))}
+          </div>
+        </section>
       )}
 
+      <div className="min-w-0">
       {/* Actions */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
@@ -366,8 +359,10 @@ export default function CourseReviews({ courseSlug, isEnrolled }: CourseReviewsP
       ) : (
         <div className="divide-y">
           {reviews.map(review => (
-            <article key={review.id} className="py-6 first:pt-2">
-              <header className="flex flex-wrap items-start justify-between gap-3">
+            <article key={review.id} className="grid gap-4 py-7 first:pt-2">
+              <StarRating rating={review.rating} />
+              {review.comment && <p className="text-base leading-8 whitespace-pre-wrap wrap-anywhere sm:text-lg">{review.comment}</p>}
+              <footer className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
                   <Avatar><AvatarFallback>{review.displayName?.charAt(0)?.toUpperCase() || '?'}</AvatarFallback></Avatar>
                   <div className="min-w-0">
@@ -378,9 +373,7 @@ export default function CourseReviews({ courseSlug, isEnrolled }: CourseReviewsP
                     <p className="mt-1 text-caption text-muted-foreground">{formatDate(review.createdAt)}</p>
                   </div>
                 </div>
-                <StarRating rating={review.rating} />
-              </header>
-              {review.comment && <p className="mt-4 text-sm leading-8 whitespace-pre-wrap text-muted-foreground wrap-anywhere">{review.comment}</p>}
+              </footer>
             </article>
           ))}
         </div>
@@ -422,6 +415,7 @@ export default function CourseReviews({ courseSlug, isEnrolled }: CourseReviewsP
           </PaginationContent>
         </Pagination>
       )}
+      </div>
     </div>
   );
 }

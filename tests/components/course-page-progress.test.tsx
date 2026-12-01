@@ -21,7 +21,6 @@ function coursePage() {
   return render(
     <CourseDetailProvider>
       <CourseDetailClient courseId="course-1" courseSlug="html-css" decisionFacts={decisionFacts} renderMode="button" />
-      <CourseDetailClient courseId="course-1" courseSlug="html-css" decisionFacts={decisionFacts} renderMode="final-action" />
     </CourseDetailProvider>,
   );
 }

@@ -2,11 +2,12 @@
 
 import { createContext, useContext, useState, useCallback } from 'react';
 import Link from 'next/link';
-import { ArrowRight, BookOpen, Check, CircleCheck } from 'lucide-react';
+import { Award, BookOpen, CircleCheck, CirclePlay, Clock, Infinity as InfinityIcon, MonitorSmartphone } from 'lucide-react';
 import EnrollButton from '@/components/course/EnrollButton';
 import MobileActionBar from '@/components/layout/MobileActionBar';
 import CourseLessonList from '@/components/course/CourseLessonList';
 import { Alert, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Empty,
@@ -19,6 +20,8 @@ import PromotionCountdown from '@/components/promotion/PromotionCountdown';
 import { Progress } from '@/components/ui/progress';
 import { Spinner } from '@/components/ui/spinner';
 import type { CourseDecisionFacts } from '@/lib/commerce/course-decision-facts';
+import { formatCourseDuration } from '@/lib/courses/duration';
+import { formatPromotionEnd } from '@/lib/courses/promotion-display';
 import type { CourseLearning } from '@/lib/learning/dashboard';
 
 export type EnrollmentStatus = 'checking' | 'enrolled' | 'not-enrolled';
@@ -69,6 +72,20 @@ function describeLearnerAction(learning: CourseLearning | null, fallback: string
   return fallback;
 }
 
+// What the purchase card promises, from the course's own facts (ADR 0022).
+function describeIncluded(decisionFacts: CourseDecisionFacts) {
+  const { lessonCount, knownDurationSeconds } = decisionFacts.evidence;
+  const duration = formatCourseDuration(knownDurationSeconds);
+  return [
+    lessonCount > 0
+      ? { icon: BookOpen, text: duration ? `วิดีโอ ${lessonCount} บท รวม ${duration}` : `วิดีโอ ${lessonCount} บท` }
+      : null,
+    { icon: InfinityIcon, text: decisionFacts.price.isFree ? 'เรียนได้ตลอดชีพ' : 'ชำระครั้งเดียว เรียนได้ตลอดชีพ' },
+    { icon: MonitorSmartphone, text: 'เรียนบนมือถือ แท็บเล็ต และคอมพิวเตอร์' },
+    { icon: Award, text: 'ใบรับรองเมื่อเรียนครบทุกบท' },
+  ].filter((item) => item !== null);
+}
+
 // ---
 
 interface Lesson {
@@ -86,8 +103,7 @@ interface CourseDetailClientProps {
   decisionFacts: CourseDecisionFacts;
   lessons?: Lesson[];
   previewLessonHref?: string | null;
-  hasVideoPreview?: boolean;
-  renderMode?: 'lessons' | 'button' | 'final-action' | 'mobile-bar';
+  renderMode?: 'lessons' | 'button' | 'mobile-bar';
 }
 
 export default function CourseDetailClient({
@@ -96,13 +112,14 @@ export default function CourseDetailClient({
   decisionFacts,
   lessons,
   previewLessonHref = null,
-  hasVideoPreview = false,
   renderMode,
 }: CourseDetailClientProps) {
   const { status, isEnrolled, learning, setEnrollmentStatus, setLearning } = useEnrollment();
   const price = decisionFacts.price.effective;
   const promoLabel = decisionFacts.promotion.label;
   const courseReady = decisionFacts.readiness === 'ready';
+  const onSale = decisionFacts.promotion.isActive && !decisionFacts.price.isFree;
+  const discountPercent = onSale ? decisionFacts.price.discountPercent : null;
 
   const handleEnrollmentChange = useCallback((enrolled: boolean, nextLearning: CourseLearning | null = null) => {
     setEnrollmentStatus(enrolled ? 'enrolled' : 'not-enrolled');
@@ -156,7 +173,7 @@ export default function CourseDetailClient({
               <p className="mt-2 text-sm leading-7 text-muted-foreground">เลือกบทที่ต้องการ แล้วเรียนในจังหวะของคุณ</p>
             </div>
           )}
-          <Button asChild className="w-full">
+          <Button asChild size="lg" className="w-full">
             <Link href={decisionFacts.actions.learner.href!}>{learnerAction}</Link>
           </Button>
           <a href="#course-curriculum" className="text-center text-caption text-muted-foreground underline underline-offset-4 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30">ดูรายการบทเรียนทั้งหมด</a>
@@ -165,35 +182,39 @@ export default function CourseDetailClient({
     }
 
     return (
-      <div className="grid gap-5">
+      <div className="grid gap-4">
         {status === 'checking' ? (
           <p className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
             <Spinner data-icon="inline-start" />
             กำลังตรวจสอบสิทธิ์การเรียน
           </p>
         ) : (
-          <div>
-            <div className="flex items-center justify-between gap-4 text-sm text-muted-foreground">
-              <p className="font-medium text-foreground">ค่าสมัครคอร์ส</p>
-              <span>ชำระครั้งเดียว</span>
-            </div>
-            <div className="mt-2 flex items-baseline gap-3 text-3xl font-bold tracking-tight">
+          <div className="grid gap-2">
+            <p className="text-sm font-semibold text-muted-foreground">{onSale ? 'ราคาช่วงโปรโมชัน' : 'ค่าสมัครคอร์ส'}</p>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               {decisionFacts.price.isFree ? (
-                <strong className="text-link">ฟรี</strong>
+                <strong className="font-heading text-4xl font-bold tracking-tight text-link">ฟรี</strong>
               ) : (
                 <>
-                  <strong>{decisionFacts.price.effectiveFormatted}</strong>
-                  {decisionFacts.promotion.isActive && (
-                    <del className="text-base font-normal text-muted-foreground">{decisionFacts.price.regularFormatted}</del>
+                  <strong className="font-heading text-4xl font-bold tracking-tight sm:text-5xl">{decisionFacts.price.effectiveFormatted}</strong>
+                  {onSale && (
+                    <del className="text-lg text-muted-foreground">{decisionFacts.price.regularFormatted}</del>
                   )}
+                  {discountPercent ? <Badge variant="discount" className="self-center">ลด {discountPercent}%</Badge> : null}
                 </>
               )}
             </div>
-            {promoLabel && <p className="mt-2 text-sm font-medium text-link">{promoLabel}</p>}
-            {promoLabel && decisionFacts.promotion.endsAt ? (
-              <p className="mt-1 text-sm text-muted-foreground" aria-live="off">
-                <PromotionCountdown endsAt={decisionFacts.promotion.endsAt} precision="full" />
+            {onSale && decisionFacts.promotion.endsAt ? (
+              <p className="mt-1 flex items-center gap-2.5 rounded-xl bg-discount/10 px-3.5 py-2.5 text-sm text-discount" aria-live="off">
+                <Clock className="size-4 shrink-0" aria-hidden="true" />
+                <span>
+                  โปรจบ {formatPromotionEnd(decisionFacts.promotion.endsAt)}
+                  {' · '}
+                  <PromotionCountdown endsAt={decisionFacts.promotion.endsAt} precision="full" className="font-semibold" />
+                </span>
               </p>
+            ) : promoLabel ? (
+              <p className="text-sm font-medium text-link">{promoLabel}</p>
             ) : null}
           </div>
         )}
@@ -202,26 +223,27 @@ export default function CourseDetailClient({
           courseId={courseId}
           courseSlug={courseSlug}
           price={price}
+          size="lg"
           onEnrollmentChange={handleEnrollmentChange}
         />
 
-        {!hasVideoPreview && previewLessonHref && status !== 'checking' && (
-          <Button asChild variant="outline" className="w-full">
-            <Link href={previewLessonHref}>ทดลองเรียนบทฟรี</Link>
+        {previewLessonHref && status !== 'checking' && (
+          <Button asChild variant="outline" size="lg" className="w-full">
+            <Link href={previewLessonHref}><CirclePlay data-icon="inline-start" aria-hidden="true" />ดูบทเรียนแรกฟรี</Link>
           </Button>
         )}
 
         {status !== 'checking' && (
           <>
-            <p className="text-sm leading-6 text-muted-foreground">
+            <p className="text-center text-sm leading-6 text-muted-foreground">
               {decisionFacts.price.isFree
                 ? 'เริ่มเรียนได้ทันทีหลังลงทะเบียน'
-                : 'เลือกชำระด้วยบัตรหรือ PromptPay ในขั้นตอนถัดไป'}
+                : 'จ่ายด้วยบัตรหรือ PromptPay · ได้เรียนทันทีหลังชำระสำเร็จ'}
             </p>
-            <ul className="grid gap-2 text-sm text-muted-foreground">
-              <li className="flex items-center gap-2"><Check className="text-primary" aria-hidden="true" /> เข้าเรียนได้ตลอดชีพ</li>
-              <li className="flex items-center gap-2"><Check className="text-primary" aria-hidden="true" /> เรียนได้ทุกอุปกรณ์</li>
-              <li className="flex items-center gap-2"><Check className="text-primary" aria-hidden="true" /> รับใบรับรองเมื่อเรียนจบ</li>
+            <ul aria-label="สิ่งที่ได้ในคอร์สนี้" className="grid gap-2.5 border-t pt-4 text-sm leading-6">
+              {describeIncluded(decisionFacts).map(({ icon: Icon, text }) => (
+                <li key={text} className="flex items-start gap-3"><Icon className="mt-0.5 size-4 shrink-0 text-link" aria-hidden="true" />{text}</li>
+              ))}
             </ul>
           </>
         )}
@@ -238,37 +260,20 @@ export default function CourseDetailClient({
         summary={learning && learning.progress.totalLessons > 0 ? `เรียนไปแล้ว ${learning.progress.percent}%` : 'คุณมีสิทธิ์เรียนคอร์สนี้แล้ว'}
         actionLabel={learnerAction}
         href={decisionFacts.actions.learner.href!}
-        hiddenFrom="md"
+        hiddenFrom="lg"
       />
     ) : (
       <MobileActionBar
         targetId="course-action"
         summary={decisionFacts.price.isFree ? 'ฟรี' : decisionFacts.price.effectiveFormatted}
-        hint={promoLabel}
+        regular={onSale ? decisionFacts.price.regularFormatted : null}
+        hint={onSale && decisionFacts.promotion.endsAt
+          ? `${discountPercent ? `ลด ${discountPercent}% ` : ''}ถึง ${formatPromotionEnd(decisionFacts.promotion.endsAt)}`
+          : promoLabel}
         actionLabel={decisionFacts.actions.member.label}
         href="#course-action"
-        hiddenFrom="md"
+        hiddenFrom="lg"
       />
-    );
-  }
-
-  if (renderMode === 'final-action') {
-    if (status === 'checking' || (!courseReady && status !== 'enrolled')) return null;
-
-    return (
-      <section className="mb-12 flex flex-col gap-6 rounded-2xl border border-primary/15 bg-primary/5 p-6 sm:mb-16 sm:flex-row sm:items-center sm:justify-between sm:p-9" aria-labelledby="course-final-title">
-        <div className="min-w-0">
-          <h2 id="course-final-title" className="text-xl font-semibold text-balance">{isEnrolled ? 'กลับไปลงมือทำต่อได้เลย' : 'พร้อมเริ่มเรียนแล้วหรือยัง?'}</h2>
-          <p className="mt-2 text-sm leading-7 text-muted-foreground">{isEnrolled ? 'คอร์สของคุณพร้อมให้กลับมาเรียนและทบทวน' : 'ทบทวนรายละเอียด แล้วเลือกเริ่มเรียนในจังหวะของคุณ'}</p>
-        </div>
-        <Button asChild className="shrink-0">
-          {isEnrolled ? (
-            <Link href={decisionFacts.actions.learner.href!}>{learnerAction}<ArrowRight data-icon="inline-end" aria-hidden="true" /></Link>
-          ) : (
-            <a href="#course-action">{decisionFacts.actions.member.label}<ArrowRight data-icon="inline-end" aria-hidden="true" /></a>
-          )}
-        </Button>
-      </section>
     );
   }
 
