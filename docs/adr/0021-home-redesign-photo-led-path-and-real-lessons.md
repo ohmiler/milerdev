@@ -21,7 +21,7 @@ A design review of Home on 2026-12-01 at 1440 and 390 found: a hero with ten com
 3. **Courses.** The learning path as before, cards showing up to two of the course's own `learning_outcomes` (else its description), the bundle on offer as a navy card at the end of the path, and extras only when the bundle does not already hold them.
 4. **Lesson preview** (only when a course has free lessons). The starting course's first five free lessons, each a link with its length, beside a picture of the real learning page (`/images/home/lesson-preview.webp`, captured from production on 2026-12-01).
 5. **Instructor (navy).** A talk, a workshop and the studio (`HOME_INSTRUCTOR_PHOTOS`), the founder's story, the channel numbers and the verified rating, links to the channel and About.
-6. **Reviews** as large quotes, chosen by the rules of PR #312 (one per learner, spread across courses).
+6. **Reviews** as large quotes. Amended on 2026-12-01 at the owner's request: every quotable verified review in one row that loops, never the same learner twice in a row (`orderCarouselReviews`). A quotable review is at least 40 characters and does not end as a question. The row pauses on hover, on keyboard focus and with its own button (WCAG 2.2.2), and with reduced motion it stands still and scrolls sideways. The sale page keeps three quotes picked by the rules of PR #312.
 7. **Closing.** The FAQ beside the closing call to action on navy, in one section (`faq`).
 
 On a phone, while a promotion runs, a bar at the bottom offers the lowest price today and "ดูคอร์สลดราคา" until the course list is on screen (`MobileActionBar`).

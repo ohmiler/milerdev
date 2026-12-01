@@ -42,7 +42,7 @@ import { describeHomeCatalog } from '@/lib/home/catalog-facts';
 import { getPublishedBundles } from '@/lib/bundles/published-bundles';
 import { formatPromotionEnd } from '@/lib/courses/promotion-display';
 import { getSitePromotion } from '@/lib/courses/site-promotion';
-import { getHomeReviews, getHomeReviewSummary } from '@/lib/home/proof';
+import { getHomeReviewCarousel, getHomeReviewSummary } from '@/lib/home/proof';
 import { cn } from '@/lib/utils';
 
 // The catalog is small; this cap only guards against an unexpectedly large one.
@@ -155,7 +155,7 @@ export default async function HomePage() {
   const now = new Date();
   const [publishedCourses, reviews, reviewSummary, continueLearning, promotion, publishedBundles] = await Promise.all([
     getPublishedCourses(),
-    getHomeReviews(),
+    getHomeReviewCarousel(),
     getHomeReviewSummary(),
     getHomeContinueLearning(),
     getSitePromotion(now),
