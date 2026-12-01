@@ -65,14 +65,15 @@ export default function RegisterForm({ returnTo, loginHref, forgotPasswordHref }
 
   return <>
     {error && <AuthError live="polite">{error}</AuthError>}
+    {/* Google first: the account is ready at once, with no email link to wait for. */}
+    <Button variant="outline" className="w-full" onClick={() => signIn('google', { callbackUrl: returnTo })}><GoogleIcon />สมัครสมาชิกด้วย Google</Button>
+    <AuthDivider>หรือสมัครด้วยอีเมล</AuthDivider>
     <form noValidate aria-busy={loading} className="flex flex-col gap-5" onSubmit={(event) => { event.preventDefault(); void requestVerification(); }}>
       <AuthField htmlFor="register-email" label="อีเมล" invalid={!!emailError} error={emailError ? { id: 'register-email-error', message: emailError } : undefined}>
         <Input ref={emailRef} id="register-email" name="email" type="email" required maxLength={255} autoComplete="email" value={email} onChange={(event) => { setEmail(event.target.value); setEmailError(''); }} aria-invalid={!!emailError || undefined} aria-describedby={emailError ? 'register-email-error' : undefined} />
       </AuthField>
       <Button type="submit" disabled={loading}>{loading ? 'กำลังส่งคำขอ...' : 'ส่งลิงก์ยืนยันอีเมล'}</Button>
     </form>
-    <AuthDivider>หรือใช้บัญชี Google</AuthDivider>
-    <Button variant="outline" className="w-full" onClick={() => signIn('google', { callbackUrl: returnTo })}><GoogleIcon />สมัครสมาชิกด้วย Google</Button>
     <AuthFootnote>มีบัญชีอยู่แล้ว? <Link href={loginHref}>เข้าสู่ระบบ</Link></AuthFootnote>
     <p className="mt-2 text-center text-caption text-muted-foreground">อ่าน <Link href="/terms">ข้อกำหนดการใช้งาน</Link> และ <Link href="/privacy">นโยบายความเป็นส่วนตัว</Link> ก่อนสมัครสมาชิก</p>
   </>;

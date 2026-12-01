@@ -91,6 +91,19 @@ export default function LoginForm({
         </AuthError>
       )}
 
+      {/* Google first: one tap for a new or returning buyer, with no email link to wait for. */}
+      <Button
+        type="button"
+        onClick={() => signIn('google', { callbackUrl: returnTo })}
+        variant="outline"
+        className="w-full"
+      >
+        <GoogleIcon />
+        เข้าสู่ระบบด้วย Google
+      </Button>
+
+      <AuthDivider>หรือใช้อีเมล</AuthDivider>
+
       <form onSubmit={handleSubmit} className="flex flex-col gap-5" aria-busy={loading}>
         <FieldGroup className="gap-5">
           <AuthField htmlFor="login-email" label="อีเมล">
@@ -126,18 +139,6 @@ export default function LoginForm({
           {loading ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'}
         </Button>
       </form>
-
-      <AuthDivider>หรือใช้บัญชี Google</AuthDivider>
-
-      <Button
-        type="button"
-        onClick={() => signIn('google', { callbackUrl: returnTo })}
-        variant="outline"
-        className="w-full"
-      >
-        <GoogleIcon />
-        เข้าสู่ระบบด้วย Google
-      </Button>
 
       <AuthFootnote>ยังไม่มีบัญชี? <Link href={registerHref}>สมัครสมาชิกฟรี</Link></AuthFootnote>
       <p className="mt-2 text-center text-caption leading-5 text-muted-foreground">การเข้าสู่ระบบจะใช้ข้อมูลบัญชีตามนโยบายความเป็นส่วนตัวของ MilerDev</p>
