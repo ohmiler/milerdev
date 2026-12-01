@@ -70,6 +70,35 @@ describe('MobileActionBar', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
+  it('also waits while another set of actions is on screen, such as the Home hero buttons', () => {
+    document.body.innerHTML = '<div id="course-action"></div><div id="hero-actions"></div>';
+    let report: (entries: Array<{ id: string; isIntersecting: boolean }>) => void = () => {};
+    class TargetObserver {
+      constructor(callback: IntersectionObserverCallback) {
+        report = (entries) => callback(
+          entries.map(({ id, isIntersecting }) => ({ target: document.getElementById(id), isIntersecting }) as unknown as IntersectionObserverEntry),
+          this as unknown as IntersectionObserver,
+        );
+      }
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+      takeRecords() { return []; }
+    }
+    vi.stubGlobal('IntersectionObserver', TargetObserver);
+    render(<MobileActionBar {...barProps} quietWhileVisibleId="hero-actions" />, { container: document.body.appendChild(document.createElement('div')) });
+    const shortcut = () => screen.queryByRole('link', { name: 'ซื้อคอร์สนี้ ฿1,490' });
+
+    act(() => report([{ id: 'course-action', isIntersecting: false }, { id: 'hero-actions', isIntersecting: true }]));
+    expect(shortcut()).toBeNull();
+
+    act(() => report([{ id: 'hero-actions', isIntersecting: false }]));
+    expect(shortcut()).not.toBeNull();
+
+    act(() => report([{ id: 'course-action', isIntersecting: true }]));
+    expect(shortcut()).toBeNull();
+  });
+
   it('uses a route link for enrolled learners', () => {
     render(<MobileActionBar {...barProps} href="/courses/react/learn" actionLabel="เข้าเรียน / เรียนต่อ" />, { container: document.body.appendChild(document.createElement('div')) });
     act(() => notify(false));

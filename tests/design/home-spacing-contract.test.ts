@@ -49,7 +49,7 @@ describe('Home spacing foundation', () => {
     const globals = readSource('src/app/globals.css');
     const theme = globals.match(/@theme inline\s*\{[^}]+\}/)?.[0] ?? '';
 
-    for (const step of ['display', 'h1', 'h2', 'h3', 'lead', 'caption']) {
+    for (const step of ['hero', 'display', 'h1', 'h2', 'h3', 'lead', 'caption']) {
       expect(theme).toContain(`--text-${step}: var(--type-${step});`);
       expect(globals).toMatch(new RegExp(`--type-${step}: [^;]+;`));
     }
@@ -71,6 +71,6 @@ describe('Home spacing foundation', () => {
       expect(source, path).not.toMatch(/<h2\b/);
       expect(source, path).not.toMatch(/\btext-\[(?:clamp|\d)/);
     }
-    expect(readSource('src/app/page.tsx')).toContain('className="text-display font-bold"');
+    expect(readSource('src/app/page.tsx')).toContain('className="text-hero font-bold"');
   });
 });

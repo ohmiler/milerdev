@@ -7,12 +7,13 @@ import { ArrowRight, PlayCircle } from 'lucide-react';
 import { desc, eq, inArray, sql } from 'drizzle-orm';
 
 import { HOME_FAQ_ITEMS } from '@/app/faq/faq-data';
+import { YouTubeIcon } from '@/components/content/SocialIcons';
 import CourseCard from '@/components/course/CourseCard';
 import ContinueLearningBar from '@/components/home/ContinueLearningBar';
 import HomeBundleOffer from '@/components/home/HomeBundleOffer';
 import HomeCourseRow from '@/components/home/HomeCourseRow';
 import HomeFAQ from '@/components/home/HomeFAQ';
-import HomeHeroActions from '@/components/home/HomeHeroActions';
+import HomeHeroActions, { HOME_HERO_ACTIONS_ID } from '@/components/home/HomeHeroActions';
 import HomeLessonPreview from '@/components/home/HomeLessonPreview';
 import HomePartners from '@/components/home/HomePartners';
 import HomeReviews from '@/components/home/HomeReviews';
@@ -31,7 +32,7 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from '@/components/ui/empty';
-import { FOUNDER, HOME_HERO_PHOTO } from '@/lib/content/founder';
+import { HOME_HERO_PHOTO } from '@/lib/content/founder';
 import { db } from '@/lib/db';
 import { courses, courseTags, lessons, tags, users } from '@/lib/db/schema';
 import { deriveCourseDecisionFacts } from '@/lib/commerce/course-decision-facts';
@@ -179,13 +180,6 @@ export default async function HomePage() {
     ? `${promotion.label}${promotion.endsAt ? ` ถึง ${formatPromotionEnd(promotion.endsAt)}` : ''}`
     : null;
 
-  const lead = [
-    `คอร์สภาษาไทย ${catalog.courseCount} คอร์ส ${catalog.lessonCount.toLocaleString('th-TH')} บทเรียน เรียนตามลำดับจากพื้นฐานไปจนสร้างเว็บได้เอง`,
-    catalog.freePreviewEach > 0
-      ? `ดูบทเรียนทดลอง ${catalog.freePreviewEach} บทของทุกคอร์สได้ฟรีก่อนตัดสินใจ`
-      : lessonPreview ? 'ดูบทเรียนทดลองได้ฟรีก่อนตัดสินใจ' : null,
-  ].filter(Boolean).join(' ');
-
   return (
     <>
       <Navbar promotion={promotion} />
@@ -193,42 +187,38 @@ export default async function HomePage() {
       <MainContent className="overflow-hidden bg-background text-foreground">
         {continueLearning ? <ContinueLearningBar learning={continueLearning} /> : null}
 
-        {/* ADR 0021: the founder on stage beside the offer on white, still, the photo running to the window's edge. */}
+        {/* ADR 0021: the founder facing the camera beside the offer on white, still, with the channel's numbers. */}
         <section
           data-home-section="hero"
-          className="relative border-b bg-background text-foreground"
+          className="border-b bg-background text-foreground"
           aria-labelledby="home-hero-title"
         >
-          <div className="relative h-56 sm:h-80 lg:absolute lg:inset-y-0 lg:right-0 lg:h-auto lg:w-[46%]">
-            <Image
-              src={HOME_HERO_PHOTO.src}
-              alt={HOME_HERO_PHOTO.alt}
-              fill
-              loading="eager"
-              fetchPriority="high"
-              sizes="(min-width: 1024px) 46vw, 100vw"
-              className="object-cover object-[38%_40%]"
-            />
-          </div>
-          <div className="container">
-            <div className="flex flex-col items-start justify-center gap-7 py-10 sm:py-14 lg:min-h-[calc(100svh-8rem)] lg:max-w-[50%] lg:py-20 lg:pr-12">
-              <p className="flex items-center gap-3 text-sm text-muted-foreground">
-                <Image
-                  src={FOUNDER.photo}
-                  alt=""
-                  width={72}
-                  height={72}
-                  sizes="36px"
-                  className="size-9 shrink-0 rounded-full object-cover object-[50%_25%] ring-2 ring-border"
-                />
-                <span>จารย์โอม · {FOUNDER.name} · ช่อง YouTube MilerDev {FOUNDER.channelStats[0].value} ผู้ติดตาม</span>
+          <div className="container grid items-center gap-5 py-4 sm:gap-8 sm:py-10 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-16 lg:py-14 xl:grid-cols-[minmax(0,1fr)_30rem] xl:gap-22">
+            <div className="relative aspect-[11/6] overflow-hidden rounded-2xl bg-muted sm:aspect-[2/1] lg:order-last lg:aspect-[24/29] lg:rounded-3xl">
+              <Image
+                src={HOME_HERO_PHOTO.src}
+                alt={HOME_HERO_PHOTO.alt}
+                fill
+                loading="eager"
+                fetchPriority="high"
+                sizes="(min-width: 1280px) 30rem, (min-width: 1024px) 26rem, 100vw"
+                className="object-cover object-[50%_22%] lg:object-[50%_40%]"
+              />
+            </div>
+            <div className="flex min-w-0 flex-col items-start gap-4 lg:gap-6">
+              <p className="flex items-center gap-2.5 text-sm font-medium text-muted-foreground">
+                <span className="text-destructive"><YouTubeIcon /></span>
+                จารย์โอม · ช่อง YouTube MilerDev
               </p>
-              {/* Phrases never break mid-way: Thai has no spaces between words to wrap on. */}
-              <h1 id="home-hero-title" className="text-display font-bold">
-                <span className="block">เรียนเขียนเว็บตั้งแต่ศูนย์</span>{' '}
-                <span className="block text-link">จนสร้างเว็บได้จริง</span>
+              {/* Each line is a phrase that never breaks mid-way: Thai has no spaces between words to wrap on.
+                  On the narrowest phones the first line may wrap before "& AI", never before "AI" alone. */}
+              <h1 id="home-hero-title" className="text-hero font-bold">
+                <span className="block lg:whitespace-nowrap">เรียนเขียนโค้ด &amp;&nbsp;AI</span>{' '}
+                <span className="block text-link">กับจารย์โอม</span>
               </h1>
-              <p className="max-w-xl text-lead text-pretty text-muted-foreground">{lead}</p>
+              <p className="max-w-xl text-lead text-pretty text-muted-foreground">
+                คอร์สเรียนที่จะพาคุณเรียนรู้จากพื้นฐานทีละขั้น เข้าใจหลักการ จนถึงสามารถเอาไปต่อยอดใช้งานได้จริง
+              </p>
 
               <HomeHeroActions
                 forVisitor={forVisitor}
@@ -420,6 +410,7 @@ export default async function HomePage() {
             actionLabel="ดูคอร์สลดราคา"
             href="/courses"
             hiddenFrom="md"
+            quietWhileVisibleId={HOME_HERO_ACTIONS_ID}
           />
         ) : null}
       </MainContent>
