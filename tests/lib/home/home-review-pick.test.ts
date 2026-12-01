@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('@/lib/db', () => ({ db: {} }));
 vi.mock('@/lib/error-handler', () => ({ logError: vi.fn() }));
 
-import { pickHomeReviews } from '@/lib/home/proof';
+import { pickHomeReviews, readsAsTestimonial } from '@/lib/home/proof';
 
 const PATH = ['html-css', 'javascript', 'react'];
 
@@ -72,5 +72,20 @@ describe('Home review picking', () => {
 
   it('returns nothing for no candidates', () => {
     expect(pickHomeReviews([], PATH)).toEqual([]);
+  });
+});
+
+describe('reviews quoted on Home and the sale page', () => {
+  it("quotes a learner's experience, not a question to the instructor or a word or two", () => {
+    // Production reviews on 2026-12-01.
+    expect(readsAsTestimonial('จาร์โอม สอนหมดเลยครับ ตั้งแต่พื้นฐานผมพึ่งเริ่มสนใจแล้วเรียนดูสุดยอดเลยครับ เขียนได้จริงไม่ได้ยากอย่างที่คิดไว้')).toBe(true);
+    expect(readsAsTestimonial('สอนดีมากครับ มีสอนเชื่อม database ไหมคับ')).toBe(false);
+    expect(readsAsTestimonial('เป็นคอร์สที่ดีครับ')).toBe(false);
+    expect(readsAsTestimonial('ชอบ')).toBe(false);
+  });
+
+  it('keeps a testimonial that asks a question along the way', () => {
+    expect(readsAsTestimonial('ผมเคยเรียนที่อื่นแต่ก็ยังมีคำถามว่าแล้วจะนำไปใช้ยังไง?? แต่พอมาเรียนกับจารย์โอม มันปลดล็อคเลยครับ')).toBe(true);
+    expect(readsAsTestimonial('เนื้อหาครบมากครับ อยากทราบว่าจะมีคอร์ส Next.js ต่อจากนี้ไหมครับ?')).toBe(false);
   });
 });
