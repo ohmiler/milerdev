@@ -21,6 +21,7 @@ const step = (slug: string, title: string, current = false): CoursePathStep => (
 
 const bundle: PublishedBundle = {
   id: 'pack',
+  slug: 'pack',
   title: 'Ultimate Frontend Mastery Pack',
   description: null,
   decisionFacts: deriveBundleDecisionFacts({

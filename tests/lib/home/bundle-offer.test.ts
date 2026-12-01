@@ -9,6 +9,7 @@ const NOW = new Date('2026-12-01T10:00:00.000Z');
 function bundle(id: string, price: number, coursePrices: number[], lessonCount = 10): PublishedBundle {
   return {
     id,
+    slug: id,
     title: `Bundle ${id}`,
     description: null,
     decisionFacts: deriveBundleDecisionFacts({

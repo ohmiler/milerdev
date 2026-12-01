@@ -12,6 +12,7 @@ const course = (slug: string): CoursePathCourse => ({ slug, title: `Course ${slu
 function bundle(id: string, price: number, slugs: string[]): PublishedBundle {
   return {
     id,
+    slug: id,
     title: `Bundle ${id}`,
     description: null,
     decisionFacts: deriveBundleDecisionFacts({

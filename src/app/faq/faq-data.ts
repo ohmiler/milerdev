@@ -129,3 +129,14 @@ function pickFAQItems(questions: readonly string[], page: string): FAQItem[] {
 export const HOME_FAQ_ITEMS: FAQItem[] = pickFAQItems(HOME_FAQ_QUESTIONS, 'Home');
 
 export const COURSE_FAQ_ITEMS: FAQItem[] = pickFAQItems(COURSE_FAQ_QUESTIONS, 'course page');
+
+// The general questions under the sale page's own "when does it end" answer (ADR 0023).
+const SALE_FAQ_QUESTIONS = [
+  'Bundle คืออะไร?',
+  'เรียนได้ตลอดชีพหรือมีกำหนดเวลา?',
+  'ต้องมีพื้นฐานการเขียนโปรแกรมก่อนไหม?',
+  'ชำระเงินได้ช่องทางไหนบ้าง?',
+  'ชำระเงินแล้วได้เรียนเลยไหม?',
+] as const;
+
+export const SALE_FAQ_ITEMS: FAQItem[] = pickFAQItems(SALE_FAQ_QUESTIONS, 'sale page');

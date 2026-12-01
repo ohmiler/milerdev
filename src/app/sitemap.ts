@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { courses, bundles } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
 import { absoluteUrl, SITE_URL } from '@/lib/content/seo';
+import { getSitePromotion } from '@/lib/courses/site-promotion';
 import { logError } from '@/lib/error-handler';
 
 export const dynamic = 'force-dynamic';
@@ -46,5 +47,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     logError(error, { action: 'sitemap.bundles_failed' });
   }
 
-  return [...staticPages, ...coursePages, ...bundlePages];
+  // ADR 0023: the sale page is listed only while a promotion runs; it says the sale has ended otherwise.
+  const salePages: MetadataRoute.Sitemap = (await getSitePromotion())
+    ? [{ url: absoluteUrl('/sale'), changeFrequency: 'daily', priority: 0.9 }]
+    : [];
+
+  return [...staticPages, ...salePages, ...coursePages, ...bundlePages];
 }

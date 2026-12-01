@@ -13,21 +13,9 @@ import { getSitePromotion } from '@/lib/courses/site-promotion';
 import NavigationBreadcrumbs from '@/components/layout/NavigationBreadcrumbs';
 import SectionHeader from '@/components/layout/SectionHeader';
 import { auth } from '@/lib/auth';
-import { deriveBundleDecisionFacts } from '@/lib/commerce/bundle-decision-facts';
-import { db } from '@/lib/db';
-import {
-  bundleCourses,
-  bundles,
-  courses,
-  enrollments,
-  lessons,
-  reviews,
-  users,
-} from '@/lib/db/schema';
+import { deriveBundleDetailFacts, getPublishedBundleDetail, readOwnedBundleCourseIds } from '@/lib/bundles/bundle-detail';
 import { getExcerpt } from '@/lib/security/sanitize';
-import { requirePublishedBundleCourses } from '@/lib/commerce/bundle-commerce';
 import { absoluteUrl, DEFAULT_OG_IMAGE, serializeJsonLd, SITE_URL } from '@/lib/content/seo';
-import { and, asc, avg, count, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 
@@ -44,121 +32,11 @@ function normalizeUrl(url: string | null): string | null {
   return `https://${url}`;
 }
 
-async function getBundle(slug: string) {
-  const [bundle] = await db
-    .select()
-    .from(bundles)
-    .where(eq(bundles.slug, slug))
-    .limit(1);
-
-  if (!bundle || bundle.status !== 'published') return null;
-
-  const lessonStatsSubquery = db
-    .select({
-      courseId: lessons.courseId,
-      lessonCount: count().as('bundle_detail_lesson_count'),
-      totalDurationSeconds: sql<number>`COALESCE(SUM(${lessons.videoDuration}), 0)`.as('bundle_detail_duration_seconds'),
-      freePreviewCount: sql<number>`COALESCE(SUM(CASE WHEN ${lessons.isFreePreview} = 1 THEN 1 ELSE 0 END), 0)`.as('bundle_detail_preview_count'),
-    })
-    .from(lessons)
-    .groupBy(lessons.courseId)
-    .as('bundle_detail_lesson_stats');
-  const reviewStatsSubquery = db
-    .select({
-      courseId: reviews.courseId,
-      averageRating: avg(reviews.rating).as('bundle_detail_average_rating'),
-      reviewCount: count().as('bundle_detail_review_count'),
-    })
-    .from(reviews)
-    .where(and(eq(reviews.isHidden, false), eq(reviews.isVerified, true)))
-    .groupBy(reviews.courseId)
-    .as('bundle_detail_review_stats');
-
-  const bCourses = await db
-    .select({
-      courseId: bundleCourses.courseId,
-      orderIndex: bundleCourses.orderIndex,
-      courseTitle: courses.title,
-      courseSlug: courses.slug,
-      coursePrice: courses.price,
-      coursePromoPrice: courses.promoPrice,
-      coursePromoStartsAt: courses.promoStartsAt,
-      coursePromoEndsAt: courses.promoEndsAt,
-      courseThumbnail: courses.thumbnailUrl,
-      courseDescription: courses.description,
-      courseStatus: courses.status,
-      courseInstructorName: users.name,
-      courseLessonCount: sql<number>`COALESCE(${lessonStatsSubquery.lessonCount}, 0)`.as('bundle_detail_course_lesson_count'),
-      courseDurationSeconds: sql<number>`COALESCE(${lessonStatsSubquery.totalDurationSeconds}, 0)`.as('bundle_detail_course_duration_seconds'),
-      coursePreviewCount: sql<number>`COALESCE(${lessonStatsSubquery.freePreviewCount}, 0)`.as('bundle_detail_course_preview_count'),
-      courseAverageRating: reviewStatsSubquery.averageRating,
-      courseReviewCount: sql<number>`COALESCE(${reviewStatsSubquery.reviewCount}, 0)`.as('bundle_detail_course_review_count'),
-    })
-    .from(bundleCourses)
-    .innerJoin(courses, eq(bundleCourses.courseId, courses.id))
-    .leftJoin(users, eq(courses.instructorId, users.id))
-    .leftJoin(lessonStatsSubquery, eq(courses.id, lessonStatsSubquery.courseId))
-    .leftJoin(reviewStatsSubquery, eq(courses.id, reviewStatsSubquery.courseId))
-    .where(eq(bundleCourses.bundleId, bundle.id))
-    .orderBy(asc(bundleCourses.orderIndex));
-
-  try {
-    requirePublishedBundleCourses(bCourses.map((course) => ({
-      id: course.courseId,
-      status: course.courseStatus,
-    })));
-  } catch {
-    return null;
-  }
-
-  return {
-    ...bundle,
-    courses: bCourses,
-  };
-}
-
-function getBundleDecisionFacts(
-  bundle: NonNullable<Awaited<ReturnType<typeof getBundle>>>,
-  options: { now: Date; ownedCourseIds?: ReadonlySet<string> },
-) {
-  return deriveBundleDecisionFacts({
-    slug: bundle.slug,
-    price: bundle.price,
-    courses: bundle.courses.map((course) => ({
-      id: course.courseId,
-      title: course.courseTitle,
-      slug: course.courseSlug,
-      orderIndex: course.orderIndex,
-      regularPrice: course.coursePrice,
-      promotion: course.coursePromoPrice === null
-        ? null
-        : {
-            price: course.coursePromoPrice,
-            startsAt: course.coursePromoStartsAt,
-            endsAt: course.coursePromoEndsAt,
-          },
-      lessonCount: Number(course.courseLessonCount) || 0,
-      knownDurationSeconds: Number(course.courseDurationSeconds) || 0,
-      freePreviewCount: Number(course.coursePreviewCount) || 0,
-      instructor: course.courseInstructorName
-        ? { name: course.courseInstructorName }
-        : null,
-      verifiedReview: Number(course.courseReviewCount) > 0
-        ? {
-            average: course.courseAverageRating ?? 0,
-            count: Number(course.courseReviewCount),
-          }
-        : null,
-      owned: options.ownedCourseIds?.has(course.courseId) ?? false,
-    })),
-  }, { now: options.now });
-}
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const bundle = await getBundle(slug);
+  const bundle = await getPublishedBundleDetail(slug);
   if (!bundle) return { title: 'ไม่พบชุดคอร์ส' };
-  const decisionFacts = getBundleDecisionFacts(bundle, { now: new Date() });
+  const decisionFacts = deriveBundleDetailFacts(bundle, { now: new Date() });
 
   const description = bundle.description
     ? getExcerpt(bundle.description, 160)
@@ -189,24 +67,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function BundleDetailPage({ params, searchParams }: Props) {
   const { slug } = await params;
   const cancelled = (await searchParams)?.payment === 'cancelled';
-  const [bundle, promotion] = await Promise.all([getBundle(slug), getSitePromotion()]);
+  const [bundle, promotion] = await Promise.all([getPublishedBundleDetail(slug), getSitePromotion()]);
 
   if (!bundle) notFound();
 
   const session = await auth();
-  let ownedCourseIds = new Set<string>();
-  if (session?.user && bundle.courses.length > 0) {
-    const enrollmentRows = await db
-      .select({ courseId: enrollments.courseId })
-      .from(enrollments)
-      .where(and(
-        eq(enrollments.userId, session.user.id),
-        inArray(enrollments.courseId, bundle.courses.map((course) => course.courseId)),
-        isNull(enrollments.revokedAt),
-      ));
-    ownedCourseIds = new Set(enrollmentRows.map((enrollment) => enrollment.courseId));
-  }
-  const decisionFacts = getBundleDecisionFacts(bundle, { now: new Date(), ownedCourseIds });
+  const ownedCourseIds = session?.user
+    ? await readOwnedBundleCourseIds(session.user.id, bundle.courses.map((course) => course.courseId))
+    : new Set<string>();
+  const decisionFacts = deriveBundleDetailFacts(bundle, { now: new Date(), ownedCourseIds });
   const courseContentById = new Map(bundle.courses.map((course) => [course.courseId, course]));
   const bundleDescription = bundle.description
     ? getExcerpt(bundle.description, 160)
