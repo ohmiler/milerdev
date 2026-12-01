@@ -41,5 +41,5 @@ The bar above the navigation links to `/sale` ("ดูโปร") instead of the
 
 ## Consequences
 
-- The share image takes the theme's colours as values, because the renderer has no CSS variables; `tests/design/no-raw-colors-contract.test.ts` lists it as an exception with that reason.
+- The share image reads its colours from the theme tokens in `globals.css` at startup, because the renderer has no CSS variables; it fails to start if a token it needs is renamed (a unit test reads the same tokens).
 - The share image needs Google Fonts at render time. If the font cannot load, the image fails and shared links show no picture until the next render.

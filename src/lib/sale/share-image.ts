@@ -36,3 +36,34 @@ export async function toImageDataUri(src: string): Promise<string> {
   const bytes = Buffer.from(await response.arrayBuffer());
   return `data:${type.split(';')[0]};base64,${bytes.toString('base64')}`;
 }
+
+export type ShareImageColors = {
+  navy: string;
+  navyRaised: string;
+  discount: string;
+  /** The dark theme's discount colour, readable on navy. */
+  discountOnNavy: string;
+  linkOnNavy: string;
+};
+
+/**
+ * The theme colours the share image uses, read from globals.css: the renderer has no CSS variables, and
+ * reading the tokens keeps the picture in step with the site. Throws when a token is missing.
+ */
+export function parseThemeColors(css: string): ShareImageColors {
+  const values = (name: string) => [...css.matchAll(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6});`, 'g'))].map((match) => match[1]);
+  const first = (name: string) => {
+    const value = values(name)[0];
+    if (!value) throw new Error(`Theme token --${name} not found`);
+    return value;
+  };
+  const discounts = values('discount');
+  if (discounts.length < 2) throw new Error('Theme token --discount needs a light and a dark value');
+  return {
+    navy: first('navy'),
+    navyRaised: first('navy-raised'),
+    discount: discounts[0],
+    discountOnNavy: discounts[1],
+    linkOnNavy: first('link-inverse'),
+  };
+}

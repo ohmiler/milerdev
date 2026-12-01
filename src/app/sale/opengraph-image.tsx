@@ -1,10 +1,13 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
 import { ImageResponse } from 'next/og';
 
 import { formatPromotionEnd } from '@/lib/courses/promotion-display';
 import { logError } from '@/lib/error-handler';
 import { readSale } from '@/lib/sale/read-sale';
 import { describeBundleLine, describeSaleName, splitDiscountLabel } from '@/lib/sale/sale-offer';
-import { loadGoogleFont, toImageDataUri } from '@/lib/sale/share-image';
+import { loadGoogleFont, parseThemeColors, toImageDataUri } from '@/lib/sale/share-image';
 
 // ADR 0023: the picture a shared /sale link shows, drawn from today's prices and end date.
 export const alt = 'โปรโมชันคอร์สเขียนเว็บภาษาไทยของ MilerDev';
@@ -12,14 +15,15 @@ export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 export const dynamic = 'force-dynamic';
 
-// Satori draws this without the site's CSS, so it takes the theme's colours (globals.css) as values.
-const NAVY = '#0f233a';
-const NAVY_RAISED = '#102f4a';
-const DISCOUNT = '#c2410c';
-const DISCOUNT_ON_NAVY = '#fdba74';
-const LINK_ON_NAVY = '#33bcff';
-const WHITE = '#ffffff';
-const MUTED_ON_NAVY = '#c8d3df';
+// Satori draws this without the site's CSS, so the colours come from the theme tokens in globals.css.
+const theme = parseThemeColors(await readFile(join(process.cwd(), 'src/app/globals.css'), 'utf8'));
+const NAVY = theme.navy;
+const NAVY_RAISED = theme.navyRaised;
+const DISCOUNT = theme.discount;
+const DISCOUNT_ON_NAVY = theme.discountOnNavy;
+const LINK_ON_NAVY = theme.linkOnNavy;
+const WHITE = 'white';
+const MUTED_ON_NAVY = 'rgba(255, 255, 255, 0.78)';
 
 export default async function Image() {
   const { promotion, courses, offer, coverUrls } = await readSale(new Date());
