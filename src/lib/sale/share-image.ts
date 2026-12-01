@@ -1,0 +1,38 @@
+import 'server-only';
+
+import { SITE_URL } from '@/lib/content/seo';
+
+/**
+ * A Google Fonts stylesheet for only these characters, which answers with a TrueType file the share image
+ * renderer can read (it cannot read the site's woff2 files).
+ */
+export function googleFontCssUrl(family: string, weight: number, text: string): string {
+  const characters = [...new Set(text)].join('');
+  return `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family)}:wght@${weight}&text=${encodeURIComponent(characters)}`;
+}
+
+/** The font file a Google Fonts stylesheet points at, or null when it names none. */
+export function readFontFileUrl(css: string): string | null {
+  return css.match(/src:\s*url\(([^)]+)\)\s*format\('(?:opentype|truetype)'\)/)?.[1] ?? null;
+}
+
+export async function loadGoogleFont(family: string, weight: number, text: string): Promise<ArrayBuffer> {
+  const cssResponse = await fetch(googleFontCssUrl(family, weight, text));
+  if (!cssResponse.ok) throw new Error(`Font stylesheet failed: ${cssResponse.status}`);
+  const fontUrl = readFontFileUrl(await cssResponse.text());
+  if (!fontUrl) throw new Error('Font stylesheet named no TrueType file');
+  const fontResponse = await fetch(fontUrl);
+  if (!fontResponse.ok) throw new Error(`Font file failed: ${fontResponse.status}`);
+  return fontResponse.arrayBuffer();
+}
+
+/** An image the renderer can embed: fetched once and inlined, so one slow cover cannot break the picture. */
+export async function toImageDataUri(src: string): Promise<string> {
+  const url = src.startsWith('/') ? `${SITE_URL}${src}` : src.startsWith('http') ? src : `https://${src}`;
+  const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
+  if (!response.ok) throw new Error(`Cover failed: ${response.status}`);
+  const type = response.headers.get('content-type') ?? 'image/png';
+  if (!/^image\/(png|jpeg|jpg|gif)$/.test(type.split(';')[0])) throw new Error(`Cover type not supported: ${type}`);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  return `data:${type.split(';')[0]};base64,${bytes.toString('base64')}`;
+}

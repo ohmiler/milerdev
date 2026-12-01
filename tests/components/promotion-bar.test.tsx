@@ -27,7 +27,7 @@ describe('promotion bar', () => {
     expect(bar.textContent).toContain('ลด 50% ทุกคอร์ส');
     expect(bar.textContent).toContain('ถึง 31 ธ.ค.');
     expect(bar.textContent).toContain('เหลือ 30 วัน');
-    expect(screen.getByRole('link').getAttribute('href')).toBe('/courses');
+    expect(screen.getByRole('link').getAttribute('href')).toBe('/sale');
   });
 
   it('hides itself once the promotion ends on the visitor clock, even on a cached page', () => {

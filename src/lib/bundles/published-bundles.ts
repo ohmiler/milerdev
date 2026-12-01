@@ -11,6 +11,7 @@ import { bundleCourses, bundles, courses, lessons } from '@/lib/db/schema';
 
 export interface PublishedBundle {
   id: string;
+  slug: string;
   title: string;
   description: string | null;
   decisionFacts: BundleDecisionFacts;
@@ -98,6 +99,7 @@ export async function getPublishedBundles(now: Date): Promise<PublishedBundle[]>
 
   return Array.from(bundleMap.values()).map((bundle) => ({
     id: bundle.id,
+    slug: bundle.slug,
     title: bundle.title,
     description: bundle.description,
     decisionFacts: deriveBundleDecisionFacts({

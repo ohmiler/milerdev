@@ -17,6 +17,8 @@ interface BundleEnrollButtonProps {
   bundleId: string;
   bundleSlug: string;
   decisionFacts: Pick<BundleDecisionFacts, 'price' | 'ownership' | 'actions'>;
+  // The sale page uses the large button.
+  size?: 'default' | 'lg';
 }
 
 export const BUNDLE_PAYMENT_CONTRACT = {
@@ -25,7 +27,7 @@ export const BUNDLE_PAYMENT_CONTRACT = {
   slipEndpoint: '/api/bundles/slip/verify', slipFields: { file: 'slip', paymentId: 'paymentId' },
 } as const;
 
-export default function BundleEnrollButton({ bundleId, bundleSlug, decisionFacts }: BundleEnrollButtonProps) {
+export default function BundleEnrollButton({ bundleId, bundleSlug, decisionFacts, size = 'default' }: BundleEnrollButtonProps) {
   const router = useRouter();
   const session = useSession()?.data;
   const [loading, setLoading] = useState(false);
@@ -64,7 +66,7 @@ export default function BundleEnrollButton({ bundleId, bundleSlug, decisionFacts
   return (
     <>
       {disclosure}
-      <Button ref={triggerRef} type="button" onClick={handleEnroll} disabled={loading} className="w-full" aria-busy={loading}>{loading ? <><Spinner data-icon="inline-start" aria-hidden="true" />กำลังดำเนินการ...</> : decisionFacts.actions.acquisition.label}</Button>
+      <Button ref={triggerRef} type="button" size={size} onClick={handleEnroll} disabled={loading} className="w-full" aria-busy={loading}>{loading ? <><Spinner data-icon="inline-start" aria-hidden="true" />กำลังดำเนินการ...</> : decisionFacts.actions.acquisition.label}</Button>
       <CheckoutDialog key={`${session?.user.id}:${bundleId}`} open={open} onClose={() => setOpen(false)} target={{ type: 'bundle', id: bundleId }} returnFocusRef={triggerRef} onEnrolled={() => { setEnrolled(true); router.refresh(); }} />
       <Modal isOpen={Boolean(error)} onClose={() => setError(null)} returnFocusRef={triggerRef} type="error" title="เกิดข้อผิดพลาด">{error}</Modal>
     </>

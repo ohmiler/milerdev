@@ -13,6 +13,7 @@ const ALLOWED_FILES: Record<string, string> = {
   'src/components/stack/StackScene.tsx': 'Three.js materials and lights take literal colours, not CSS variables',
   'src/components/auth/AuthIcons.tsx': "Google's logo must keep Google's brand colours",
   'src/components/certificate/CertificateCard.tsx': "certificates render the course's stored certificate colour",
+  'src/app/sale/opengraph-image.tsx': 'the share image is drawn by Satori, which has no CSS variables, so it takes the theme colours as values',
 };
 
 function tsxFiles(directory: string): string[] {

@@ -9,8 +9,9 @@ import { Badge } from '@/components/ui/badge';
 import { formatPromotionEnd, type SitePromotion } from '@/lib/courses/promotion-display';
 
 /**
- * The strip above the navigation while a promotion runs. The page decides whether one is running; the bar
- * hides itself once the end passes on the visitor's clock, so a cached page never keeps an ended offer up.
+ * The strip above the navigation while a promotion runs, leading to the sale page (ADR 0023). The page decides
+ * whether one is running; the bar hides itself once the end passes on the visitor's clock, so a cached page
+ * never keeps an ended offer up.
  */
 export default function PromotionBar({ promotion }: { promotion: SitePromotion }) {
   const [ended, setEnded] = useState(false);
@@ -29,7 +30,7 @@ export default function PromotionBar({ promotion }: { promotion: SitePromotion }
   return (
     <aside aria-label="โปรโมชั่น" className="bg-navy text-background">
       <Link
-        href="/courses"
+        href="/sale"
         className="container flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 py-2.5 text-center text-sm focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/40 sm:gap-x-3"
       >
         <Badge variant="discount" className="h-auto px-2.5 py-0.5 text-sm font-semibold">{promotion.label}</Badge>
@@ -37,7 +38,7 @@ export default function PromotionBar({ promotion }: { promotion: SitePromotion }
         {endsAt ? <PromotionCountdown endsAt={endsAt} precision="days" className="text-background/75" /> : null}
         {/* The whole bar is the link; on a phone the arrow alone keeps it on one line. */}
         <span className="inline-flex items-center gap-1 font-semibold text-link-inverse underline-offset-4 hover:underline">
-          <span className="hidden sm:inline">ดูคอร์ส</span>
+          <span className="hidden sm:inline">ดูโปร</span>
           <ArrowRight className="size-3.5" aria-hidden="true" />
         </span>
       </Link>
