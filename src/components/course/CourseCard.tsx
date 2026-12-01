@@ -58,7 +58,7 @@ export default function CourseCard({
     <div className="group relative h-full rounded-2xl">
       <Card className="h-full gap-0 overflow-hidden py-0 transition-[transform,box-shadow] duration-200 group-hover:-translate-y-1 group-hover:shadow-[var(--academy-shadow-card-hover)] motion-reduce:transform-none">
         {/* One aspect ratio at every width keeps cards in a row the same height. */}
-        <div className="relative aspect-[16/9] overflow-hidden bg-[var(--academy-navy)]">
+        <div className="relative aspect-[16/9] overflow-hidden border-b border-border/60 bg-[var(--academy-navy)]">
           {/* Morphs into the cover on the course page when the card is opened. */}
           <ViewTransition name={courseCoverTransitionName(slug)} share="morph" default="none">
             {cover
@@ -83,7 +83,7 @@ export default function CourseCard({
               </Link>
             </h3>
             {outcomes?.length ? <ul className="mt-4 flex flex-col gap-2 text-sm leading-6 text-muted-foreground">{outcomes.map((outcome) => <li key={outcome} className="flex gap-2"><span className="text-link">✓</span>{outcome}</li>)}</ul> : description ? <p className="mt-3 line-clamp-3 text-sm leading-6 text-muted-foreground">{getExcerpt(description, 120)}</p> : null}
-            <div className="mt-5 flex flex-wrap gap-x-4 gap-y-2 text-caption text-muted-foreground">
+            <div className="mt-auto flex flex-wrap gap-x-4 gap-y-2 pt-5 text-caption text-muted-foreground">
               <span className="inline-flex items-center gap-1.5"><BookOpen className="size-3.5" />{lessonCount} บทเรียน</span>
               {durationText ? <span className="inline-flex items-center gap-1.5"><Clock3 className="size-3.5" />{durationText}</span> : null}
               {instructorName ? <span className="basis-full">สอนโดย {instructorName}</span> : null}
