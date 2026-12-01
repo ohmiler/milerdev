@@ -86,6 +86,8 @@ describe('real MySQL registration ownership and concurrency', () => {
         expect(pending.tokenHash).toBe(service.hashRegistrationToken(token));
         const result = await service.completeEmailRegistration(token, 'Owner', 'OwnerPassword1!');
         expect(result?.loginHref).toBe('/login?callbackUrl=%2Fcourses');
+        expect(result?.returnTo).toBe('/courses');
+        expect(result?.email).toBe(email);
         const user = await findUser(email);
         expect(user.emailVerifiedAt).toBeInstanceOf(Date);
         expect(user.role).toBe('student');

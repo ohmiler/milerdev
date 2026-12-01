@@ -52,7 +52,8 @@ describe('registration ownership boundary', () => {
     it('creates verified student credentials chosen by the token holder inside a transaction', async () => {
         mocks.select.mockResolvedValue([{ email: 'owner@example.test', returnTo: '/courses' }]);
         const result = await completeEmailRegistration('a'.repeat(64), 'Owner', 'OwnerPassphrase123!');
-        expect(result).toEqual({ loginHref: '/login?callbackUrl=%2Fcourses' });
+        // The token-bound email and destination let the form sign the new member in through credentials.
+        expect(result).toEqual({ loginHref: '/login?callbackUrl=%2Fcourses', returnTo: '/courses', email: 'owner@example.test' });
         expect(mocks.txInsert).toHaveBeenCalledWith(users);
         expect(mocks.txValues).toHaveBeenCalledWith(expect.objectContaining({
             email: 'owner@example.test', name: 'Owner', passwordHash: 'owner-password-hash', role: 'student', emailVerifiedAt: expect.any(Date),

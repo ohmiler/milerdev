@@ -58,7 +58,14 @@ export async function completeEmailRegistration(token: string, name: string, pas
             await tx.insert(users).values({
                 email: pending.email, name, passwordHash, role: 'student', emailVerifiedAt: new Date(),
             });
-            return { loginHref: createAuthReturnHref('/login', pending.returnTo) };
+            // The form signs the new member in with the password they just chose, through the normal
+            // credentials sign-in and its limits, so it needs the token-bound email and destination.
+            // This route itself still sets no session cookie.
+            return {
+                loginHref: createAuthReturnHref('/login', pending.returnTo),
+                returnTo: resolveSafeAuthReturn(pending.returnTo).pathname,
+                email: pending.email,
+            };
         });
     } catch (error) {
         if (isDuplicateEntry(error)) return null;

@@ -31,7 +31,7 @@ beforeEach(() => {
     afterTasks.length = 0;
     mocks.limit.mockResolvedValue({ success: true, resetTime: Date.now() + 60000 });
     mocks.request.mockResolvedValue(undefined);
-    mocks.complete.mockResolvedValue({ loginHref: '/login?callbackUrl=%2Fcourses' });
+    mocks.complete.mockResolvedValue({ loginHref: '/login?callbackUrl=%2Fcourses', returnTo: '/courses', email: 'owner@example.test' });
 });
 describe('email registration HTTP boundary', () => {
     it('requests verification without using an unverified password or role', async () => {
@@ -94,7 +94,12 @@ describe('email registration HTTP boundary', () => {
         const response = await confirmRegistration(request({ ...valid, email: 'other@example.test', role: 'admin', callbackUrl: 'https://evil.test' }));
         expect(response.status).toBe(200);
         expect(mocks.complete).toHaveBeenCalledWith(valid.token, valid.name, valid.password);
-        expect((await response.json()).loginHref).toBe('/login?callbackUrl=%2Fcourses');
+        const body = await response.json();
+        expect(body.loginHref).toBe('/login?callbackUrl=%2Fcourses');
+        // The form signs in through credentials with the token-bound email, never the one in the body.
+        expect(body.email).toBe('owner@example.test');
+        expect(body.returnTo).toBe('/courses');
+        // Confirmation itself still opens no session.
         expect(response.headers.get('set-cookie')).toBeNull();
     });
     it('rejects used/expired/colliding tokens', async () => {

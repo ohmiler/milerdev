@@ -5,8 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import RegisterForm from '@/components/auth/RegisterForm';
 import VerifyEmailForm from '@/components/auth/VerifyEmailForm';
 import { resolveSafeAuthReturn } from '@/lib/auth/safe-auth-return';
-const mocks = vi.hoisted(() => ({ signIn: vi.fn() }));
+const mocks = vi.hoisted(() => ({ signIn: vi.fn(), push: vi.fn(), refresh: vi.fn() }));
 vi.mock('next-auth/react', () => ({ signIn: mocks.signIn }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }) }));
 
 beforeEach(() => { vi.clearAllMocks(); window.history.replaceState(null, '', '/verify-email'); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
@@ -27,22 +28,51 @@ describe('email verification UI', () => {
     fireEvent.click(resend);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
-  it('does not confirm on GET, removes the fragment and submits only when the owner chooses credentials', async () => {
-    const token = 'a'.repeat(64);
-    window.history.replaceState(null, '', '/verify-email#token=' + token);
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ loginHref: '/login?callbackUrl=%2Fcourses' }) });
-    vi.stubGlobal('fetch', fetchMock);
-    const view = verification();
-    expect(window.location.hash).toBe('');
-    expect(fetchMock).not.toHaveBeenCalled();
+  const fillAndSubmit = (view: ReturnType<typeof verification>) => {
     fireEvent.change(view.getByLabelText('ชื่อ-นามสกุล'), { target: { value: 'Mailbox Owner' } });
     fireEvent.change(view.getByLabelText('รหัสผ่าน', { exact: true }), { target: { value: 'OwnerPassword1!' } });
     fireEvent.change(view.getByLabelText('ยืนยันรหัสผ่าน'), { target: { value: 'OwnerPassword1!' } });
-    fireEvent.click(view.getByRole('button', { name: 'ยืนยันอีเมลและสร้างบัญชี' }));
-    await waitFor(() => expect(view.getByText('ยืนยันอีเมลและสร้างบัญชีแล้ว')).toBeTruthy());
+    fireEvent.click(view.getByRole('button', { name: 'สร้างบัญชีและเข้าสู่ระบบ' }));
+  };
+  const confirmed = { loginHref: '/login?callbackUrl=%2Fbundles%2Ffull-stack', returnTo: '/bundles/full-stack', email: 'owner@example.test' };
+
+  it('does not confirm on GET, then signs the new member in with the password they chose and continues', async () => {
+    const token = 'a'.repeat(64);
+    window.history.replaceState(null, '', '/verify-email#token=' + token);
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => confirmed });
+    vi.stubGlobal('fetch', fetchMock);
+    mocks.signIn.mockResolvedValue({ ok: true, error: undefined });
+    const view = verification();
+    expect(window.location.hash).toBe('');
+    expect(fetchMock).not.toHaveBeenCalled();
+    fillAndSubmit(view);
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/bundles/full-stack'));
     expect(fetchMock).toHaveBeenCalledWith('/api/auth/register/confirm', expect.objectContaining({ body: JSON.stringify({ token, name: 'Mailbox Owner', password: 'OwnerPassword1!' }) }));
-    expect(view.getByRole('link', { name: 'เข้าสู่ระบบ' }).getAttribute('href')).toBe('/login?callbackUrl=%2Fcourses');
+    // Confirmation came first; the sign-in is the ordinary credentials one, with the token-bound email.
+    expect(mocks.signIn).toHaveBeenCalledTimes(1);
+    expect(mocks.signIn).toHaveBeenCalledWith('credentials', { email: 'owner@example.test', password: 'OwnerPassword1!', redirect: false });
+    expect(mocks.refresh).toHaveBeenCalled();
+  });
+
+  it('keeps the account and offers the sign-in link when signing in afterwards fails', async () => {
+    window.history.replaceState(null, '', '/verify-email#token=' + 'c'.repeat(64));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => confirmed }));
+    mocks.signIn.mockResolvedValue({ ok: false, error: 'CredentialsSignin' });
+    const view = verification();
+    fillAndSubmit(view);
+    await waitFor(() => expect(view.getByText('ยืนยันอีเมลและสร้างบัญชีแล้ว')).toBeTruthy());
+    expect(view.getByRole('link', { name: 'เข้าสู่ระบบ' }).getAttribute('href')).toBe('/login?callbackUrl=%2Fbundles%2Ffull-stack');
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  it('does not sign in toward a destination that is not a path on this site', async () => {
+    window.history.replaceState(null, '', '/verify-email#token=' + 'd'.repeat(64));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ...confirmed, returnTo: '//evil.test' }) }));
+    const view = verification();
+    fillAndSubmit(view);
+    await waitFor(() => expect(view.getByText('ยืนยันอีเมลและสร้างบัญชีแล้ว')).toBeTruthy());
     expect(mocks.signIn).not.toHaveBeenCalled();
+    expect(mocks.push).not.toHaveBeenCalled();
   });
   it('offers a new link when no valid fragment exists', () => {
     const view = verification();
@@ -56,8 +86,9 @@ describe('email verification UI', () => {
     const view = verification();
     fireEvent.change(view.getByLabelText('ชื่อ-นามสกุล'), { target: { value: 'Owner' } });
     for (const label of ['รหัสผ่าน', 'ยืนยันรหัสผ่าน']) fireEvent.change(view.getByLabelText(label, { exact: true }), { target: { value: 'OwnerPassword1!' } });
-    fireEvent.click(view.getByRole('button', { name: 'ยืนยันอีเมลและสร้างบัญชี' }));
+    fireEvent.click(view.getByRole('button', { name: 'สร้างบัญชีและเข้าสู่ระบบ' }));
     await waitFor(() => expect(view.getByRole('alert').textContent).toContain('ไม่สามารถยืนยันได้'));
+    expect(mocks.signIn).not.toHaveBeenCalled();
     expect(view.getByRole('link', { name: 'ขอลิงก์ยืนยันใหม่' })).toBeTruthy();
   });
 });
