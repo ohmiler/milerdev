@@ -30,6 +30,16 @@ const HOME_REVIEW_LIMIT = 3;
 const HOME_REVIEW_MIN_RATING = 4;
 // Enough candidates to find different learners and courses; the catalog is small.
 const HOME_REVIEW_CANDIDATE_LIMIT = 60;
+// Home and the sale page quote a review as a learner's experience. A question to the instructor, or a word
+// or two, says too little to stand alone there; the course page still shows every review.
+const MIN_TESTIMONIAL_LENGTH = 40;
+const ENDS_AS_QUESTION = /(?:[?？]|ไหม|มั้ย|มั๊ย|หรือเปล่า|รึเปล่า)\s*(?:ครับ|คับ|คะ|ค่ะ|ค๊ะ|นะ)?\s*[?？]*\s*$/;
+
+/** True for a comment that tells an experience: long enough to quote, and not ending as a question. */
+export function readsAsTestimonial(comment: string): boolean {
+  const text = comment.trim();
+  return [...text].length >= MIN_TESTIMONIAL_LENGTH && !ENDS_AS_QUESTION.test(text);
+}
 
 /**
  * Picks Home's reviews from `candidates`, which must already be best first. Each learner appears once,
@@ -77,7 +87,7 @@ export function pickHomeReviews<T extends { reviewerKey: string; courseSlug: str
 
 /**
  * The best reviews that the course page already shows publicly: verified, not hidden, with a written
- * comment, on a published course. Named the same way the course page names them.
+ * comment that reads as a testimonial, on a published course. Named the same way the course page names them.
  */
 export async function getHomeReviews(): Promise<HomeReview[]> {
   try {
@@ -119,7 +129,7 @@ export async function getHomeReviews(): Promise<HomeReview[]> {
       };
     });
 
-    return pickHomeReviews(candidates, HOME_LEARNING_PATH_SLUGS).map((candidate) => ({
+    return pickHomeReviews(candidates.filter((candidate) => readsAsTestimonial(candidate.comment)), HOME_LEARNING_PATH_SLUGS).map((candidate) => ({
       id: candidate.id,
       rating: candidate.rating,
       comment: candidate.comment,

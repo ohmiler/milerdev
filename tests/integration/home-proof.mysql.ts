@@ -30,7 +30,7 @@ async function review(courseId: string, values: Partial<typeof reviews.$inferIns
     id: reviewId,
     courseId,
     rating: 5,
-    comment: 'สอนเข้าใจง่ายมาก',
+    comment: 'สอนเข้าใจง่ายมาก เริ่มจากศูนย์ก็ทำเว็บแรกเสร็จได้ภายในสัปดาห์เดียว',
     isVerified: true,
     isHidden: false,
     createdAt: future(counter),
@@ -73,6 +73,9 @@ describe('Home proof on real MySQL', () => {
       await review(published, { rating: 3 }),
       await review(published, { comment: '   ' }),
       await review(published, { comment: null }),
+      // A question to the instructor and a word or two are left to the course page.
+      await review(published, { comment: 'สอนดีมากครับ มีสอนเชื่อม database ไหมคับ' }),
+      await review(published, { comment: 'ชอบ' }),
       await review(draft, {}),
     ];
 
@@ -84,7 +87,7 @@ describe('Home proof on real MySQL', () => {
     for (const reviewId of excluded) expect(ids).not.toContain(reviewId);
     expect(result.find((item) => item.id === shown)).toMatchObject({
       rating: 5,
-      comment: 'สอนเข้าใจง่ายมาก',
+      comment: 'สอนเข้าใจง่ายมาก เริ่มจากศูนย์ก็ทำเว็บแรกเสร็จได้ภายในสัปดาห์เดียว',
       reviewerName: 'ผู้เรียนทดสอบ',
       courseSlug: `home-proof-${published}`,
     });

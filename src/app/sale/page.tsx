@@ -174,7 +174,7 @@ export default async function SalePage() {
         <section aria-labelledby="sale-faq-title" className="bg-muted py-16 lg:py-24">
           <div className="mx-auto max-w-[1264px] px-5 sm:px-8">
             <SectionHeader id="sale-faq-title" title="คำถามเกี่ยวกับโปรนี้" className="mb-8" />
-            <div className="max-w-4xl"><CourseFAQ items={faq} /></div>
+            <CourseFAQ items={faq} />
           </div>
         </section>
 
