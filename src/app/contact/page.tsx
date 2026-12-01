@@ -10,7 +10,8 @@ import { Button } from '@/components/ui/button';
 import { CONTACT_EMAIL, CONTACT_RESPONSE_TIME, FACEBOOK_PAGE_URL } from '@/lib/content/contact';
 import { getSitePromotion } from '@/lib/courses/site-promotion';
 
-export const revalidate = 300;
+// The running promotion is read on each request so deploys never cache a build-time fallback.
+export const dynamic = 'force-dynamic';
 
 export default async function ContactPage() {
   const promotion = await getSitePromotion();
