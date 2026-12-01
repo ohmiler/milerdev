@@ -5,38 +5,46 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import StudioProofSection from '@/components/home/StudioProofSection';
 
-describe('Home studio proof instructor card', () => {
+describe('Home instructor section', () => {
   afterEach(cleanup);
 
-  it('names the instructor with facts a visitor can check on the channel', () => {
-    render(<StudioProofSection />);
-    const section = screen.getByRole('region', { name: /สอนจากประสบการณ์จริง/ });
+  it('introduces the instructor with numbers a visitor can check, and the rating when there is one', () => {
+    render(<StudioProofSection rating={{ averageRating: 5, reviewCount: 13 }} />);
+    const section = screen.getByRole('region', { name: /จารย์โอม สอนทั้งบนเวที/ });
 
-    expect(within(section).getByRole('heading', { level: 3, name: 'ปฏิภาณ เพ็งเภา' })).toBeTruthy();
-    expect(within(section).getByText('ผู้ก่อตั้งและผู้สอน MilerDev')).toBeTruthy();
+    expect(within(section).getByText(/ปฏิภาณ เพ็งเภา ผู้ก่อตั้ง MilerDev/)).toBeTruthy();
     // Rounded down from 196K subscribers and 3.7K videos (2026-10-07) so it stays true.
-    expect(within(section).getByText(/ผู้ติดตามกว่า 190,000 คน และวิดีโอกว่า 3,700 คลิป/)).toBeTruthy();
+    expect(within(section).getByText('190,000+')).toBeTruthy();
+    expect(within(section).getByText('3,700+')).toBeTruthy();
+    expect(within(section).getByText(/กว่า 3,700 คลิป/)).toBeTruthy();
+    expect(within(section).getByText('5.0')).toBeTruthy();
+    expect(within(section).getByText('จาก 13 รีวิวที่ยืนยันแล้ว')).toBeTruthy();
   });
 
-  it('links to the channel and page in a new tab without leaking the opener', () => {
-    render(<StudioProofSection />);
+  it('leaves the rating out when there are no verified reviews', () => {
+    render(<StudioProofSection rating={null} />);
 
-    for (const [name, href] of [
-      ['ช่อง YouTube', 'https://www.youtube.com/@MilerDev'],
-      ['เพจ Facebook', 'https://www.facebook.com/milerdevpro'],
-    ]) {
-      const link = screen.getByRole('link', { name });
-      expect(link.getAttribute('href')).toBe(href);
-      expect(link.getAttribute('target')).toBe('_blank');
-      expect(link.getAttribute('rel')).toBe('noopener noreferrer');
-    }
+    expect(screen.queryByText(/รีวิวที่ยืนยันแล้ว/)).toBeNull();
   });
 
-  it('keeps the photo decorative so the studio still has exactly three described images', () => {
+  it('links to the channel in a new tab without leaking the opener, and to the About page', () => {
     render(<StudioProofSection />);
-    const section = screen.getByRole('region', { name: /สอนจากประสบการณ์จริง/ });
 
-    expect(within(section).getAllByRole('img')).toHaveLength(3);
+    const channel = screen.getByRole('link', { name: 'ช่อง YouTube' });
+    expect(channel.getAttribute('href')).toBe('https://www.youtube.com/@MilerDev');
+    expect(channel.getAttribute('target')).toBe('_blank');
+    expect(channel.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(screen.getByRole('link', { name: 'รู้จัก MilerDev' }).getAttribute('href')).toBe('/about');
+  });
+
+  it('shows three described photos and no caption under them', () => {
+    render(<StudioProofSection />);
+    const section = screen.getByRole('region', { name: /จารย์โอม สอนทั้งบนเวที/ });
+
+    const photos = within(section).getAllByRole('img');
+    expect(photos).toHaveLength(3);
+    for (const photo of photos) expect(photo.getAttribute('alt')).not.toBe('');
+    expect(section.querySelector('figcaption')).toBeNull();
     expect(within(section).queryAllByRole('button')).toHaveLength(0);
   });
 });

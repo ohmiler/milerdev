@@ -23,23 +23,23 @@ describe('Home spacing foundation', () => {
     expect(containerRule).not.toMatch(/padding\s*:/);
   });
 
-  // ADR 0018: hero, courses, reviews (only with verified reviews), studio-proof, faq, final-cta.
+  // ADR 0021: hero, partners, courses, lesson-preview (only with a free lesson), studio-proof,
+  // reviews (only with verified reviews), faq (with the closing call to action).
   it('marks the approved Home sections for rendered spacing checks', () => {
     const home = readSource('src/app/page.tsx');
-    const studioProof = readSource('src/components/home/StudioProofSection.tsx');
-    const reviews = readSource('src/components/home/HomeReviews.tsx');
 
-    for (const section of [
-      'hero',
-      'courses',
-      'faq',
-      'final-cta',
-    ]) {
+    for (const section of ['hero', 'courses', 'faq']) {
       expect(home).toContain(`data-home-section="${section}"`);
     }
-
-    expect(studioProof).toContain(`data-home-section="studio-proof"`);
-    expect(reviews).toContain(`data-home-section="reviews"`);
+    for (const [path, section] of [
+      ['src/components/home/HomePartners.tsx', 'partners'],
+      ['src/components/home/HomeLessonPreview.tsx', 'lesson-preview'],
+      ['src/components/home/StudioProofSection.tsx', 'studio-proof'],
+      ['src/components/home/HomeReviews.tsx', 'reviews'],
+    ]) {
+      expect(readSource(path), path).toContain(`data-home-section="${section}"`);
+    }
+    expect(home).toContain('lessonPreview ? <HomeLessonPreview');
     expect(home).toContain('reviews.length > 0 ? <HomeReviews');
   });
 
@@ -59,6 +59,7 @@ describe('Home spacing foundation', () => {
   it('gives every Home section heading the shared SectionHeader instead of its own size', () => {
     for (const path of [
       'src/app/page.tsx',
+      'src/components/home/HomeLessonPreview.tsx',
       'src/components/home/StudioProofSection.tsx',
       'src/components/home/HomeReviews.tsx',
     ]) {
