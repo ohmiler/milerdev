@@ -3,9 +3,10 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CircleAlert, CircleCheck } from 'lucide-react';
 import CheckoutDialog, { CHECKOUT_CONTRACT } from '@/components/checkout/CheckoutDialog';
+import { rememberBuyIntent, takeBuyIntent } from '@/components/checkout/buy-intent';
 import Modal from '@/components/ui/Modal';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -35,8 +36,24 @@ export default function BundleEnrollButton({ bundleId, bundleSlug, decisionFacts
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const sessionUserId = session?.user.id;
+  const canBuy = !decisionFacts.price.isFree
+    && decisionFacts.ownership.status !== 'complete'
+    && decisionFacts.actions.acquisition.kind !== 'unavailable';
+
+  // Back from signing in after pressing buy: open the order review instead of asking for a second press.
+  // It opens once the page has painted; a cancelled frame leaves the intent for the effect that stays.
+  useEffect(() => {
+    if (!sessionUserId) return;
+    const frame = window.requestAnimationFrame(() => {
+      if (takeBuyIntent({ type: 'bundle', id: bundleId }) && canBuy) setOpen(true);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [sessionUserId, bundleId, canBuy]);
+
   const handleEnroll = async () => {
     if (!session) {
+      if (!decisionFacts.price.isFree) rememberBuyIntent({ type: 'bundle', id: bundleId });
       router.push(`/login?callbackUrl=/bundles/${bundleSlug}`);
       return;
     }

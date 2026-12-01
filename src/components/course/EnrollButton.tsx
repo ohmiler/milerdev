@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { PlayCircle } from 'lucide-react';
 import CheckoutDialog, { CHECKOUT_CONTRACT } from '@/components/checkout/CheckoutDialog';
+import { rememberBuyIntent, takeBuyIntent } from '@/components/checkout/buy-intent';
 import Modal from '@/components/ui/Modal';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -56,10 +57,16 @@ export default function EnrollButton({ courseId, courseSlug, price, onEnrollment
     const controller = new AbortController();
     fetch(`/api/enrollments/check?courseId=${encodeURIComponent(courseId)}`, { signal: controller.signal })
       .then((response) => response.json())
-      .then((data) => { if (!controller.signal.aborted) updateEnrolled(checkKey, data.enrolled === true, data.learning ?? null); })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        const isEnrolled = data.enrolled === true;
+        updateEnrolled(checkKey, isEnrolled, data.learning ?? null);
+        // Back from signing in after pressing buy: open the order review instead of asking for a second press.
+        if (takeBuyIntent({ type: 'course', id: courseId }) && !isEnrolled && price > 0) setOpen(true);
+      })
       .catch(() => { if (!controller.signal.aborted) updateEnrolled(checkKey, false); });
     return () => controller.abort();
-  }, [checkKey, status, courseId, onEnrollmentChange, updateEnrolled]);
+  }, [checkKey, status, courseId, price, onEnrollmentChange, updateEnrolled]);
 
   const markEnrolled = () => {
     if (checkKey) updateEnrolled(checkKey, true);
@@ -67,6 +74,7 @@ export default function EnrollButton({ courseId, courseSlug, price, onEnrollment
 
   const handleEnroll = async () => {
     if (!session) {
+      if (price > 0) rememberBuyIntent({ type: 'course', id: courseId });
       router.push(`/login?callbackUrl=/courses/${courseSlug}`);
       return;
     }

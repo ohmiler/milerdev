@@ -73,6 +73,8 @@ test('desktop guest returns to the exact Course after registration', async ({ pa
   await page.goto(destination);
   await page.getByRole('button', { name: /ซื้อคอร์สนี้/ }).first().click();
   await registerAndReturnTo(page, destination, 'Desktop Course');
+  // Back signed in, the buyer meets the order review without pressing buy again.
+  await expect(page.getByRole('dialog', { name: 'เลือกช่องทางชำระเงิน' }).getByText(E2E_FIXTURES.courses.paid.title, { exact: true })).toBeVisible();
 
   expect(network.providerRequests, 'credentials journey must not invoke provider mocks').toEqual([]);
   expect(network.blockedRequests, 'credentials journey must not attempt unknown external traffic').toEqual([]);
@@ -110,6 +112,8 @@ test('mobile guest returns to the exact Bundle after registration', async ({ pag
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.getByRole('button', { name: /ซื้อชุดคอร์ส/ }).first().click();
   await registerAndReturnTo(page, destination, 'Mobile Bundle');
+  // Back signed in, the buyer meets the order review without pressing buy again.
+  await expect(page.getByRole('dialog', { name: 'เลือกช่องทางชำระเงิน' }).getByText(bundle!.title, { exact: true })).toBeVisible();
 
   expect(network.providerRequests, 'credentials journey must not invoke provider mocks').toEqual([]);
   expect(network.blockedRequests, 'credentials journey must not attempt unknown external traffic').toEqual([]);
