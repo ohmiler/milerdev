@@ -3,12 +3,20 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { signIn } from 'next-auth/react';
+import { MailCheck } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { getAuthPublicError } from '@/lib/auth/public-error';
 import type { SafeAuthReturnPath } from '@/lib/auth/safe-auth-return';
 import { GoogleIcon } from './AuthIcons';
-import { AuthDivider, AuthError, AuthField, AuthFootnote, RecoveryState } from './AuthFormLayout';
+import { AuthDivider, AuthError, AuthField, AuthFootnote } from './AuthFormLayout';
+
+const SENT_STEPS = [
+  'เปิดอีเมลจาก MilerDev ถ้าไม่เจอ ดูในสแปมหรือโปรโมชัน',
+  'กดลิงก์ในอีเมลภายใน 30 นาที',
+  'ตั้งชื่อและรหัสผ่านเพื่อสมัครให้เสร็จ',
+] as const;
 
 export default function RegisterForm({ returnTo, loginHref, forgotPasswordHref }: {
   returnTo: SafeAuthReturnPath; loginHref: string; forgotPasswordHref: string;
@@ -49,19 +57,33 @@ export default function RegisterForm({ returnTo, loginHref, forgotPasswordHref }
     finally { setLoading(false); }
   }
 
-  if (sent) return <RecoveryState tone="success" title="ตรวจสอบคำขอแล้ว" actions={<>
-    <Button onClick={requestVerification} disabled={loading || cooldown > 0}>
-      {cooldown > 0 ? `ส่งอีเมลอีกครั้งได้ใน ${cooldown} วินาที` : 'ส่งอีเมลยืนยันอีกครั้ง'}
-    </Button>
-    <Button variant="outline" onClick={() => { setSent(false); setEmail(''); setError(''); setCooldown(0); }}>ใช้อีเมลอื่น</Button>
-    <Button asChild variant="outline"><Link href={loginHref}>เข้าสู่ระบบ</Link></Button>
-    <Button asChild variant="outline"><Link href={forgotPasswordHref}>ตั้งรหัสผ่านใหม่</Link></Button>
-  </>}>
-    <p>หากอีเมลนี้ยังไม่มีบัญชี เราจะส่งลิงก์ยืนยันให้คุณ โปรดตรวจกล่องจดหมายและสแปม</p>
-    <p>เปิดลิงก์ภายใน 30 นาที แล้วตั้งชื่อและรหัสผ่านเพื่อสมัครให้เสร็จ หากมีบัญชีแล้ว ให้เข้าสู่ระบบหรือขอตั้งรหัสผ่านใหม่</p>
-    <p>ส่งอีเมลยืนยันได้ไม่เกิน 3 ครั้งต่อชั่วโมง หากยังไม่ได้รับ ให้รอแล้วลองใหม่</p>
+  // Neutral on purpose: it never says whether the address has an account, and it does not repeat the address.
+  if (sent) return <div className="flex flex-col gap-5">
+    <Alert variant="success" role="status" aria-live="polite">
+      <MailCheck aria-hidden="true" />
+      <AlertTitle>ตรวจอีเมลของคุณ</AlertTitle>
+      <AlertDescription>ถ้าอีเมลนี้ยังไม่มีบัญชี เราจะส่งลิงก์ยืนยันไปให้</AlertDescription>
+    </Alert>
+    <ol className="flex flex-col gap-3">
+      {SENT_STEPS.map((step, index) => (
+        <li key={step} className="flex items-start gap-3">
+          <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full bg-navy font-heading text-sm font-semibold text-white">{index + 1}</span>
+          <span>{step}</span>
+        </li>
+      ))}
+    </ol>
     {error && <AuthError live="polite">{error}</AuthError>}
-  </RecoveryState>;
+    <div className="flex flex-wrap gap-3">
+      <Button variant="outline" className="flex-1 basis-56" onClick={requestVerification} disabled={loading || cooldown > 0}>
+        {cooldown > 0 ? `ส่งอีกครั้งได้ใน ${cooldown} วินาที` : 'ส่งอีเมลอีกครั้ง'}
+      </Button>
+      <Button variant="outline" className="flex-1 basis-40" onClick={() => { setSent(false); setEmail(''); setError(''); setCooldown(0); }}>ใช้อีเมลอื่น</Button>
+    </div>
+    <div className="text-sm text-muted-foreground [&_a]:font-semibold [&_a]:text-link [&_a]:underline-offset-4 [&_a]:hover:underline">
+      <p>มีบัญชีอยู่แล้ว? <Link href={loginHref}>เข้าสู่ระบบ</Link> · ลืมรหัสผ่าน? <Link href={forgotPasswordHref}>ตั้งรหัสผ่านใหม่</Link></p>
+      <p className="mt-1 text-caption">ส่งอีเมลยืนยันได้ไม่เกิน 3 ครั้งต่อชั่วโมง</p>
+    </div>
+  </div>;
 
   return <>
     {error && <AuthError live="polite">{error}</AuthError>}

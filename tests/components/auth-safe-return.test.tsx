@@ -191,7 +191,7 @@ describe('auth safe-return integration', () => {
     fireEvent.submit(view.container.querySelector('form')!);
 
     await waitFor(() => {
-      expect(view.getByText('ตรวจสอบคำขอแล้ว')).toBeTruthy();
+      expect(view.getByText('ตรวจอีเมลของคุณ')).toBeTruthy();
     });
     expect(mocks.push).not.toHaveBeenCalled();
     expect(view.queryByText('private@example.com')).toBeNull();
