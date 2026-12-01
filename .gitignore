@@ -61,3 +61,6 @@ scripts/wordpress-export.sql
 
 # local agent-skills installer lock
 /skills-lock.json
+
+# local agent worktrees and tooling state
+/.claude/
