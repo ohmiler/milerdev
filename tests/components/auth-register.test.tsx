@@ -20,10 +20,12 @@ describe('email verification UI', () => {
     expect(view.queryByLabelText('รหัสผ่าน')).toBeNull();
     fireEvent.change(view.getByLabelText('อีเมล'), { target: { value: 'owner@example.test' } });
     fireEvent.click(view.getByRole('button', { name: 'ส่งลิงก์ยืนยันอีเมล' }));
-    await waitFor(() => expect(view.getByText('ตรวจสอบคำขอแล้ว')).toBeTruthy());
+    await waitFor(() => expect(view.getByText('ตรวจอีเมลของคุณ')).toBeTruthy());
     expect(mocks.signIn).not.toHaveBeenCalled();
     expect(fetchMock).toHaveBeenCalledWith('/api/auth/register', expect.objectContaining({ body: JSON.stringify({ email: 'owner@example.test', callbackUrl: '/courses' }) }));
-    const resend = view.getByRole('button', { name: /ส่งอีเมลอีกครั้งได้ใน/ }) as HTMLButtonElement;
+    // Neutral: the page neither says whether the address has an account nor repeats it.
+    expect(view.queryByText(/owner@example\.test/)).toBeNull();
+    const resend = view.getByRole('button', { name: /ส่งอีกครั้งได้ใน/ }) as HTMLButtonElement;
     expect(resend.disabled).toBe(true);
     fireEvent.click(resend);
     expect(fetchMock).toHaveBeenCalledTimes(1);

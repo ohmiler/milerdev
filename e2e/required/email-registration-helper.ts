@@ -52,7 +52,7 @@ export async function completeRegistration(page: Page, identity: { name: string;
     page.locator('form').filter({ has: page.locator('#register-email') }).locator('button[type=submit]').click(),
   ]);
   expect(registrationResponse.status(), 'Registration request status').toBe(200);
-  await expect(page.getByText('ตรวจสอบคำขอแล้ว', { exact: true })).toBeVisible();
+  await expect(page.getByText('ตรวจอีเมลของคุณ', { exact: true })).toBeVisible();
   await expect.poll(() => mailbox.has(identity.email), { message: 'Verification email reaches the local mailbox' }).toBe(true);
   const link = mailbox.get(identity.email)!;
   mailbox.delete(identity.email);

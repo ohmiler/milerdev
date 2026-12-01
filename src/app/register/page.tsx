@@ -1,6 +1,7 @@
 import AuthShell from '@/components/auth/AuthShell';
 import RegisterForm from '@/components/auth/RegisterForm';
 import { createAuthReturnHref, resolveSafeAuthReturn } from '@/lib/auth/safe-auth-return';
+import { getPurchaseContext } from '@/lib/courses/purchase-context';
 
 export default async function RegisterPage({
   searchParams,
@@ -11,13 +12,16 @@ export default async function RegisterPage({
   const { pathname: returnTo } = resolveSafeAuthReturn(callbackUrl);
   const loginHref = createAuthReturnHref('/login', returnTo);
   const forgotPasswordHref = createAuthReturnHref('/forgot-password', returnTo);
+  // A guest sent here by a buy button sees what they are buying.
+  const purchase = await getPurchaseContext(returnTo);
 
   return (
     <AuthShell
       pageId={'register'}
       variant={'register'}
-      panelTitle={'สมัครสมาชิก'}
-      panelDescription={'ยืนยันอีเมลก่อนตั้งรหัสผ่าน หรือสมัครด้วย Google'}
+      panelTitle={purchase ? `สร้างบัญชีเพื่อซื้อ${purchase.kind === 'bundle' ? 'แพ็กนี้' : 'คอร์สนี้'}` : 'สมัครสมาชิก'}
+      panelDescription={purchase ? 'สมัครฟรี แล้วเลือกวิธีชำระเงินต่อได้ทันที' : 'ยืนยันอีเมลก่อนตั้งรหัสผ่าน หรือสมัครด้วย Google'}
+      purchase={purchase}
     >
       <RegisterForm
         returnTo={returnTo}
