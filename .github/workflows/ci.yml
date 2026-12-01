@@ -218,9 +218,28 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         run: npx vitest run --config vitest.mysql.config.ts
 
-      - name: Install Chromium
+      - name: Read Playwright version
         if: steps.scope.outputs.run == 'true'
+        id: playwright
+        run: |
+          version="$(node -p "require('./node_modules/@playwright/test/package.json').version")"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Playwright Chromium cache
+        if: steps.scope.outputs.run == 'true'
+        id: playwright-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-chromium-${{ steps.playwright.outputs.version }}
+
+      - name: Install Chromium
+        if: steps.scope.outputs.run == 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
+
+      - name: Install Chromium system dependencies
+        if: steps.scope.outputs.run == 'true' && steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
 
       - name: Run required browser journey
         if: steps.scope.outputs.run == 'true'
