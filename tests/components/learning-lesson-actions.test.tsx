@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -10,7 +10,11 @@ vi.mock('next/link', () => ({
 }));
 vi.mock('@/components/analytics/LearningWorkspaceAnalytics', () => ({ default: () => null }));
 vi.mock('@/components/course/LearningCurriculum', () => ({ default: () => null }));
-vi.mock('@/components/course/LearningNavbar', () => ({ default: () => null }));
+vi.mock('@/components/course/LearningNavbar', () => ({
+  default: ({ onOpenSidebar }: { onOpenSidebar?: (el: HTMLElement | null) => void }) => (
+    <button type="button" onClick={(event) => onOpenSidebar?.(event.currentTarget)}>open-mobile-curriculum</button>
+  ),
+}));
 vi.mock('@/components/ui/Toast', () => ({ showToast: vi.fn() }));
 vi.mock('@/components/video/BunnyPlayer', () => ({ default: () => <div data-testid="player" /> }));
 
@@ -23,11 +27,19 @@ const lesson = (id: string, title: string, videoDuration: number | null) => ({
 const one = lesson('lesson-1', 'Flex Wrap', 371);
 const two = lesson('lesson-2', 'Justify Content', null);
 
-function renderLesson({ completed, enrolled = true }: { completed: boolean; enrolled?: boolean }) {
+function renderLesson({
+  completed,
+  enrolled = true,
+  content = null,
+}: {
+  completed: boolean;
+  enrolled?: boolean;
+  content?: string | null;
+}) {
   return render(
     <LearnPageClient
       course={{ id: 'course-1', slug: 'html-css', title: 'HTML CSS Masterful' }}
-      currentLesson={{ ...one, content: null, videoUrl: 'https://iframe.mediadelivery.net/embed/123/video-one' }}
+      currentLesson={{ ...one, content, videoUrl: 'https://iframe.mediadelivery.net/embed/123/video-one' }}
       allLessons={[one, two]}
       prevLesson={null}
       nextLesson={two}
@@ -69,6 +81,39 @@ describe('end of a lesson', () => {
     expect(screen.getByRole('link', { name: 'ดูราคาและวิธีเข้าเรียน' }).getAttribute('data-variant')).toBe('default');
     // A locked next lesson opens the sign-up dialog, and stays secondary.
     expect(screen.getByRole('button', { name: /Justify Content/ }).getAttribute('data-variant')).toBe('secondary');
+  });
+
+  it('omits the lesson notes card when stored rich text only contains empty paragraphs', () => {
+    const { rerender } = renderLesson({ completed: false, content: '<p></p>' });
+
+    expect(screen.queryByText('เนื้อหาบทเรียน')).toBeNull();
+
+    rerender(
+      <LearnPageClient
+        course={{ id: 'course-1', slug: 'html-css', title: 'HTML CSS Masterful' }}
+        currentLesson={{ ...one, content: '<p>สรุปคำสั่งสำคัญ</p>', videoUrl: 'https://iframe.mediadelivery.net/embed/123/video-one' }}
+        allLessons={[one, two]}
+        prevLesson={null}
+        nextLesson={two}
+        currentIndex={0}
+        isEnrolled
+        canTrackProgress
+        completedLessonIds={[]}
+        currentProgress={{ completed: false, watchTimeSeconds: 0 }}
+      />,
+    );
+
+    expect(screen.getByText('เนื้อหาบทเรียน')).toBeTruthy();
+    expect(screen.getByText('สรุปคำสั่งสำคัญ')).toBeTruthy();
+  });
+
+  it('hides the video frame while the mobile curriculum drawer is open so cross-origin iframes cannot paint over it', () => {
+    const { container } = renderLesson({ completed: false });
+    const videoFrame = container.querySelector('[data-learning-video-frame]')!;
+
+    expect(videoFrame.className).not.toContain('invisible');
+    fireEvent.click(screen.getByRole('button', { name: 'open-mobile-curriculum' }));
+    expect(videoFrame.className).toContain('invisible');
   });
 });
 

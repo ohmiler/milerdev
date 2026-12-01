@@ -9,7 +9,7 @@ import BunnyPlayer from '@/components/video/BunnyPlayer';
 import LearningCurriculum from './LearningCurriculum';
 import LessonQuiz from './LessonQuiz';
 import LearningNavbar from './LearningNavbar';
-import { sanitizeRichContent } from '@/lib/security/sanitize';
+import { prepareLessonContent } from '@/lib/learning/lesson-content';
 import { showToast } from '@/components/ui/Toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
@@ -114,7 +114,9 @@ export default function LearnPageClient({
   const progressPercent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
   const isCurrentCompleted = completedIds.has(currentLesson.id);
   const isReviewMode = isEnrolled && totalCount > 0 && completedCount === totalCount;
-  const hasContent = Boolean(currentLesson.content?.trim());
+  const sanitizedContent = prepareLessonContent(currentLesson.content);
+  const hasContent = sanitizedContent !== null;
+  const hideVideoForOverlay = mobileCurriculumOpen || Boolean(lockedLesson);
   const duration = formatDuration(currentLesson.videoDuration);
   const currentSectionTitle = allLessons[currentIndex]?.sectionTitle ?? null;
   // One primary action per screen: until this lesson is saved as finished, the completion button is primary
@@ -131,7 +133,7 @@ export default function LearnPageClient({
           ? 'เรียนจบบทนี้แล้ว'
           : isEnrolled
             ? 'เรียนตามจังหวะของคุณ'
-            : 'บทเรียนทดลองใช้ฟรี';
+            : 'บทเรียนทดลอง';
   const statusDescription = completionSaveState === 'pending'
     ? 'รอระบบยืนยันก่อนปิดหน้าหรือเปลี่ยนบทเรียน'
     : completionSaveState === 'failed'
@@ -140,7 +142,7 @@ export default function LearnPageClient({
         ? 'คุณกลับมาทบทวนบทนี้ได้เสมอ'
         : isEnrolled
           ? nextLesson ? 'เรียนเนื้อหาครบแล้ว กดปุ่มนี้เพื่อบันทึกและไปบทถัดไป' : 'เรียนเนื้อหาครบแล้ว กดปุ่มนี้เพื่อบันทึกว่าเรียนจบคอร์ส'
-          : 'ความคืบหน้าจะถูกบันทึกหลังจากสมัครและเข้าสู่ระบบ';
+          : 'ความคืบหน้าจะถูกบันทึกหลังจากลงทะเบียนเรียนและเข้าสู่ระบบ';
 
   const syncWatchTime = useCallback(async () => {
     if (!canTrackProgress || watchSyncPendingRef.current) return false;
@@ -317,7 +319,7 @@ export default function LearnPageClient({
             <header className="mb-6">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="secondary">บทที่ {currentIndex + 1} จาก {totalCount}</Badge>
-                {!isEnrolled && <Badge variant="outline">บทเรียนทดลองฟรี</Badge>}
+                {!isEnrolled && <Badge variant="outline">บทเรียนทดลอง</Badge>}
                 {duration && <span className="text-sm text-muted-foreground">{duration}</span>}
               </div>
               <h1 className="mt-3 max-w-4xl font-heading text-2xl font-bold tracking-tight sm:text-3xl lg:text-4xl">{currentLesson.title}</h1>
@@ -329,7 +331,13 @@ export default function LearnPageClient({
 
             {currentLesson.videoUrl && (
               <>
-                <div className="relative aspect-video overflow-hidden rounded-2xl bg-slate-950 shadow-[0_22px_60px_-32px_rgba(15,23,42,0.65)] ring-1 ring-slate-950/10 [&_iframe]:h-full [&_iframe]:w-full">
+                <div
+                  data-learning-video-frame
+                  className={cn(
+                    'relative aspect-video overflow-hidden rounded-2xl bg-slate-950 shadow-[0_22px_60px_-32px_rgba(15,23,42,0.65)] ring-1 ring-slate-950/10 [&_iframe]:h-full [&_iframe]:w-full',
+                    hideVideoForOverlay && 'invisible',
+                  )}
+                >
                   <BunnyPlayer
                     videoId={currentLesson.videoUrl}
                     lessonTitle={currentLesson.title}
@@ -361,13 +369,13 @@ export default function LearnPageClient({
               </Alert>
             )}
 
-            {hasContent && (
+            {sanitizedContent && (
               <Card className="mt-6" aria-labelledby="lesson-content-title">
                 <CardHeader>
                   <CardTitle id="lesson-content-title">เนื้อหาบทเรียน</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className="lesson-content" dangerouslySetInnerHTML={{ __html: sanitizeRichContent(currentLesson.content ?? '') }} />
+                  <div className="lesson-content" dangerouslySetInnerHTML={{ __html: sanitizedContent }} />
                 </CardContent>
               </Card>
             )}
@@ -502,9 +510,9 @@ export default function LearnPageClient({
         >
           <AlertDialogHeader>
             <AlertDialogMedia><Lock className="size-7 text-primary" /></AlertDialogMedia>
-            <AlertDialogTitle>สมัครเรียนเพื่อเปิดบทนี้</AlertDialogTitle>
+            <AlertDialogTitle>ลงทะเบียนเรียนเพื่อเปิดบทนี้</AlertDialogTitle>
             <AlertDialogDescription>
-              บทเรียน “{lockedLesson?.title}” เป็นเนื้อหาสำหรับผู้เรียนในคอร์ส ดูรายละเอียดและสมัครได้จากหน้าคอร์ส
+              บทเรียน “{lockedLesson?.title}” เป็นเนื้อหาสำหรับผู้เรียนในคอร์ส ดูรายละเอียดและลงทะเบียนเรียนได้จากหน้าคอร์ส
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
