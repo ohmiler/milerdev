@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Prompt } from "next/font/google";
+import { IBM_Plex_Sans_Thai, Inter, Prompt } from "next/font/google";
 import "./globals.css";
 import SessionProvider from "@/components/providers/SessionProvider";
 import ThemeSurface from "@/components/theme/ThemeSurface";
@@ -18,6 +18,14 @@ const prompt = Prompt({
   subsets: ["thai", "latin"],
   display: "swap",
   weight: ["300", "400", "500", "600", "700", "800", "900"],
+});
+
+// Running text (ADR 0020): a Thai face made for reading; Prompt stays for headings.
+const plexThai = IBM_Plex_Sans_Thai({
+  variable: "--font-plex-thai",
+  subsets: ["thai", "latin"],
+  display: "swap",
+  weight: ["400", "500", "600", "700"],
 });
 
 const siteDescription = 'เรียนเขียนโปรแกรมออนไลน์ภาษาไทยกับ MilerDev เข้าใจแนวคิด ลงมือสร้างโปรเจกต์จริง ดูเนื้อหา ราคา และบททดลองฟรีก่อนสมัคร เรียนต่อได้ทุกเวลา';
@@ -79,7 +87,7 @@ export default function RootLayout({
     <html
       lang="th"
       data-scroll-behavior="smooth"
-      className={`${inter.variable} ${prompt.variable}`}
+      className={`${inter.variable} ${prompt.variable} ${plexThai.variable}`}
       suppressHydrationWarning
     >
       <body className="antialiased">
