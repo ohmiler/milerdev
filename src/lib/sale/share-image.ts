@@ -55,6 +55,9 @@ export async function toImageDataUri(value: string): Promise<string> {
 }
 
 export type ShareImageColors = {
+  background: string;
+  ink: string;
+  muted: string;
   navy: string;
   navyRaised: string;
   discount: string;
@@ -77,6 +80,9 @@ export function parseThemeColors(css: string): ShareImageColors {
   const discounts = values('discount');
   if (discounts.length < 2) throw new Error('Theme token --discount needs a light and a dark value');
   return {
+    background: first('color-background'),
+    ink: first('color-text-primary'),
+    muted: first('color-text-secondary'),
     navy: first('navy'),
     navyRaised: first('navy-raised'),
     discount: discounts[0],
