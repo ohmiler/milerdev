@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { ChevronRight, CreditCard, QrCode, X } from 'lucide-react';
 import DialogShell from '@/components/ui/DialogShell';
@@ -42,6 +43,7 @@ type Props = {
 };
 
 export default function CheckoutDialog({ open, onClose, target, returnFocusRef, onEnrolled, resumePaymentId }: Props) {
+  const router = useRouter();
   const [resumeChecked, setResumeChecked] = useState(false);
   const [review, setReview] = useState<OrderReview | null>(null);
   const [loading, setLoading] = useState(false);
@@ -207,6 +209,14 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
     }
   };
 
+  // A paid PromptPay attempt ends on its receipt, as a card payment does when Stripe sends the buyer back:
+  // the receipt says the payment went through and leads into the first lesson.
+  const finishPaidAttempt = (paymentId: string) => {
+    onEnrolled();
+    onClose();
+    router.push(`/dashboard/payments/${encodeURIComponent(paymentId)}`);
+  };
+
   const checkAttempt = async () => {
     if (!intent || busyRef.current) return;
     busyRef.current = true;
@@ -218,10 +228,7 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
       setPresentation(data.presentation);
       setUncertain(!data.canSubmitSlip);
       setError(null);
-      if (data.presentation.payment.state === 'completed-ready') {
-        onEnrolled();
-        onClose();
-      }
+      if (data.presentation.payment.state === 'completed-ready') finishPaidAttempt(intent.paymentId);
     } catch {
       setUncertain(true);
       setError('ยังตรวจสอบสถานะไม่ได้ อย่าชำระซ้ำ กรุณาตรวจสถานะอีกครั้งหรือติดต่อพร้อมเลขอ้างอิง');
@@ -252,10 +259,7 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
         const status = await statusResponse.json();
         if (!statusResponse.ok || !status.presentation) throw new Error('Status unavailable');
         setPresentation(status.presentation);
-        if (status.presentation.payment.state === 'completed-ready') {
-          onEnrolled();
-          onClose();
-        }
+        if (status.presentation.payment.state === 'completed-ready') finishPaidAttempt(intent.paymentId);
       } else {
         // Only a definite rejection permits resubmitting the same proof/attempt.
         setUncertain(response.status !== 400);
