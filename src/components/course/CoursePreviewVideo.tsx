@@ -3,7 +3,6 @@
 import { useRef, useState } from 'react';
 import { Play, X } from 'lucide-react';
 import BunnyPlayer from '@/components/video/BunnyPlayer';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 
@@ -21,13 +20,16 @@ export default function CoursePreviewVideo({ previewVideoUrl }: CoursePreviewVid
         <Button
           type="button"
           variant="coursePreview"
-          className="group absolute inset-0 z-10 grid h-auto w-full place-items-center rounded-none whitespace-normal"
+          className="group absolute inset-0 z-10 h-auto w-full rounded-none whitespace-normal"
           aria-label="ดูวิดีโอตัวอย่างคอร์ส"
         >
-          <span className="grid size-16 place-items-center rounded-full border bg-background/95 text-primary shadow-lg transition-transform group-hover:scale-105 motion-reduce:transition-none" aria-hidden="true">
-            <Play data-icon="inline-start" fill="currentColor" />
+          {/* ADR 0022: a label in the corner, so the cover stays readable. */}
+          <span className="absolute bottom-3.5 left-3.5 inline-flex items-center gap-2 rounded-full bg-navy/90 py-1.5 pr-4 pl-1.5 text-sm font-semibold text-background shadow-lg transition-transform group-hover:-translate-y-0.5 motion-reduce:transition-none" aria-hidden="true">
+            <span className="grid size-7 place-items-center rounded-full bg-primary text-primary-foreground">
+              <Play className="size-3.5" fill="currentColor" />
+            </span>
+            ดูตัวอย่างคอร์ส
           </span>
-          <Badge className="absolute bottom-4 left-1/2 -translate-x-1/2" variant="secondary">ดูตัวอย่างคอร์ส</Badge>
         </Button>
       </DialogTrigger>
 

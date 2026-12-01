@@ -1,4 +1,11 @@
+import Image from 'next/image';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
+
+import { FOUNDER, HOME_HERO_PHOTO } from '@/lib/content/founder';
 import type { InstructorProfileLink } from '@/lib/db/schema';
+import { cn } from '@/lib/utils';
 
 export interface CourseInstructor {
   name: string;
@@ -17,32 +24,96 @@ const safeLinks = (links: InstructorProfileLink[] | null) => (links ?? []).filte
   }
 });
 
+const linkClass = 'inline-flex items-center gap-1.5 font-heading font-semibold text-link underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30';
+
+/** The photo beside the profile, then who they are, what they wrote, and where to find them (ADR 0022). */
+function InstructorLayout({ photo, role, name, bio, stats, links }: {
+  /** Without a photo the profile stands alone, with the name's first letter beside it. */
+  photo: ReactNode | null;
+  role: string;
+  name: string;
+  bio: string | null;
+  stats?: ReadonlyArray<{ label: string; value: string }>;
+  links: ReactNode;
+}) {
+  return (
+    <div className={cn('grid gap-8', photo && 'md:grid-cols-[16rem_minmax(0,1fr)] md:items-start md:gap-10')}>
+      {photo ? <div className="relative aspect-[4/3] overflow-hidden rounded-3xl bg-muted md:aspect-[4/5]">{photo}</div> : null}
+      <div className="grid gap-4">
+        <div className="flex items-center gap-4">
+          {photo ? null : (
+            <span className="grid size-16 shrink-0 place-items-center rounded-full bg-secondary font-heading text-2xl font-bold text-secondary-foreground" aria-hidden="true">{name.charAt(0)}</span>
+          )}
+          <div className="grid gap-1">
+            <p className="text-sm font-semibold text-link">{role}</p>
+            <h3 className="text-h3 font-bold wrap-anywhere">{name}</h3>
+          </div>
+        </div>
+        {bio ? <p className="max-w-2xl leading-8 whitespace-pre-line text-muted-foreground">{bio}</p> : null}
+        {stats?.length ? (
+          <ul className="grid max-w-md grid-cols-2 gap-3">
+            {stats.map((stat) => (
+              <li key={stat.label} className="rounded-2xl bg-muted px-4 py-3.5">
+                <strong className="block font-heading text-2xl font-bold tabular-nums">{stat.value}</strong>
+                <span className="text-sm text-muted-foreground">{stat.label}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {links}
+      </div>
+    </div>
+  );
+}
+
 /** The course's real instructor, with the profile an admin wrote on their user page. */
 export default function CourseInstructorCard({ instructor }: { instructor: CourseInstructor }) {
   const links = safeLinks(instructor.profileLinks);
 
   return (
-    <div className="flex flex-col gap-5 rounded-2xl bg-navy p-6 text-background sm:flex-row sm:items-start sm:p-8">
-      {instructor.avatarUrl ? (
+    <InstructorLayout
+      photo={instructor.avatarUrl ? (
         // The name sits beside the photo, so the photo itself is decorative.
-        <img src={instructor.avatarUrl} alt="" width={112} height={112} className="size-24 shrink-0 rounded-full object-cover sm:size-28" />
-      ) : (
-        <span className="grid size-24 shrink-0 place-items-center rounded-full bg-navy-raised text-3xl font-bold sm:size-28" aria-hidden="true">{instructor.name.charAt(0)}</span>
+        <img src={instructor.avatarUrl} alt="" width={320} height={400} className="size-full object-cover" />
+      ) : null}
+      role={instructor.headline ?? 'ผู้สอนและดูแลเนื้อหาคอร์สนี้'}
+      name={instructor.name}
+      bio={instructor.bio}
+      links={links.length > 0 ? (
+        <p className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+          {links.map((link) => (
+            <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer" className={linkClass}>
+              {link.label}
+            </a>
+          ))}
+        </p>
+      ) : null}
+    />
+  );
+}
+
+/**
+ * The founder, who teaches every MilerDev course today, for a course with no instructor assigned in admin
+ * (ADR 0022). The same words and photo as Home and the About page.
+ */
+export function FounderInstructorCard() {
+  return (
+    <InstructorLayout
+      photo={<Image src={HOME_HERO_PHOTO.src} alt={HOME_HERO_PHOTO.alt} fill sizes="(min-width: 768px) 16rem, 100vw" className="object-cover object-[40%_40%]" />}
+      role={FOUNDER.role}
+      name={`${FOUNDER.name} (จารย์โอม)`}
+      bio={FOUNDER.bio}
+      stats={FOUNDER.channelStats}
+      links={(
+        <p className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+          <a href={FOUNDER.youtube} target="_blank" rel="noopener noreferrer" className={linkClass}>
+            ช่อง YouTube<ArrowUpRight className="size-4" aria-hidden="true" />
+          </a>
+          <Link href="/about" className={linkClass}>
+            รู้จัก MilerDev<ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        </p>
       )}
-      <div className="grid min-w-0 gap-2">
-        <h3 className="text-h3 font-bold wrap-anywhere">{instructor.name}</h3>
-        <p className="text-sm text-background/75">{instructor.headline ?? 'ผู้สอนและดูแลเนื้อหาคอร์สนี้'}</p>
-        {instructor.bio ? <p className="mt-1 max-w-2xl leading-7 whitespace-pre-line text-background/90">{instructor.bio}</p> : null}
-        {links.length > 0 ? (
-          <p className="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-sm">
-            {links.map((link) => (
-              <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-link-inverse underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40">
-                {link.label}
-              </a>
-            ))}
-          </p>
-        ) : null}
-      </div>
-    </div>
+    />
   );
 }

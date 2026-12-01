@@ -1,7 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, Check } from 'lucide-react';
-
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { ArrowRight, CircleCheck } from 'lucide-react';
 
 export interface CourseFitContent {
   learningOutcomes: string[] | null;
@@ -19,56 +17,62 @@ export function hasCourseFitContent(content: CourseFitContent): boolean {
   );
 }
 
+// "Responsive Design: ทำเว็บให้..." reads as a title and what it means; a line without one, or a colon
+// inside a word such as "10:30", stays whole.
+const TITLE_LIMIT = 60;
+export function splitOutcome(outcome: string): { title: string; detail: string | null } {
+  const match = outcome.match(/^([^:：]+)[:：]\s+(.+)$/);
+  if (!match || match[1].trim().length > TITLE_LIMIT) return { title: outcome.trim(), detail: null };
+  return { title: match[1].trim(), detail: match[2].trim() };
+}
+
 /**
  * What a learner gets, who the course suits and what to know first, as an admin wrote them
- * (ADR 0005, Phase 2). A group without content is left out rather than filled in.
+ * (ADR 0005, Phase 2; laid out as tiles by ADR 0022). A group without content is left out rather than
+ * filled in.
  */
 export default function CourseFit({ content }: { content: CourseFitContent }) {
   const { learningOutcomes, targetAudience, prerequisites, prerequisiteCourse } = content;
   const showPrerequisites = Boolean(prerequisites?.length || prerequisiteCourse);
 
   return (
-    <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-      {learningOutcomes?.length ? (
-        <Card className="gap-3 py-6">
-          <CardHeader className="px-6"><h3 className="text-lead font-semibold">สิ่งที่คุณจะได้</h3></CardHeader>
-          <CardContent className="px-6">
-            <ul className="grid gap-3 text-sm leading-6">
-              {learningOutcomes.map((item) => (
-                <li key={item} className="flex gap-2.5"><Check className="mt-1 size-4 shrink-0 text-success" aria-hidden="true" />{item}</li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
-      ) : null}
+    <ul className="grid gap-3.5 sm:grid-cols-2">
+      {learningOutcomes?.map((outcome) => {
+        const { title, detail } = splitOutcome(outcome);
+        return (
+          <li key={outcome} className="flex gap-3.5 rounded-2xl bg-muted p-5 leading-7">
+            <CircleCheck className="mt-1 size-5 shrink-0 text-success" aria-hidden="true" />
+            <div className="min-w-0">
+              <strong className="block font-heading text-base font-semibold">{title}</strong>
+              {detail ? <span className="text-muted-foreground">{detail}</span> : null}
+            </div>
+          </li>
+        );
+      })}
       {targetAudience?.length ? (
-        <Card className="gap-3 py-6">
-          <CardHeader className="px-6"><h3 className="text-lead font-semibold">เหมาะกับ</h3></CardHeader>
-          <CardContent className="px-6">
-            <ul className="grid list-disc gap-3 pl-5 text-sm leading-6 marker:text-link">
-              {targetAudience.map((item) => <li key={item}>{item}</li>)}
-            </ul>
-          </CardContent>
-        </Card>
+        <li className="rounded-2xl bg-navy p-5 leading-7 text-background">
+          <h3 className="font-heading text-base font-semibold">เหมาะกับ</h3>
+          <ul className="mt-2 grid list-disc gap-1.5 pl-5 text-background/80 marker:text-link-inverse">
+            {targetAudience.map((item) => <li key={item}>{item}</li>)}
+          </ul>
+        </li>
       ) : null}
       {showPrerequisites ? (
-        <Card className="gap-3 border-warning/30 bg-warning-muted py-6">
-          <CardHeader className="px-6"><h3 className="text-lead font-semibold">ควรรู้ก่อนเรียน</h3></CardHeader>
-          <CardContent className="grid gap-3 px-6 text-sm leading-6">
-            {prerequisites?.length ? (
-              <ul className="grid list-disc gap-2 pl-5">
-                {prerequisites.map((item) => <li key={item}>{item}</li>)}
-              </ul>
-            ) : null}
-            {prerequisiteCourse ? (
-              <Link href={`/courses/${prerequisiteCourse.slug}`} className="inline-flex items-center gap-1.5 font-semibold text-link hover:underline">
-                ยังไม่พร้อม เริ่มที่ {prerequisiteCourse.title}
-                <ArrowRight className="size-4" aria-hidden="true" />
-              </Link>
-            ) : null}
-          </CardContent>
-        </Card>
+        <li className="rounded-2xl bg-navy p-5 leading-7 text-background">
+          <h3 className="font-heading text-base font-semibold">ควรรู้ก่อนเรียน</h3>
+          {prerequisites?.length ? (
+            <ul className="mt-2 grid list-disc gap-1.5 pl-5 text-background/80 marker:text-link-inverse">
+              {prerequisites.map((item) => <li key={item}>{item}</li>)}
+            </ul>
+          ) : null}
+          {prerequisiteCourse ? (
+            <Link href={`/courses/${prerequisiteCourse.slug}`} className="mt-2 inline-flex items-center gap-1.5 font-semibold text-link-inverse hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40">
+              ยังไม่พร้อม เริ่มที่ {prerequisiteCourse.title}
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          ) : null}
+        </li>
       ) : null}
-    </div>
+    </ul>
   );
 }

@@ -5,11 +5,15 @@ import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 import { BookOpen, Lock } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Toggle } from '@/components/ui/toggle';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
-import { groupBySection, hasSections } from '@/lib/courses/course-structure';
+import { readCourseChapters } from '@/lib/courses/course-chapters';
+import { hasSections } from '@/lib/courses/course-structure';
+import { formatCourseDuration, formatLessonClock } from '@/lib/courses/duration';
+import { cn } from '@/lib/utils';
 
 interface Lesson {
   id: string;
@@ -27,28 +31,27 @@ interface CourseLessonListProps {
   isEnrolled?: boolean;
 }
 
+// A course without sections shows its first lessons; a long chapter shows its first lessons too.
 const INITIAL_SHOW = 10;
+const CHAPTER_INITIAL_SHOW = 8;
 
 export default function CourseLessonList({ lessons, courseSlug, isEnrolled = false }: CourseLessonListProps) {
   const session = useSession()?.data;
   const router = useRouter();
   const [showModal, setShowModal] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const [openChapters, setOpenChapters] = useState<ReadonlySet<string>>(new Set());
   const [freeOnly, setFreeOnly] = useState(false);
   const listId = useId();
   const freePreviewCount = lessons.filter((lesson) => lesson.isFreePreview).length;
   const filterActive = freeOnly && freePreviewCount > 0;
-  const hasMore = !filterActive && lessons.length > INITIAL_SHOW;
   const indexedLessons = lessons.map((lesson, index) => ({ lesson, index }));
-  const visibleLessons = filterActive
+  // ADR 0022: sections become chapters; the free-lesson filter shows a plain list across them.
+  const chapters = !filterActive && hasSections(lessons) ? readCourseChapters(lessons) : null;
+  const flatLessons = filterActive
     ? indexedLessons.filter(({ lesson }) => lesson.isFreePreview)
     : showAll ? indexedLessons : indexedLessons.slice(0, INITIAL_SHOW);
-  const sectioned = hasSections(lessons);
-  const sectionCounts = new Map<string | null, number>();
-  for (const lesson of lessons) {
-    const key = lesson.sectionId ?? null;
-    sectionCounts.set(key, (sectionCounts.get(key) ?? 0) + 1);
-  }
+  const hasMore = !filterActive && !chapters && lessons.length > INITIAL_SHOW;
 
   const handleLessonClick = (lesson: Lesson) => {
     if (lesson.isFreePreview || isEnrolled) {
@@ -60,35 +63,33 @@ export default function CourseLessonList({ lessons, courseSlug, isEnrolled = fal
     }
   };
 
-  const formatDuration = (seconds: number | null) => {
-    if (!seconds || seconds <= 0) return null;
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    if (mins === 0) return `${secs} วินาที`;
-    if (secs === 0) return `${mins} นาที`;
-    return `${mins} นาที ${secs} วินาที`;
-  };
+  const toggleChapter = (key: string) => setOpenChapters((current) => {
+    const next = new Set(current);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    return next;
+  });
 
   const renderLesson = ({ lesson, index }: { lesson: Lesson; index: number }) => {
-    const duration = formatDuration(lesson.videoDuration);
+    const clock = formatLessonClock(lesson.videoDuration);
     return (
       <li key={lesson.id} value={index + 1}>
         <Button
           type="button"
           variant="ghost"
-          className="grid h-auto min-h-16 w-full grid-cols-[1.5rem_minmax(0,1fr)_auto] justify-normal gap-3 rounded-none px-3 py-3 text-left whitespace-normal focus-visible:ring-inset sm:px-4"
+          className="grid h-auto min-h-14 w-full grid-cols-[2rem_minmax(0,1fr)_auto_auto] items-center justify-normal gap-3 rounded-none px-5 py-3 text-left whitespace-normal focus-visible:ring-inset sm:px-6"
           onClick={() => handleLessonClick(lesson)}
         >
           {/* The name comes from this content, so the visible text stays inside it (WCAG 2.5.3). */}
-          <span className="text-center font-mono text-caption text-muted-foreground"><span className="sr-only">บทที่</span>{' '}{String(index + 1).padStart(2, '0')}</span>{' '}
-          <span className="min-w-0"><strong className="block text-sm leading-6 font-medium wrap-anywhere">{lesson.title}</strong>{duration && <>{' '}<span className="mt-1 block text-caption text-muted-foreground">{duration}</span></>}
-          </span>{' '}
+          <span className="text-caption text-muted-foreground tabular-nums"><span className="sr-only">บทที่</span>{' '}{String(index + 1).padStart(2, '0')}</span>{' '}
+          <span className="min-w-0 text-sm leading-6 font-medium wrap-anywhere sm:text-base">{lesson.title}</span>{' '}
+          <span className="text-caption text-muted-foreground tabular-nums">{clock}</span>{' '}
           {lesson.isFreePreview ? (
-            <Badge variant="secondary">ดูฟรี</Badge>
+            <Badge variant="green">ดูฟรี</Badge>
           ) : isEnrolled ? (
             <Badge variant="outline">เปิดบทเรียน</Badge>
           ) : (
-            <Badge variant="outline"><Lock data-icon="inline-end" aria-hidden="true" /> ล็อก{' '}<span className="sr-only">ต้องสมัครเรียนก่อน</span></Badge>
+            <span className="inline-flex text-muted-foreground"><Lock className="size-4" aria-hidden="true" /><span className="sr-only">ต้องสมัครเรียนก่อน</span></span>
           )}
         </Button>
       </li>
@@ -117,25 +118,48 @@ export default function CourseLessonList({ lessons, courseSlug, isEnrolled = fal
           <p className="text-caption text-muted-foreground" role="status">{filterActive ? 'แสดงบททดลองเรียนฟรีทั้งหมด' : 'เลือกดูบททดลองก่อนสมัครเรียนได้'}</p>
         </div>
       )}
-      {sectioned ? (
-        <div id={listId} className="flex flex-col gap-5">
-          {groupBySection(visibleLessons).map((group) => (
-            <div key={group.key}>
-              {group.title && (
-                <h3 className="mb-2 flex items-baseline justify-between gap-3 text-sm font-semibold">
-                  <span className="wrap-anywhere">{group.title}</span>
-                  <span className="shrink-0 text-caption font-normal text-muted-foreground">{sectionCounts.get(group.sectionId) ?? 0} บท</span>
-                </h3>
-              )}
-              <ol className="divide-y overflow-hidden rounded-xl border bg-card">
-                {group.items.map(renderLesson)}
-              </ol>
-            </div>
-          ))}
-        </div>
+      {chapters ? (
+        <Accordion id={listId} type="multiple" defaultValue={[chapters[0].key]} className="overflow-hidden rounded-2xl border bg-card">
+          {chapters.map((chapter, chapterIndex) => {
+            const expanded = openChapters.has(chapter.key);
+            const hidden = chapter.items.length - CHAPTER_INITIAL_SHOW;
+            const duration = formatCourseDuration(chapter.durationSeconds);
+            return (
+              <AccordionItem key={chapter.key} value={chapter.key} className="border-b last:border-b-0">
+                <AccordionTrigger className="items-center gap-4 px-5 py-4 hover:no-underline sm:px-6">
+                  <span
+                    className={cn(
+                      'grid size-10 shrink-0 place-items-center rounded-xl font-heading text-sm font-semibold tabular-nums',
+                      chapter.isWorkshop ? 'bg-navy text-background' : 'bg-secondary text-secondary-foreground',
+                    )}
+                    aria-hidden="true"
+                  >
+                    {String(chapterIndex + 1).padStart(2, '0')}
+                  </span>
+                  <span className="min-w-0 flex-1 sm:flex sm:items-center sm:justify-between sm:gap-4">
+                    <span className="block font-heading text-base leading-6 font-semibold wrap-anywhere">{chapter.title ?? 'บทเรียนเริ่มต้น'}</span>
+                    <span className="mt-0.5 block text-caption font-normal text-muted-foreground sm:mt-0 sm:shrink-0">
+                      {chapter.items.length} บท{duration ? ` · ${duration}` : ''}
+                    </span>
+                  </span>
+                </AccordionTrigger>
+                <AccordionContent className="pb-3">
+                  <ol className="divide-y border-t">
+                    {(expanded ? chapter.items : chapter.items.slice(0, CHAPTER_INITIAL_SHOW)).map(renderLesson)}
+                  </ol>
+                  {hidden > 0 && (
+                    <Button type="button" variant="secondary" size="sm" className="mx-5 mt-3 sm:mx-6" onClick={() => toggleChapter(chapter.key)} aria-expanded={expanded}>
+                      {expanded ? 'ย่อหมวดนี้' : `ดูอีก ${hidden} บทในหมวดนี้`}
+                    </Button>
+                  )}
+                </AccordionContent>
+              </AccordionItem>
+            );
+          })}
+        </Accordion>
       ) : (
-        <ol id={listId} className="divide-y overflow-hidden rounded-xl border bg-card">
-          {visibleLessons.map(renderLesson)}
+        <ol id={listId} className="divide-y overflow-hidden rounded-2xl border bg-card">
+          {flatLessons.map(renderLesson)}
         </ol>
       )}
 

@@ -1,11 +1,12 @@
 import PaymentCancellationNotice from '@/components/checkout/PaymentCancellationNotice';
 import CourseAccessDeniedNotice from '@/components/course/CourseAccessDeniedNotice';
 import MainContent from '@/components/layout/MainContent';
-import { Fragment, Suspense, ViewTransition } from 'react';
+import { Suspense, ViewTransition } from 'react';
 import { notFound } from 'next/navigation';
-import Link from 'next/link';
-// Image import removed - using native img for external URLs
+import Image from 'next/image';
+// Covers and avatars from admin are external URLs; those use a native img.
 import type { Metadata } from 'next';
+import { BookOpen, CirclePlay, Clock, Star } from 'lucide-react';
 import Navbar from '@/components/layout/Navbar';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { getSitePromotion } from '@/lib/courses/site-promotion';
@@ -13,12 +14,17 @@ import NavigationBreadcrumbs from '@/components/layout/NavigationBreadcrumbs';
 import Footer from '@/components/layout/Footer';
 import CourseDetailClient, { CourseDetailProvider } from '@/components/course/CourseDetailClient';
 import CourseArtwork from '@/components/course/CourseArtwork';
+import CourseBundleUpsell from '@/components/course/CourseBundleUpsell';
 import CourseCoverImage from '@/components/course/CourseCoverImage';
+import CourseFAQ from '@/components/course/CourseFAQ';
+import CoursePathSection from '@/components/course/CoursePathSection';
+import CourseProjects from '@/components/course/CourseProjects';
 import { resolveCoverImage } from '@/lib/courses/cover-image';
 import { courseCoverTransitionName } from '@/lib/courses/view-transition';
 import CourseSectionNav from '@/components/course/CourseSectionNav';
 import CourseReviewsWrapper from '@/components/course/CourseReviewsWrapper';
 import CoursePreviewVideo from '@/components/course/CoursePreviewVideo';
+import { COURSE_FAQ_ITEMS } from '@/app/faq/faq-data';
 import { db } from '@/lib/db';
 import { courses, users, courseTags, tags } from '@/lib/db/schema';
 import { readCoursePageLessons } from '@/lib/courses/page-lessons';
@@ -26,15 +32,22 @@ import { eq, and } from 'drizzle-orm';
 import { extractBunnyVideoInfo, generateSignedVideoUrl, isBunnyVideo } from '@/lib/bunny/stream';
 import { getExcerpt, getSanitizedRichContentCached } from '@/lib/security/sanitize';
 import { absoluteUrl, DEFAULT_OG_IMAGE, serializeJsonLd, SITE_URL } from '@/lib/content/seo';
+import { FOUNDER } from '@/lib/content/founder';
 import { Card, CardContent } from '@/components/ui/card';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import CourseDetailSection from '@/components/course/CourseDetailSection';
 import CourseFit, { hasCourseFitContent } from '@/components/course/CourseFit';
-import CourseInstructorCard from '@/components/course/CourseInstructorCard';
+import CourseInstructorCard, { FounderInstructorCard } from '@/components/course/CourseInstructorCard';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Star } from 'lucide-react';
 import { deriveCourseDecisionFacts } from '@/lib/commerce/course-decision-facts';
 import { getCourseReviewStats } from '@/lib/courses/review-stats';
+import { getPublishedBundles } from '@/lib/bundles/published-bundles';
+import { freePreviewsLeadTheCourse, readCourseChapters } from '@/lib/courses/course-chapters';
+import { getCoursePageCatalog } from '@/lib/courses/course-page-catalog';
+import { pickCourseBundle, planCoursePath } from '@/lib/courses/course-path';
+import { formatCourseDuration } from '@/lib/courses/duration';
+import { logError } from '@/lib/error-handler';
+import { cn } from '@/lib/utils';
 
 function normalizeUrl(url: string | null): string | null {
     if (!url || url.trim() === '') return null;
@@ -43,6 +56,14 @@ function normalizeUrl(url: string | null): string | null {
 }
 
 export const revalidate = 3600;
+
+// Two columns on a phone, the facts in one row once they fit; an odd last fact on a phone takes the full row.
+const FACT_GRID_COLUMNS: Record<number, string> = {
+  1: 'grid-cols-1',
+  2: 'grid-cols-2',
+  3: 'grid-cols-2 sm:grid-cols-3 max-sm:[&>li:last-child]:col-span-2',
+  4: 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4',
+};
 
 interface Props {
   searchParams?: Promise<{ payment?: string | string[]; access?: string | string[] }>;
@@ -150,7 +171,17 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
   const resolvedSearchParams = await searchParams;
   const cancelled = resolvedSearchParams?.payment === 'cancelled';
   const accessDenied = resolvedSearchParams?.access === 'denied';
-  const [course, promotion] = await Promise.all([getCourse(slug), getSitePromotion()]);
+  const now = new Date();
+  const [course, promotion, catalog, publishedBundles] = await Promise.all([
+    getCourse(slug),
+    getSitePromotion(),
+    getCoursePageCatalog(),
+    // The bundle offer is extra; the course page renders without it.
+    getPublishedBundles(now).catch((error) => {
+      logError(error, { action: 'courses.page_bundles.load_failed' });
+      return [];
+    }),
+  ]);
 
   if (!course) {
     notFound();
@@ -169,11 +200,7 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
   const totalSeconds = course.lessons.reduce((sum: number, l: { videoDuration: number | null }) => sum + (l.videoDuration || 0), 0);
   const freePreviewCount = course.lessons.filter((lesson: { isFreePreview: boolean | null }) => lesson.isFreePreview).length;
   const firstPreviewLesson = course.lessons.find((lesson: { isFreePreview: boolean | null }) => lesson.isFreePreview) || null;
-  const totalHours = Math.floor(totalSeconds / 3600);
-  const totalMinutes = Math.floor((totalSeconds % 3600) / 60);
-  const durationText = totalHours > 0
-    ? `${totalHours} ชั่วโมง ${totalMinutes > 0 ? `${totalMinutes} นาที` : ''}`
-    : `${totalMinutes} นาที`;
+  const durationText = formatCourseDuration(totalSeconds);
   const decisionFacts = deriveCourseDecisionFacts({
     slug: course.slug,
     regularPrice: course.price,
@@ -194,7 +221,7 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
           count: course.reviewStats.totalReviews,
         }
       : null,
-  }, { now: new Date() });
+  }, { now });
   const displayPrice = decisionFacts.price.effective;
   const courseReady = decisionFacts.readiness === 'ready';
   const instructorName = decisionFacts.evidence.instructorName;
@@ -210,17 +237,41 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
     prerequisiteCourse: course.prerequisiteCourse,
   };
   const showFit = hasCourseFitContent(fit);
-  const curriculumMeta = [
-    courseReady ? `${course.lessons.length} บท` : null,
-    totalSeconds > 0 ? durationText : null,
-    freePreviewCount > 0 ? `ทดลองฟรี ${freePreviewCount} บท` : null,
+  const outcomesFirst = Boolean(course.learningOutcomes?.length);
+  const overviewTitle = showFit ? (outcomesFirst ? 'สิ่งที่คุณจะได้เรียนรู้' : 'คอร์สนี้เหมาะกับคุณไหม') : 'รายละเอียดคอร์ส';
+  // ADR 0022: sections an admin set up become chapters, and the "Workshop" ones the projects.
+  const chapters = readCourseChapters(course.lessons);
+  const sectioned = chapters.some((chapter) => chapter.sectionId);
+  const workshops = chapters.filter((chapter) => chapter.isWorkshop);
+  const curriculumDescription = [
+    durationText,
+    sectioned ? `แบ่งเป็น ${chapters.length} หมวด` : null,
+    freePreviewCount > 0 ? `ดูฟรี ${freePreviewCount} บท` : null,
   ].filter(Boolean).join(' · ');
+  const path = planCoursePath(catalog, course.slug);
+  const bundle = pickCourseBundle(publishedBundles, course.slug);
+  const covers = new Map(catalog.map((item) => [item.slug, item.thumbnailUrl]));
+  const coversEveryCourse = Boolean(bundle && bundle.decisionFacts.evidence.courseCount >= catalog.length);
+  // The founder teaches every course today; a course with no instructor in admin shows the founder (ADR 0022).
+  const teacher = course.instructor && instructorName
+    ? { founder: false, name: instructorName, avatarUrl: instructorAvatarUrl, line: course.instructor.headline }
+    : { founder: true, name: `จารย์โอม · ${FOUNDER.name}`, avatarUrl: null, line: `ช่อง YouTube MilerDev ${FOUNDER.channelStats[0].value} ผู้ติดตาม` };
+  const facts = [
+    courseReady ? { key: 'lessons', icon: BookOpen, value: `${course.lessons.length} บท`, label: 'บทเรียนวิดีโอ' } : null,
+    durationText ? { key: 'duration', icon: Clock, value: durationText, label: 'ความยาวรวม' } : null,
+    freePreviewCount > 0
+      ? { key: 'free', icon: CirclePlay, value: freePreviewsLeadTheCourse(course.lessons) ? `${freePreviewCount} บทแรก` : `${freePreviewCount} บท`, label: 'ดูฟรีก่อนซื้อ' }
+      : null,
+  ].filter((fact) => fact !== null);
+  const factCount = facts.length + (verifiedReview ? 1 : 0);
 
   const courseSectionItems = [
-    { id: 'course-overview', label: showFit ? 'เหมาะกับคุณไหม' : 'รายละเอียดคอร์ส' },
+    { id: 'course-overview', label: showFit ? (outcomesFirst ? 'สิ่งที่ได้เรียน' : 'เหมาะกับคุณไหม') : 'รายละเอียด' },
+    ...(workshops.length > 0 ? [{ id: 'course-projects', label: 'โปรเจกต์' }] : []),
     { id: 'course-curriculum', label: 'บทเรียน', count: course.lessons.length },
-    ...(instructorName ? [{ id: 'course-instructor', label: 'ผู้สอน' }] : []),
+    { id: 'course-instructor', label: 'ผู้สอน' },
     { id: 'course-reviews', label: 'รีวิว', count: verifiedReview?.count },
+    { id: 'course-faq', label: 'คำถาม' },
   ];
 
   const courseJsonLd = {
@@ -284,11 +335,12 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
           {cancelled ? <PaymentCancellationNotice /> : null}
           {accessDenied ? <CourseAccessDeniedNotice /> : null}
 
-          <header className="bg-[radial-gradient(circle_at_12%_8%,var(--color-accent-soft),transparent_36%),linear-gradient(180deg,var(--academy-canvas),var(--background))]">
-            <div className="mx-auto grid max-w-[1204px] gap-8 px-5 py-10 sm:px-8 md:grid-cols-[minmax(0,1fr)_20rem] md:gap-9 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-20 lg:py-14">
-              <div className="min-w-0 self-center">
+          {/* ADR 0022: the course on white with the purchase card beside it; on a phone the cover leads. */}
+          <div className="mx-auto max-w-[1264px] px-5 sm:px-8">
+            <div className="grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-x-16">
+              <header className="flex min-w-0 flex-col items-start gap-6 pt-6 pb-8 lg:col-start-1 lg:row-start-1 lg:py-10">
                 <NavigationBreadcrumbs
-                  className="mb-6"
+                  className="hidden sm:block"
                   items={[
                     { href: '/', label: 'หน้าแรก' },
                     { href: '/courses', label: 'คอร์สทั้งหมด' },
@@ -296,56 +348,55 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
                   ]}
                 />
 
-                {course.tags.length > 0 && (
-                  <p className="mb-3 flex flex-wrap items-center gap-x-2 text-sm font-semibold text-link">
-                    {course.tags.map((tag: { id: string; name: string; slug: string }, index: number) => (
-                      <Fragment key={tag.id}>
-                        {index > 0 ? <span aria-hidden="true">·</span> : null}
-                        <Link href={`/courses?tag=${tag.slug}`} className="inline-flex min-h-6 items-center underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30">{tag.name}</Link>
-                      </Fragment>
-                    ))}
-                  </p>
-                )}
-
                 <h1 className="max-w-3xl text-h1 font-bold text-balance">{course.title}</h1>
                 {lead && (
-                  <p className="mt-4 max-w-2xl text-lead text-muted-foreground text-pretty">{lead}</p>
+                  <p className="-mt-2 max-w-2xl text-lead text-muted-foreground text-pretty">{lead}</p>
                 )}
 
-                {instructorName && (
-                  <a href="#course-instructor" className="mt-6 inline-flex items-center gap-3 rounded-full pr-3 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
-                    {instructorAvatarUrl ? (
-                      <img src={instructorAvatarUrl} alt="" width={44} height={44} className="size-11 shrink-0 rounded-full object-cover" />
-                    ) : (
-                      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-secondary font-bold text-secondary-foreground" aria-hidden="true">{instructorName.charAt(0)}</span>
-                    )}
-                    <span className="grid leading-snug">
-                      <span className="text-caption text-muted-foreground">สอนโดย</span>
-                      <span className="font-semibold wrap-anywhere">{instructorName}</span>
-                    </span>
-                  </a>
-                )}
-
-                {(courseReady || totalSeconds > 0 || freePreviewCount > 0 || verifiedReview) && (
-                  <ul aria-label="ข้อมูลประกอบการตัดสินใจ" className="mt-6 flex flex-wrap gap-x-7 gap-y-3 border-t pt-5 text-muted-foreground">
-                    {courseReady && <li><strong className="font-semibold text-foreground tabular-nums">{course.lessons.length}</strong> บทเรียน</li>}
-                    {totalSeconds > 0 && <li>วิดีโอรวม <strong className="font-semibold text-foreground tabular-nums">{durationText}</strong></li>}
-                    {freePreviewCount > 0 && <li>ทดลองเรียนฟรี <strong className="font-semibold text-foreground tabular-nums">{freePreviewCount} บท</strong></li>}
+                {factCount > 0 && (
+                  <ul
+                    aria-label="ข้อมูลประกอบการตัดสินใจ"
+                    className={cn('grid w-full gap-px overflow-hidden rounded-2xl border bg-border', FACT_GRID_COLUMNS[factCount])}
+                  >
+                    {facts.map(({ key, icon: Icon, value, label }) => (
+                      <li key={key} className="flex flex-col gap-0.5 bg-background px-4 py-4 sm:px-5">
+                        <Icon className="mb-1.5 size-[1.125rem] text-link" aria-hidden="true" />
+                        <strong className="font-heading text-xl font-semibold tabular-nums">{value}</strong>
+                        <span className="text-sm text-muted-foreground">{label}</span>
+                      </li>
+                    ))}
                     {verifiedReview && (
-                      <li>
-                        <a href="#course-reviews" className="inline-flex items-center gap-1.5 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
-                          <Star className="size-4 fill-primary text-primary" aria-hidden="true" />
-                          <strong className="font-semibold text-foreground tabular-nums">{verifiedReview.average.toFixed(1)}</strong> จาก {verifiedReview.count} รีวิว
+                      <li className="bg-background">
+                        <a href="#course-reviews" className="flex h-full flex-col gap-0.5 px-4 py-4 hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:ring-inset sm:px-5">
+                          <span className="mb-1.5 flex gap-0.5" aria-hidden="true">
+                            {[1, 2, 3, 4, 5].map((star) => <Star key={star} className="size-4 fill-primary text-primary" />)}
+                          </span>
+                          <strong className="font-heading text-xl font-semibold tabular-nums">{verifiedReview.average.toFixed(1)}</strong>
+                          <span className="text-sm text-muted-foreground">จาก {verifiedReview.count} รีวิวที่ยืนยันแล้ว</span>
                         </a>
                       </li>
                     )}
                   </ul>
                 )}
-              </div>
 
-              <aside className="w-full max-w-lg justify-self-center md:self-center" aria-label="ตัวอย่างและการสมัครเรียน">
-                <Card className="gap-0 overflow-hidden py-0 shadow-[var(--academy-shadow-card)]">
-                  <div className="relative bg-muted">
+                <a href="#course-instructor" className="inline-flex items-center gap-3.5 rounded-full pr-3 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
+                  {teacher.founder ? (
+                    <Image src={FOUNDER.photo} alt="" width={48} height={48} className="size-12 shrink-0 rounded-full object-cover object-[50%_30%]" />
+                  ) : teacher.avatarUrl ? (
+                    <img src={teacher.avatarUrl} alt="" width={48} height={48} className="size-12 shrink-0 rounded-full object-cover" />
+                  ) : (
+                    <span className="grid size-12 shrink-0 place-items-center rounded-full bg-secondary font-bold text-secondary-foreground" aria-hidden="true">{teacher.name.charAt(0)}</span>
+                  )}
+                  <span className="grid text-sm leading-snug text-muted-foreground">
+                    <span>สอนโดย <strong className="font-semibold text-foreground wrap-anywhere">{teacher.name}</strong></span>
+                    {teacher.line ? <span>{teacher.line}</span> : null}
+                  </span>
+                </a>
+              </header>
+
+              <aside aria-label="ตัวอย่างและการสมัครเรียน" className="contents lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:block lg:py-10">
+                <Card className="gap-0 py-0 max-lg:contents lg:sticky lg:top-24 lg:shadow-[var(--academy-shadow-card)]">
+                  <div className="relative order-first mt-5 overflow-hidden rounded-2xl bg-muted sm:mt-8 lg:order-none lg:mt-0 lg:rounded-none">
                     <ViewTransition name={courseCoverTransitionName(course.slug)} share="morph" default="none">
                       {cover ? (
                         <CourseCoverImage
@@ -353,8 +404,8 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
                           alt={course.title}
                           width={1200}
                           height={675}
-                          // The purchase card is 22rem wide from lg, 20rem from md, and at most 32rem on phones.
-                          sizes="(min-width: 1024px) 22rem, (min-width: 768px) 20rem, min(100vw, 32rem)"
+                          // The purchase card is 24rem wide from lg; below lg the cover spans the page.
+                          sizes="(min-width: 1024px) 24rem, (min-width: 640px) calc(100vw - 4rem), calc(100vw - 2.5rem)"
                           // The cover is the largest image in the first view, so it should not wait to be lazy-loaded.
                           loading="eager"
                           fetchPriority="high"
@@ -366,68 +417,84 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
                     </ViewTransition>
                     {signedPreviewVideoUrl && <CoursePreviewVideo previewVideoUrl={signedPreviewVideoUrl} />}
                   </div>
-                  <CardContent id="course-action" className="scroll-mt-40 p-6">
+                  <CardContent id="course-action" className="scroll-mt-28 rounded-2xl bg-card p-6 max-lg:border lg:rounded-none">
                     <CourseDetailClient
                       courseId={course.id}
                       courseSlug={course.slug}
                       decisionFacts={decisionFacts}
                       previewLessonHref={firstPreviewLesson ? `/courses/${course.slug}/learn/${firstPreviewLesson.id}` : null}
-                      hasVideoPreview={Boolean(signedPreviewVideoUrl)}
                       renderMode="button"
                     />
                   </CardContent>
+                  {bundle ? (
+                    <CourseBundleUpsell bundle={bundle} covers={covers} coversEveryCourse={coversEveryCourse} className="max-lg:mt-3 max-lg:rounded-2xl max-lg:border lg:border-t" />
+                  ) : null}
                 </Card>
               </aside>
-            </div>
-          </header>
 
-          <CourseSectionNav items={courseSectionItems} />
-
-          <article className="mx-auto max-w-[1204px] px-5 sm:px-8">
-            {showFit ? (
-              <CourseDetailSection id="course-overview" title="คอร์สนี้เหมาะกับคุณไหม">
-                <CourseFit content={fit} />
-                {course.description ? (
-                  <Accordion type="single" collapsible className="mt-5 rounded-xl border bg-card">
-                    <AccordionItem value="course-description">
-                    <AccordionTrigger className="min-h-11 px-6 py-4 text-sm font-semibold hover:no-underline">อ่านคำอธิบายคอร์สฉบับเต็ม</AccordionTrigger>
-                    <AccordionContent className="px-2 pb-2">
-                      <div className="rich-content text-sm leading-8 [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg [&_p]:leading-8 [&_li]:leading-8" dangerouslySetInnerHTML={{ __html: getSanitizedRichContentCached(course.description) }} />
-                    </AccordionContent>
-                    </AccordionItem>
-                  </Accordion>
-                ) : null}
-              </CourseDetailSection>
-            ) : (
-              <CourseDetailSection id="course-overview" title="รายละเอียดคอร์ส">
-                {course.description ? (
-                  <div className="rich-content text-sm leading-8 [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg [&_p]:leading-8 [&_li]:leading-8" dangerouslySetInnerHTML={{ __html: getSanitizedRichContentCached(course.description) }} />
+              <div className="mt-10 min-w-0 lg:col-start-1 lg:row-start-2 lg:mt-0">
+                <CourseSectionNav items={courseSectionItems} />
+                {showFit ? (
+                  <CourseDetailSection id="course-overview" title={overviewTitle}>
+                    <CourseFit content={fit} />
+                    {course.description ? (
+                      <Accordion type="single" collapsible className="mt-5 rounded-xl border bg-card">
+                        <AccordionItem value="course-description">
+                        <AccordionTrigger className="min-h-11 px-6 py-4 text-sm font-semibold hover:no-underline">อ่านคำอธิบายคอร์สฉบับเต็ม</AccordionTrigger>
+                        <AccordionContent className="px-2 pb-2">
+                          <div className="rich-content text-sm leading-8 [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg [&_p]:leading-8 [&_li]:leading-8" dangerouslySetInnerHTML={{ __html: getSanitizedRichContentCached(course.description) }} />
+                        </AccordionContent>
+                        </AccordionItem>
+                      </Accordion>
+                    ) : null}
+                  </CourseDetailSection>
                 ) : (
-                  <Empty className="border p-6">
-                    <EmptyHeader>
-                      <EmptyTitle>กำลังเตรียมรายละเอียดคอร์ส</EmptyTitle>
-                      <EmptyDescription>คอร์สนี้ยังไม่มีรายละเอียดเพิ่มเติม</EmptyDescription>
-                    </EmptyHeader>
-                  </Empty>
+                  <CourseDetailSection id="course-overview" title={overviewTitle}>
+                    {course.description ? (
+                      <div className="rich-content text-base leading-8 [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg [&_p]:leading-8 [&_li]:leading-8" dangerouslySetInnerHTML={{ __html: getSanitizedRichContentCached(course.description) }} />
+                    ) : (
+                      <Empty className="border p-6">
+                        <EmptyHeader>
+                          <EmptyTitle>กำลังเตรียมรายละเอียดคอร์ส</EmptyTitle>
+                          <EmptyDescription>คอร์สนี้ยังไม่มีรายละเอียดเพิ่มเติม</EmptyDescription>
+                        </EmptyHeader>
+                      </Empty>
+                    )}
+                  </CourseDetailSection>
                 )}
+              </div>
+            </div>
+
+            {workshops.length > 0 && (
+              <CourseDetailSection id="course-projects" eyebrow="ลงมือทำจริง" title={`${workshops.length} โปรเจกต์ที่คุณจะสร้างเอง`} className="border-t">
+                <CourseProjects workshops={workshops} />
               </CourseDetailSection>
             )}
-            <CourseDetailSection id="course-curriculum" title="บทเรียนทั้งหมด" meta={curriculumMeta || undefined}>
+            <CourseDetailSection
+              id="course-curriculum"
+              title={courseReady ? `บทเรียนทั้งหมด ${course.lessons.length} บท` : 'บทเรียนทั้งหมด'}
+              description={curriculumDescription || undefined}
+              className="border-t"
+            >
               <CourseDetailClient courseId={course.id} courseSlug={course.slug} decisionFacts={decisionFacts} lessons={course.lessons} />
             </CourseDetailSection>
-            {course.instructor && instructorName && (
-              <CourseDetailSection id="course-instructor" title="ผู้สอน">
-                <CourseInstructorCard instructor={{ ...course.instructor, name: instructorName, avatarUrl: instructorAvatarUrl }} />
-              </CourseDetailSection>
-            )}
-            <CourseDetailSection id="course-reviews" title="รีวิวจากผู้เรียน" description="ประสบการณ์จากผู้ที่เรียนคอร์สนี้">
+            <CourseDetailSection id="course-instructor" title="ผู้สอน" className="border-t">
+              {course.instructor && instructorName
+                ? <CourseInstructorCard instructor={{ ...course.instructor, name: instructorName, avatarUrl: instructorAvatarUrl }} />
+                : <FounderInstructorCard />}
+            </CourseDetailSection>
+            <CourseDetailSection id="course-reviews" title="ผู้เรียนพูดถึงคอร์สนี้" className="border-t">
               <Suspense fallback={<div role="status" aria-label="กำลังโหลดรีวิว"><Skeleton className="h-32 w-full" /></div>}>
                 <CourseReviewsWrapper courseSlug={course.slug} />
               </Suspense>
             </CourseDetailSection>
-            {courseReady && <CourseDetailClient courseId={course.id} courseSlug={course.slug} decisionFacts={decisionFacts} renderMode="final-action" />}
-            <CourseDetailClient courseId={course.id} courseSlug={course.slug} decisionFacts={decisionFacts} renderMode="mobile-bar" />
-          </article>
+            <CourseDetailSection id="course-faq" title="คำถามก่อนซื้อ" className="border-t">
+              <CourseFAQ items={COURSE_FAQ_ITEMS} />
+            </CourseDetailSection>
+          </div>
+
+          <CoursePathSection path={path} bundle={bundle} covers={covers} publishedCount={catalog.length} />
+          <CourseDetailClient courseId={course.id} courseSlug={course.slug} decisionFacts={decisionFacts} renderMode="mobile-bar" />
           </MainContent>
       </CourseDetailProvider>
 

@@ -58,26 +58,45 @@ describe('course detail enrollment presentation', () => {
     expect(html).not.toContain('ยังไม่เปิดรับสมัคร');
   });
 
-  it('gives enrolled learners a learning prompt instead of a purchase prompt at the end', () => {
-    const decisionFacts = deriveCourseDecisionFacts({ slug: 'react', regularPrice: 1990, lessonCount: 12 }, { now: new Date('2026-09-01T05:00:00Z') });
+  it('shows a visitor the sale price against the regular one, the discount, and what the course includes', () => {
+    const decisionFacts = deriveCourseDecisionFacts({
+      slug: 'html-css',
+      regularPrice: 2500,
+      promotion: { price: 1250, startsAt: null, endsAt: new Date('2026-12-31T16:59:59.000Z') },
+      lessonCount: 92,
+      knownDurationSeconds: 29_950,
+      freePreviewCount: 5,
+    }, { now: new Date('2026-12-01T05:00:00Z') });
     const html = renderToStaticMarkup(
-      <CourseDetailProvider initialStatus="enrolled">
-        <CourseDetailClient courseId="react-id" courseSlug="react" decisionFacts={decisionFacts} renderMode="final-action" />
+      <CourseDetailProvider initialStatus="not-enrolled">
+        <CourseDetailClient courseId="html-id" courseSlug="html-css" decisionFacts={decisionFacts} previewLessonHref="/courses/html-css/learn/l1" renderMode="button" />
       </CourseDetailProvider>,
     );
-    expect(html).toContain('กลับไปลงมือทำต่อได้เลย');
-    expect(html).toContain('href="/courses/react/learn"');
-    expect(html).not.toContain('พร้อมเริ่มเรียนแล้วหรือยัง');
-    expect(html).not.toContain('1990');
+
+    expect(html).toContain('ราคาช่วงโปรโมชัน');
+    expect(html).toContain('฿1,250');
+    expect(html).toMatch(/<del[^>]*>฿2,500<\/del>/);
+    expect(html).toContain('ลด 50%');
+    expect(html).toContain('โปรจบ 31 ธ.ค.');
+    // The free lesson is offered beside the buy button, even when the course also has a preview video.
+    expect(html).toContain('href="/courses/html-css/learn/l1"');
+    expect(html).toContain('ดูบทเรียนแรกฟรี');
+    expect(html).toContain('วิดีโอ 92 บท รวม 8 ชม. 19 นาที');
+    expect(html).toContain('ชำระครั้งเดียว เรียนได้ตลอดชีพ');
   });
 
-  it('keeps the final purchase prompt hidden while checking, then links visitors back to the real action', () => {
-    const decisionFacts = deriveCourseDecisionFacts({ slug: 'react', regularPrice: 1990, lessonCount: 12 }, { now: new Date('2026-09-01T05:00:00Z') });
-    const pending = renderToStaticMarkup(<CourseDetailProvider><CourseDetailClient courseId="react-id" courseSlug="react" decisionFacts={decisionFacts} renderMode="final-action" /></CourseDetailProvider>);
-    expect(pending).toBe('');
-    const visitor = renderToStaticMarkup(<CourseDetailProvider initialStatus="not-enrolled"><CourseDetailClient courseId="react-id" courseSlug="react" decisionFacts={decisionFacts} renderMode="final-action" /></CourseDetailProvider>);
-    expect(visitor).toContain('พร้อมเริ่มเรียนแล้วหรือยัง?');
-    expect(visitor).toContain('href="#course-action"');
-    expect(visitor).not.toContain('กลับไปลงมือทำต่อได้เลย');
+  it('calls a free course free and does not mention paying', () => {
+    const decisionFacts = deriveCourseDecisionFacts({ slug: 'intro', regularPrice: 0, lessonCount: 3 }, { now: new Date('2026-12-01T05:00:00Z') });
+    const html = renderToStaticMarkup(
+      <CourseDetailProvider initialStatus="not-enrolled">
+        <CourseDetailClient courseId="intro-id" courseSlug="intro" decisionFacts={decisionFacts} renderMode="button" />
+      </CourseDetailProvider>,
+    );
+
+    expect(html).toContain('ค่าสมัครคอร์ส');
+    expect(html).toContain('ฟรี');
+    expect(html).toContain('เริ่มเรียนได้ทันทีหลังลงทะเบียน');
+    expect(html).not.toContain('ชำระครั้งเดียว');
+    expect(html).not.toContain('ดูบทเรียนแรกฟรี');
   });
 });

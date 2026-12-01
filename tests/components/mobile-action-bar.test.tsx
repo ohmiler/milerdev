@@ -54,6 +54,14 @@ describe('MobileActionBar', () => {
     expect(screen.queryByRole('link', { name: 'ซื้อคอร์สนี้ ฿1,490' })).toBeNull();
   });
 
+  it('strikes the regular price beside a sale price', () => {
+    render(<MobileActionBar {...barProps} summary="฿1,250" regular="฿2,500" hint="ลด 50% ถึง 31 ธ.ค." />, { container: document.body.appendChild(document.createElement('div')) });
+    act(() => notify(false));
+
+    expect(screen.getByText('฿2,500').tagName).toBe('DEL');
+    expect(screen.getByText('ลด 50% ถึง 31 ธ.ค.')).toBeTruthy();
+  });
+
   it('is hidden from the configured breakpoint upward and does not start checkout itself', () => {
     render(<MobileActionBar {...barProps} />, { container: document.body.appendChild(document.createElement('div')) });
     act(() => notify(false));

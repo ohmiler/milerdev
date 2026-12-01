@@ -16,6 +16,8 @@ interface EnrollButtonProps {
   price: number;
   // The learner's progress comes with the answer when they are enrolled, for the course page.
   onEnrollmentChange?: (enrolled: boolean, learning?: CourseLearning | null) => void;
+  // The course page's purchase card uses the large button.
+  size?: 'default' | 'lg';
 }
 
 export const COURSE_PAYMENT_CONTRACT = {
@@ -25,7 +27,7 @@ export const COURSE_PAYMENT_CONTRACT = {
   slipFields: { file: 'slip', paymentId: 'paymentId' },
 } as const;
 
-export default function EnrollButton({ courseId, courseSlug, price, onEnrollmentChange }: EnrollButtonProps) {
+export default function EnrollButton({ courseId, courseSlug, price, onEnrollmentChange, size = 'default' }: EnrollButtonProps) {
   const router = useRouter();
   const sessionResult = useSession();
   const session = sessionResult?.data;
@@ -87,7 +89,7 @@ export default function EnrollButton({ courseId, courseSlug, price, onEnrollment
 
   return (
     <>
-      <Button ref={triggerRef} type="button" className="w-full" disabled={checking || loading} aria-busy={checking || loading} onClick={enrolled ? () => router.push(`/courses/${courseSlug}/learn`) : handleEnroll}>
+      <Button ref={triggerRef} type="button" size={size} className="w-full" disabled={checking || loading} aria-busy={checking || loading} onClick={enrolled ? () => router.push(`/courses/${courseSlug}/learn`) : handleEnroll}>
         {checking || loading ? <Spinner data-icon="inline-start" aria-hidden="true" /> : enrolled ? <PlayCircle data-icon="inline-start" aria-hidden="true" /> : null}
         {checking ? 'กำลังตรวจสอบ...' : loading ? 'กำลังดำเนินการ...' : enrolled ? 'เข้าเรียน' : price === 0 ? 'ลงทะเบียนเรียนฟรี' : `ซื้อคอร์สนี้ ฿${price.toLocaleString()}`}
       </Button>

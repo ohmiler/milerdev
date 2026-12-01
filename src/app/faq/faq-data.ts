@@ -100,14 +100,32 @@ const HOME_FAQ_QUESTIONS = [
   'ชำระเงินแล้วได้เรียนเลยไหม?',
 ] as const;
 
-export const HOME_FAQ_ITEMS: FAQItem[] = HOME_FAQ_QUESTIONS.map((question) => {
-  const item = FAQ_CATEGORIES
-    .flatMap((category) => category.items)
-    .find((candidate) => candidate.q === question);
+// What a visitor asks before buying a course, answered on the course page (ADR 0022).
+const COURSE_FAQ_QUESTIONS = [
+  'ต้องมีพื้นฐานการเขียนโปรแกรมก่อนไหม?',
+  'เรียนได้ตลอดชีพหรือมีกำหนดเวลา?',
+  'ชำระเงินได้ช่องทางไหนบ้าง?',
+  'ชำระเงินแล้วได้เรียนเลยไหม?',
+  'มีใบรับรอง (Certificate) ให้ไหม?',
+  'สามารถเรียนบนมือถือได้ไหม?',
+  'ขอคืนเงินได้ไหม?',
+] as const;
 
-  if (!item) {
-    throw new Error(`Missing canonical Home FAQ item: ${question}`);
-  }
+// Other pages quote the FAQ page's own answers, so the two never disagree.
+function pickFAQItems(questions: readonly string[], page: string): FAQItem[] {
+  return questions.map((question) => {
+    const item = FAQ_CATEGORIES
+      .flatMap((category) => category.items)
+      .find((candidate) => candidate.q === question);
 
-  return item;
-});
+    if (!item) {
+      throw new Error(`Missing canonical ${page} FAQ item: ${question}`);
+    }
+
+    return item;
+  });
+}
+
+export const HOME_FAQ_ITEMS: FAQItem[] = pickFAQItems(HOME_FAQ_QUESTIONS, 'Home');
+
+export const COURSE_FAQ_ITEMS: FAQItem[] = pickFAQItems(COURSE_FAQ_QUESTIONS, 'course page');
