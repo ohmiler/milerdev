@@ -63,11 +63,10 @@ export async function completeRegistration(page: Page, identity: { name: string;
   await page.locator('input[name=password]').fill(identity.password);
   await page.locator('input[name=confirmPassword]').fill(identity.password);
   await page.locator('button[type=submit]').click();
-  await expect(page.getByText('ยืนยันอีเมลและสร้างบัญชีแล้ว', { exact: true })).toBeVisible();
-  await page.getByRole('main').getByRole('link', { name: 'เข้าสู่ระบบ', exact: true }).click();
-  await page.locator('#login-email').fill(identity.email);
-  await page.locator('input[name=password]').fill(identity.password);
-  await page.locator('button[type=submit]').click();
-  await page.waitForURL((url) => url.pathname !== '/login');
+  // Creating the account signs the new member in with that password and continues to the destination.
+  await page.waitForURL((url) => url.pathname !== '/verify-email');
+  expect(new URL(page.url()).pathname, 'Account creation does not stop at the sign-in page').not.toBe('/login');
+  const session = await (await page.request.get('/api/auth/session')).json();
+  expect(session?.user?.email, 'New member is signed in').toBe(identity.email);
   await expect(consent).toHaveCount(0);
 }
