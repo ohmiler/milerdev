@@ -24,4 +24,21 @@ test.describe('Production deployment', () => {
     await expect(page.locator('input[type="email"]')).toBeVisible();
     await expect(page.locator('input[type="password"]')).toBeVisible();
   });
+
+  test('courses catalog renders published courses', async ({ page }) => {
+    const response = await page.goto('/courses');
+
+    expect(response?.ok()).toBe(true);
+    await expect(page.locator('main')).toBeVisible();
+    await expect(page.locator('main h1')).toBeVisible();
+    await expect(page.locator('main a[href^="/courses/"]').first()).toBeVisible();
+  });
+
+  test('sale page renders without error', async ({ page }) => {
+    const response = await page.goto('/sale');
+
+    expect(response?.ok()).toBe(true);
+    await expect(page.locator('main')).toBeVisible();
+    await expect(page.locator('main h1')).toBeVisible();
+  });
 });

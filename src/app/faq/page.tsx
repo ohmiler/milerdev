@@ -13,7 +13,8 @@ import { getSitePromotion } from '@/lib/courses/site-promotion';
 
 const faqJsonLd = buildFaqPageJsonLd(FAQ_CATEGORIES.flatMap((category) => category.items));
 
-export const revalidate = 300;
+// The running promotion is read on each request so deploys never cache a build-time fallback.
+export const dynamic = 'force-dynamic';
 
 export default async function FAQPage() {
   const promotion = await getSitePromotion();
