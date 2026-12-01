@@ -16,6 +16,7 @@ import HomeHeroActions from '@/components/home/HomeHeroActions';
 import HomeLessonPreview from '@/components/home/HomeLessonPreview';
 import HomePartners from '@/components/home/HomePartners';
 import HomeReviews from '@/components/home/HomeReviews';
+import HomeSponsor from '@/components/home/HomeSponsor';
 import StudioProofSection from '@/components/home/StudioProofSection';
 import Footer from '@/components/layout/Footer';
 import MobileActionBar from '@/components/layout/MobileActionBar';
@@ -357,6 +358,8 @@ export default async function HomePage() {
         <StudioProofSection rating={reviewSummary} />
 
         {reviews.length > 0 ? <HomeReviews reviews={reviews} summary={reviewSummary} /> : null}
+
+        <HomeSponsor flushTop={reviews.length > 0} />
 
         <section
           data-home-section="faq"

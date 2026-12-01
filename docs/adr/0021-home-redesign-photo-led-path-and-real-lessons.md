@@ -1,6 +1,6 @@
 # ADR 0021: Home leads with the founder on stage, the learning path, and real lessons
 
-- Status: Accepted (the owner approved the mockup on 2026-12-01 after two changes: no step numbers above the course cards, larger partner logos in two rows). Amended the same day: the owner asked for the hero on white instead of navy.
+- Status: Accepted (the owner approved the mockup on 2026-12-01 after two changes: no step numbers above the course cards, larger partner logos in two rows). Amended the same day: the owner asked for the hero on white instead of navy, and for a sponsor section after the reviews.
 - Date: 2026-12-01
 - Decision owners: MilerDev owner and engineering
 - Scope: Public Home page only
@@ -22,7 +22,8 @@ A design review of Home on 2026-12-01 at 1440 and 390 found: a hero with ten com
 4. **Lesson preview** (only when a course has free lessons). The starting course's first five free lessons, each a link with its length, beside a picture of the real learning page (`/images/home/lesson-preview.webp`, captured from production on 2026-12-01).
 5. **Instructor (navy).** A talk, a workshop and the studio (`HOME_INSTRUCTOR_PHOTOS`), the founder's story, the channel numbers and the verified rating, links to the channel and About.
 6. **Reviews** as large quotes. Amended on 2026-12-01 at the owner's request: every quotable verified review in one row that loops, never the same learner twice in a row (`orderCarouselReviews`). A quotable review is at least 40 characters and does not end as a question. The row pauses on hover, on keyboard focus and with its own button (WCAG 2.2.2), and with reduced motion it stands still and scrolls sideways. The sale page keeps three quotes picked by the rules of PR #312.
-7. **Closing.** The FAQ beside the closing call to action on navy, in one section (`faq`).
+7. **Sponsor.** Added on 2026-12-01 at the owner's request: Hostinger, the owner's sponsor, as one card on white (`HomeSponsor`): the founder's sponsor photo, "สปอนเซอร์ · Hostinger", the coupon with its terms, a one-line commission disclosure, and a button to `/hostinger`. It links to the sponsor page, which holds the full disclosure, not to the affiliate link. It states no prices, like the sponsor page.
+8. **Closing.** The FAQ beside the closing call to action on navy, in one section (`faq`).
 
 On a phone, while a promotion runs, a bar at the bottom offers the lowest price today and "ดูคอร์สลดราคา" until the course list is on screen (`MobileActionBar`).
 

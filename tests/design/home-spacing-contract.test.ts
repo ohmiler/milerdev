@@ -24,7 +24,7 @@ describe('Home spacing foundation', () => {
   });
 
   // ADR 0021: hero, partners, courses, lesson-preview (only with a free lesson), studio-proof,
-  // reviews (only with verified reviews), faq (with the closing call to action).
+  // reviews (only with verified reviews), sponsor, faq (with the closing call to action).
   it('marks the approved Home sections for rendered spacing checks', () => {
     const home = readSource('src/app/page.tsx');
 
@@ -36,11 +36,13 @@ describe('Home spacing foundation', () => {
       ['src/components/home/HomeLessonPreview.tsx', 'lesson-preview'],
       ['src/components/home/StudioProofSection.tsx', 'studio-proof'],
       ['src/components/home/HomeReviews.tsx', 'reviews'],
+      ['src/components/home/HomeSponsor.tsx', 'sponsor'],
     ]) {
       expect(readSource(path), path).toContain(`data-home-section="${section}"`);
     }
     expect(home).toContain('lessonPreview ? <HomeLessonPreview');
     expect(home).toContain('reviews.length > 0 ? <HomeReviews');
+    expect(home).toContain('<HomeSponsor');
   });
 
   it('exposes the type scale as utilities instead of one-off sizes', () => {
@@ -62,6 +64,7 @@ describe('Home spacing foundation', () => {
       'src/components/home/HomeLessonPreview.tsx',
       'src/components/home/StudioProofSection.tsx',
       'src/components/home/HomeReviews.tsx',
+      'src/components/home/HomeSponsor.tsx',
     ]) {
       const source = readSource(path);
       expect(source, path).toContain('<SectionHeader');
