@@ -23,11 +23,23 @@ describe('Course catalog URL contract', () => {
       price: 'all',
       tag: 'all',
       preview: 'all',
-      sort: 'newest',
+      sort: 'recommended',
       page: 1,
     });
     expect(result.isCanonical).toBe(false);
     expect(buildCourseCatalogHref(result.query)).toBe('/courses?search=React');
+  });
+
+  it('orders by the learning path by default and keeps any other order in the URL', () => {
+    const recommended = normalizeCourseCatalogQuery({ sort: 'recommended' }, []);
+    expect(recommended.query.sort).toBe('recommended');
+    expect(recommended.isCanonical).toBe(false);
+    expect(buildCourseCatalogHref(recommended.query)).toBe('/courses');
+
+    const newest = normalizeCourseCatalogQuery({ sort: 'newest' }, []);
+    expect(newest.query.sort).toBe('newest');
+    expect(newest.isCanonical).toBe(true);
+    expect(buildCourseCatalogHref(newest.query)).toBe('/courses?sort=newest');
   });
 
   it('keeps an allowed canonical query unchanged', () => {

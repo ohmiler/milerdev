@@ -24,6 +24,8 @@ interface CourseCardProps {
   outcomes?: string[];
   // A short label above the title, such as a learning-path step.
   eyebrow?: string;
+  // The course's first free preview lesson. With it the card offers the lesson as its own link.
+  freeLessonHref?: string | null;
 }
 
 export default function CourseCard({
@@ -35,6 +37,7 @@ export default function CourseCard({
   tags,
   outcomes,
   eyebrow,
+  freeLessonHref = null,
 }: CourseCardProps) {
   const { evidence, price: pricing } = decisionFacts;
   const displayPrice = pricing.effective;
@@ -50,9 +53,9 @@ export default function CourseCard({
   const topicLine = tags?.slice(0, 3).map((tag) => tag.name).join(' · ');
 
   return (
-    // A full prefetch lets the course page render in the same commit as the navigation, which the
-    // cover morph needs. The course page has no render side effects, so prefetching only reads.
-    <Link href={`/courses/${slug}`} prefetch className="group block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
+    // The title's link covers the whole card (its ::after), so the free lesson can be a link of its own
+    // without nesting one link in another.
+    <div className="group relative h-full rounded-2xl">
       <Card className="h-full gap-0 overflow-hidden py-0 transition-[transform,box-shadow] duration-200 group-hover:-translate-y-1 group-hover:shadow-[var(--academy-shadow-card-hover)] motion-reduce:transform-none">
         {/* One aspect ratio at every width keeps cards in a row the same height. */}
         <div className="relative aspect-[16/9] overflow-hidden bg-[var(--academy-navy)]">
@@ -72,7 +75,13 @@ export default function CourseCard({
             {eyebrow
               ? <p className="mb-3 text-sm font-semibold text-link">{eyebrow}</p>
               : topicLine ? <p className="mb-2 text-sm font-semibold text-link">{topicLine}</p> : null}
-            <h3 className="line-clamp-3 text-xl leading-snug font-semibold tracking-[-.02em] text-balance group-hover:text-link">{title}</h3>
+            <h3 className="line-clamp-3 text-xl leading-snug font-semibold tracking-[-.02em] text-balance group-hover:text-link">
+              {/* A full prefetch lets the course page render in the same commit as the navigation, which the
+                  cover morph needs. The course page has no render side effects, so prefetching only reads. */}
+              <Link href={`/courses/${slug}`} prefetch data-card-link className="after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-3 focus-visible:after:ring-ring/40">
+                {title}
+              </Link>
+            </h3>
             {outcomes?.length ? <ul className="mt-4 flex flex-col gap-2 text-sm leading-6 text-muted-foreground">{outcomes.map((outcome) => <li key={outcome} className="flex gap-2"><span className="text-link">✓</span>{outcome}</li>)}</ul> : description ? <p className="mt-3 line-clamp-3 text-sm leading-6 text-muted-foreground">{getExcerpt(description, 120)}</p> : null}
             <div className="mt-5 flex flex-wrap gap-x-4 gap-y-2 text-caption text-muted-foreground">
               <span className="inline-flex items-center gap-1.5"><BookOpen className="size-3.5" />{lessonCount} บทเรียน</span>
@@ -80,7 +89,17 @@ export default function CourseCard({
               {instructorName ? <span className="basis-full">สอนโดย {instructorName}</span> : null}
               {evidence.verifiedReview ? <span className="inline-flex items-center gap-1.5"><Star className="size-3.5 fill-current" />{evidence.verifiedReview.average.toFixed(1)} · {evidence.verifiedReview.count} รีวิว</span> : null}
             </div>
-            {hasFreePreview ? <Badge variant="secondary" className="mt-4 gap-1.5 self-start"><PlayCircle aria-hidden="true" />ทดลองเรียนฟรี {evidence.freePreviewCount} บท</Badge> : null}
+            {hasFreePreview && freeLessonHref ? (
+              <Link
+                href={freeLessonHref}
+                className="relative z-10 mt-4 inline-flex min-h-11 items-center gap-1.5 self-start rounded-lg text-sm font-semibold text-link hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
+              >
+                <PlayCircle className="size-4" aria-hidden="true" />
+                ดูบทเรียนฟรี {evidence.freePreviewCount} บท
+              </Link>
+            ) : hasFreePreview ? (
+              <Badge variant="secondary" className="mt-4 gap-1.5 self-start"><PlayCircle aria-hidden="true" />ทดลองเรียนฟรี {evidence.freePreviewCount} บท</Badge>
+            ) : null}
           </CardContent>
 
           <CardFooter className="mt-5 flex-wrap justify-between gap-x-4 gap-y-3 border-t px-5 py-5 sm:px-6">
@@ -96,6 +115,6 @@ export default function CourseCard({
           </CardFooter>
         </div>
       </Card>
-    </Link>
+    </div>
   );
 }

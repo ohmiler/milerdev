@@ -75,6 +75,23 @@ describe('shared Home and Catalog CourseCard decision evidence', () => {
     expect(html.match(/<a\b/g)).toHaveLength(1);
   });
 
+  it('offers the first free lesson as its own link beside the link to the course', () => {
+    const html = renderToStaticMarkup(
+      <CourseCard
+        {...baseProps}
+        decisionFacts={decisionFacts({ freePreviewCount: 5 })}
+        freeLessonHref="/courses/react-nextjs-masterclass/learn/lesson-1"
+      />,
+    );
+
+    const links = [...html.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/g)].map(([, href, text]) => ({ href, text: text.replace(/<[^>]+>/g, '') }));
+    expect(links).toEqual([
+      { href: '/courses/react-nextjs-masterclass', text: 'React &amp; Next.js Masterclass' },
+      { href: '/courses/react-nextjs-masterclass/learn/lesson-1', text: 'ดูบทเรียนฟรี 5 บท' },
+    ]);
+    expect(html).not.toContain('ทดลองเรียนฟรี 5 บท');
+  });
+
   it('omits unavailable evidence without adding fallback claims', () => {
     const html = renderToStaticMarkup(<CourseCard {...baseProps} />);
 

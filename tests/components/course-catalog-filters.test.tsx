@@ -15,7 +15,7 @@ const query = (overrides: Partial<CourseCatalogQuery> = {}): CourseCatalogQuery 
   price: 'all',
   tag: 'all',
   preview: 'all',
-  sort: 'newest',
+  sort: 'recommended',
   page: 1,
   ...overrides,
 });

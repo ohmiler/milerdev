@@ -8,6 +8,7 @@ import { getSitePromotion } from '@/lib/courses/site-promotion';
 import Footer from '@/components/layout/Footer';
 import { getPublishedBundles } from '@/lib/bundles/published-bundles';
 import BundleCard from '@/components/bundle/BundleCard';
+import CatalogBundleStrip from '@/components/course/CatalogBundleStrip';
 import CourseCard from '@/components/course/CourseCard';
 import {
   CourseCatalogActiveFilters,
@@ -32,7 +33,14 @@ import {
   type CourseCatalogQueryInput,
   type CourseCatalogSort,
 } from '@/lib/courses/catalog-query';
-import { and, asc, avg, count, desc, eq, like, sql } from 'drizzle-orm';
+import { formatPromotionEnd } from '@/lib/courses/promotion-display';
+import { displayTopicName } from '@/lib/courses/topic-name';
+import { pickHomeBundle } from '@/lib/home/bundle-offer';
+import { describePathStep, HOME_LEARNING_PATH_SLUGS, planHomeCourses } from '@/lib/home/course-plan';
+import { and, asc, avg, count, desc, eq, inArray, like, sql } from 'drizzle-orm';
+
+// A card shows at most two of the course's own learning outcomes, as on Home.
+const CARD_OUTCOMES = 2;
 
 export const revalidate = 300;
 
@@ -54,6 +62,8 @@ interface CourseListItem {
   thumbnailUrl: string | null;
   decisionFacts: CourseDecisionFacts;
   tags: Tag[];
+  outcomes: string[];
+  freeLessonHref: string | null;
 }
 
 function getSingleParam(value: string | string[] | undefined): string {
@@ -65,10 +75,10 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const search = getSingleParam(resolved.search).trim();
   const price = getSingleParam(resolved.price) || 'all';
   const tag = getSingleParam(resolved.tag) || 'all';
-  const sort = getSingleParam(resolved.sort) || 'newest';
+  const sort = getSingleParam(resolved.sort) || 'recommended';
   const page = Math.max(1, parseInt(getSingleParam(resolved.page) || '1', 10) || 1);
   const preview = getSingleParam(resolved.preview) || 'all';
-  const hasFacets = !!search || price !== 'all' || tag !== 'all' || preview !== 'all' || sort !== 'newest' || page > 1;
+  const hasFacets = !!search || price !== 'all' || tag !== 'all' || preview !== 'all' || sort !== 'recommended' || page > 1;
 
   return {
     title: search ? `ผลการค้นหา "${search}"` : 'คอร์สเขียนโปรแกรมออนไลน์ภาษาไทย',
@@ -96,9 +106,32 @@ async function getCatalogTopics(): Promise<{ topics: CatalogTopic[]; publishedCo
   ]);
 
   return {
-    topics: topicRows.map((row) => ({ slug: row.slug, name: row.name, count: Number(row.count) })),
+    topics: topicRows.map((row) => ({ slug: row.slug, name: displayTopicName(row.name), count: Number(row.count) })),
     publishedCount: Number(publishedRows[0]?.total ?? 0),
   };
+}
+
+// "ขั้นที่ 2 · ต่อจาก HTML CSS Masterful" for each published course on Home's learning path, else nothing.
+async function getPathLabels(): Promise<Map<string, string>> {
+  const published = await db
+    .select({ slug: courses.slug, title: courses.title })
+    .from(courses)
+    .where(eq(courses.status, 'published'));
+  const plan = planHomeCourses(published);
+  if (plan.mode !== 'path') return new Map();
+  return new Map(plan.steps.map((course, index) => [
+    course.slug,
+    describePathStep(index, index > 0 ? plan.steps[index - 1].title : null),
+  ]));
+}
+
+// The path's courses in their order, then every other course.
+function learningPathRank() {
+  if (HOME_LEARNING_PATH_SLUGS.length === 0) return sql<number>`0`;
+  return sql<number>`CASE ${courses.slug} ${sql.join(
+    HOME_LEARNING_PATH_SLUGS.map((slug, index) => sql`WHEN ${slug} THEN ${index}`),
+    sql` `,
+  )} ELSE ${HOME_LEARNING_PATH_SLUGS.length} END`;
 }
 
 async function getCoursesData(input: {
@@ -147,17 +180,20 @@ async function getCoursesData(input: {
 
   let orderBy;
   switch (sort) {
+    case 'newest':
+      orderBy = [desc(courses.createdAt)];
+      break;
     case 'oldest':
-      orderBy = asc(courses.createdAt);
+      orderBy = [asc(courses.createdAt)];
       break;
     case 'price-low':
-      orderBy = asc(effectivePrice);
+      orderBy = [asc(effectivePrice)];
       break;
     case 'price-high':
-      orderBy = desc(effectivePrice);
+      orderBy = [desc(effectivePrice)];
       break;
     default:
-      orderBy = desc(courses.createdAt);
+      orderBy = [asc(learningPathRank()), desc(courses.createdAt)];
       break;
   }
 
@@ -191,6 +227,7 @@ async function getCoursesData(input: {
         slug: courses.slug,
         description: courses.description,
         thumbnailUrl: courses.thumbnailUrl,
+        learningOutcomes: courses.learningOutcomes,
         price: courses.price,
         promoPrice: courses.promoPrice,
         promoStartsAt: courses.promoStartsAt,
@@ -209,30 +246,42 @@ async function getCoursesData(input: {
       .leftJoin(lessonStatsSubquery, eq(courses.id, lessonStatsSubquery.courseId))
       .leftJoin(reviewStatsSubquery, eq(courses.id, reviewStatsSubquery.courseId))
       .where(whereCondition)
-      .orderBy(orderBy, asc(courses.id))
+      .orderBy(...orderBy, asc(courses.id))
       .limit(limit)
       .offset(offset),
     db.select({ total: count() }).from(courses).where(whereCondition),
   ]);
 
   const courseIds = courseRows.map((course) => course.id);
-  const allCourseTags = courseIds.length > 0
-    ? await db
-        .select({
-          courseId: courseTags.courseId,
-          tagId: tags.id,
-          tagName: tags.name,
-          tagSlug: tags.slug,
-        })
-        .from(courseTags)
-        .innerJoin(tags, eq(courseTags.tagId, tags.id))
-        .where(sql`${courseTags.courseId} IN (${sql.join(courseIds.map((id) => sql`${id}`), sql`, `)})`)
-    : [];
+  const [allCourseTags, freeLessonRows] = courseIds.length > 0
+    ? await Promise.all([
+        db
+          .select({
+            courseId: courseTags.courseId,
+            tagId: tags.id,
+            tagName: tags.name,
+            tagSlug: tags.slug,
+          })
+          .from(courseTags)
+          .innerJoin(tags, eq(courseTags.tagId, tags.id))
+          .where(sql`${courseTags.courseId} IN (${sql.join(courseIds.map((id) => sql`${id}`), sql`, `)})`),
+        // Each course's free preview lessons in curriculum order; the card opens the first.
+        db
+          .select({ courseId: lessons.courseId, id: lessons.id })
+          .from(lessons)
+          .where(and(inArray(lessons.courseId, courseIds), eq(lessons.isFreePreview, true)))
+          .orderBy(asc(lessons.courseId), asc(lessons.orderIndex), asc(lessons.id)),
+      ])
+    : [[], []];
 
   const tagsByCourse = new Map<string, Tag[]>();
   for (const row of allCourseTags) {
     if (!tagsByCourse.has(row.courseId)) tagsByCourse.set(row.courseId, []);
-    tagsByCourse.get(row.courseId)!.push({ id: row.tagId, name: row.tagName, slug: row.tagSlug });
+    tagsByCourse.get(row.courseId)!.push({ id: row.tagId, name: displayTopicName(row.tagName), slug: row.tagSlug });
+  }
+  const firstFreeLesson = new Map<string, string>();
+  for (const row of freeLessonRows) {
+    if (!firstFreeLesson.has(row.courseId)) firstFreeLesson.set(row.courseId, row.id);
   }
 
   const formattedCourses: CourseListItem[] = courseRows.map((row) => {
@@ -242,6 +291,12 @@ async function getCoursesData(input: {
     const instructor = row.instructorId
       ? { id: row.instructorId, name: row.instructorName, avatarUrl: row.instructorAvatarUrl }
       : null;
+    const outcomes = Array.isArray(row.learningOutcomes)
+      ? row.learningOutcomes
+          .filter((outcome): outcome is string => typeof outcome === 'string' && outcome.trim() !== '')
+          .slice(0, CARD_OUTCOMES)
+      : [];
+    const freeLessonId = firstFreeLesson.get(row.id);
 
     return {
       id: row.id,
@@ -268,6 +323,8 @@ async function getCoursesData(input: {
           : null,
       }, { now }),
       tags: tagsByCourse.get(row.id) || [],
+      outcomes,
+      freeLessonHref: freeLessonId ? `/courses/${row.slug}/learn/${freeLessonId}` : null,
     };
   });
 
@@ -298,7 +355,7 @@ export default async function CoursesPage({ searchParams }: Props) {
   const catalogHref = buildCourseCatalogHref(normalized.query);
   const showBundles = catalogHref === '/courses';
   const now = new Date();
-  const [coursesData, bundlesList, catalogTopics, promotion] = await Promise.all([
+  const [coursesData, bundlesList, catalogTopics, promotion, pathLabels] = await Promise.all([
     getCoursesData({
       page: normalized.query.page,
       limit: 12,
@@ -312,6 +369,7 @@ export default async function CoursesPage({ searchParams }: Props) {
     showBundles ? getPublishedBundles(now) : Promise.resolve([]),
     getCatalogTopics(),
     getSitePromotion(now),
+    getPathLabels(),
   ]);
   const canonicalPage = clampCourseCatalogPage(
     normalized.query.page,
@@ -335,20 +393,30 @@ export default async function CoursesPage({ searchParams }: Props) {
     ? null
     : allTags.find((tag) => tag.slug === tagFilter);
   const topics = activeTag
-    ? [...catalogTopics.topics, { slug: activeTag.slug, name: activeTag.name, count: 0 }]
+    ? [...catalogTopics.topics, { slug: activeTag.slug, name: displayTopicName(activeTag.name), count: 0 }]
     : catalogTopics.topics;
   const listLabel = filtering ? `พบ ${pagination.total} คอร์ส` : `ทั้งหมด ${pagination.total} คอร์ส`;
+  // The bundle on offer leads the unfiltered catalogue in one line; its full card stays below the list.
+  const bundleOffer = showBundles ? pickHomeBundle(bundlesList) : null;
+  const promotionLine = promotion
+    ? `${promotion.label}${promotion.endsAt ? ` ถึง ${formatPromotionEnd(promotion.endsAt)}` : ''}`
+    : null;
+  const lead = [
+    `คอร์สเขียนโค้ดภาษาไทย ${catalogTopics.publishedCount} คอร์ส`,
+    promotionLine,
+    'ดูบทเรียนทดลองฟรีได้ก่อนตัดสินใจ',
+  ].filter(Boolean).join(' ');
 
   return (
     <>
       <Navbar promotion={promotion} />
       <MainContent key={catalogHref} className="bg-[var(--academy-canvas)]">
         <section className="border-b bg-background" aria-labelledby="courses-catalog-title">
-          <div className="container flex flex-col gap-5 py-8 sm:py-10 lg:py-12">
-            <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
+          <div className="container flex flex-col gap-4 py-6 sm:gap-5 sm:py-8 lg:py-10">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
               <div className="min-w-0 max-w-2xl">
                 <h1 id="courses-catalog-title" className="text-h1 font-semibold text-balance">คอร์สทั้งหมด</h1>
-                <p className="mt-2 text-lead text-pretty text-muted-foreground">คอร์สเขียนโปรแกรมภาษาไทย เลือกตามหัวข้อ แล้วลองดูบทเรียนทดลองก่อนตัดสินใจ</p>
+                <p className="mt-2 text-lead text-pretty text-muted-foreground">{lead}</p>
               </div>
               <div className="w-full lg:max-w-sm">
                 <CourseCatalogSearch query={normalized.query} />
@@ -358,9 +426,18 @@ export default async function CoursesPage({ searchParams }: Props) {
           </div>
         </section>
 
-        <section id="course-catalog" className="py-8 sm:py-10" aria-labelledby="courses-list-title">
+        <section id="course-catalog" className="py-6 sm:py-8" aria-labelledby="courses-list-title">
           <div className="container">
-            <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            {bundleOffer ? (
+              <div className="mb-6">
+                <CatalogBundleStrip
+                  bundle={bundleOffer}
+                  coversEveryCourse={bundleOffer.decisionFacts.courses.length >= catalogTopics.publishedCount}
+                />
+              </div>
+            ) : null}
+            {/* One row on a phone too, so the first course starts higher. */}
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <h2 id="courses-list-title" className="text-lead font-semibold" aria-live="polite">{listLabel}</h2>
                 {filtering ? (
@@ -383,10 +460,21 @@ export default async function CoursesPage({ searchParams }: Props) {
               />
             ) : (
               <>
-                <ul className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+                <ul className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
                   {courseList.map((course) => (
                     <li key={course.id} className="min-w-0">
-                      <CourseCard id={course.id} title={course.title} slug={course.slug} description={course.description} thumbnailUrl={course.thumbnailUrl} decisionFacts={course.decisionFacts} tags={course.tags} />
+                      <CourseCard
+                        id={course.id}
+                        title={course.title}
+                        slug={course.slug}
+                        description={course.description}
+                        thumbnailUrl={course.thumbnailUrl}
+                        decisionFacts={course.decisionFacts}
+                        tags={course.tags}
+                        outcomes={course.outcomes}
+                        eyebrow={pathLabels.get(course.slug)}
+                        freeLessonHref={course.freeLessonHref}
+                      />
                     </li>
                   ))}
                 </ul>
