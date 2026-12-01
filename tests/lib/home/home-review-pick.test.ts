@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('@/lib/db', () => ({ db: {} }));
 vi.mock('@/lib/error-handler', () => ({ logError: vi.fn() }));
 
-import { pickHomeReviews, readsAsTestimonial } from '@/lib/home/proof';
+import { orderCarouselReviews, pickHomeReviews, readsAsTestimonial } from '@/lib/home/proof';
 
 const PATH = ['html-css', 'javascript', 'react'];
 
@@ -87,5 +87,36 @@ describe('reviews quoted on Home and the sale page', () => {
   it('keeps a testimonial that asks a question along the way', () => {
     expect(readsAsTestimonial('ผมเคยเรียนที่อื่นแต่ก็ยังมีคำถามว่าแล้วจะนำไปใช้ยังไง?? แต่พอมาเรียนกับจารย์โอม มันปลดล็อคเลยครับ')).toBe(true);
     expect(readsAsTestimonial('เนื้อหาครบมากครับ อยากทราบว่าจะมีคอร์ส Next.js ต่อจากนี้ไหมครับ?')).toBe(false);
+  });
+});
+
+describe('Home review carousel order', () => {
+  it('keeps every review and never shows the same learner twice in a row', () => {
+    // Production on 2026-12-01: one learner reviewed all four courses; five learners in all.
+    const ordered = orderCarouselReviews([
+      candidate('w-react', 'user:w', 'react'),
+      candidate('w-js', 'user:w', 'javascript'),
+      candidate('w-figma', 'user:w', 'figma'),
+      candidate('w-html', 'user:w', 'html-css'),
+      candidate('f-html', 'user:f', 'html-css'),
+      candidate('p-html', 'user:p', 'html-css'),
+      candidate('k-js', 'user:k', 'javascript'),
+      candidate('k-html', 'user:k', 'html-css'),
+    ], PATH);
+
+    expect(ordered.map((review) => review.id).sort()).toEqual(['f-html', 'k-html', 'k-js', 'p-html', 'w-figma', 'w-html', 'w-js', 'w-react']);
+    for (let index = 1; index < ordered.length; index += 1) {
+      expect(ordered[index].reviewerKey, `position ${index}`).not.toBe(ordered[index - 1].reviewerKey);
+    }
+  });
+
+  it("places a learner's reviews next to each other only when nothing else is left", () => {
+    const ordered = orderCarouselReviews([
+      candidate('a1', 'user:a', 'html-css'),
+      candidate('a2', 'user:a', 'javascript'),
+      candidate('a3', 'user:a', 'react'),
+    ], PATH);
+
+    expect(ordered).toHaveLength(3);
   });
 });

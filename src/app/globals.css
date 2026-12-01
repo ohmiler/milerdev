@@ -538,6 +538,16 @@ h1, h2, h3, h4, h5, h6 {
   }
 }
 
+/* ADR 0021 (amended): Home's review row holds two copies and moves left by one, then repeats. */
+@keyframes home-reviews-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: 180ms;

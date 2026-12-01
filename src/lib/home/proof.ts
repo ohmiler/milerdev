@@ -86,36 +86,66 @@ export function pickHomeReviews<T extends { reviewerKey: string; courseSlug: str
 }
 
 /**
+ * Every review for Home's carousel (ADR 0021, amended), never the same learner twice in a row when that can
+ * be avoided: the learner with the most reviews left goes next, unless they were just shown. Ties keep
+ * Home's order, one per learner across courses first, so the row opens the way the three-review pick does.
+ */
+export function orderCarouselReviews<T extends { reviewerKey: string; courseSlug: string }>(
+  candidates: readonly T[],
+  preferredCourseSlugs: readonly string[],
+): T[] {
+  const first = pickHomeReviews(candidates, preferredCourseSlugs, Number.POSITIVE_INFINITY);
+  const picked = new Set(first);
+  const queue = [...first, ...candidates.filter((candidate) => !picked.has(candidate))];
+  const left = new Map<string, number>();
+  for (const candidate of queue) left.set(candidate.reviewerKey, (left.get(candidate.reviewerKey) ?? 0) + 1);
+
+  const ordered: T[] = [];
+  while (queue.length > 0) {
+    const last = ordered.at(-1)?.reviewerKey;
+    let next = -1;
+    queue.forEach((candidate, index) => {
+      if (candidate.reviewerKey === last) return;
+      if (next === -1 || left.get(candidate.reviewerKey)! > left.get(queue[next].reviewerKey)!) next = index;
+    });
+    const [chosen] = queue.splice(next === -1 ? 0 : next, 1);
+    left.set(chosen.reviewerKey, left.get(chosen.reviewerKey)! - 1);
+    ordered.push(chosen);
+  }
+  return ordered;
+}
+
+/**
  * The best reviews that the course page already shows publicly: verified, not hidden, with a written
  * comment that reads as a testimonial, on a published course. Named the same way the course page names them.
  */
-export async function getHomeReviews(): Promise<HomeReview[]> {
-  try {
-    const rows = await db
-      .select({
-        id: reviews.id,
-        userId: reviews.userId,
-        rating: reviews.rating,
-        comment: reviews.comment,
-        displayName: reviews.displayName,
-        userName: users.name,
-        courseTitle: courses.title,
-        courseSlug: courses.slug,
-      })
-      .from(reviews)
-      .innerJoin(courses, eq(reviews.courseId, courses.id))
-      .leftJoin(users, eq(reviews.userId, users.id))
-      .where(and(
-        eq(reviews.isVerified, true),
-        eq(reviews.isHidden, false),
-        eq(courses.status, 'published'),
-        gte(reviews.rating, HOME_REVIEW_MIN_RATING),
-        sql`trim(coalesce(${reviews.comment}, '')) <> ''`,
-      ))
-      .orderBy(desc(reviews.rating), desc(reviews.createdAt), asc(reviews.id))
-      .limit(HOME_REVIEW_CANDIDATE_LIMIT);
+async function readHomeReviewCandidates(): Promise<HomeReviewCandidate[]> {
+  const rows = await db
+    .select({
+      id: reviews.id,
+      userId: reviews.userId,
+      rating: reviews.rating,
+      comment: reviews.comment,
+      displayName: reviews.displayName,
+      userName: users.name,
+      courseTitle: courses.title,
+      courseSlug: courses.slug,
+    })
+    .from(reviews)
+    .innerJoin(courses, eq(reviews.courseId, courses.id))
+    .leftJoin(users, eq(reviews.userId, users.id))
+    .where(and(
+      eq(reviews.isVerified, true),
+      eq(reviews.isHidden, false),
+      eq(courses.status, 'published'),
+      gte(reviews.rating, HOME_REVIEW_MIN_RATING),
+      sql`trim(coalesce(${reviews.comment}, '')) <> ''`,
+    ))
+    .orderBy(desc(reviews.rating), desc(reviews.createdAt), asc(reviews.id))
+    .limit(HOME_REVIEW_CANDIDATE_LIMIT);
 
-    const candidates: HomeReviewCandidate[] = rows.map((row) => {
+  return rows
+    .map((row): HomeReviewCandidate => {
       const reviewerName = row.displayName || row.userName || 'ผู้ใช้';
       return {
         id: row.id,
@@ -127,18 +157,35 @@ export async function getHomeReviews(): Promise<HomeReview[]> {
         // A review without an account is told apart by the name it shows.
         reviewerKey: row.userId ? `user:${row.userId}` : `name:${reviewerName.trim().toLowerCase()}`,
       };
-    });
+    })
+    .filter((candidate) => readsAsTestimonial(candidate.comment));
+}
 
-    return pickHomeReviews(candidates.filter((candidate) => readsAsTestimonial(candidate.comment)), HOME_LEARNING_PATH_SLUGS).map((candidate) => ({
-      id: candidate.id,
-      rating: candidate.rating,
-      comment: candidate.comment,
-      reviewerName: candidate.reviewerName,
-      courseTitle: candidate.courseTitle,
-      courseSlug: candidate.courseSlug,
-    }));
+const toHomeReview = (candidate: HomeReviewCandidate): HomeReview => ({
+  id: candidate.id,
+  rating: candidate.rating,
+  comment: candidate.comment,
+  reviewerName: candidate.reviewerName,
+  courseTitle: candidate.courseTitle,
+  courseSlug: candidate.courseSlug,
+});
+
+/** Three reviews, one per learner across courses, for the sale page. */
+export async function getHomeReviews(): Promise<HomeReview[]> {
+  try {
+    return pickHomeReviews(await readHomeReviewCandidates(), HOME_LEARNING_PATH_SLUGS).map(toHomeReview);
   } catch (error) {
     logError(error, { action: 'home.reviews.load_failed' });
+    return [];
+  }
+}
+
+/** Every quotable review, in carousel order, for Home. */
+export async function getHomeReviewCarousel(): Promise<HomeReview[]> {
+  try {
+    return orderCarouselReviews(await readHomeReviewCandidates(), HOME_LEARNING_PATH_SLUGS).map(toHomeReview);
+  } catch (error) {
+    logError(error, { action: 'home.reviews.carousel_load_failed' });
     return [];
   }
 }
