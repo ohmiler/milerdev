@@ -205,7 +205,7 @@ export default function CourseDetailClient({
               )}
             </div>
             {onSale && decisionFacts.promotion.endsAt ? (
-              <p className="mt-1 flex items-center gap-2.5 rounded-xl bg-discount/10 px-3.5 py-2.5 text-sm text-discount" aria-live="off">
+              <p className="mt-1 flex items-center gap-2.5 rounded-xl bg-discount/5 px-3.5 py-2.5 text-sm text-discount" aria-live="off">
                 <Clock className="size-4 shrink-0" aria-hidden="true" />
                 <span>
                   โปรจบ {formatPromotionEnd(decisionFacts.promotion.endsAt)}
