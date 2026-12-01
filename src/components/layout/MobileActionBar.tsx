@@ -21,6 +21,8 @@ type MobileActionBarProps = {
   /** In-page anchor such as "#course-action", or a route. */
   href: string;
   hiddenFrom: keyof typeof HIDDEN_FROM;
+  /** Another element whose own actions make the bar redundant while it is on screen, such as Home's hero buttons. */
+  quietWhileVisibleId?: string;
 };
 
 /**
@@ -35,23 +37,29 @@ export default function MobileActionBar({
   actionLabel,
   href,
   hiddenFrom,
+  quietWhileVisibleId,
 }: MobileActionBarProps) {
-  const [targetInView, setTargetInView] = useState<boolean | null>(null);
+  const [actionsInView, setActionsInView] = useState<boolean | null>(null);
 
   useEffect(() => {
     const target = document.getElementById(targetId);
     if (!target || typeof IntersectionObserver === 'undefined') {
-      queueMicrotask(() => setTargetInView(false));
+      queueMicrotask(() => setActionsInView(false));
       return;
     }
-    const observer = new IntersectionObserver(([entry]) => {
-      setTargetInView(entry.isIntersecting);
+    const quiet = quietWhileVisibleId ? document.getElementById(quietWhileVisibleId) : null;
+    // The bar shows only while neither the real controls nor the quieting element is on screen.
+    const onScreen = new Map<Element, boolean>();
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) onScreen.set(entry.target, entry.isIntersecting);
+      setActionsInView([...onScreen.values()].some(Boolean));
     });
     observer.observe(target);
+    if (quiet) observer.observe(quiet);
     return () => observer.disconnect();
-  }, [targetId]);
+  }, [targetId, quietWhileVisibleId]);
 
-  const visible = targetInView === false;
+  const visible = actionsInView === false;
   const hideClass = HIDDEN_FROM[hiddenFrom];
   const action = href.startsWith('#')
     ? <a href={href}>{actionLabel}</a>

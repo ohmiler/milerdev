@@ -36,9 +36,15 @@ export const STUDIO_PHOTOS = [
   },
 ] as const;
 
-// Home (ADR 0021): the founder on stage fills the hero; the instructor section shows a talk, a workshop
-// and the studio. Each photo appears once on the page.
+// Home (ADR 0021): the founder facing the camera fills the hero, the way channel viewers know him; the
+// instructor section shows a talk, a workshop and the studio. Each photo appears once on the page.
 export const HOME_HERO_PHOTO = {
+  src: FOUNDER.photo,
+  alt: `${FOUNDER.name} ผู้สอนของ MilerDev ในสตูดิโอ`,
+} as const;
+
+// The founder on stage, beside the instructor's story on a course page.
+export const FOUNDER_STAGE_PHOTO = {
   src: '/showcase/01-showcase-1024x768.webp',
   alt: `${FOUNDER.name} บรรยายบนเวทีที่ iSchool KKU`,
 } as const;

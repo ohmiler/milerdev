@@ -3,7 +3,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 
-import { FOUNDER, HOME_HERO_PHOTO } from '@/lib/content/founder';
+import { FOUNDER, FOUNDER_STAGE_PHOTO } from '@/lib/content/founder';
 import type { InstructorProfileLink } from '@/lib/db/schema';
 import { cn } from '@/lib/utils';
 
@@ -99,7 +99,7 @@ export default function CourseInstructorCard({ instructor }: { instructor: Cours
 export function FounderInstructorCard() {
   return (
     <InstructorLayout
-      photo={<Image src={HOME_HERO_PHOTO.src} alt={HOME_HERO_PHOTO.alt} fill sizes="(min-width: 768px) 16rem, 100vw" className="object-cover object-[40%_40%]" />}
+      photo={<Image src={FOUNDER_STAGE_PHOTO.src} alt={FOUNDER_STAGE_PHOTO.alt} fill sizes="(min-width: 768px) 16rem, 100vw" className="object-cover object-[40%_40%]" />}
       role={FOUNDER.role}
       name={`${FOUNDER.name} (จารย์โอม)`}
       bio={FOUNDER.bio}

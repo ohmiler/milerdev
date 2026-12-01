@@ -1,18 +1,17 @@
 import Link from 'next/link';
-import { ArrowRight, Check, PlayCircle, Star } from 'lucide-react';
+import { ArrowRight, PlayCircle, Star } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { FOUNDER } from '@/lib/content/founder';
 
-const BUYING_FACTS = [
-  'ชำระครั้งเดียว เรียนได้ตลอดชีพ',
-  'ใบรับรองเมื่อเรียนครบ',
-] as const;
+/** The hero's buttons. Home's mobile price bar stays away while they are on screen. */
+export const HOME_HERO_ACTIONS_ID = 'home-hero-actions';
 
 /**
  * The hero's actions on the white hero (ADR 0021). A visitor gets the catalogue, the starting course's
- * first free lesson, and the buying facts led by the verified rating; a learner with a course in progress
- * already has "เรียนต่อ" in the bar above, so the hero steps back to one outlined link. Without a free
- * lesson to open, Home offers none.
+ * first free lesson, and the channel's numbers followed by the verified rating; a learner with a course in
+ * progress already has "เรียนต่อ" in the bar above, so the hero steps back to one outlined link. Without a
+ * free lesson to open, Home offers none.
  */
 export default function HomeHeroActions({
   forVisitor,
@@ -24,12 +23,19 @@ export default function HomeHeroActions({
   freeLessonHref: string | null;
   /** While a promotion runs, the catalogue link says the courses are on sale. */
   onSale?: boolean;
-  /** The average and count of every verified review, shown first among the facts. */
+  /** The average and count of every verified review, shown after the channel's numbers. */
   rating?: { averageRating: number; reviewCount: number } | null;
 }) {
+  const stats = [
+    ...FOUNDER.channelStats.map((stat) => ({ value: stat.value, label: stat.label, rated: false })),
+    ...(rating
+      ? [{ value: rating.averageRating.toFixed(1), label: `จาก ${rating.reviewCount} รีวิวที่ยืนยันแล้ว`, rated: true }]
+      : []),
+  ];
+
   return (
     <>
-      <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+      <div id={HOME_HERO_ACTIONS_ID} className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
         <Button asChild size="hero" variant={forVisitor ? 'hero' : 'heroOutline'}>
           <Link href="/courses">
             {onSale ? 'ดูคอร์สลดราคา' : 'ดูคอร์สทั้งหมด'}
@@ -47,20 +53,19 @@ export default function HomeHeroActions({
       </div>
 
       {forVisitor ? (
-        <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
-          {rating ? (
-            <li className="flex items-center gap-1.5">
-              <Star className="size-4 fill-current text-[var(--color-warning-strong)]" aria-hidden="true" />
-              {rating.averageRating.toFixed(1)} จาก {rating.reviewCount} รีวิวที่ยืนยันแล้ว
-            </li>
-          ) : null}
-          {BUYING_FACTS.map((fact) => (
-            <li key={fact} className="flex items-center gap-1.5">
-              <Check className="size-4 text-link" aria-hidden="true" />
-              {fact}
-            </li>
+        <dl className={`mt-1 grid w-full gap-3 border-t pt-5 sm:gap-6 sm:pt-6 ${stats.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+          {stats.map((stat) => (
+            <div key={stat.label} className="flex min-w-0 flex-col-reverse gap-0.5">
+              <dt className="text-caption text-muted-foreground sm:text-sm">{stat.label}</dt>
+              <dd className="flex items-center gap-1.5 font-heading text-xl leading-tight font-bold sm:text-3xl">
+                {stat.value}
+                {stat.rated ? (
+                  <Star className="size-4 fill-current text-[var(--color-warning-strong)] sm:size-5" aria-hidden="true" />
+                ) : null}
+              </dd>
+            </div>
           ))}
-        </ul>
+        </dl>
       ) : null}
     </>
   );

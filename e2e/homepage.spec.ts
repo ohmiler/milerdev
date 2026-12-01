@@ -8,6 +8,7 @@ const HOME_SECTION_ORDER = [
   'lesson-preview',
   'studio-proof',
   'reviews',
+  'sponsor',
   'faq',
 ] as const;
 const OPTIONAL_SECTIONS = new Set(['lesson-preview', 'reviews']);
@@ -82,13 +83,13 @@ test.describe('public homepage', () => {
     expect(hasHorizontalOverflow).toBe(false);
   });
 
-  test('leads the hero with the offer, the founder on stage and no moving parts', async ({ page }) => {
+  test('leads the hero with the offer, the founder facing the camera and no moving parts', async ({ page }) => {
     await page.goto('/');
 
     const hero = page.locator('[data-home-section=hero]');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/เรียนเขียนเว็บตั้งแต่ศูนย์\s*จนสร้างเว็บได้จริง/);
-    await expect(hero.getByRole('img', { name: /ปฏิภาณ เพ็งเภา บรรยายบนเวที/ })).toBeVisible();
-    await expect(hero.getByText(/190,000\+ ผู้ติดตาม/)).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/เรียนเขียนโค้ด\s*&\s*AI\s*กับจารย์โอม/);
+    await expect(hero.getByRole('img', { name: /ปฏิภาณ เพ็งเภา ผู้สอนของ MilerDev/ })).toBeVisible();
+    await expect(hero.getByRole('definition').filter({ hasText: '190,000+' })).toBeVisible();
     await expect(hero.getByRole('button')).toHaveCount(0);
   });
 

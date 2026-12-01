@@ -3,11 +3,16 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import HomeHeroActions from '@/components/home/HomeHeroActions';
+import HomeHeroActions, { HOME_HERO_ACTIONS_ID } from '@/components/home/HomeHeroActions';
 
 afterEach(cleanup);
 
 const FREE_LESSON = '/courses/html-css-masterful/learn/lesson-1';
+
+const stats = () => screen.queryAllByRole('term').map((term) => ({
+  label: term.textContent,
+  value: term.parentElement?.querySelector('dd')?.textContent,
+}));
 
 describe('Home hero actions', () => {
   it('opens the free lesson it is given for a visitor, with the catalogue as the primary action', () => {
@@ -15,17 +20,19 @@ describe('Home hero actions', () => {
 
     expect(screen.getByRole('link', { name: 'ดูคอร์สทั้งหมด' }).getAttribute('data-variant')).toBe('hero');
     expect(screen.getByRole('link', { name: 'ดูบทเรียนแรกฟรี' }).getAttribute('href')).toBe(FREE_LESSON);
-    expect(screen.getByText('ชำระครั้งเดียว เรียนได้ตลอดชีพ')).toBeTruthy();
-    expect(screen.getByText('ใบรับรองเมื่อเรียนครบ')).toBeTruthy();
   });
 
-  it('leads the facts with the verified rating when there is one', () => {
+  it('shows the channel numbers, then the verified rating when there is one', () => {
     const { rerender } = render(<HomeHeroActions forVisitor freeLessonHref={FREE_LESSON} rating={{ averageRating: 5, reviewCount: 13 }} />);
 
-    const facts = screen.getAllByRole('listitem').map((item) => item.textContent);
-    expect(facts[0]).toBe('5.0 จาก 13 รีวิวที่ยืนยันแล้ว');
+    expect(stats()).toEqual([
+      { label: 'ผู้ติดตามบน YouTube', value: '190,000+' },
+      { label: 'คลิปสอนบน YouTube', value: '3,700+' },
+      { label: 'จาก 13 รีวิวที่ยืนยันแล้ว', value: '5.0' },
+    ]);
 
     rerender(<HomeHeroActions forVisitor freeLessonHref={FREE_LESSON} rating={null} />);
+    expect(stats().map((stat) => stat.value)).toEqual(['190,000+', '3,700+']);
     expect(screen.queryByText(/รีวิวที่ยืนยันแล้ว/)).toBeNull();
   });
 
@@ -33,15 +40,15 @@ describe('Home hero actions', () => {
     render(<HomeHeroActions forVisitor freeLessonHref={null} />);
 
     expect(screen.queryByRole('link', { name: 'ดูบทเรียนแรกฟรี' })).toBeNull();
-    expect(screen.getByText('ชำระครั้งเดียว เรียนได้ตลอดชีพ')).toBeTruthy();
+    expect(stats()).toHaveLength(2);
   });
 
-  it('does not pitch a free lesson or buying facts to a learner, and leaves the primary action to the continue bar', () => {
+  it('does not pitch a free lesson or the numbers to a learner, and leaves the primary action to the continue bar', () => {
     render(<HomeHeroActions forVisitor={false} freeLessonHref={null} rating={{ averageRating: 5, reviewCount: 13 }} />);
 
     expect(screen.getByRole('link', { name: 'ดูคอร์สทั้งหมด' }).getAttribute('data-variant')).toBe('heroOutline');
     expect(screen.queryByRole('link', { name: 'ดูบทเรียนแรกฟรี' })).toBeNull();
-    expect(screen.queryByRole('list')).toBeNull();
+    expect(stats()).toEqual([]);
   });
 
   it('says the courses are on sale while a promotion runs', () => {
@@ -49,5 +56,13 @@ describe('Home hero actions', () => {
 
     expect(screen.getByRole('link', { name: 'ดูคอร์สลดราคา' }).getAttribute('href')).toBe('/courses');
     expect(screen.queryByRole('link', { name: 'ดูคอร์สทั้งหมด' })).toBeNull();
+  });
+
+  it('marks its buttons so the mobile price bar can wait until they scroll away', () => {
+    render(<HomeHeroActions forVisitor freeLessonHref={FREE_LESSON} onSale />);
+
+    const group = document.getElementById(HOME_HERO_ACTIONS_ID);
+    expect(group?.contains(screen.getByRole('link', { name: 'ดูคอร์สลดราคา' }))).toBe(true);
+    expect(group?.contains(screen.getByRole('link', { name: 'ดูบทเรียนแรกฟรี' }))).toBe(true);
   });
 });
