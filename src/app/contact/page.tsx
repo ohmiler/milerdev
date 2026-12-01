@@ -8,11 +8,15 @@ import PublicPageHeader from '@/components/layout/PublicPageHeader';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { CONTACT_EMAIL, CONTACT_RESPONSE_TIME, FACEBOOK_PAGE_URL } from '@/lib/content/contact';
+import { getSitePromotion } from '@/lib/courses/site-promotion';
 
-export default function ContactPage() {
+export const revalidate = 300;
+
+export default async function ContactPage() {
+  const promotion = await getSitePromotion();
   return (
     <>
-      <Navbar />
+      <Navbar promotion={promotion} />
       <MainContent className="bg-[var(--academy-canvas)]">
         <PublicPageHeader
           variant="task"
