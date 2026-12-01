@@ -335,7 +335,7 @@ export default function LearnPageClient({
                   data-learning-video-frame
                   className={cn(
                     'relative aspect-video overflow-hidden rounded-2xl bg-slate-950 shadow-[0_22px_60px_-32px_rgba(15,23,42,0.65)] ring-1 ring-slate-950/10 [&_iframe]:h-full [&_iframe]:w-full',
-                    hideVideoForOverlay && 'invisible',
+                    hideVideoForOverlay && 'invisible [&_iframe]:hidden',
                   )}
                 >
                   <BunnyPlayer

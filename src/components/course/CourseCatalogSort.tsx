@@ -35,7 +35,7 @@ export default function CourseCatalogSort({ query }: { query: CourseCatalogQuery
         id="course-catalog-sort"
         name="sort"
         defaultValue={query.sort}
-        className="min-w-40 *:data-[slot=native-select]:h-11 *:data-[slot=native-select]:bg-background"
+        className="min-w-40 *:data-[slot=native-select]:h-11 *:data-[slot=native-select]:bg-background *:data-[slot=native-select]:py-2.5 *:data-[slot=native-select]:leading-5"
         onChange={(event) => {
           router.push(buildCourseCatalogHref(query, { sort: event.target.value as Sort, page: 1 }));
         }}

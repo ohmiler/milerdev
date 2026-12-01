@@ -114,6 +114,7 @@ describe('end of a lesson', () => {
     expect(videoFrame.className).not.toContain('invisible');
     fireEvent.click(screen.getByRole('button', { name: 'open-mobile-curriculum' }));
     expect(videoFrame.className).toContain('invisible');
+    expect(videoFrame.className).toContain('[&_iframe]:hidden');
   });
 });
 
