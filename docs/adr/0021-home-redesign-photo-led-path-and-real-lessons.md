@@ -1,6 +1,6 @@
 # ADR 0021: Home leads with the founder on stage, the learning path, and real lessons
 
-- Status: Accepted (the owner approved the mockup on 2026-12-01 after two changes: no step numbers above the course cards, larger partner logos in two rows)
+- Status: Accepted (the owner approved the mockup on 2026-12-01 after two changes: no step numbers above the course cards, larger partner logos in two rows). Amended the same day: the owner asked for the hero on white instead of navy.
 - Date: 2026-12-01
 - Decision owners: MilerDev owner and engineering
 - Scope: Public Home page only
@@ -16,7 +16,7 @@ A design review of Home on 2026-12-01 at 1440 and 390 found: a hero with ten com
 
 ### Home order
 
-1. **Hero (navy).** The founder on stage at iSchool KKU fills the right side to the window's edge (`HOME_HERO_PHOTO`); the left holds the founder line with the channel's subscribers, the title "เรียนเขียนเว็บตั้งแต่ศูนย์ จนสร้างเว็บได้จริง", a lead computed from the catalog (courses, lessons, free preview lessons per course), the two actions (catalogue, first free lesson), and the facts led by the verified rating. No caption on the photo and no second promotion badge: the promotion bar and the "ดูคอร์สลดราคา" label carry it. Still, as ADR 0018 requires.
+1. **Hero (white).** The founder on stage at iSchool KKU fills the right side to the window's edge (`HOME_HERO_PHOTO`); the left holds the founder line with the channel's subscribers, the title "เรียนเขียนเว็บตั้งแต่ศูนย์ จนสร้างเว็บได้จริง", a lead computed from the catalog (courses, lessons, free preview lessons per course), the two actions (catalogue, first free lesson), and the facts led by the verified rating. No caption on the photo and no second promotion badge: the promotion bar and the "ดูคอร์สลดราคา" label carry it. Still, as ADR 0018 requires.
 2. **Partners.** "องค์กรและสถาบันที่เคยร่วมงานกับ MilerDev", the owner's own wording from the site's earlier client strip, over eight logos in two rows of four (two per row on a phone). The logos are `/clients/*.png` trimmed of their white margin into `/partners/`.
 3. **Courses.** The learning path as before, cards showing up to two of the course's own `learning_outcomes` (else its description), the bundle on offer as a navy card at the end of the path, and extras only when the bundle does not already hold them.
 4. **Lesson preview** (only when a course has free lessons). The starting course's first five free lessons, each a link with its length, beside a picture of the real learning page (`/images/home/lesson-preview.webp`, captured from production on 2026-12-01).

@@ -192,10 +192,10 @@ export default async function HomePage() {
       <MainContent className="overflow-hidden bg-background text-foreground">
         {continueLearning ? <ContinueLearningBar learning={continueLearning} /> : null}
 
-        {/* ADR 0021: the founder on stage beside the offer, still, the photo running to the window's edge. */}
+        {/* ADR 0021: the founder on stage beside the offer on white, still, the photo running to the window's edge. */}
         <section
           data-home-section="hero"
-          className="relative bg-navy text-background"
+          className="relative border-b bg-background text-foreground"
           aria-labelledby="home-hero-title"
         >
           <div className="relative h-56 sm:h-80 lg:absolute lg:inset-y-0 lg:right-0 lg:h-auto lg:w-[46%]">
@@ -211,23 +211,23 @@ export default async function HomePage() {
           </div>
           <div className="container">
             <div className="flex flex-col items-start justify-center gap-7 py-10 sm:py-14 lg:min-h-[calc(100svh-8rem)] lg:max-w-[50%] lg:py-20 lg:pr-12">
-              <p className="flex items-center gap-3 text-sm text-background/80">
+              <p className="flex items-center gap-3 text-sm text-muted-foreground">
                 <Image
                   src={FOUNDER.photo}
                   alt=""
                   width={72}
                   height={72}
                   sizes="36px"
-                  className="size-9 shrink-0 rounded-full object-cover object-[50%_25%] ring-2 ring-background/25"
+                  className="size-9 shrink-0 rounded-full object-cover object-[50%_25%] ring-2 ring-border"
                 />
                 <span>จารย์โอม · {FOUNDER.name} · ช่อง YouTube MilerDev {FOUNDER.channelStats[0].value} ผู้ติดตาม</span>
               </p>
               {/* Phrases never break mid-way: Thai has no spaces between words to wrap on. */}
               <h1 id="home-hero-title" className="text-display font-bold">
                 <span className="block">เรียนเขียนเว็บตั้งแต่ศูนย์</span>{' '}
-                <span className="block text-link-inverse">จนสร้างเว็บได้จริง</span>
+                <span className="block text-link">จนสร้างเว็บได้จริง</span>
               </h1>
-              <p className="max-w-xl text-lead text-pretty text-background/80">{lead}</p>
+              <p className="max-w-xl text-lead text-pretty text-muted-foreground">{lead}</p>
 
               <HomeHeroActions
                 forVisitor={forVisitor}
