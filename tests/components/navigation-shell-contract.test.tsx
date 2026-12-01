@@ -49,5 +49,7 @@ describe('canonical navigation shell contracts', () => {
 
     expect(html.match(new RegExp('href="/courses/sample-course"', 'g'))).toHaveLength(1);
     expect(html.match(/data-learning-control="course-exit"/g)).toHaveLength(1);
+    expect(html).toContain('milerdev-logo-transparent.png');
+    expect(html).not.toContain('>MD<');
   });
 });

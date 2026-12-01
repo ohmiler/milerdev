@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowLeft, ListVideo, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import SkipToMainContent from '@/components/layout/SkipToMainContent';
@@ -67,10 +68,20 @@ export default function LearningNavbar({
             <span className="sr-only">เปิดรายการ</span>บทเรียน
           </Button>
 
-          <div className="hidden items-center gap-2 sm:flex" aria-label="MilerDev">
-            <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-caption font-bold text-primary-foreground" aria-hidden="true">MD</span>
-            <span className="font-heading text-sm font-semibold">MilerDev</span>
-          </div>
+          <Link
+            href="/"
+            className="hidden items-center gap-2 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/40 sm:flex"
+            aria-label="MilerDev หน้าแรก"
+          >
+            <Image
+              src="/milerdev-logo-transparent.png"
+              alt=""
+              width={32}
+              height={32}
+              className="size-8 object-contain"
+            />
+            <span className="font-heading text-sm font-semibold" translate="no">MilerDev</span>
+          </Link>
 
           <div className="mx-1 h-6 w-px bg-border sm:mx-2" aria-hidden="true" />
 

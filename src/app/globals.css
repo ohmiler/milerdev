@@ -210,6 +210,20 @@ h1, h2, h3, h4, h5, h6 {
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
+  height: 8px;
+}
+
+/* NativeSelect renders its own chevron icon; suppress browser dropdown indicators across engines. */
+[data-slot="native-select"] {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  background-image: none;
+}
+
+[data-slot="native-select"]::picker-icon,
+[data-slot="native-select"]::-ms-expand {
+  display: none;
 }
 
 ::-webkit-scrollbar-track {

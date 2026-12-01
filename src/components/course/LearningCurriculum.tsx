@@ -71,7 +71,7 @@ export default function LearningCurriculum({
         ) : (
           <div className="mt-5 flex items-start gap-2 rounded-xl border bg-muted/30 p-3.5 text-sm text-muted-foreground">
             <Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <p>กำลังดูบทเรียนทดลอง บทที่เหลือต้องสมัครเรียนก่อน</p>
+            <p>กำลังดูบทเรียนทดลอง บทที่เหลือต้องลงทะเบียนเรียนก่อน</p>
           </div>
         )}
 

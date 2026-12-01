@@ -92,7 +92,10 @@ export default function PublicNavigationBar({ onRequestLogout }: PublicNavigatio
 
                     <div className="ml-auto hidden items-center gap-2 lg:flex">
                         {status === 'loading' ? (
-                            <Skeleton className="size-10 rounded-full" aria-label="กำลังโหลดข้อมูลผู้ใช้" />
+                            <div className="flex items-center gap-2" aria-label="กำลังโหลดข้อมูลผู้ใช้">
+                                <Skeleton className="h-11 w-24 rounded-xl" />
+                                <Skeleton className="h-11 w-32 rounded-xl" />
+                            </div>
                         ) : session ? (
                             <>
                                 <Button asChild variant="navigation" size="sm">
