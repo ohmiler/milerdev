@@ -34,3 +34,21 @@ describe('share image colours', () => {
     expect(() => parseThemeColors('--discount: #111111; --discount: #222222; --navy: #000000;')).toThrow('--navy-raised');
   });
 });
+
+describe('share image covers', () => {
+  it('sends a cover on an optimizer host through the site\'s image optimizer at a small width', async () => {
+    const { shareImageCoverUrl } = await import('@/lib/sale/share-image');
+    const url = new URL(shareImageCoverUrl('https://milerdev.b-cdn.net/courses/html.png', 'https://milerdev.com')!);
+
+    expect(url.origin + url.pathname).toBe('https://milerdev.com/_next/image');
+    expect(url.searchParams.get('url')).toBe('https://milerdev.b-cdn.net/courses/html.png');
+    expect(url.searchParams.get('w')).toBe('384');
+  });
+
+  it('fetches any other cover as it is, and has nothing to fetch without one', async () => {
+    const { shareImageCoverUrl } = await import('@/lib/sale/share-image');
+
+    expect(shareImageCoverUrl('https://example.com/cover.png', 'https://milerdev.com')).toBe('https://example.com/cover.png');
+    expect(shareImageCoverUrl('', 'https://milerdev.com')).toBeNull();
+  });
+});

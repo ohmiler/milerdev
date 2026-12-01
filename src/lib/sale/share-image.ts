@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { SITE_URL } from '@/lib/content/seo';
+import { resolveCoverImage } from '@/lib/courses/cover-image';
 
 /**
  * A Google Fonts stylesheet for only these characters, which answers with a TrueType file the share image
@@ -26,15 +27,31 @@ export async function loadGoogleFont(family: string, weight: number, text: strin
   return fontResponse.arrayBuffer();
 }
 
-/** An image the renderer can embed: fetched once and inlined, so one slow cover cannot break the picture. */
-export async function toImageDataUri(src: string): Promise<string> {
-  const url = src.startsWith('/') ? `${SITE_URL}${src}` : src.startsWith('http') ? src : `https://${src}`;
-  const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
+// Uploaded covers can be several megabytes. The renderer embeds images in an SVG that libvips refuses past
+// about 10 MB ("Buffer size limit exceeded"), so each cover goes through the site's image optimizer first.
+const COVER_WIDTH = 384;
+const MAX_COVER_BYTES = 1_500_000;
+
+/** Where to fetch a cover for the share image: resized by the site's image optimizer when its host allows it. */
+export function shareImageCoverUrl(value: string, origin: string = SITE_URL): string | null {
+  const cover = resolveCoverImage(value);
+  if (!cover) return null;
+  if (cover.optimized) return `${origin}/_next/image?url=${encodeURIComponent(cover.src)}&w=${COVER_WIDTH}&q=75`;
+  return cover.src.startsWith('/') ? `${origin}${cover.src}` : cover.src;
+}
+
+/** An image the renderer can embed: fetched once, small, and inlined, so one bad cover cannot break the picture. */
+export async function toImageDataUri(value: string): Promise<string> {
+  const url = shareImageCoverUrl(value);
+  if (!url) throw new Error('Cover has no address');
+  // PNG, JPEG or GIF only: the optimizer would otherwise answer with WebP or AVIF, which the renderer cannot read.
+  const response = await fetch(url, { headers: { Accept: 'image/png,image/jpeg,image/gif' }, signal: AbortSignal.timeout(5000) });
   if (!response.ok) throw new Error(`Cover failed: ${response.status}`);
-  const type = response.headers.get('content-type') ?? 'image/png';
-  if (!/^image\/(png|jpeg|jpg|gif)$/.test(type.split(';')[0])) throw new Error(`Cover type not supported: ${type}`);
+  const type = (response.headers.get('content-type') ?? '').split(';')[0];
+  if (!/^image\/(png|jpeg|gif)$/.test(type)) throw new Error(`Cover type not supported: ${type}`);
   const bytes = Buffer.from(await response.arrayBuffer());
-  return `data:${type.split(';')[0]};base64,${bytes.toString('base64')}`;
+  if (bytes.byteLength > MAX_COVER_BYTES) throw new Error(`Cover too large: ${bytes.byteLength} bytes`);
+  return `data:${type};base64,${bytes.toString('base64')}`;
 }
 
 export type ShareImageColors = {
