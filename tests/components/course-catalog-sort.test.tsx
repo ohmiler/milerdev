@@ -22,6 +22,13 @@ describe('course catalog sort', () => {
     expect(push).toHaveBeenCalledWith('/courses?search=React&tag=react&sort=price-low');
   });
 
+  it('offers the learning-path order first', () => {
+    render(<CourseCatalogSort query={{ search: '', price: 'all', tag: 'all', preview: 'all', sort: 'recommended', page: 1 }} />);
+
+    const options = [...(screen.getByLabelText('เรียงตาม') as HTMLSelectElement).options];
+    expect(options[0]).toMatchObject({ value: 'recommended', text: 'แนะนำ (ตามลำดับเรียน)', selected: true });
+  });
+
   it('still sorts without JavaScript through a GET form that carries the filters', () => {
     const { container } = render(<CourseCatalogSort query={{ search: '', price: 'free', tag: 'all', preview: 'free', sort: 'oldest', page: 1 }} />);
     const form = container.querySelector('form')!;

@@ -1,6 +1,7 @@
 export const COURSE_CATALOG_PRICES = ['all', 'free', 'paid'] as const;
 export const COURSE_CATALOG_PREVIEWS = ['all', 'free'] as const;
-export const COURSE_CATALOG_SORTS = ['newest', 'oldest', 'price-low', 'price-high'] as const;
+// "recommended" is the learning path first (Home's order), then the other courses, newest first.
+export const COURSE_CATALOG_SORTS = ['recommended', 'newest', 'oldest', 'price-low', 'price-high'] as const;
 
 export type CourseCatalogPrice = (typeof COURSE_CATALOG_PRICES)[number];
 export type CourseCatalogPreview = (typeof COURSE_CATALOG_PREVIEWS)[number];
@@ -23,7 +24,7 @@ const DEFAULT_QUERY: CourseCatalogQuery = {
   price: 'all',
   tag: 'all',
   preview: 'all',
-  sort: 'newest',
+  sort: 'recommended',
   page: 1,
 };
 

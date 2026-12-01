@@ -13,6 +13,7 @@ import {
 } from '@/lib/courses/catalog-query';
 
 const SORT_LABELS: Record<Sort, string> = {
+  recommended: 'แนะนำ (ตามลำดับเรียน)',
   newest: 'ใหม่ล่าสุด',
   oldest: 'เก่าสุด',
   'price-low': 'ราคาต่ำไปสูง',
@@ -28,12 +29,13 @@ export default function CourseCatalogSort({ query }: { query: CourseCatalogQuery
       {courseCatalogFormFields(query, 'sort').map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
-      <label htmlFor="course-catalog-sort" className="shrink-0 text-sm text-muted-foreground">เรียงตาม</label>
+      {/* A phone has no room for the visible label beside the list count; the select keeps its name. */}
+      <label htmlFor="course-catalog-sort" className="shrink-0 text-sm text-muted-foreground max-sm:sr-only">เรียงตาม</label>
       <NativeSelect
         id="course-catalog-sort"
         name="sort"
         defaultValue={query.sort}
-        className="min-w-40 flex-1 sm:flex-none *:data-[slot=native-select]:h-11 *:data-[slot=native-select]:bg-background"
+        className="min-w-40 *:data-[slot=native-select]:h-11 *:data-[slot=native-select]:bg-background"
         onChange={(event) => {
           router.push(buildCourseCatalogHref(query, { sort: event.target.value as Sort, page: 1 }));
         }}
