@@ -20,18 +20,18 @@ describe('share image font', () => {
 });
 
 describe('share image colours', () => {
-  it('takes the navy, discount and link colours from the theme tokens in globals.css', async () => {
+  it('takes the page, text, navy, discount and link colours from the theme tokens in globals.css', async () => {
     const { readFileSync } = await import('node:fs');
     const { parseThemeColors } = await import('@/lib/sale/share-image');
     const colors = parseThemeColors(readFileSync('src/app/globals.css', 'utf8'));
 
-    expect(colors).toEqual({ navy: '#0f233a', navyRaised: '#102f4a', discount: '#c2410c', discountOnNavy: '#fdba74', linkOnNavy: '#33bcff' });
+    expect(colors).toEqual({ background: '#f7f9fb', ink: '#111820', muted: '#52616d', navy: '#0f233a', navyRaised: '#102f4a', discount: '#c2410c', discountOnNavy: '#fdba74', linkOnNavy: '#33bcff' });
   });
 
   it('refuses a theme without the tokens it needs', async () => {
     const { parseThemeColors } = await import('@/lib/sale/share-image');
     expect(() => parseThemeColors('--navy: #000000;')).toThrow('--discount');
-    expect(() => parseThemeColors('--discount: #111111; --discount: #222222; --navy: #000000;')).toThrow('--navy-raised');
+    expect(() => parseThemeColors('--discount: #111111; --discount: #222222; --color-background: #ffffff;')).toThrow('--color-text-primary');
   });
 });
 

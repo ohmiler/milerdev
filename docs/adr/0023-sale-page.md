@@ -32,7 +32,7 @@ The page says the promotion has ended and links to the catalog, with `noindex`, 
 ### Search and sharing
 
 - Title, description and canonical come from the same facts as the page (`describeSaleSeo`); the page carries Product markup for the bundle with `priceValidUntil`.
-- `opengraph-image.tsx` draws the share picture from today's prices and end date: the discount, the bundle line, up to four covers and the address. It loads only the characters it needs from Google Fonts as TrueType, because the renderer cannot read the site's woff2 files, and inlines the covers so one slow cover cannot break the picture. The picture is cached for an hour.
+- `opengraph-image.tsx` draws the share picture from today's prices and end date, in the page's first-screen look (amended 2026-12-01 at the owner's request): the discount and the bundle line on white, the bundle's covers, price and saving on navy, and the address. It loads only the characters it needs from Google Fonts as TrueType, because the renderer cannot read the site's woff2 files, and inlines the covers so one slow cover cannot break the picture. The picture is cached for an hour.
 - The sitemap lists `/sale` while a promotion runs.
 
 ### The promotion bar
