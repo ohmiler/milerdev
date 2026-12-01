@@ -2,84 +2,75 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 
-import { FacebookIcon, YouTubeIcon } from '@/components/content/SocialIcons';
+import { YouTubeIcon } from '@/components/content/SocialIcons';
 import SectionHeader from '@/components/layout/SectionHeader';
 import { Button } from '@/components/ui/button';
-import { FOUNDER, STUDIO_PHOTOS } from '@/lib/content/founder';
+import { FOUNDER, HOME_INSTRUCTOR_PHOTOS } from '@/lib/content/founder';
 
-const instructorLinkClass = 'inline-flex items-center gap-1.5 font-medium text-link-inverse underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40';
+const darkOutline = 'border-background/40 bg-transparent text-background hover:border-background/70 hover:bg-background/10 hover:text-background';
+const VIDEO_COUNT = FOUNDER.channelStats[1].value.replace('+', '');
 
-export default function StudioProofSection() {
+/**
+ * The instructor on the navy band (ADR 0021): a talk, a workshop and the studio, the channel's numbers
+ * and the verified rating, without a caption on any photo.
+ */
+export default function StudioProofSection({
+  rating = null,
+}: {
+  rating?: { averageRating: number; reviewCount: number } | null;
+}) {
+  const [stage, workshop, studio] = HOME_INSTRUCTOR_PHOTOS;
+  const stats = [
+    ...FOUNDER.channelStats.map((stat) => ({ value: stat.value, label: stat.label })),
+    ...(rating ? [{ value: rating.averageRating.toFixed(1), label: `จาก ${rating.reviewCount} รีวิวที่ยืนยันแล้ว` }] : []),
+  ];
+
   return (
-    <section data-home-section="studio-proof"
+    <section
+      data-home-section="studio-proof"
       className="bg-navy py-16 text-background sm:py-20 lg:py-24"
       aria-labelledby="studio-proof-title"
     >
-      <div className="container grid items-center gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16">
-        <figure className="m-0 flex flex-col gap-3">
-          <div className="grid grid-cols-2 gap-3">
-            {STUDIO_PHOTOS.map((image, index) => (
-              <div
-                key={image.src}
-                className={index === 0
-                  ? 'relative row-span-2 min-h-64 overflow-hidden rounded-2xl bg-navy-raised'
-                  : 'relative aspect-[4/3] overflow-hidden rounded-2xl bg-navy-raised'}
-              >
-                <Image
-                  src={image.src}
-                  alt={image.alt}
-                  fill
-                  sizes="(min-width: 1024px) 28vw, 50vw"
-                  className={index === 0 ? 'object-cover object-[50%_30%]' : 'object-cover'}
-                />
-              </div>
-            ))}
+      <div className="container grid items-center gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-16">
+        <div className="grid grid-cols-2 gap-3">
+          <div className="relative col-span-2 h-56 overflow-hidden rounded-2xl bg-navy-raised sm:h-72">
+            <Image src={stage.src} alt={stage.alt} fill sizes="(min-width: 1024px) 560px, 100vw" className="object-cover" />
           </div>
-          <figcaption className="text-sm text-background/75">
-            ภาพจริงจากเวทีบรรยาย เวิร์กช็อป และสตูดิโอถ่ายทำบทเรียน
-          </figcaption>
-        </figure>
+          <div className="relative h-36 overflow-hidden rounded-2xl bg-navy-raised sm:h-52">
+            <Image src={workshop.src} alt={workshop.alt} fill sizes="(min-width: 1024px) 280px, 50vw" className="object-cover" />
+          </div>
+          <div className="relative h-36 overflow-hidden rounded-2xl bg-navy-raised sm:h-52">
+            <Image src={studio.src} alt={studio.alt} fill sizes="(min-width: 1024px) 280px, 50vw" className="object-cover" />
+          </div>
+        </div>
 
-        <div className="flex flex-col items-start gap-6">
+        <div className="flex min-w-0 flex-col items-start gap-7">
           <SectionHeader
             id="studio-proof-title"
             tone="inverse"
             eyebrow="ผู้สอน"
-            title="สอนจากประสบการณ์จริง แล้วอธิบายให้คนเริ่มต้นเห็นภาพ"
-            description="MilerDev นำประสบการณ์จากการพัฒนาเว็บไซต์ การสอน และการเป็นวิทยากร มาจัดลำดับเป็นบทเรียนภาษาไทยที่เริ่มจากเหตุผล ก่อนพาไปลงมือสร้างด้วยตัวเอง"
+            title="จารย์โอม สอนทั้งบนเวที ในห้องเรียน และในสตูดิโอของตัวเอง"
+            description={`${FOUNDER.name} ผู้ก่อตั้ง MilerDev ทำคลิปสอนเขียนโปรแกรมเป็นภาษาไทยบน YouTube มาแล้วกว่า ${VIDEO_COUNT} คลิป แล้วนำความรู้นั้นมาจัดลำดับเป็นคอร์สที่เรียนต่อเนื่องได้`}
           />
-
-          <div className="flex w-full items-start gap-4 rounded-2xl border border-white/10 bg-navy-raised p-4">
-            {/* The name sits beside the photo, so the photo itself is decorative. */}
-            <Image
-              src={FOUNDER.photo}
-              alt=""
-              width={128}
-              height={128}
-              sizes="64px"
-              className="size-16 shrink-0 rounded-full object-cover object-[50%_28%]"
-            />
-            <div className="min-w-0">
-              <h3 className="text-lead font-semibold">{FOUNDER.name}</h3>
-              <p className="text-sm text-background/75">{FOUNDER.role}</p>
-              <p className="mt-2 text-sm leading-6 text-background/75">{FOUNDER.bio}</p>
-              <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                <a href={FOUNDER.youtube} target="_blank" rel="noopener noreferrer" className={instructorLinkClass}>
-                  <YouTubeIcon />ช่อง YouTube
-                </a>
-                <a href={FOUNDER.facebook} target="_blank" rel="noopener noreferrer" className={instructorLinkClass}>
-                  <FacebookIcon />เพจ Facebook
-                </a>
-              </p>
-            </div>
+          <dl className="grid w-full grid-cols-3 gap-4 border-y border-background/15 py-6">
+            {stats.map((stat) => (
+              <div key={stat.label} className="flex min-w-0 flex-col-reverse gap-1">
+                <dt className="text-caption text-background/70">{stat.label}</dt>
+                <dd className="font-heading text-2xl font-bold leading-tight sm:text-3xl">{stat.value}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="flex flex-wrap gap-3">
+            <Button asChild size="lg" variant="outline" className={darkOutline}>
+              <a href={FOUNDER.youtube} target="_blank" rel="noopener noreferrer"><YouTubeIcon />ช่อง YouTube</a>
+            </Button>
+            <Button asChild size="lg" variant="outline" className={darkOutline}>
+              <Link href="/about">
+                รู้จัก MilerDev
+                <ArrowRight data-icon="inline-end" aria-hidden="true" />
+              </Link>
+            </Button>
           </div>
-
-          <Button asChild size="lg" variant="secondary">
-            <Link href="/about">
-              รู้จัก MilerDev
-              <ArrowRight data-icon="inline-end" aria-hidden="true" />
-            </Link>
-          </Button>
         </div>
       </div>
     </section>

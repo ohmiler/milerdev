@@ -1,14 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// ADR 0018. Reviews appear only when the database has verified reviews to show.
+// ADR 0021. The lesson preview appears only with a free lesson, reviews only with verified reviews.
 const HOME_SECTION_ORDER = [
   'hero',
+  'partners',
   'courses',
-  'reviews',
+  'lesson-preview',
   'studio-proof',
+  'reviews',
   'faq',
-  'final-cta',
 ] as const;
+const OPTIONAL_SECTIONS = new Set(['lesson-preview', 'reviews']);
 
 async function renderedSections(page: Page) {
   return page.locator('[data-home-section]').evaluateAll((sections) =>
@@ -22,7 +24,7 @@ test.describe('public homepage', () => {
     await page.goto('/');
 
     const rendered = await renderedSections(page);
-    expect(rendered).toEqual(HOME_SECTION_ORDER.filter((section) => section !== 'reviews' || rendered.includes('reviews')));
+    expect(rendered).toEqual(HOME_SECTION_ORDER.filter((section) => !OPTIONAL_SECTIONS.has(section) || rendered.includes(section)));
 
     const positions = await page.locator('[data-home-section]').evaluateAll((sections) =>
       sections.map((section) => Math.round(section.getBoundingClientRect().top + window.scrollY)),
@@ -30,7 +32,7 @@ test.describe('public homepage', () => {
     expect(positions).toEqual([...positions].sort((left, right) => left - right));
 
     const hero = page.locator('[data-home-section=hero]');
-    for (const name of ['ดูคอร์สทั้งหมด', 'ทดลองบทเรียนฟรี']) {
+    for (const name of [/^ดูคอร์ส(ทั้งหมด|ลดราคา)$/, 'ดูบทเรียนแรกฟรี']) {
       const box = await hero.getByRole('link', { name }).boundingBox();
       expect(box).not.toBeNull();
       expect(box!.y + box!.height).toBeLessThanOrEqual(844);
@@ -55,14 +57,14 @@ test.describe('public homepage', () => {
     expect(heroBox).not.toBeNull();
     expect(heroBox!.y + heroBox!.height).toBeLessThanOrEqual(900);
 
-    // ADR 0018: the title takes at most three lines on desktop.
+    // ADR 0021: the title takes at most three lines on desktop.
     const titleLines = await page.locator('#home-hero-title').evaluate((title) =>
       Math.round(title.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(title).lineHeight)),
     );
     expect(titleLines).toBeLessThanOrEqual(3);
 
     const paddings = await page
-      .locator('[data-home-section]:not([data-home-section=hero])')
+      .locator('[data-home-section]:not([data-home-section=hero]):not([data-home-section=partners])')
       .evaluateAll((sections) =>
         sections.map((section) => {
           const style = getComputedStyle(section);
@@ -80,14 +82,13 @@ test.describe('public homepage', () => {
     expect(hasHorizontalOverflow).toBe(false);
   });
 
-  test('leads the hero with the instructor, the channel numbers and no moving parts', async ({ page }) => {
+  test('leads the hero with the offer, the founder on stage and no moving parts', async ({ page }) => {
     await page.goto('/');
 
     const hero = page.locator('[data-home-section=hero]');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/เรียนเขียนโปรแกรม\s*กับคนที่สอนมาแล้ว\s*กว่า 3,700 คลิป/);
-    await expect(hero.getByRole('img', { name: /ปฏิภาณ เพ็งเภา/ })).toBeVisible();
-    await expect(hero.getByText('ผู้ติดตามบน YouTube')).toBeVisible();
-    await expect(hero.getByText('190,000+')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/เรียนเขียนเว็บตั้งแต่ศูนย์\s*จนสร้างเว็บได้จริง/);
+    await expect(hero.getByRole('img', { name: /ปฏิภาณ เพ็งเภา บรรยายบนเวที/ })).toBeVisible();
+    await expect(hero.getByText(/190,000\+ ผู้ติดตาม/)).toBeVisible();
     await expect(hero.getByRole('button')).toHaveCount(0);
   });
 

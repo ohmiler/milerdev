@@ -4,7 +4,7 @@ import { E2E_FIXTURES } from '../fixtures';
 
 test('home free-lesson call to action opens a free preview lesson for a visitor', async ({ page }) => {
   await page.goto('/');
-  const cta = page.locator('[data-home-section=hero]').getByRole('link', { name: 'ทดลองบทเรียนฟรี' });
+  const cta = page.locator('[data-home-section=hero]').getByRole('link', { name: 'ดูบทเรียนแรกฟรี' });
   // Which published course comes first depends on what else the run has created, so the test reads it.
   const href = await cta.getAttribute('href');
   expect(href).toMatch(/^\/courses\/[^/?]+\/learn\/[^/?]+$/);

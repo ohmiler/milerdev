@@ -35,3 +35,38 @@ export const STUDIO_PHOTOS = [
     caption: 'เบื้องหลังการถ่ายทำบทเรียนในสตูดิโอ',
   },
 ] as const;
+
+// Home (ADR 0021): the founder on stage fills the hero; the instructor section shows a talk, a workshop
+// and the studio. Each photo appears once on the page.
+export const HOME_HERO_PHOTO = {
+  src: '/showcase/01-showcase-1024x768.webp',
+  alt: `${FOUNDER.name} บรรยายบนเวทีที่ iSchool KKU`,
+} as const;
+
+export const HOME_INSTRUCTOR_PHOTOS = [
+  {
+    src: '/showcase/03-showcase-1024x768.webp',
+    alt: `${FOUNDER.name} ร่วมเวทีเสวนาในงาน National Coding Day 2023`,
+  },
+  {
+    src: '/showcase/02-showcase-1024x768.webp',
+    alt: 'ผู้เรียนฟังการบรรยายในเวิร์กช็อปการเขียนโปรแกรมของ MilerDev',
+  },
+  {
+    src: '/showcase/09-showcase-1024x768.webp',
+    alt: 'เบื้องหลังการถ่ายทำบทเรียนในสตูดิโอ MilerDev',
+  },
+] as const;
+
+// The organisations' own logos, named as the owner named them when the site first showed them. These
+// are /clients/*.png with the white margin trimmed, so a wordmark fills its tile like an emblem does.
+export const PARTNER_LOGOS = [
+  { src: '/partners/01.png', alt: 'สมาคมโปรแกรมเมอร์ไทย', width: 300, height: 76 },
+  { src: '/partners/03.png', alt: 'FutureSkill', width: 300, height: 47 },
+  { src: '/partners/07.png', alt: 'SkillLane', width: 300, height: 107 },
+  { src: '/partners/02.png', alt: 'GetLinks', width: 296, height: 168 },
+  { src: '/partners/04.png', alt: 'E Plus', width: 239, height: 216 },
+  { src: '/partners/05.png', alt: 'มหาวิทยาลัยขอนแก่น', width: 168, height: 300 },
+  { src: '/partners/06.png', alt: 'มหาวิทยาลัยเทคโนโลยีพระจอมเกล้าพระนครเหนือ', width: 300, height: 300 },
+  { src: '/partners/08.png', alt: 'มหาวิทยาลัยเทคโนโลยีราชมงคลรัตนโกสินทร์', width: 163, height: 300 },
+] as const;

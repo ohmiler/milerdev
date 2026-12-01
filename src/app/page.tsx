@@ -3,24 +3,25 @@ export const dynamic = 'force-dynamic';
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRight, Rocket } from 'lucide-react';
+import { ArrowRight, PlayCircle } from 'lucide-react';
 import { desc, eq, inArray, sql } from 'drizzle-orm';
 
 import { HOME_FAQ_ITEMS } from '@/app/faq/faq-data';
 import CourseCard from '@/components/course/CourseCard';
 import ContinueLearningBar from '@/components/home/ContinueLearningBar';
-import HomeAnimations from '@/components/home/HomeAnimations';
 import HomeBundleOffer from '@/components/home/HomeBundleOffer';
-import HomeHeroActions from '@/components/home/HomeHeroActions';
 import HomeCourseRow from '@/components/home/HomeCourseRow';
 import HomeFAQ from '@/components/home/HomeFAQ';
+import HomeHeroActions from '@/components/home/HomeHeroActions';
+import HomeLessonPreview from '@/components/home/HomeLessonPreview';
+import HomePartners from '@/components/home/HomePartners';
 import HomeReviews from '@/components/home/HomeReviews';
 import StudioProofSection from '@/components/home/StudioProofSection';
 import Footer from '@/components/layout/Footer';
+import MobileActionBar from '@/components/layout/MobileActionBar';
 import Navbar from '@/components/layout/Navbar';
-import PromotionCountdown from '@/components/promotion/PromotionCountdown';
-import { Badge } from '@/components/ui/badge';
 import SectionHeader from '@/components/layout/SectionHeader';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Empty,
@@ -29,14 +30,15 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from '@/components/ui/empty';
-import { FOUNDER } from '@/lib/content/founder';
+import { FOUNDER, HOME_HERO_PHOTO } from '@/lib/content/founder';
 import { db } from '@/lib/db';
 import { courses, courseTags, lessons, tags, users } from '@/lib/db/schema';
 import { deriveCourseDecisionFacts } from '@/lib/commerce/course-decision-facts';
 import { getHomeContinueLearning } from '@/lib/home/continue-learning';
 import { describePathStep, planHomeCourses } from '@/lib/home/course-plan';
-import { getHomeFreeLessonHref } from '@/lib/home/free-lesson';
+import { getHomeFreeLessonPreview } from '@/lib/home/free-lesson';
 import { pickHomeBundle } from '@/lib/home/bundle-offer';
+import { describeHomeCatalog } from '@/lib/home/catalog-facts';
 import { getPublishedBundles } from '@/lib/bundles/published-bundles';
 import { formatPromotionEnd } from '@/lib/courses/promotion-display';
 import { getSitePromotion } from '@/lib/courses/site-promotion';
@@ -45,6 +47,8 @@ import { cn } from '@/lib/utils';
 
 // The catalog is small; this cap only guards against an unexpectedly large one.
 const PUBLISHED_COURSE_LIMIT = 24;
+// A path card shows at most two of the course's own learning outcomes.
+const CARD_OUTCOMES = 2;
 
 async function getPublishedCourses() {
   const lessonStatsSq = db
@@ -65,6 +69,7 @@ async function getPublishedCourses() {
       slug: courses.slug,
       description: courses.description,
       thumbnailUrl: courses.thumbnailUrl,
+      learningOutcomes: courses.learningOutcomes,
       price: courses.price,
       promoPrice: courses.promoPrice,
       promoStartsAt: courses.promoStartsAt,
@@ -110,10 +115,14 @@ async function getPublishedCourses() {
     const lessonCount = Number(row.lessonCount) || 0;
     const totalDurationSeconds = Number(row.totalDurationSeconds) || 0;
     const freePreviewCount = Number(row.freePreviewCount) || 0;
+    const outcomes = Array.isArray(row.learningOutcomes)
+      ? row.learningOutcomes.filter((outcome): outcome is string => typeof outcome === 'string' && outcome.trim() !== '').slice(0, CARD_OUTCOMES)
+      : [];
 
     return {
       ...row,
       freePreviewCount,
+      outcomes,
       decisionFacts: deriveCourseDecisionFacts({
         slug: row.slug,
         regularPrice: row.price,
@@ -134,14 +143,13 @@ async function getPublishedCourses() {
   });
 }
 
-// The video count in the title comes from the founder facts, so Home and About never disagree.
-const FOUNDER_VIDEO_COUNT = FOUNDER.channelStats[1].value.replace('+', '');
-
 const PATH_GRID_COLUMNS: Record<number, string> = {
   2: 'lg:grid-cols-2',
   3: 'lg:grid-cols-3',
   4: 'lg:grid-cols-4',
 };
+
+const darkOutline = 'border-background/40 bg-transparent text-background hover:border-background/70 hover:bg-background/10 hover:text-background';
 
 export default async function HomePage() {
   const now = new Date();
@@ -157,153 +165,113 @@ export default async function HomePage() {
   // A learner with a course in progress gets the continue bar; the visitor prompts below are not for them.
   const forVisitor = !continueLearning;
   const coursePlan = planHomeCourses(publishedCourses);
-  // The free lesson comes from the course a newcomer starts with, then from any other published course.
-  const freeLessonHref = forVisitor
-    ? await getHomeFreeLessonHref(coursePlan.mode === 'path' ? [...coursePlan.steps, ...publishedCourses] : publishedCourses)
+  const catalog = describeHomeCatalog(publishedCourses.map((course) => course.decisionFacts));
+  // The free lessons come from the course a newcomer starts with, then from any other published course.
+  const lessonPreview = await getHomeFreeLessonPreview(
+    coursePlan.mode === 'path' ? [...coursePlan.steps, ...publishedCourses] : publishedCourses,
+  );
+  const freeLessonHref = forVisitor ? lessonPreview?.lessons[0]?.href ?? null : null;
+  // Courses outside the path that the bundle on offer already holds are shown there instead.
+  const bundledSlugs = new Set(bundleOffer?.decisionFacts.courses.map((course) => course.slug) ?? []);
+  const extras = coursePlan.mode === 'path' ? coursePlan.extras.filter((course) => !bundledSlugs.has(course.slug)) : [];
+  const promotionLine = promotion
+    ? `${promotion.label}${promotion.endsAt ? ` ถึง ${formatPromotionEnd(promotion.endsAt)}` : ''}`
     : null;
+
+  const lead = [
+    `คอร์สภาษาไทย ${catalog.courseCount} คอร์ส ${catalog.lessonCount.toLocaleString('th-TH')} บทเรียน เรียนตามลำดับจากพื้นฐานไปจนสร้างเว็บได้เอง`,
+    catalog.freePreviewEach > 0
+      ? `ดูบทเรียนทดลอง ${catalog.freePreviewEach} บทของทุกคอร์สได้ฟรีก่อนตัดสินใจ`
+      : lessonPreview ? 'ดูบทเรียนทดลองได้ฟรีก่อนตัดสินใจ' : null,
+  ].filter(Boolean).join(' ');
 
   return (
     <>
       <Navbar promotion={promotion} />
 
       <MainContent className="overflow-hidden bg-background text-foreground">
-        <HomeAnimations />
         {continueLearning ? <ContinueLearningBar learning={continueLearning} /> : null}
+
+        {/* ADR 0021: the founder on stage beside the offer, still, the photo running to the window's edge. */}
         <section
           data-home-section="hero"
-          className="border-b bg-card"
+          className="relative bg-navy text-background"
           aria-labelledby="home-hero-title"
         >
-          <div className="container grid items-center gap-10 py-12 sm:py-16 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-14 lg:py-16">
-            <div className="flex max-w-2xl flex-col items-start gap-6" data-reveal>
-              {promotion ? (
-                <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm font-medium">
-                  <Badge variant="discount" className="h-7 px-3 text-sm">{promotion.label}</Badge>
-                  {promotion.endsAt ? <span>ถึง {formatPromotionEnd(promotion.endsAt)}</span> : null}
-                  {promotion.endsAt ? <PromotionCountdown endsAt={promotion.endsAt} precision="days" className="text-muted-foreground" /> : null}
-                </p>
-              ) : null}
-              <p className="text-sm font-medium text-link">
-                สอนโดย {FOUNDER.name} จากช่อง YouTube MilerDev
+          <div className="relative h-56 sm:h-80 lg:absolute lg:inset-y-0 lg:right-0 lg:h-auto lg:w-[46%]">
+            <Image
+              src={HOME_HERO_PHOTO.src}
+              alt={HOME_HERO_PHOTO.alt}
+              fill
+              loading="eager"
+              fetchPriority="high"
+              sizes="(min-width: 1024px) 46vw, 100vw"
+              className="object-cover object-[38%_40%]"
+            />
+          </div>
+          <div className="container">
+            <div className="flex flex-col items-start justify-center gap-7 py-10 sm:py-14 lg:min-h-[calc(100svh-8rem)] lg:max-w-[50%] lg:py-20 lg:pr-12">
+              <p className="flex items-center gap-3 text-sm text-background/80">
+                <Image
+                  src={FOUNDER.photo}
+                  alt=""
+                  width={72}
+                  height={72}
+                  sizes="36px"
+                  className="size-9 shrink-0 rounded-full object-cover object-[50%_25%] ring-2 ring-background/25"
+                />
+                <span>จารย์โอม · {FOUNDER.name} · ช่อง YouTube MilerDev {FOUNDER.channelStats[0].value} ผู้ติดตาม</span>
               </p>
               {/* Phrases never break mid-way: Thai has no spaces between words to wrap on. */}
               <h1 id="home-hero-title" className="text-display font-bold">
-                <span className="block">เรียนเขียนโปรแกรม</span>{' '}
-                <span className="block text-link">
-                  <span className="inline-block">กับคนที่สอนมาแล้ว</span>{' '}
-                  <span className="inline-block">กว่า {FOUNDER_VIDEO_COUNT} คลิป</span>
-                </span>
+                <span className="block">เรียนเขียนเว็บตั้งแต่ศูนย์</span>{' '}
+                <span className="block text-link-inverse">จนสร้างเว็บได้จริง</span>
               </h1>
-              <p className="max-w-xl text-lead text-pretty text-muted-foreground">
-                คอร์สของ MilerDev คือการจัดลำดับความรู้จากช่องให้เรียนต่อเนื่อง
-                ตั้งแต่พื้นฐานจนสร้างงานได้จริง
-              </p>
+              <p className="max-w-xl text-lead text-pretty text-background/80">{lead}</p>
 
-              <HomeHeroActions forVisitor={forVisitor} freeLessonHref={freeLessonHref} onSale={promotion !== null} />
-
-              <dl className="flex w-full flex-wrap gap-x-10 gap-y-4 border-t pt-5">
-                {FOUNDER.channelStats.map((stat) => (
-                  <div key={stat.label} className="flex flex-col-reverse">
-                    <dt className="text-sm text-muted-foreground">{stat.label}</dt>
-                    <dd className="text-2xl font-bold leading-tight">{stat.value}</dd>
-                  </div>
-                ))}
-              </dl>
+              <HomeHeroActions
+                forVisitor={forVisitor}
+                freeLessonHref={freeLessonHref}
+                onSale={promotion !== null}
+                rating={reviewSummary}
+              />
             </div>
-
-            <figure className="relative m-0 min-w-0" data-reveal data-delay="90">
-              <div className="relative aspect-[4/3] overflow-hidden rounded-3xl bg-muted lg:aspect-[10/11]">
-                <Image
-                  src={FOUNDER.photo}
-                  alt={`${FOUNDER.name} ผู้สอน MilerDev ในสตูดิโอถ่ายทำบทเรียน`}
-                  fill
-                  loading="eager"
-                  fetchPriority="high"
-                  sizes="(min-width: 1024px) 520px, 100vw"
-                  className="object-cover object-[50%_20%]"
-                />
-              </div>
-              <figcaption className="absolute inset-x-4 bottom-4 rounded-2xl bg-card px-4 py-3 shadow-md">
-                <span className="block font-semibold">{FOUNDER.name}</span>
-                <span className="block text-sm text-muted-foreground">{FOUNDER.role}</span>
-              </figcaption>
-            </figure>
           </div>
         </section>
+
+        <HomePartners />
 
         <section
           id="home-courses"
           data-home-section="courses"
-          className="border-b bg-background py-16 sm:py-20 lg:py-24"
+          className="border-b bg-muted/40 py-16 sm:py-20 lg:py-24"
           aria-labelledby="home-courses-title"
         >
           <div className="container">
-            <div data-reveal>
-              <SectionHeader
-                id="home-courses-title"
-                eyebrow={coursePlan.mode === 'path' ? 'เส้นทางแนะนำ' : 'คอร์สล่าสุดจาก MilerDev'}
-                title={coursePlan.mode === 'path' ? 'ยังไม่มีพื้นฐาน เริ่มตามลำดับนี้' : 'เลือกจากเนื้อหา ราคา และบททดลองจริง'}
-                description={coursePlan.mode === 'path'
-                  ? 'เรียงจากพื้นฐานไปสู่งานจริง กดดูเนื้อหา ราคา และบทเรียนทดลองของแต่ละคอร์สก่อนตัดสินใจ'
-                  : undefined}
-                action={coursePlan.publishedCount > 0 ? (
-                  <Button asChild variant="outline">
-                    <Link href="/courses">
-                      ดูคอร์สทั้งหมด {coursePlan.publishedCount} คอร์ส
-                      <ArrowRight data-icon="inline-end" aria-hidden="true" />
-                    </Link>
-                  </Button>
-                ) : undefined}
-              />
-            </div>
+            <SectionHeader
+              id="home-courses-title"
+              eyebrow={coursePlan.mode === 'path' ? `เส้นทางเรียน ${coursePlan.steps.length} ขั้น` : 'คอร์สล่าสุดจาก MilerDev'}
+              title={coursePlan.mode === 'path' ? 'ยังไม่มีพื้นฐาน เริ่มตามลำดับนี้' : 'เลือกจากเนื้อหา ราคา และบททดลองจริง'}
+              description={coursePlan.mode === 'path'
+                ? 'เรียงจากพื้นฐานไปสู่งานจริง ทุกขั้นมีบทเรียนทดลองให้ดูฟรีก่อนซื้อ'
+                : undefined}
+              action={coursePlan.publishedCount > 0 ? (
+                <Button asChild variant="outline">
+                  <Link href="/courses">
+                    ดูคอร์สทั้งหมด {coursePlan.publishedCount} คอร์ส
+                    <ArrowRight data-icon="inline-end" aria-hidden="true" />
+                  </Link>
+                </Button>
+              ) : undefined}
+            />
 
             {coursePlan.mode === 'path' ? (
-              <>
-                <ol
-                  data-count={coursePlan.steps.length}
-                  className={cn('mt-10 grid gap-5 sm:grid-cols-2', PATH_GRID_COLUMNS[Math.min(coursePlan.steps.length, 4)])}
-                >
-                  {coursePlan.steps.map((course, index) => (
-                    <li key={course.id} data-reveal data-delay={String(index * 45)}>
-                      <CourseCard
-                        id={course.id}
-                        title={course.title}
-                        slug={course.slug}
-                        description={course.description}
-                        thumbnailUrl={course.thumbnailUrl}
-                        decisionFacts={course.decisionFacts}
-                        tags={course.tags}
-                        eyebrow={describePathStep(index, index > 0 ? coursePlan.steps[index - 1].title : null)}
-                      />
-                    </li>
-                  ))}
-                </ol>
-
-                {coursePlan.extras.length > 0 ? (
-                  <div className="mt-10" data-reveal>
-                    <h3 className="text-h3 font-semibold">คอร์สเสริม เรียนเมื่อพร้อม</h3>
-                    <ul className="mt-4 grid gap-4 md:grid-cols-2">
-                      {coursePlan.extras.map((course) => (
-                        <li key={course.id}>
-                          <HomeCourseRow
-                            title={course.title}
-                            slug={course.slug}
-                            thumbnailUrl={course.thumbnailUrl}
-                            decisionFacts={course.decisionFacts}
-                          />
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-              </>
-            ) : coursePlan.courses.length > 0 ? (
-              <ul
-                data-count={coursePlan.courses.length}
-                className={cn('mt-10 grid gap-5 sm:grid-cols-2', PATH_GRID_COLUMNS[Math.max(2, coursePlan.courses.length)])}
+              <ol
+                data-count={coursePlan.steps.length}
+                className={cn('mt-10 grid gap-5 sm:grid-cols-2', PATH_GRID_COLUMNS[Math.min(coursePlan.steps.length, 4)])}
               >
-                {coursePlan.courses.map((course, index) => (
-                  <li key={course.id} data-reveal data-delay={String(index * 45)}>
+                {coursePlan.steps.map((course, index) => (
+                  <li key={course.id}>
                     <CourseCard
                       id={course.id}
                       title={course.title}
@@ -312,6 +280,28 @@ export default async function HomePage() {
                       thumbnailUrl={course.thumbnailUrl}
                       decisionFacts={course.decisionFacts}
                       tags={course.tags}
+                      outcomes={course.outcomes}
+                      eyebrow={describePathStep(index, index > 0 ? coursePlan.steps[index - 1].title : null)}
+                    />
+                  </li>
+                ))}
+              </ol>
+            ) : coursePlan.courses.length > 0 ? (
+              <ul
+                data-count={coursePlan.courses.length}
+                className={cn('mt-10 grid gap-5 sm:grid-cols-2', PATH_GRID_COLUMNS[Math.max(2, coursePlan.courses.length)])}
+              >
+                {coursePlan.courses.map((course) => (
+                  <li key={course.id}>
+                    <CourseCard
+                      id={course.id}
+                      title={course.title}
+                      slug={course.slug}
+                      description={course.description}
+                      thumbnailUrl={course.thumbnailUrl}
+                      decisionFacts={course.decisionFacts}
+                      tags={course.tags}
+                      outcomes={course.outcomes}
                     />
                   </li>
                 ))}
@@ -333,79 +323,102 @@ export default async function HomePage() {
             )}
 
             {bundleOffer ? (
-              <div className="mt-10" data-reveal>
-                <h3 className="text-h3 font-semibold">
-                  {bundleOffer.decisionFacts.evidence.courseCount >= coursePlan.publishedCount
-                    ? 'หรือเรียนครบทุกคอร์สในราคาเดียว'
-                    : `หรือเรียน ${bundleOffer.decisionFacts.evidence.courseCount} คอร์สเป็นชุดในราคาเดียว`}
-                </h3>
-                <div className="mt-4">
-                  <HomeBundleOffer
-                    bundle={bundleOffer}
-                    covers={new Map(publishedCourses.map((course) => [course.slug, course.thumbnailUrl]))}
-                  />
-                </div>
+              <div className="mt-10">
+                <HomeBundleOffer
+                  bundle={bundleOffer}
+                  covers={new Map(publishedCourses.map((course) => [course.slug, course.thumbnailUrl]))}
+                  coversEveryCourse={bundleOffer.decisionFacts.evidence.courseCount >= coursePlan.publishedCount}
+                />
+              </div>
+            ) : null}
+
+            {extras.length > 0 ? (
+              <div className="mt-10">
+                <h3 className="text-h3 font-semibold">คอร์สเสริม เรียนเมื่อพร้อม</h3>
+                <ul className="mt-4 grid gap-4 md:grid-cols-2">
+                  {extras.map((course) => (
+                    <li key={course.id}>
+                      <HomeCourseRow
+                        title={course.title}
+                        slug={course.slug}
+                        thumbnailUrl={course.thumbnailUrl}
+                        decisionFacts={course.decisionFacts}
+                      />
+                    </li>
+                  ))}
+                </ul>
               </div>
             ) : null}
           </div>
         </section>
 
-        {reviews.length > 0 ? <HomeReviews reviews={reviews} summary={reviewSummary} /> : null}
+        {lessonPreview ? <HomeLessonPreview preview={lessonPreview} /> : null}
 
-        <StudioProofSection />
+        <StudioProofSection rating={reviewSummary} />
+
+        {reviews.length > 0 ? <HomeReviews reviews={reviews} summary={reviewSummary} /> : null}
 
         <section
           data-home-section="faq"
-          className="bg-card py-16 sm:py-20 lg:py-24"
+          className="bg-muted/40 py-16 sm:py-20 lg:py-24"
           aria-labelledby="home-faq-title"
         >
-          <div className="container grid gap-10 lg:grid-cols-[0.72fr_1.28fr] lg:items-start lg:gap-16">
-            <div className="max-w-lg lg:sticky lg:top-28" data-reveal>
+          <div className="container grid items-start gap-10 lg:grid-cols-2 lg:gap-12">
+            <div className="min-w-0">
               <SectionHeader
                 id="home-faq-title"
-                eyebrow="คำถามก่อนเริ่มเรียน"
-                title="ข้อมูลที่ควรรู้ก่อนเลือกคอร์ส"
-                description="ตรวจพื้นฐาน ระยะเวลาการเข้าถึง ใบรับรอง และขั้นตอนชำระเงินให้ครบก่อนตัดสินใจ"
+                eyebrow="ก่อนเริ่มเรียน"
+                title="คำถามที่คนถามบ่อย"
               />
-              <Button asChild variant="link" className="mt-5 px-0">
+              <div className="mt-7"><HomeFAQ items={HOME_FAQ_ITEMS} /></div>
+              <Button asChild variant="link" className="mt-4 px-0">
                 <Link href="/faq">
                   ดูคำถามทั้งหมด
                   <ArrowRight data-icon="inline-end" aria-hidden="true" />
                 </Link>
               </Button>
             </div>
-            <div data-reveal data-delay="80"><HomeFAQ items={HOME_FAQ_ITEMS} /></div>
-          </div>
-        </section>
 
-        <section data-home-section="final-cta" className="bg-background py-16 sm:py-20 lg:py-24" aria-labelledby="home-final-cta-title">
-          <div className="container">
-            <div className="grid gap-8 rounded-2xl bg-navy px-6 py-10 text-background sm:px-10 sm:py-12 lg:grid-cols-[1fr_auto] lg:items-center lg:px-14 lg:py-14" data-reveal>
+            <div className="flex flex-col items-start gap-6 rounded-2xl bg-navy px-6 py-10 text-background sm:px-10 sm:py-12">
+              {promotionLine ? <Badge variant="discount">{promotionLine}</Badge> : null}
               <SectionHeader
                 id="home-final-cta-title"
                 tone="inverse"
-                eyebrow={<><Rocket className="size-4" aria-hidden="true" />พร้อมเริ่มเส้นทางของคุณแล้วหรือยัง</>}
-                title="เลือกคอร์สแรก แล้วเริ่มสร้างงานของคุณ"
-                description="ดูเนื้อหา ราคา และบททดลองให้ครบก่อนตัดสินใจ หรือสร้างบัญชีฟรีเพื่อเตรียมพื้นที่เรียนไว้ก่อน"
+                title="เริ่มจากบทแรกวันนี้"
+                description={bundleOffer
+                  ? `ดูบทเรียนฟรีก่อน แล้วค่อยเลือกคอร์สแรก หรือเรียนครบทั้งเส้นทางในราคา ${bundleOffer.decisionFacts.price.bundleFormatted}`
+                  : 'ดูบทเรียนฟรีก่อน แล้วค่อยเลือกคอร์สแรกที่ใช่'}
               />
-              <div className="flex flex-col gap-3 sm:flex-row lg:flex-col">
-                <Button asChild size="lg">
+              <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+                <Button asChild size="lg" variant="hero">
                   <Link href="/courses">
-                    ดูคอร์สทั้งหมด
+                    {promotion ? 'ดูคอร์สลดราคา' : 'ดูคอร์สทั้งหมด'}
                     <ArrowRight data-icon="inline-end" aria-hidden="true" />
                   </Link>
                 </Button>
-                <Button
-                  asChild
-                  size="lg"
-                  variant="secondary"
-                >
-                  <Link href="/register">สมัครสมาชิกฟรี</Link>
-                </Button>
+                {freeLessonHref ? (
+                  <Button asChild size="lg" variant="outline" className={darkOutline}>
+                    <Link href={freeLessonHref}>
+                      <PlayCircle data-icon="inline-start" aria-hidden="true" />
+                      ดูบทเรียนแรกฟรี
+                    </Link>
+                  </Button>
+                ) : null}
               </div>
             </div>
           </div>
         </section>
+
+        {forVisitor && promotionLine && catalog.lowestPriceFormatted ? (
+          <MobileActionBar
+            targetId="home-courses"
+            summary={`เริ่มที่ ${catalog.lowestPriceFormatted}`}
+            hint={promotionLine}
+            actionLabel="ดูคอร์สลดราคา"
+            href="/courses"
+            hiddenFrom="md"
+          />
+        ) : null}
       </MainContent>
 
       <Footer />

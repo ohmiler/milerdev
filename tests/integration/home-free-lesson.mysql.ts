@@ -12,10 +12,11 @@ let counter = 0;
 const createdCourses: string[] = [];
 const id = (kind: string) => `hf-${suffix}-${kind}-${counter++}`;
 
-async function course(lessonRows: Array<{ orderIndex: number; isFreePreview: boolean }>) {
+async function course(lessonRows: Array<{ orderIndex: number; isFreePreview: boolean; videoDuration?: number }>) {
   const courseId = id('c');
   const slug = `home-free-${courseId}`;
-  await db.insert(courses).values({ id: courseId, title: `Course ${courseId}`, slug, price: '100', status: 'published' });
+  const title = `Course ${courseId}`;
+  await db.insert(courses).values({ id: courseId, title, slug, price: '100', status: 'published' });
   createdCourses.push(courseId);
   const lessonIds = lessonRows.map(() => id('l'));
   if (lessonRows.length) {
@@ -23,7 +24,7 @@ async function course(lessonRows: Array<{ orderIndex: number; isFreePreview: boo
       id: lessonIds[index], courseId, title: `Lesson ${index}`, ...row,
     })));
   }
-  return { id: courseId, slug, lessonIds, freePreviewCount: lessonRows.filter((row) => row.isFreePreview).length };
+  return { id: courseId, slug, title, lessonIds, freePreviewCount: lessonRows.filter((row) => row.isFreePreview).length };
 }
 
 beforeAll(async () => {
@@ -58,6 +59,28 @@ describe('Home free lesson on real MySQL', () => {
     const href = await freeLesson.getHomeFreeLessonHref([withoutPreview, starting, later]);
 
     expect(href).toBe(`/courses/${starting.slug}/learn/${starting.lessonIds[2]}`);
+  });
+
+  it('previews the starting course\'s free lessons in curriculum order, up to the limit, with their length', async () => {
+    const starting = await course([
+      { orderIndex: 3, isFreePreview: true, videoDuration: 271 },
+      { orderIndex: 1, isFreePreview: true, videoDuration: 69 },
+      { orderIndex: 2, isFreePreview: false },
+      { orderIndex: 4, isFreePreview: true, videoDuration: 0 },
+    ]);
+
+    const preview = await freeLesson.getHomeFreeLessonPreview([starting], 2);
+
+    expect(preview).toEqual({
+      courseTitle: starting.title,
+      courseSlug: starting.slug,
+      lessons: [
+        { id: starting.lessonIds[1], title: 'Lesson 1', durationSeconds: 69, href: `/courses/${starting.slug}/learn/${starting.lessonIds[1]}` },
+        { id: starting.lessonIds[0], title: 'Lesson 0', durationSeconds: 271, href: `/courses/${starting.slug}/learn/${starting.lessonIds[0]}` },
+      ],
+    });
+    // A lesson without a known length shows none.
+    expect((await freeLesson.getHomeFreeLessonPreview([starting], 5))?.lessons.at(-1)?.durationSeconds).toBeNull();
   });
 
   it('offers no lesson when no course has a free preview', async () => {
