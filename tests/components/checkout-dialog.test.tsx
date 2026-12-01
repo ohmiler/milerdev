@@ -8,6 +8,8 @@ import CheckoutDialog from '@/components/checkout/CheckoutDialog';
 import { paymentRecord } from '../fixtures/payment-record';
 import type { OrderReview } from '@/lib/commerce/order-review';
 
+const navigation = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: navigation.push }) }));
 vi.mock('next/image', () => ({ default: ({ src, alt }: { src: string; alt: string }) => <img src={src} alt={alt} /> }));
 vi.mock('@/components/ui/DialogShell', () => ({ default: ({ isOpen, title, body, children, onClose }: { isOpen: boolean; title: string; body: ReactNode; children: ReactNode; onClose: () => void }) => isOpen ? <section role="dialog" aria-label={title}><button onClick={onClose}>Close</button>{body}{children}</section> : null }));
 
@@ -112,8 +114,11 @@ describe.each(['course', 'bundle'] as const)('%s order review and payment', (typ
     await user.click(screen.getByRole('button', { name: 'ตรวจสอบและชำระเงิน' }));
     expect(await screen.findByText('สลิปไม่ตรงรายการ')).toBeTruthy();
     expect(enrolled).not.toHaveBeenCalled();
+    expect(navigation.push).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'ตรวจสอบและชำระเงิน' }));
     await waitFor(() => expect(enrolled).toHaveBeenCalledTimes(1));
+    // A paid PromptPay attempt ends on its own receipt, as a card payment does after Stripe.
+    expect(navigation.push).toHaveBeenCalledWith('/dashboard/payments/attempt-1');
     const calls = fetchMock.mock.calls.filter(([url]) => url === slipEndpoint);
     expect(calls).toHaveLength(2);
     for (const [, options] of calls) expect((options.body as FormData).get('paymentId')).toBe('attempt-1');
@@ -138,6 +143,22 @@ describe.each(['course', 'bundle'] as const)('%s order review and payment', (typ
     await user.click(screen.getByRole('button', { name: 'ตรวจสถานะอีกครั้ง' }));
     expect(await screen.findByRole('button', { name: 'ตรวจสอบและชำระเงิน' })).toBeTruthy();
     expect(fetchMock).toHaveBeenLastCalledWith('/api/promptpay/intents?paymentId=attempt-1', { cache: 'no-store' });
+    expect(navigation.push).not.toHaveBeenCalled();
+  });
+
+  it('sends the buyer to the receipt when a status check finds the attempt paid', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(response({ review: review(type) })).mockResolvedValueOnce(response(intent, 201))
+      .mockResolvedValueOnce(response({ error: 'timeout' }, 503))
+      .mockResolvedValueOnce(response(completed));
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup(); mount(type);
+    await user.click(await screen.findByRole('button', { name: /PromptPay/ }));
+    await user.upload(await screen.findByLabelText('แนบสลิปการโอนเงิน'), new File(['test'], 'test.png', { type: 'image/png' }));
+    await user.click(screen.getByRole('button', { name: 'ตรวจสอบและชำระเงิน' }));
+    await user.click(await screen.findByRole('button', { name: 'ตรวจสถานะอีกครั้ง' }));
+    await waitFor(() => expect(navigation.push).toHaveBeenCalledWith('/dashboard/payments/attempt-1'));
+    expect(enrolled).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalled();
   });
 
   it('rejects oversize/unsupported slips, locks verifying, and grants no access while pending', async () => {
