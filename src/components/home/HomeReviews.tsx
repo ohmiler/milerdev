@@ -62,7 +62,7 @@ export default function HomeReviews({ reviews, summary }: { reviews: HomeReview[
           eyebrow={summary
             ? `รีวิวที่ยืนยันแล้ว · คะแนนเฉลี่ย ${summary.averageRating.toFixed(1)} จาก ${summary.reviewCount} รีวิว`
             : 'รีวิวที่ยืนยันแล้ว'}
-          title="ผู้เรียนจริง พูดถึงคอร์สนี้"
+          title="ผู้เรียนจริง พูดถึงคอร์สที่เรียน"
           action={loops ? (
             <Button type="button" variant="outline" aria-pressed={paused} onClick={() => setPaused((current) => !current)} className="motion-reduce:hidden">
               {paused ? <Play data-icon="inline-start" aria-hidden="true" /> : <Pause data-icon="inline-start" aria-hidden="true" />}
