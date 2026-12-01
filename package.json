@@ -12,6 +12,7 @@
     "build": "next build",
     "start": "npm run start:app",
     "lint": "eslint",
+    "check": "npm run check:admin-text && npm run lint && npx tsc --noEmit",
     "test": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",

@@ -1,6 +1,7 @@
 services:
   mysql:
-    image: mysql:8
+    # Matches the MySQL 9 major version used in CI and Railway production.
+    image: mysql:9
     container_name: milerdev-mysql
     restart: unless-stopped
     environment:
