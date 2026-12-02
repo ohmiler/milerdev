@@ -23,7 +23,7 @@ const linkClass = 'text-sm leading-6 text-muted-foreground transition-colors hov
 
 export default function Footer() {
   return (
-    <footer className="border-t bg-[var(--academy-canvas)]">
+    <footer className="border-t border-border/80 bg-muted">
       <div className="container py-12 sm:py-16">
         <div className="grid gap-10 lg:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(10rem,.6fr))] lg:gap-12">
           <div className="max-w-xl">

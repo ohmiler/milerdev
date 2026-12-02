@@ -9,15 +9,15 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.28),var(--shadow-sm)] hover:bg-[var(--color-accent-hover)] hover:shadow-md",
+        default: "bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.16),var(--shadow-sm)] hover:bg-[var(--color-primary-hover,var(--color-accent-hover))] hover:shadow-md",
         hero:
-          "bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.32),var(--home-hero-cta-shadow)] hover:bg-[var(--color-accent-hover)] hover:shadow-[0_16px_34px_rgba(0,149,224,0.32)]",
+          "bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.18),var(--home-hero-cta-shadow)] hover:bg-[var(--color-primary-hover,var(--color-accent-hover))] hover:shadow-[0_14px_30px_-6px_rgba(0,108,224,0.38)]",
         heroOutline:
-          "border-[var(--gray-200)] bg-card/80 text-foreground hover:border-primary/40 hover:bg-secondary hover:text-secondary-foreground",
+          "border-border bg-card text-foreground shadow-[var(--shadow-sm)] hover:border-primary/35 hover:bg-muted hover:text-foreground",
         inverseOutline:
-          "border-background/35 bg-transparent text-background hover:border-background/70 hover:bg-background/10 hover:text-background focus-visible:ring-link-inverse focus-visible:ring-offset-navy",
+          "border-background/30 bg-transparent text-background hover:border-background/65 hover:bg-background/10 hover:text-background focus-visible:ring-link-inverse focus-visible:ring-offset-navy",
         outline:
-          "border-border bg-background text-foreground hover:border-primary/40 hover:bg-secondary hover:text-secondary-foreground aria-expanded:bg-muted aria-expanded:text-foreground",
+          "border-border bg-card text-foreground shadow-[var(--shadow-sm)] hover:border-primary/35 hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
         ghost:

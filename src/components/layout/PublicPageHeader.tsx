@@ -21,10 +21,10 @@ export default function PublicPageHeader({
       data-variant={variant}
       className={cn(
         // A task page (Contact) keeps its header short, so the form starts on a phone's first screen.
-        'border-b bg-[var(--academy-canvas)]',
-        variant === 'task' ? 'py-8 sm:py-12' : 'py-16 sm:py-20 lg:py-24',
-        variant === 'story' && 'bg-[radial-gradient(circle_at_15%_10%,var(--color-accent-soft),transparent_34%),var(--academy-canvas)]',
-        variant === 'catalog' && 'bg-[radial-gradient(circle_at_82%_10%,var(--color-accent-soft),transparent_32%),var(--academy-canvas)]',
+        'border-b border-border/80 bg-background',
+        variant === 'task' ? 'py-8 sm:py-12' : 'py-14 sm:py-18 lg:py-22',
+        variant === 'story' && '[background-image:radial-gradient(ellipse_at_18%_0%,color-mix(in_srgb,var(--color-accent-soft)_75%,transparent),transparent_55%)]',
+        variant === 'catalog' && '[background-image:radial-gradient(ellipse_at_82%_0%,color-mix(in_srgb,var(--color-accent-soft)_75%,transparent),transparent_55%)]',
       )}
     >
       <div className="container">

@@ -12,40 +12,34 @@ interface CourseArtworkProps {
 
 const ARTWORK_THEMES = {
   ai: {
-    surface: 'bg-gradient-to-br from-slate-950 via-indigo-950 to-violet-900',
-    glow: 'bg-violet-400/25',
-    accent: 'bg-violet-300',
-    pill: 'border-violet-200/20 bg-violet-400/15 text-violet-100',
+    glow: 'bg-violet-400/22',
+    accent: 'bg-violet-400',
+    pill: 'border-violet-300/25 bg-violet-400/15 text-violet-100',
   },
   react: {
-    surface: 'bg-gradient-to-br from-slate-950 via-sky-950 to-cyan-900',
-    glow: 'bg-sky-400/25',
-    accent: 'bg-sky-300',
-    pill: 'border-sky-200/20 bg-sky-400/15 text-sky-100',
+    glow: 'bg-sky-400/22',
+    accent: 'bg-sky-400',
+    pill: 'border-sky-300/25 bg-sky-400/15 text-sky-100',
   },
   js: {
-    surface: 'bg-gradient-to-br from-slate-950 via-stone-900 to-amber-950',
-    glow: 'bg-amber-400/25',
-    accent: 'bg-amber-300',
-    pill: 'border-amber-200/20 bg-amber-400/15 text-amber-100',
+    glow: 'bg-amber-400/20',
+    accent: 'bg-amber-400',
+    pill: 'border-amber-300/25 bg-amber-400/15 text-amber-100',
   },
   git: {
-    surface: 'bg-gradient-to-br from-slate-950 via-emerald-950 to-teal-900',
-    glow: 'bg-emerald-400/25',
-    accent: 'bg-emerald-300',
-    pill: 'border-emerald-200/20 bg-emerald-400/15 text-emerald-100',
+    glow: 'bg-emerald-400/20',
+    accent: 'bg-emerald-400',
+    pill: 'border-emerald-300/25 bg-emerald-400/15 text-emerald-100',
   },
   web: {
-    surface: 'bg-gradient-to-br from-slate-950 via-slate-900 to-rose-950',
-    glow: 'bg-rose-400/25',
-    accent: 'bg-rose-300',
-    pill: 'border-rose-200/20 bg-rose-400/15 text-rose-100',
+    glow: 'bg-rose-400/20',
+    accent: 'bg-rose-400',
+    pill: 'border-rose-300/25 bg-rose-400/15 text-rose-100',
   },
   core: {
-    surface: 'bg-gradient-to-br from-slate-950 via-blue-950 to-sky-900',
-    glow: 'bg-cyan-400/25',
-    accent: 'bg-cyan-300',
-    pill: 'border-cyan-200/20 bg-cyan-400/15 text-cyan-100',
+    glow: 'bg-cyan-400/22',
+    accent: 'bg-cyan-400',
+    pill: 'border-cyan-300/25 bg-cyan-400/15 text-cyan-100',
   },
 } as const;
 
@@ -80,9 +74,9 @@ export default function CourseArtwork({ title, slug, tags, compact = false, bare
 
   return (
     // Fills its parent, which sets the size: a long title is clamped instead of stretching the cover.
-    <div className={cn('relative flex size-full flex-col overflow-hidden text-white', bare ? 'justify-end p-3' : compact ? 'justify-end p-4' : 'justify-between p-5 sm:p-6', theme.surface)} aria-hidden="true">
-      <div className="pointer-events-none absolute inset-0 opacity-[0.16] [background-image:radial-gradient(rgba(255,255,255,0.45)_1px,transparent_1px)] [background-size:20px_20px] [mask-image:linear-gradient(to_bottom_right,black,transparent_78%)]" />
-      <div className={cn('pointer-events-none absolute -top-12 -right-10 size-44 rounded-full blur-3xl', theme.glow)} />
+    <div className={cn('relative flex size-full flex-col overflow-hidden bg-navy bg-gradient-to-br from-navy via-navy to-navy-raised text-white', bare ? 'justify-end p-3' : compact ? 'justify-end p-4' : 'justify-between p-5 sm:p-6')} aria-hidden="true">
+      <div className="pointer-events-none absolute inset-0 opacity-[0.14] [background-image:radial-gradient(rgba(255,255,255,0.45)_1px,transparent_1px)] [background-size:20px_20px] [mask-image:linear-gradient(to_bottom_right,black,transparent_78%)]" />
+      <div className={cn('pointer-events-none absolute -top-14 -right-12 size-52 rounded-full blur-3xl', theme.glow)} />
 
       {/* Subtle studio code-window silhouette anchored to the right edge so the top-left badge slot stays clear. */}
       {compact || bare ? null : (
