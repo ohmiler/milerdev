@@ -281,6 +281,22 @@ export default function LearnPageClient({
     setMobileCurriculumOpen(true);
   }, []);
 
+  // Modifier shortcut (Ctrl+B / Cmd+B) toggles the desktop curriculum rail without violating WCAG 2.1.4.
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+      if (event.key.toLowerCase() !== 'b') return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) {
+        return;
+      }
+      event.preventDefault();
+      setCurriculumCollapsed((current) => !current);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
   const curriculum = (
     <LearningCurriculum
       courseSlug={course.slug}
