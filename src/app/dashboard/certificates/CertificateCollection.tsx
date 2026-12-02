@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Award, CircleAlert, Copy } from 'lucide-react';
+import { Award, Check, CircleAlert, Copy } from 'lucide-react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import type { OwnerCertificateCollection } from '@/lib/certificates/credentials';
@@ -26,6 +26,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Spinner } from '@/components/ui/spinner';
 
 function formatDate(date: string) {
   return new Date(date).toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' });
@@ -34,6 +35,8 @@ function formatDate(date: string) {
 export default function CertificateCollection() {
   const [collection, setCollection] = useState<OwnerCertificateCollection | null>(null);
   const [repairing, setRepairing] = useState<string | null>(null);
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const repairBusy = useRef(false);
   const [recoveryMessage, setRecoveryMessage] = useState('');
   const [loading, setLoading] = useState(true);
@@ -41,6 +44,10 @@ export default function CertificateCollection() {
   const [reloadKey, setReloadKey] = useState(0);
 
   const retry = useCallback(() => setReloadKey((key) => key + 1), []);
+
+  useEffect(() => () => {
+    if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -71,6 +78,9 @@ export default function CertificateCollection() {
     try {
       const url = `${window.location.origin}/certificate/${code}`;
       await navigator.clipboard.writeText(url);
+      setCopiedCode(code);
+      if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+      copiedTimerRef.current = setTimeout(() => setCopiedCode(null), 2000);
       toast.success('คัดลอกลิงก์ใบรับรองแล้ว');
     } catch {
       toast.error('ไม่สามารถคัดลอกลิงก์ได้', {
@@ -108,17 +118,34 @@ export default function CertificateCollection() {
 
   if (loading) {
     return (
-      <Card aria-live="polite" aria-busy="true">
-        <CardHeader>
-          <CardTitle>กำลังโหลดใบรับรอง</CardTitle>
-          <CardDescription>ระบบกำลังตรวจสอบใบรับรองในบัญชีของคุณ</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <Skeleton className="h-5 w-2/3" />
-          <Skeleton className="h-5 w-full" />
-          <Skeleton className="h-5 w-1/2" />
-        </CardContent>
-      </Card>
+      <section className="flex flex-col gap-4" aria-live="polite" aria-busy="true">
+        <span className="sr-only">กำลังโหลดใบรับรอง</span>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-5 w-32 rounded-full" />
+            <Skeleton className="h-7 w-40" />
+          </div>
+          <Skeleton className="h-4 w-48" />
+        </div>
+        <div className="grid gap-3">
+          {Array.from({ length: 2 }).map((_, index) => (
+            <Card key={index} size="sm">
+              <CardHeader className="gap-2">
+                <Skeleton className="h-5 w-2/3" />
+                <Skeleton className="h-4 w-44" />
+              </CardHeader>
+              <CardContent className="flex flex-col gap-2">
+                <Skeleton className="h-5 w-24 rounded-full" />
+                <Skeleton className="h-4 w-48" />
+              </CardContent>
+              <CardFooter className="gap-2">
+                <Skeleton className="h-9 w-36 rounded-xl" />
+                <Skeleton className="h-9 w-28 rounded-xl" />
+              </CardFooter>
+            </Card>
+          ))}
+        </div>
+      </section>
     );
   }
 
@@ -153,9 +180,9 @@ export default function CertificateCollection() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <Badge variant="outline">ใบรับรองที่ตรวจสอบได้</Badge>
-          <h2 id="certificate-records-title" className="font-heading text-xl font-semibold">ใบรับรองทั้งหมด</h2>
+          <h2 id="certificate-records-title" className="mt-1.5 font-heading text-xl font-semibold">ใบรับรองทั้งหมด</h2>
         </div>
-        <p className="text-sm text-muted-foreground">{collection.summary.activeCount} ใช้งานได้ · {collection.summary.revokedCount} เพิกถอน · {collection.summary.missingCount} รอใบรับรอง</p>
+        <p className="text-sm text-muted-foreground tabular-nums">{collection.summary.activeCount} ใช้งานได้ · {collection.summary.revokedCount} เพิกถอน · {collection.summary.missingCount} รอใบรับรอง</p>
       </div>
 
       {recoveryMessage && <Alert role="status"><AlertDescription>{recoveryMessage}</AlertDescription></Alert>}
@@ -164,24 +191,29 @@ export default function CertificateCollection() {
           <Card size="sm" key={certificate.kind === 'missing' ? certificate.courseSlug : certificate.code}>
             <CardHeader>
               <CardTitle>{certificate.courseTitle}</CardTitle>
-              <CardDescription>
+              <CardDescription className="tabular-nums">
                 {String(index + 1).padStart(2, '0')} · เรียนจบ {formatDate(certificate.completedAt)}
               </CardDescription>
             </CardHeader>
             <CardContent>
               <Badge variant={certificate.kind === 'revoked' ? 'destructive' : 'secondary'}>{certificate.kind === 'active' ? 'ใช้งานได้' : certificate.kind === 'revoked' ? 'เพิกถอนแล้ว' : 'เรียนจบแล้ว ยังไม่มีใบรับรอง'}</Badge>
-              {certificate.kind !== 'missing' && <p className="mt-2 break-all text-sm">{certificate.code}</p>}
+              {certificate.kind !== 'missing' && <p className="mt-2 break-all font-mono text-caption text-muted-foreground">{certificate.code}</p>}
             </CardContent>
             <CardFooter className="flex-wrap gap-2">
               {certificate.kind === 'missing' ? (
                 <Button type="button" disabled={repairing !== null} aria-busy={repairing === certificate.courseSlug} onClick={() => void repair(certificate.courseSlug)}>
+                  {repairing === certificate.courseSlug ? <Spinner data-icon="inline-start" aria-hidden="true" /> : null}
                   {repairing === certificate.courseSlug ? 'กำลังตรวจสอบ...' : 'ตรวจสอบและออกใบรับรอง'}
                 </Button>
               ) : (
                 <>
                   <Button asChild><Link href={`/certificate/${certificate.code}`}>ตรวจสอบใบรับรอง</Link></Button>
                   {certificate.kind === 'active' && <Button variant="outline" type="button" onClick={() => void copyCertificateLink(certificate.code)} aria-label={`คัดลอกลิงก์ใบรับรอง ${certificate.courseTitle}`}>
-                    <Copy data-icon="inline-start" aria-hidden="true" />คัดลอกลิงก์
+                    {copiedCode === certificate.code ? (
+                      <><Check data-icon="inline-start" aria-hidden="true" />คัดลอกแล้ว</>
+                    ) : (
+                      <><Copy data-icon="inline-start" aria-hidden="true" />คัดลอกลิงก์</>
+                    )}
                   </Button>}
                 </>
               )}

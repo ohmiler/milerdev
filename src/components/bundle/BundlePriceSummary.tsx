@@ -8,7 +8,7 @@ type BundlePriceSummaryProps = {
 // total before promotions, made the choice harder to read, so it is left out.
 export default function BundlePriceSummary({ price }: BundlePriceSummaryProps) {
   return (
-    <div className={'rounded-lg bg-muted p-5'}>
+    <div className={'rounded-xl bg-muted p-5'}>
       <p className={'text-sm text-muted-foreground'}>ราคาชุด</p>
       <strong className={'mt-1 block text-3xl tabular-nums'}>
         {price.isFree ? 'ฟรี' : price.bundleFormatted}
@@ -20,7 +20,9 @@ export default function BundlePriceSummary({ price }: BundlePriceSummaryProps) {
         </div>
         <div className={'flex flex-wrap justify-between gap-2'}>
           <dt>เปรียบเทียบ</dt>
-          <dd className={'font-semibold'}>{price.comparison.label}</dd>
+          <dd className={price.comparison.kind === 'savings' ? 'font-semibold text-[var(--color-success-strong)]' : 'font-semibold'}>
+            {price.comparison.label}
+          </dd>
         </div>
       </dl>
     </div>

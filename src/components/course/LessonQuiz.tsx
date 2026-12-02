@@ -61,12 +61,12 @@ export default function LessonQuiz({ lessonId, questions, lastAttempt, canSubmit
     <Card className="mt-6" aria-labelledby={headingId}>
       <CardHeader>
         <CardTitle id={headingId} className="flex items-center gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary" aria-hidden="true">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-link" aria-hidden="true">
             <ClipboardCheck className="size-4" />
           </span>
           แบบทดสอบท้ายบท
         </CardTitle>
-        <CardDescription>
+        <CardDescription className="tabular-nums">
           ทบทวนความเข้าใจ {questions.length} ข้อ ไม่มีผลกับการเรียนจบหรือใบรับรอง ทำซ้ำได้ไม่จำกัด
           {lastAttempt && !grade ? ` · ครั้งล่าสุดได้ ${lastAttempt.score}/${lastAttempt.total} ข้อ` : null}
         </CardDescription>
@@ -89,10 +89,11 @@ export default function LessonQuiz({ lessonId, questions, lastAttempt, canSubmit
                       <label
                         key={option.id}
                         className={cn(
-                          'flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5 text-sm leading-6 transition-colors has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50',
-                          chosen && !result && 'border-primary bg-primary/5',
+                          'flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5 text-sm leading-6 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-1',
+                          !result && !chosen && 'hover:border-link/40 hover:bg-muted/40',
+                          chosen && !result && 'border-link bg-secondary/40',
                           isCorrectOption && 'border-[var(--color-success-strong)] bg-[var(--color-success-soft)]',
-                          isWrongChoice && 'border-destructive bg-destructive/5',
+                          isWrongChoice && 'border-destructive bg-destructive-muted/60',
                           result && 'cursor-default',
                         )}
                       >
@@ -136,7 +137,7 @@ export default function LessonQuiz({ lessonId, questions, lastAttempt, canSubmit
           ) : null}
 
           <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <p role="status" aria-live="polite" className="text-sm text-muted-foreground">
+            <p role="status" aria-live="polite" className="text-sm text-muted-foreground tabular-nums">
               {grade
                 ? <strong className="text-base text-foreground">ได้ {grade.score} จาก {grade.total} ข้อ</strong>
                 : `ตอบแล้ว ${answeredCount}/${questions.length} ข้อ`}

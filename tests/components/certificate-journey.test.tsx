@@ -17,6 +17,11 @@ describe('certificate user journey', () => {
     render(<CertificateCollection />); await screen.findByText('เพิกถอนแล้ว');
     expect(screen.getByText('เรียนจบแล้ว ยังไม่มีใบรับรอง')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: /คัดลอกลิงก์ใบรับรอง/ })).toHaveLength(1);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    fireEvent.click(screen.getByRole('button', { name: /คัดลอกลิงก์ใบรับรอง/ }));
+    await screen.findByText('คัดลอกแล้ว');
+    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/\/certificate\/CERT-TEST-TEST$/));
     fetch.mockResolvedValueOnce({ ok: false, status: 503, json: async () => ({ result: { kind: 'temporarily_unavailable' } }) });
     fireEvent.click(screen.getByRole('button', { name: 'ตรวจสอบและออกใบรับรอง' }));
     await screen.findByText('ยังออกใบรับรองไม่ได้ กรุณาลองใหม่หรือติดต่อทีมงาน');

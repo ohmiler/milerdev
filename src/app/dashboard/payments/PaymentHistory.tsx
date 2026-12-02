@@ -88,17 +88,42 @@ export default function PaymentHistory() {
 
   if (loading) {
     return (
-      <Card aria-live="polite" aria-busy="true">
-        <CardHeader>
-          <CardTitle>กำลังโหลดรายการชำระเงิน</CardTitle>
-          <CardDescription>ระบบกำลังดึงประวัติจากบัญชีของคุณ</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <Skeleton className="h-5 w-2/3" />
-          <Skeleton className="h-5 w-full" />
-          <Skeleton className="h-5 w-1/2" />
-        </CardContent>
-      </Card>
+      <div className="flex flex-col gap-8" aria-live="polite" aria-busy="true">
+        <span className="sr-only">กำลังโหลดรายการชำระเงิน</span>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {Array.from({ length: 3 }).map((_, index) => (
+            <Card key={index} size="sm">
+              <CardHeader className="gap-2">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-8 w-28" />
+              </CardHeader>
+            </Card>
+          ))}
+        </div>
+        <div className="flex flex-col gap-4">
+          <div className="flex items-end justify-between gap-3">
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-5 w-28 rounded-full" />
+              <Skeleton className="h-7 w-36" />
+            </div>
+            <Skeleton className="h-4 w-16" />
+          </div>
+          <div className="grid gap-3">
+            {Array.from({ length: 2 }).map((_, index) => (
+              <Card key={index} size="sm">
+                <CardHeader className="gap-2">
+                  <Skeleton className="h-5 w-2/3" />
+                  <Skeleton className="h-4 w-1/3" />
+                </CardHeader>
+                <CardContent className="flex flex-wrap justify-between gap-3">
+                  <Skeleton className="h-6 w-24 rounded-full" />
+                  <Skeleton className="h-5 w-20" />
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      </div>
     );
   }
 
@@ -131,18 +156,18 @@ export default function PaymentHistory() {
   return (
     <div className="flex flex-col gap-8">
       <section className="grid gap-4 sm:grid-cols-3" aria-label="สรุปการชำระเงิน">
-        <Card size="sm"><CardHeader><CardDescription>รายการทั้งหมด</CardDescription><CardTitle>{payments.length}</CardTitle></CardHeader></Card>
-        <Card size="sm"><CardHeader><CardDescription>ชำระสำเร็จ</CardDescription><CardTitle>{completed.length}</CardTitle></CardHeader></Card>
-        <Card size="sm"><CardHeader><CardDescription>ยอดชำระสำเร็จ</CardDescription><CardTitle>฿{formatThbSatang(totalSpentSatang)}</CardTitle></CardHeader></Card>
+        <Card size="sm"><CardHeader><CardDescription>รายการทั้งหมด</CardDescription><CardTitle className="text-2xl font-bold tabular-nums">{payments.length}</CardTitle></CardHeader></Card>
+        <Card size="sm"><CardHeader><CardDescription>ชำระสำเร็จ</CardDescription><CardTitle className="text-2xl font-bold tabular-nums">{completed.length}</CardTitle></CardHeader></Card>
+        <Card size="sm"><CardHeader><CardDescription>ยอดชำระสำเร็จ</CardDescription><CardTitle className="text-2xl font-bold tabular-nums">฿{formatThbSatang(totalSpentSatang)}</CardTitle></CardHeader></Card>
       </section>
 
       <section className="flex flex-col gap-4" aria-labelledby="payment-records-title">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <Badge variant="outline">ประวัติการชำระเงิน</Badge>
-            <h2 id="payment-records-title" className="font-heading text-xl font-semibold">รายการล่าสุด</h2>
+            <h2 id="payment-records-title" className="mt-1.5 font-heading text-xl font-semibold">รายการล่าสุด</h2>
           </div>
-          <p className="text-sm text-muted-foreground">{payments.length} รายการ</p>
+          <p className="text-sm text-muted-foreground tabular-nums">{payments.length} รายการ</p>
         </div>
 
         <div className="grid gap-3">

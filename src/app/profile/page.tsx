@@ -88,9 +88,9 @@ export default async function ProfilePage() {
           </CardHeader>
           <CardContent>
             <dl className="grid gap-4 sm:grid-cols-3" aria-label="ข้อมูลสรุปบัญชี">
-              <div><dt className="text-sm text-muted-foreground">คอร์สที่ลงทะเบียน</dt><dd className="font-semibold">{account.totalEnrollments}</dd></div>
-              <div><dt className="text-sm text-muted-foreground">ประเภทบัญชี</dt><dd className="font-semibold">{getRoleLabel(account.role)}</dd></div>
-              <div><dt className="text-sm text-muted-foreground">สมาชิกตั้งแต่</dt><dd className="font-semibold">{memberSince}</dd></div>
+              <div><dt className="text-sm text-muted-foreground">คอร์สที่ลงทะเบียน</dt><dd className="mt-1 font-semibold tabular-nums">{account.totalEnrollments}</dd></div>
+              <div><dt className="text-sm text-muted-foreground">ประเภทบัญชี</dt><dd className="mt-1 font-semibold">{getRoleLabel(account.role)}</dd></div>
+              <div><dt className="text-sm text-muted-foreground">สมาชิกตั้งแต่</dt><dd className="mt-1 font-semibold tabular-nums">{memberSince}</dd></div>
             </dl>
           </CardContent>
         </Card>

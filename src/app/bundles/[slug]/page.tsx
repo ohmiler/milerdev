@@ -181,7 +181,7 @@ export default async function BundleDetailPage({ params, searchParams }: Props) 
             </div>
 
             <aside id="bundle-action" className="scroll-mt-24 lg:sticky lg:top-24 lg:self-start" aria-label={'สรุปและสมัครชุดคอร์ส'}>
-              <Card className="shadow-lg">
+              <Card className="shadow-[var(--academy-shadow-card)]">
                 <CardHeader>
                   <CardTitle className="text-2xl">เริ่มเส้นทางนี้</CardTitle>
                 </CardHeader>
@@ -189,7 +189,7 @@ export default async function BundleDetailPage({ params, searchParams }: Props) 
                 <CardContent className="flex flex-col gap-6">
                   <BundlePriceSummary price={decisionFacts.price} />
 
-                  <dl className="grid gap-3 text-sm [&_div]:flex [&_div]:justify-between [&_div]:gap-4 [&_dt]:text-muted-foreground [&_dd]:font-medium">
+                  <dl className="grid gap-3 text-sm tabular-nums [&_div]:flex [&_div]:justify-between [&_div]:gap-4 [&_dt]:text-muted-foreground [&_dd]:font-medium">
                     <div><dt>คอร์สทั้งหมด</dt><dd>{decisionFacts.evidence.courseCount} คอร์ส</dd></div>
                     <div><dt>เนื้อหาทั้งหมด</dt><dd>{decisionFacts.evidence.totalLessons} บทเรียน</dd></div>
                     <div><dt>ใบรับรอง</dt><dd>ทุกคอร์ส</dd></div>
