@@ -21,6 +21,8 @@ import { deriveBundleDetailFacts, getPublishedBundleDetail, readOwnedBundleCours
 import { absoluteUrl, serializeJsonLd, SITE_URL } from '@/lib/content/seo';
 import { formatPromotionEnd } from '@/lib/courses/promotion-display';
 import { getHomeReviews, getHomeReviewSummary } from '@/lib/home/proof';
+import { readNavbarSession } from '@/lib/navbar-session';
+import { toNavbarSession } from '@/lib/navigation-model';
 import { readSale } from '@/lib/sale/read-sale';
 import {
   describeBundleLine,
@@ -60,9 +62,10 @@ export default async function SalePage() {
   const { promotion, courses, bundle, offer } = await readSale(now);
 
   if (!promotion) {
+    const initialSession = await readNavbarSession();
     return (
       <>
-        <Navbar promotion={null} />
+        <Navbar promotion={null} initialSession={initialSession} />
         <MainContent className="bg-background text-foreground">
           <section aria-labelledby="sale-ended-title" className="mx-auto flex max-w-2xl flex-col items-center gap-5 px-5 py-24 text-center sm:py-32">
             <h1 id="sale-ended-title" className="text-h1 font-bold text-balance">โปรโมชันนี้จบแล้ว</h1>
@@ -126,7 +129,7 @@ export default async function SalePage() {
   return (
     <>
       {productJsonLd ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(productJsonLd) }} /> : null}
-      <Navbar promotion={promotion} />
+      <Navbar promotion={promotion} initialSession={toNavbarSession(session)} />
       <MainContent className="bg-background text-foreground">
         <SaleHero
           name={name}

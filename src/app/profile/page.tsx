@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { and, count, eq, isNull, sql } from 'drizzle-orm';
 import { requireMember } from '@/lib/auth/member-access';
+import { readNavbarSession } from '@/lib/navbar-session';
 import { db } from '@/lib/db';
 import { accounts, users, enrollments } from '@/lib/db/schema';
 import LearnerAccountShell from '@/components/account/LearnerAccountShell';
@@ -55,7 +56,7 @@ function getRoleLabel(role: string) {
 
 export default async function ProfilePage() {
   const member = await requireMember('/profile');
-  const account = await getAccount(member.id);
+  const [account, initialSession] = await Promise.all([getAccount(member.id), readNavbarSession()]);
   if (!account) notFound();
 
   const memberSince = account.createdAt
@@ -65,6 +66,7 @@ export default async function ProfilePage() {
   return (
     <LearnerAccountShell
       current="profile"
+      initialSession={initialSession}
       title="บัญชีของฉัน"
       description="ชื่อที่ใช้ในบัญชีและบนใบรับรอง และวิธีเข้าสู่ระบบของคุณ"
     >

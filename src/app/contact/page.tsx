@@ -9,15 +9,16 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { CONTACT_EMAIL, CONTACT_RESPONSE_TIME, FACEBOOK_PAGE_URL } from '@/lib/content/contact';
 import { getSitePromotion } from '@/lib/courses/site-promotion';
+import { readNavbarSession } from '@/lib/navbar-session';
 
 // The running promotion is read on each request so deploys never cache a build-time fallback.
 export const dynamic = 'force-dynamic';
 
 export default async function ContactPage() {
-  const promotion = await getSitePromotion();
+  const [promotion, initialSession] = await Promise.all([getSitePromotion(), readNavbarSession()]);
   return (
     <>
-      <Navbar promotion={promotion} />
+      <Navbar promotion={promotion} initialSession={initialSession} />
       <MainContent className="bg-[var(--academy-canvas)]">
         <PublicPageHeader
           variant="task"

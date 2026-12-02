@@ -19,6 +19,7 @@ import { FOUNDER, STUDIO_PHOTOS } from '@/lib/content/founder';
 import { DEFAULT_OG_IMAGE } from '@/lib/content/seo';
 import { describePathStep, planHomeCourses } from '@/lib/home/course-plan';
 import { getLearningPathCourses } from '@/lib/learning/path-courses';
+import { readNavbarSession } from '@/lib/navbar-session';
 
 const DESCRIPTION = 'รู้จัก MilerDev และผู้ก่อตั้ง ที่เรียนเขียนโปรแกรมภาษาไทยที่เน้นลงมือสร้างงานจริง';
 
@@ -72,13 +73,17 @@ const principles = [
 const founderLinkClass = 'inline-flex min-h-11 items-center gap-2 rounded-xl border bg-card px-4 text-sm font-medium hover:bg-muted';
 
 export default async function AboutPage() {
-  const [pathCourses, promotion] = await Promise.all([getLearningPathCourses(), getSitePromotion()]);
+  const [pathCourses, promotion, initialSession] = await Promise.all([
+    getLearningPathCourses(),
+    getSitePromotion(),
+    readNavbarSession(),
+  ]);
   const coursePlan = planHomeCourses(pathCourses);
   const pathSteps = coursePlan.mode === 'path' ? coursePlan.steps : [];
 
   return (
     <>
-      <Navbar promotion={promotion} />
+      <Navbar promotion={promotion} initialSession={initialSession} />
       <MainContent className={'bg-[var(--academy-canvas)]'}>
         <PublicPageHeader
           variant={'story'}

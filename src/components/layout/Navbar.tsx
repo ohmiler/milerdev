@@ -1,14 +1,25 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import type { Session } from 'next-auth';
 import { signOut } from 'next-auth/react';
 import PromotionBar from '@/components/promotion/PromotionBar';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import type { SitePromotion } from '@/lib/courses/promotion-display';
 import PublicNavigationBar from './PublicNavigationBar';
 
-/** Pages that read the running promotion pass it, and the bar shows above the navigation. */
-export default function Navbar({ promotion = null }: { promotion?: SitePromotion | null }) {
+/**
+ * Pages that read the running promotion pass it, and the bar shows above the navigation.
+ * Dynamic pages may also pass `initialSession` so guest/member actions render immediately
+ * on first paint without a client-side skeleton flash.
+ */
+export default function Navbar({
+    promotion = null,
+    initialSession,
+}: {
+    promotion?: SitePromotion | null;
+    initialSession?: Session | null;
+}) {
     const [showLogoutDialog, setShowLogoutDialog] = useState(false);
     const logoutReturnFocusRef = useRef<HTMLElement | null>(null);
 
@@ -16,6 +27,7 @@ export default function Navbar({ promotion = null }: { promotion?: SitePromotion
         <>
             {promotion ? <PromotionBar promotion={promotion} /> : null}
             <PublicNavigationBar
+                initialSession={initialSession}
                 onRequestLogout={(returnFocus) => {
                     logoutReturnFocusRef.current = returnFocus;
                     setShowLogoutDialog(true);

@@ -5,6 +5,7 @@ import {
   GUEST_NAVIGATION,
   PUBLIC_NAVIGATION,
   getNavigationState,
+  toNavbarSession,
 } from '@/lib/navigation-model';
 
 describe('canonical navigation model', () => {
@@ -46,6 +47,41 @@ describe('canonical navigation model', () => {
     expect(getNavigationState('/courses-archive', courses)).toEqual({
       active: false,
       ariaCurrent: undefined,
+    });
+  });
+
+  it('picks only safe display fields in toNavbarSession and normalizes missing users to null', () => {
+    expect(toNavbarSession(null)).toBeNull();
+    expect(toNavbarSession(undefined)).toBeNull();
+    expect(
+      toNavbarSession({
+        user: { id: '', name: 'Blank', email: null, image: null, role: 'user' },
+        expires: '2099-01-01T00:00:00.000Z',
+      }),
+    ).toBeNull();
+
+    const extraSession = {
+      user: {
+        id: 'learner-1',
+        name: 'Miler',
+        email: 'miler@example.com',
+        image: null,
+        role: 'user',
+        secretToken: 'should-not-leak',
+      },
+      expires: '2099-01-01T00:00:00.000Z',
+      internalFlag: true,
+    } as unknown as Parameters<typeof toNavbarSession>[0];
+
+    expect(toNavbarSession(extraSession)).toEqual({
+      user: {
+        id: 'learner-1',
+        name: 'Miler',
+        email: 'miler@example.com',
+        image: null,
+        role: 'user',
+      },
+      expires: '2099-01-01T00:00:00.000Z',
     });
   });
 });

@@ -8,6 +8,7 @@ import Footer from '@/components/layout/Footer';
 import CertificateCard from '@/components/certificate/CertificateCard';
 import { getPublicCertificateVerification } from '@/lib/certificates/credentials';
 import { DEFAULT_OG_IMAGE } from '@/lib/content/seo';
+import { readNavbarSession } from '@/lib/navbar-session';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 export const dynamic = 'force-dynamic';
@@ -55,7 +56,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function CertificatePage({ params }: Props) {
   const { code } = await params;
-  const cert = await getCertificate(code);
+  const [cert, initialSession] = await Promise.all([getCertificate(code), readNavbarSession()]);
 
   if (!cert) notFound();
 
@@ -64,7 +65,7 @@ export default async function CertificatePage({ params }: Props) {
 
   return (
     <>
-      <Navbar />
+      <Navbar initialSession={initialSession} />
       <MainContent className="min-h-screen bg-muted/20 py-10 sm:py-14">
         <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
           <header className="mb-10 grid gap-6 border-b pb-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-end">

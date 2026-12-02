@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { buildFaqPageJsonLd, serializeJsonLd } from '@/lib/content/seo';
 import { getSitePromotion } from '@/lib/courses/site-promotion';
+import { readNavbarSession } from '@/lib/navbar-session';
 
 const faqJsonLd = buildFaqPageJsonLd(FAQ_CATEGORIES.flatMap((category) => category.items));
 
@@ -17,14 +18,14 @@ const faqJsonLd = buildFaqPageJsonLd(FAQ_CATEGORIES.flatMap((category) => catego
 export const dynamic = 'force-dynamic';
 
 export default async function FAQPage() {
-  const promotion = await getSitePromotion();
+  const [promotion, initialSession] = await Promise.all([getSitePromotion(), readNavbarSession()]);
   return (
     <>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(faqJsonLd) }}
       />
-      <Navbar promotion={promotion} />
+      <Navbar promotion={promotion} initialSession={initialSession} />
       <MainContent className="bg-[var(--academy-canvas)]">
         {/* Short, so a phone shows the search and the first question on its first screen. */}
         <header className="border-b bg-[radial-gradient(circle_at_15%_10%,var(--color-accent-soft),transparent_34%),var(--academy-canvas)] py-8 sm:py-14">

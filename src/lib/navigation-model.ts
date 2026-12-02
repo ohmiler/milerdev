@@ -1,3 +1,5 @@
+import type { Session } from 'next-auth';
+
 export type NavigationMatch = 'exact' | 'section';
 
 export type NavigationDestination<Key extends string = string> = Readonly<{
@@ -72,4 +74,19 @@ export function getNavigationState(
 
 export function getAccountDestination(key: AccountNavigationKey) {
   return ACCOUNT_NAVIGATION.find((destination) => destination.key === key)!;
+}
+
+/** Picks only the display fields the public navbar needs across the server-to-client boundary. */
+export function toNavbarSession(session: Session | null | undefined): Session | null {
+  if (!session?.user?.id) return null;
+  return {
+    user: {
+      id: session.user.id,
+      name: session.user.name ?? null,
+      email: session.user.email ?? null,
+      image: session.user.image ?? null,
+      role: session.user.role,
+    },
+    expires: session.expires,
+  };
 }

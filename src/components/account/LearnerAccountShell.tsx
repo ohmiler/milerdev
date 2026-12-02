@@ -1,4 +1,5 @@
 import MainContent from '@/components/layout/MainContent';
+import type { Session } from 'next-auth';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 
@@ -18,9 +19,16 @@ interface LearnerAccountShellProps {
   current: AccountNavigationKey;
   title: ReactNode;
   description: string;
+  initialSession?: Session | null;
 }
 
-export default function LearnerAccountShell({ children, current, title, description }: LearnerAccountShellProps) {
+export default function LearnerAccountShell({
+  children,
+  current,
+  title,
+  description,
+  initialSession,
+}: LearnerAccountShellProps) {
   const currentDestination = getAccountDestination(current);
   const breadcrumbs = current === 'dashboard'
     ? [
@@ -35,7 +43,7 @@ export default function LearnerAccountShell({ children, current, title, descript
 
   return (
     <>
-      <Navbar />
+      <Navbar initialSession={initialSession} />
       <MainContent className="min-h-screen bg-muted/20 py-6 sm:py-14">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           {/* Compact on phones so the page's own content starts within the first screen. */}

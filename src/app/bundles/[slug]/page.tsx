@@ -13,6 +13,7 @@ import { getSitePromotion } from '@/lib/courses/site-promotion';
 import NavigationBreadcrumbs from '@/components/layout/NavigationBreadcrumbs';
 import SectionHeader from '@/components/layout/SectionHeader';
 import { auth } from '@/lib/auth';
+import { toNavbarSession } from '@/lib/navigation-model';
 import { deriveBundleDetailFacts, getPublishedBundleDetail, readOwnedBundleCourseIds } from '@/lib/bundles/bundle-detail';
 import { getExcerpt } from '@/lib/security/sanitize';
 import { absoluteUrl, DEFAULT_OG_IMAGE, serializeJsonLd, SITE_URL } from '@/lib/content/seo';
@@ -118,7 +119,7 @@ export default async function BundleDetailPage({ params, searchParams }: Props) 
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(productJsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbJsonLd) }} />
-      <Navbar promotion={promotion} />
+      <Navbar promotion={promotion} initialSession={toNavbarSession(session)} />
         <MainContent className="min-h-screen bg-background text-foreground">
           {cancelled ? <PaymentCancellationNotice /> : null}
         <header className="border-b bg-muted/30">
