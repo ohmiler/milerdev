@@ -225,7 +225,7 @@ export default function CourseDetailClient({
           </Button>
         )}
 
-        <p className="text-center text-sm leading-6 text-muted-foreground">
+        <p className="text-center text-sm leading-6 text-muted-foreground text-balance">
           {decisionFacts.price.isFree
             ? 'เริ่มเรียนได้ทันทีหลังลงทะเบียน'
             : 'จ่ายด้วยบัตรหรือ PromptPay · ได้เรียนทันทีหลังชำระสำเร็จ'}
