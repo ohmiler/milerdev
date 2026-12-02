@@ -3,14 +3,15 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useId, useRef, useState, type RefObject } from 'react';
-import { ChevronRight, CreditCard, QrCode, X } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type ClipboardEvent, type DragEvent, type RefObject } from 'react';
+import { ChevronRight, CreditCard, QrCode, UploadCloud, X } from 'lucide-react';
 import DialogShell from '@/components/ui/DialogShell';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import { cn } from '@/lib/utils';
 import OrderReviewSummary, { formatOrderAmount } from './OrderReviewSummary';
 import type { OrderReview } from '@/lib/commerce/order-review';
 import type { PaymentPresentation } from '@/lib/commerce/payment-presentation';
@@ -56,6 +57,7 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
   const [slipFile, setSlipFile] = useState<File | null>(null);
   const [slipPreview, setSlipPreview] = useState<string | null>(null);
   const [slipError, setSlipError] = useState<string | null>(null);
+  const [dragActive, setDragActive] = useState(false);
   const busyRef = useRef(false);
   const reviewRequest = useRef(0);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -135,6 +137,7 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
     setReview(null);
     setSlipFile(null);
     setSlipPreview(null);
+    setDragActive(false);
     setResumeChecked(false);
     onClose();
   };
@@ -288,6 +291,31 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
       setSlipPreview(URL.createObjectURL(file));
     }
   };
+  const handleSlipDragOver = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    if (!pending) setDragActive(true);
+  };
+
+  const handleSlipDragLeave = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setDragActive(false);
+  };
+
+  const handleSlipDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setDragActive(false);
+    if (pending) return;
+    selectSlip(event.dataTransfer.files?.[0]);
+  };
+
+  const handleSlipPaste = (event: ClipboardEvent<HTMLDivElement>) => {
+    if (pending) return;
+    const pastedImage = Array.from(event.clipboardData.files).find((file) => file.type.startsWith('image/'));
+    if (pastedImage) {
+      event.preventDefault();
+      selectSlip(pastedImage);
+    }
+  };
   const pending = busy || verifying;
 
   return (
@@ -298,17 +326,35 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
       body={(
         <div className="flex min-w-0 flex-col gap-4" aria-busy={pending}>
           {error ? <Alert variant="destructive"><AlertTitle>ยังดำเนินการไม่สำเร็จ</AlertTitle><AlertDescription>{error}</AlertDescription></Alert> : null}
-          {resumePaymentId && !resumeChecked ? <><p role="status">{error ? 'ยังไม่พร้อมเปิดรายการเดิม' : 'กำลังตรวจสอบรายการเดิม'}</p>{error ? <Button type="button" variant="outline" disabled={busy} onClick={retryResume}>ตรวจสอบรายการเดิมอีกครั้ง</Button> : null}</> : intent ? (
+          {resumePaymentId && !resumeChecked ? (
+            <>
+              {error ? (
+                <p role="status" className="text-sm text-muted-foreground">ยังไม่พร้อมเปิดรายการเดิม</p>
+              ) : (
+                <div role="status" className="grid gap-3">
+                  <span className="sr-only">กำลังตรวจสอบรายการเดิม</span>
+                  <Skeleton className="h-5 w-48" />
+                  <Skeleton className="h-24 w-full rounded-xl" />
+                </div>
+              )}
+              {error ? <Button type="button" variant="outline" disabled={busy} onClick={retryResume}>ตรวจสอบรายการเดิมอีกครั้ง</Button> : null}
+            </>
+          ) : intent ? (
             <>
               <p className="break-words font-medium">{intent.itemTitle}</p>
-              <dl className="grid gap-3 text-sm [&>div]:flex [&>div]:flex-wrap [&>div]:justify-between [&>div]:gap-2 [&_dd]:min-w-0 [&_dd]:break-all">
+              <dl className="grid gap-3 text-sm tabular-nums [&>div]:flex [&>div]:flex-wrap [&>div]:justify-between [&>div]:gap-2 [&_dd]:min-w-0 [&_dd]:break-all">
                 <div><dt>ยอดที่ระบบจะตรวจสอบ (THB)</dt><dd><strong>{formatOrderAmount(intent.amount)}</strong></dd></div>
-                <div><dt>เลขอ้างอิง</dt><dd>{intent.paymentId}</dd></div>
+                <div><dt>เลขอ้างอิง</dt><dd className="font-mono text-caption">{intent.paymentId}</dd></div>
                 <div><dt>หมดเวลา</dt><dd>{new Date(intent.expiresAt).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' })} (เวลาไทย)</dd></div>
               </dl>
               {expired ? <Alert><AlertTitle>รายการพร้อมเพย์หมดเวลาแล้ว</AlertTitle><AlertDescription>หากโอนเงินแล้วอย่าชำระซ้ำ กรุณาติดต่อพร้อมเลขอ้างอิงเพื่อตรวจสอบรายการ</AlertDescription></Alert> : null}
               {presentation ? <Alert><AlertTitle>{presentation.payment.heading}</AlertTitle><AlertDescription>{presentation.payment.description}</AlertDescription></Alert> : null}
-              {verifying ? <p role="status">กำลังตรวจสอบสลิป กรุณารอผล อย่าชำระหรือส่งสลิปซ้ำ</p> : null}
+              {verifying ? (
+                <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Spinner aria-hidden="true" />
+                  กำลังตรวจสอบสลิป กรุณารอผล อย่าชำระหรือส่งสลิปซ้ำ
+                </p>
+              ) : null}
               {!expired && !isUncertain ? (
                 <>
                   {resumePaymentId ? null : intent.promptpayQr ? <figure className="flex flex-col items-center gap-2">
@@ -323,13 +369,44 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
                   <p className="text-sm text-muted-foreground">แนบเฉพาะสลิปของรายการนี้ สลิปมีข้อมูลส่วนบุคคลและจะส่งให้ผู้ให้บริการตรวจสอบการโอนเงิน กรุณาอย่าส่งเอกสารอื่นหรือข้อมูลที่ไม่เกี่ยวข้อง</p>
                   <Field data-invalid={Boolean(slipError) || undefined}>
                     <FieldLabel htmlFor={slipId}>แนบสลิปการโอนเงิน</FieldLabel>
-                    <Input ref={fileRef} id={slipId} type="file" accept="image/jpeg,image/jpg,image/png,image/webp" disabled={pending} aria-invalid={Boolean(slipError) || undefined} aria-describedby={slipError ? `${slipId}-hint ${slipId}-error` : `${slipId}-hint`} onChange={(event) => selectSlip(event.target.files?.[0])} />
-                    <p id={`${slipId}-hint`} className="text-sm text-muted-foreground">{intent.promptpayQr && !resumePaymentId ? 'ใช้สลิปที่แอปธนาคารออกให้หลังโอน ไม่ใช่รูป QR ด้านบน' : 'ใช้สลิปที่แอปธนาคารออกให้หลังโอน'} · JPG, PNG, WEBP ไม่เกิน 5MB</p>
+                    <div
+                      onClick={() => { if (!pending) fileRef.current?.click(); }}
+                      onDragOver={handleSlipDragOver}
+                      onDragLeave={handleSlipDragLeave}
+                      onDrop={handleSlipDrop}
+                      onPaste={handleSlipPaste}
+                      className={cn(
+                        'group relative flex min-w-0 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border bg-background px-4 py-5 text-center transition-colors hover:border-link/60 hover:bg-secondary/30 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
+                        dragActive && 'border-link bg-secondary/40',
+                        slipError && 'border-destructive bg-destructive-muted/50',
+                        pending && 'pointer-events-none opacity-50',
+                      )}
+                    >
+                      <UploadCloud className="size-6 text-link transition-transform group-hover:-translate-y-0.5 motion-reduce:transform-none" aria-hidden="true" />
+                      <span className="min-w-0 max-w-full text-sm font-semibold text-foreground [overflow-wrap:anywhere]">
+                        {slipFile ? `เปลี่ยนรูปสลิป (${slipFile.name})` : 'แตะเพื่อเลือกรูปสลิป หรือลากไฟล์มาวาง'}
+                      </span>
+                      <span id={`${slipId}-hint`} className="text-caption text-muted-foreground">
+                        {intent.promptpayQr && !resumePaymentId ? 'ใช้สลิปที่แอปธนาคารออกให้หลังโอน ไม่ใช่รูป QR ด้านบน' : 'ใช้สลิปที่แอปธนาคารออกให้หลังโอน'} · JPG, PNG, WEBP ไม่เกิน 5MB
+                      </span>
+                      <input
+                        ref={fileRef}
+                        id={slipId}
+                        type="file"
+                        accept="image/jpeg,image/jpg,image/png,image/webp"
+                        disabled={pending}
+                        className="sr-only"
+                        aria-invalid={Boolean(slipError) || undefined}
+                        aria-describedby={slipError ? `${slipId}-hint ${slipId}-error` : `${slipId}-hint`}
+                        onClick={(event) => event.stopPropagation()}
+                        onChange={(event) => selectSlip(event.target.files?.[0])}
+                      />
+                    </div>
                     {slipError ? <FieldError id={`${slipId}-error`}>{slipError}</FieldError> : null}
                   </Field>
-                  {slipFile && slipPreview ? <div className="relative">
+                  {slipFile && slipPreview ? <div className="relative rounded-xl border bg-background p-2">
                     <Image src={slipPreview} alt="สลิปที่เลือก" width={720} height={900} unoptimized className="h-auto max-h-64 w-full object-contain" />
-                    <Button type="button" variant="outline" size="icon" disabled={pending} className="absolute top-2 right-2" aria-label="ลบรูปสลิปที่เลือก" onClick={() => { selectSlip(); if (fileRef.current) fileRef.current.value = ''; }}><X data-icon="inline-start" aria-hidden="true" /></Button>
+                    <Button type="button" variant="outline" size="icon" disabled={pending} className="absolute top-2 right-2 bg-background/90" aria-label="ลบรูปสลิปที่เลือก" onClick={() => { selectSlip(); if (fileRef.current) fileRef.current.value = ''; }}><X data-icon="inline-start" aria-hidden="true" /></Button>
                   </div> : null}
                 </>
               ) : null}
@@ -338,7 +415,20 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
             </>
           ) : (
             <>
-              {review ? <OrderReviewSummary review={review} /> : !error ? <p role="status">กำลังตรวจสอบรายการ...</p> : null}
+              {review ? <OrderReviewSummary review={review} /> : !error ? (
+                <div role="status" className="grid gap-3">
+                  <span className="sr-only">กำลังตรวจสอบรายการ...</span>
+                  <div className="grid gap-2.5 rounded-xl border bg-background p-4">
+                    <Skeleton className="h-5 w-3/4" />
+                    <Skeleton className="h-4 w-1/2" />
+                    <Skeleton className="mt-2 h-8 w-32" />
+                  </div>
+                  <div className="grid gap-2.5">
+                    <Skeleton className="h-18 w-full rounded-xl" />
+                    <Skeleton className="h-18 w-full rounded-xl" />
+                  </div>
+                </div>
+              ) : null}
               {!review && error && !isUncertain ? <Button type="button" variant="outline" className="h-auto min-h-11 whitespace-normal py-3" disabled={pending} onClick={() => refreshReview()}>ตรวจสอบรายการอีกครั้ง</Button> : null}
               {review?.action === 'unavailable' ? <Alert><AlertTitle>ยังไม่เปิดรับสมัคร</AlertTitle><AlertDescription>สินค้านี้ยังไม่พร้อมรับการลงทะเบียน กรุณากลับมาตรวจสอบภายหลัง</AlertDescription></Alert> : null}
               {review?.action === 'owned' ? <Button asChild><Link href="/dashboard">ไปการเรียนของฉัน</Link></Button> : null}
@@ -349,7 +439,7 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
                     type="button"
                     disabled={pending}
                     onClick={() => startPayment(method.id)}
-                    className="flex w-full min-w-0 items-center gap-2.5 rounded-xl border bg-card p-3 text-left transition-colors hover:border-primary hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 sm:gap-3 sm:p-4"
+                    className="flex w-full min-w-0 items-center gap-2.5 rounded-xl border bg-card p-3 text-left transition-colors hover:border-link hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 sm:gap-3 sm:p-4"
                   >
                     <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted sm:size-10"><method.icon className="size-5" aria-hidden="true" /></span>
                     {/* Words may break anywhere so a long name never sets a minimum width wider than a 320px screen. */}
@@ -362,7 +452,12 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
                 ))}
               </div> : null}
               {review?.action === 'enroll-free' && !isUncertain ? <Button type="button" className="h-auto min-h-11 whitespace-normal py-3" disabled={pending} onClick={() => startPayment('free')}>ยืนยันลงทะเบียนเรียนฟรี</Button> : null}
-              {busy ? <p role="status"><Spinner aria-hidden="true" />กำลังดำเนินการ...</p> : null}
+              {busy ? (
+                <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Spinner aria-hidden="true" />
+                  กำลังดำเนินการ...
+                </p>
+              ) : null}
             </>
           )}
           {(intent || isUncertain || resumePaymentId) ? <Button asChild variant="outline"><Link href="/dashboard/payments">ดูประวัติการชำระเงิน</Link></Button> : null}
