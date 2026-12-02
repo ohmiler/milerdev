@@ -45,6 +45,7 @@ import { getPublishedBundles } from '@/lib/bundles/published-bundles';
 import { formatPromotionEnd } from '@/lib/courses/promotion-display';
 import { getSitePromotion } from '@/lib/courses/site-promotion';
 import { getHomeReviewCarousel, getHomeReviewSummary } from '@/lib/home/proof';
+import { readNavbarSession } from '@/lib/navbar-session';
 import { cn } from '@/lib/utils';
 
 // The catalog is small; this cap only guards against an unexpectedly large one.
@@ -153,13 +154,14 @@ const PATH_GRID_COLUMNS: Record<number, string> = {
 
 export default async function HomePage() {
   const now = new Date();
-  const [publishedCourses, reviews, reviewSummary, continueLearning, promotion, publishedBundles] = await Promise.all([
+  const [publishedCourses, reviews, reviewSummary, continueLearning, promotion, publishedBundles, initialSession] = await Promise.all([
     getPublishedCourses(),
     getHomeReviewCarousel(),
     getHomeReviewSummary(),
     getHomeContinueLearning(),
     getSitePromotion(now),
     getPublishedBundles(now),
+    readNavbarSession(),
   ]);
   const bundleOffer = pickHomeBundle(publishedBundles);
   // A learner with a course in progress gets the continue bar; the visitor prompts below are not for them.
@@ -180,7 +182,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <Navbar promotion={promotion} />
+      <Navbar promotion={promotion} initialSession={initialSession} />
 
       <MainContent className="overflow-x-clip bg-background text-foreground">
         {continueLearning ? <ContinueLearningBar learning={continueLearning} /> : null}

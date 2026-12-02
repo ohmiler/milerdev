@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -18,12 +18,13 @@ const navigationMocks = vi.hoisted(() => ({
 vi.mock('next/navigation', () => ({ usePathname: () => navigationMocks.pathname }));
 vi.mock('next-auth/react', () => ({ useSession: () => navigationMocks.sessionResult }));
 
+import type { Session } from 'next-auth';
 import PublicNavigationBar from '@/components/layout/PublicNavigationBar';
 
-function renderNavigation() {
+function renderNavigation(initialSession?: Session | null) {
   return render(
     <>
-      <PublicNavigationBar onRequestLogout={vi.fn()} />
+      <PublicNavigationBar initialSession={initialSession} onRequestLogout={vi.fn()} />
       <main id="main-content" tabIndex={-1}>เนื้อหาหลัก</main>
     </>,
   );
@@ -97,5 +98,41 @@ describe('public navigation model adapters', () => {
 
     const coursesLink = screen.getAllByRole('link', { name: 'คอร์สทั้งหมด' })[0];
     expect(coursesLink.getAttribute('aria-current')).toBe('location');
+  });
+
+  it('renders guest actions without a loading skeleton when SSR initialSession is null', async () => {
+    navigationMocks.sessionResult.status = 'loading';
+    const user = userEvent.setup();
+    renderNavigation(null);
+
+    expect(screen.queryByLabelText('กำลังโหลดข้อมูลผู้ใช้')).toBeNull();
+    expect(screen.getByRole('link', { name: 'เข้าสู่ระบบ' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'สมัครสมาชิก' })).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'เปิดเมนูหลัก' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByLabelText('กำลังโหลดเมนูบัญชี')).toBeNull();
+    expect(within(dialog).getByRole('link', { name: 'เข้าสู่ระบบ' })).toBeTruthy();
+    expect(within(dialog).getByRole('link', { name: 'สมัครสมาชิก' })).toBeTruthy();
+  });
+
+  it('renders member actions without a loading skeleton when SSR initialSession has a user', () => {
+    navigationMocks.sessionResult.status = 'loading';
+    renderNavigation({
+      user: { id: 'learner-1', name: 'Learner', email: 'learner@example.com', role: 'user' },
+      expires: '2099-01-01T00:00:00.000Z',
+    });
+
+    expect(screen.queryByLabelText('กำลังโหลดข้อมูลผู้ใช้')).toBeNull();
+    expect(screen.getByRole('link', { name: 'การเรียนของฉัน' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'เข้าสู่ระบบ' })).toBeNull();
+  });
+
+  it('keeps the desktop loading skeleton on static routes where initialSession is omitted', () => {
+    navigationMocks.sessionResult.status = 'loading';
+    renderNavigation(undefined);
+
+    expect(screen.getByLabelText('กำลังโหลดข้อมูลผู้ใช้')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'เข้าสู่ระบบ' })).toBeNull();
   });
 });

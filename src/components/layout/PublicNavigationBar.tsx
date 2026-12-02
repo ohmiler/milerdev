@@ -25,14 +25,24 @@ import SkipToMainContent from './SkipToMainContent';
 import UserNavigationMenus from './UserNavigationMenus';
 
 interface PublicNavigationBarProps {
+    initialSession?: Session | null;
     onRequestLogout: (returnFocus: HTMLElement | null) => void;
 }
 
-export default function PublicNavigationBar({ onRequestLogout }: PublicNavigationBarProps) {
+export default function PublicNavigationBar({
+    initialSession,
+    onRequestLogout,
+}: PublicNavigationBarProps) {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const sessionResult = useSession();
-    const session = sessionResult?.data as Session | null;
-    const status = sessionResult?.status ?? 'unauthenticated';
+    const hasInitialSession = initialSession !== undefined;
+    const useInitial = sessionResult?.status === 'loading' && hasInitialSession;
+    const session = useInitial
+        ? initialSession
+        : (sessionResult?.data as Session | null);
+    const status = useInitial
+        ? (initialSession ? 'authenticated' : 'unauthenticated')
+        : (sessionResult?.status ?? 'unauthenticated');
     const pathname = usePathname();
     const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);
 

@@ -27,6 +27,7 @@ import { getDashboardLearning, type DashboardLearning } from '@/lib/learning/das
 import { chooseNextCourse } from '@/lib/learning/next-course';
 import { getLearningPathCourses } from '@/lib/learning/path-courses';
 import { requireMember } from '@/lib/auth/member-access';
+import { readNavbarSession } from '@/lib/navbar-session';
 import { cn } from '@/lib/utils';
 
 export const metadata: Metadata = {
@@ -65,9 +66,10 @@ function CourseThumbnail({ course, className }: {
 
 export default async function DashboardPage() {
   const member = await requireMember('/dashboard');
-  const [dashboard, pathCourses] = await Promise.all([
+  const [dashboard, pathCourses, initialSession] = await Promise.all([
     getDashboardLearning(member.id),
     getLearningPathCourses(),
+    readNavbarSession(),
   ]);
   const { primary, remaining, summary } = dashboard;
   const primaryCover = resolveCoverImage(primary.course?.thumbnailUrl);
@@ -78,6 +80,7 @@ export default async function DashboardPage() {
   return (
     <LearnerAccountShell
       current="dashboard"
+      initialSession={initialSession}
       title={`สวัสดี, ${member.name || 'สมาชิก'}`}
       description={primary.course
         ? describeSummary(summary) ?? 'เรียนต่อจากจุดล่าสุด หรือดูสถานะการเรียนทั้งหมดในบัญชีของคุณ'
