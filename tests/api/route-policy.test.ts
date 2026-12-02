@@ -55,7 +55,7 @@ const ADMIN_ROUTES = [
     'bundles/[id]', 'bundles', 'certificates/[id]', 'certificates',
     'courses/[id]/lessons/reorder', 'courses/[id]/lessons', 'courses/[id]/sections/[sectionId]',
     'courses/[id]/sections', 'courses/[id]', 'courses', 'enrollments/[id]', 'enrollments', 'lessons/[lessonId]',
-    'media/[id]', 'media', 'payments/[id]', 'payments',
+    'payments/[id]', 'payments',
     'reconciliation/[paymentId]/retry', 'reconciliation/[paymentId]', 'reconciliation',
     'reports/export', 'reports', 'reviews/[id]', 'reviews',
     'tags/[id]', 'tags', 'users/[id]/enrollments', 'users/[id]/instructor-profile', 'users/[id]/reset-password',

@@ -30,7 +30,6 @@ export const adminAllLinks = [
 
 const hiddenRouteTitles: Array<{ prefix: string; label: string }> = [
   { prefix: '/admin/audit-logs', label: 'บันทึกกิจกรรม' },
-  { prefix: '/admin/media', label: 'สื่อ' },
 ];
 
 export function isAdminNavActive(pathname: string, link: AdminNavLink) {
