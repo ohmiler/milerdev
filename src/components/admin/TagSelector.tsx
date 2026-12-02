@@ -73,7 +73,7 @@ export default function TagSelector({ selectedTagIds, onChange }: TagSelectorPro
   return (
     <div className="flex flex-col gap-3">
       {selectedTags.length > 0 ? (
-        <div className="flex flex-wrap gap-2" aria-label="แท็กที่เลือก">
+        <div role="group" className="flex flex-wrap gap-2" aria-label="แท็กที่เลือก">
           {selectedTags.map((tag) => (
             <Badge key={tag.id} variant="secondary" className="gap-1 pr-1">
               {tag.name}

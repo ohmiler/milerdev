@@ -182,7 +182,7 @@ export default async function HomePage() {
     <>
       <Navbar promotion={promotion} />
 
-      <MainContent className="overflow-hidden bg-background text-foreground">
+      <MainContent className="overflow-x-clip bg-background text-foreground">
         {continueLearning ? <ContinueLearningBar learning={continueLearning} /> : null}
 
         {/* ADR 0021: the founder facing the camera beside the offer on white, still, with the channel's numbers. */}

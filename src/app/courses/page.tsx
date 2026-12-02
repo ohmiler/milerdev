@@ -460,7 +460,7 @@ export default async function CoursesPage({ searchParams }: Props) {
               />
             ) : (
               <>
-                <ul className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+                <ul className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                   {courseList.map((course) => (
                     <li key={course.id} className="min-w-0">
                       <CourseCard

@@ -18,7 +18,6 @@ import {
 } from '@/components/ui/empty';
 import PromotionCountdown from '@/components/promotion/PromotionCountdown';
 import { Progress } from '@/components/ui/progress';
-import { Spinner } from '@/components/ui/spinner';
 import type { CourseDecisionFacts } from '@/lib/commerce/course-decision-facts';
 import { formatCourseDuration } from '@/lib/courses/duration';
 import { formatPromotionEnd } from '@/lib/courses/promotion-display';
@@ -183,41 +182,34 @@ export default function CourseDetailClient({
 
     return (
       <div className="grid gap-4">
-        {status === 'checking' ? (
-          <p className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-            <Spinner data-icon="inline-start" />
-            กำลังตรวจสอบสิทธิ์การเรียน
-          </p>
-        ) : (
-          <div className="grid gap-2">
-            <p className="text-sm font-semibold text-muted-foreground">{onSale ? 'ราคาช่วงโปรโมชัน' : 'ค่าสมัครคอร์ส'}</p>
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 tabular-nums">
-              {decisionFacts.price.isFree ? (
-                <strong className="font-heading text-4xl font-bold text-link">ฟรี</strong>
-              ) : (
-                <>
-                  <strong className="font-heading text-4xl font-bold sm:text-5xl">{decisionFacts.price.effectiveFormatted}</strong>
-                  {onSale && (
-                    <del className="text-lg text-muted-foreground">{decisionFacts.price.regularFormatted}</del>
-                  )}
-                  {discountPercent ? <Badge variant="discount" className="self-center">ลด {discountPercent}%</Badge> : null}
-                </>
-              )}
-            </div>
-            {onSale && decisionFacts.promotion.endsAt ? (
-              <p className="mt-1 flex items-center gap-2.5 rounded-xl bg-discount/5 px-3.5 py-2.5 text-sm text-discount" aria-live="off">
-                <Clock className="size-4 shrink-0" aria-hidden="true" />
-                <span>
-                  โปรจบ {formatPromotionEnd(decisionFacts.promotion.endsAt)}
-                  {' · '}
-                  <PromotionCountdown endsAt={decisionFacts.promotion.endsAt} precision="full" className="font-semibold" />
-                </span>
-              </p>
-            ) : promoLabel ? (
-              <p className="text-sm font-medium text-link">{promoLabel}</p>
-            ) : null}
+        <div className="grid gap-2">
+          <p className="text-sm font-semibold text-muted-foreground">{onSale ? 'ราคาช่วงโปรโมชัน' : 'ค่าสมัครคอร์ส'}</p>
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 tabular-nums">
+            {decisionFacts.price.isFree ? (
+              <strong className="font-heading text-4xl font-bold text-link">ฟรี</strong>
+            ) : (
+              <>
+                <strong className="font-heading text-4xl font-bold sm:text-5xl">{decisionFacts.price.effectiveFormatted}</strong>
+                {onSale && (
+                  <del className="text-lg text-muted-foreground">{decisionFacts.price.regularFormatted}</del>
+                )}
+                {discountPercent ? <Badge variant="discount" className="self-center">ลด {discountPercent}%</Badge> : null}
+              </>
+            )}
           </div>
-        )}
+          {onSale && decisionFacts.promotion.endsAt ? (
+            <p className="mt-1 flex items-center gap-2.5 rounded-xl bg-discount/5 px-3.5 py-2.5 text-sm text-discount" aria-live="off">
+              <Clock className="size-4 shrink-0" aria-hidden="true" />
+              <span>
+                โปรจบ {formatPromotionEnd(decisionFacts.promotion.endsAt)}
+                {' · '}
+                <PromotionCountdown endsAt={decisionFacts.promotion.endsAt} precision="full" className="font-semibold" />
+              </span>
+            </p>
+          ) : promoLabel ? (
+            <p className="text-sm font-medium text-link">{promoLabel}</p>
+          ) : null}
+        </div>
 
         <EnrollButton
           courseId={courseId}
@@ -227,26 +219,22 @@ export default function CourseDetailClient({
           onEnrollmentChange={handleEnrollmentChange}
         />
 
-        {previewLessonHref && status !== 'checking' && (
+        {previewLessonHref && (
           <Button asChild variant="outline" size="lg" className="w-full">
             <Link href={previewLessonHref}><CirclePlay data-icon="inline-start" aria-hidden="true" />ดูบทเรียนแรกฟรี</Link>
           </Button>
         )}
 
-        {status !== 'checking' && (
-          <>
-            <p className="text-center text-sm leading-6 text-muted-foreground">
-              {decisionFacts.price.isFree
-                ? 'เริ่มเรียนได้ทันทีหลังลงทะเบียน'
-                : 'จ่ายด้วยบัตรหรือ PromptPay · ได้เรียนทันทีหลังชำระสำเร็จ'}
-            </p>
-            <ul aria-label="สิ่งที่ได้ในคอร์สนี้" className="grid gap-2.5 border-t pt-4 text-sm leading-6">
-              {describeIncluded(decisionFacts).map(({ icon: Icon, text }) => (
-                <li key={text} className="flex items-start gap-3"><Icon className="mt-0.5 size-4 shrink-0 text-link" aria-hidden="true" />{text}</li>
-              ))}
-            </ul>
-          </>
-        )}
+        <p className="text-center text-sm leading-6 text-muted-foreground">
+          {decisionFacts.price.isFree
+            ? 'เริ่มเรียนได้ทันทีหลังลงทะเบียน'
+            : 'จ่ายด้วยบัตรหรือ PromptPay · ได้เรียนทันทีหลังชำระสำเร็จ'}
+        </p>
+        <ul aria-label="สิ่งที่ได้ในคอร์สนี้" className="grid gap-2.5 border-t pt-4 text-sm leading-6">
+          {describeIncluded(decisionFacts).map(({ icon: Icon, text }) => (
+            <li key={text} className="flex items-start gap-3"><Icon className="mt-0.5 size-4 shrink-0 text-link" aria-hidden="true" />{text}</li>
+          ))}
+        </ul>
       </div>
     );
   }

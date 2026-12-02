@@ -1,5 +1,6 @@
+import Image from 'next/image';
 import Link from 'next/link';
-import { FacebookIcon, YouTubeIcon } from '@/components/content/SocialIcons';
+import { DiscordIcon, FacebookIcon, YouTubeIcon } from '@/components/content/SocialIcons';
 import { CONTACT_EMAIL, FACEBOOK_PAGE_URL } from '@/lib/content/contact';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -26,15 +27,15 @@ export default function Footer() {
       <div className="container py-12 sm:py-16">
         <div className="grid gap-10 lg:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(10rem,.6fr))] lg:gap-12">
           <div className="max-w-xl">
-            <Link href="/" className="inline-flex items-center gap-3 rounded-lg font-heading text-xl font-semibold focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30" aria-label="MilerDev หน้าแรก">
-              <img src="/milerdev-logo-transparent.png" alt="" width={48} height={48} />
+            <Link href="/" className="inline-flex items-center gap-3 rounded-lg font-heading text-xl font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" aria-label="MilerDev หน้าแรก">
+              <Image src="/milerdev-logo-transparent.png" alt="" width={48} height={48} className="size-12 object-contain" />
               <span>MilerDev</span>
             </Link>
             <p className="mt-5 max-w-md text-sm leading-7 text-muted-foreground">พื้นที่เรียนออนไลน์สำหรับพัฒนาทักษะการเขียนโปรแกรม จากความเข้าใจพื้นฐานไปสู่โปรเจกต์ที่นำไปต่อยอดได้จริง</p>
-            <div className="mt-6 flex flex-wrap gap-3" aria-label="ช่องทางติดตาม MilerDev">
+            <div role="group" className="mt-6 flex flex-wrap gap-3" aria-label="ช่องทางติดตาม MilerDev">
               <Button asChild variant="outline"><a href={FACEBOOK_PAGE_URL} target="_blank" rel="noopener noreferrer"><FacebookIcon />Facebook</a></Button>
               <Button asChild variant="outline"><a href="https://www.youtube.com/channel/UCeKE6wQHTt5JpS9_RsH4hrg" target="_blank" rel="noopener noreferrer"><YouTubeIcon />YouTube</a></Button>
-              <Button asChild variant="outline"><a href="https://discord.gg/9Y5ZckGD2B" target="_blank" rel="noopener noreferrer">Discord</a></Button>
+              <Button asChild variant="outline"><a href="https://discord.gg/9Y5ZckGD2B" target="_blank" rel="noopener noreferrer"><DiscordIcon />Discord</a></Button>
             </div>
           </div>
 

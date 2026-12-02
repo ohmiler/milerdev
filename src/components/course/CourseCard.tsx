@@ -84,10 +84,10 @@ export default function CourseCard({
             </h3>
             {outcomes?.length ? <ul className="mt-4 flex flex-col gap-2 text-sm leading-6 text-muted-foreground">{outcomes.map((outcome) => <li key={outcome} className="flex gap-2"><span className="text-link">✓</span>{outcome}</li>)}</ul> : description ? <p className="mt-3 line-clamp-3 text-sm leading-6 text-muted-foreground">{getExcerpt(description, 120)}</p> : null}
             <div className="mt-auto flex flex-wrap gap-x-4 gap-y-2 pt-5 text-caption text-muted-foreground">
-              <span className="inline-flex items-center gap-1.5"><BookOpen className="size-3.5" />{lessonCount} บทเรียน</span>
-              {durationText ? <span className="inline-flex items-center gap-1.5"><Clock3 className="size-3.5" />{durationText}</span> : null}
+              <span className="inline-flex items-center gap-1.5"><BookOpen className="size-3.5" aria-hidden="true" />{lessonCount} บทเรียน</span>
+              {durationText ? <span className="inline-flex items-center gap-1.5"><Clock3 className="size-3.5" aria-hidden="true" />{durationText}</span> : null}
               {instructorName ? <span className="basis-full">สอนโดย {instructorName}</span> : null}
-              {evidence.verifiedReview ? <span className="inline-flex items-center gap-1.5"><Star className="size-3.5 fill-current" />{evidence.verifiedReview.average.toFixed(1)} · {evidence.verifiedReview.count} รีวิว</span> : null}
+              {evidence.verifiedReview ? <span className="inline-flex items-center gap-1.5 tabular-nums"><Star className="size-3.5 fill-current text-[var(--color-warning-strong)]" aria-hidden="true" />{evidence.verifiedReview.average.toFixed(1)} · {evidence.verifiedReview.count} รีวิว</span> : null}
             </div>
             {hasFreePreview && freeLessonHref ? (
               <Link
@@ -106,12 +106,12 @@ export default function CourseCard({
             {decisionFacts.readiness === 'preparing' ? (
               <strong className="text-sm text-muted-foreground">ยังไม่เปิดลงทะเบียน</strong>
             ) : (
-              <div aria-label={displayPrice === 0 ? 'ราคา ฟรี' : showOriginalPrice ? `ราคาพิเศษ ${pricing.effectiveFormatted} จาก ${pricing.regularFormatted} ลด ${discountPercent}%` : `ราคา ${pricing.effectiveFormatted}`}>
+              <div role="group" aria-label={displayPrice === 0 ? 'ราคา ฟรี' : showOriginalPrice ? `ราคาพิเศษ ${pricing.effectiveFormatted} จาก ${pricing.regularFormatted} ลด ${discountPercent}%` : `ราคา ${pricing.effectiveFormatted}`}>
                 {displayPrice === 0 ? <strong className="text-xl text-link">ฟรี</strong> : <div className="flex flex-wrap items-baseline gap-2 tabular-nums"><strong className="text-xl">{pricing.effectiveFormatted}</strong>{showOriginalPrice ? <><s className="text-sm text-muted-foreground">{pricing.regularFormatted}</s><Badge variant="discount">ลด {discountPercent}%</Badge></> : null}</div>}
                 {showOriginalPrice && promotionEndsAt ? <p className="mt-1 text-caption text-muted-foreground">ราคานี้ถึง {formatPromotionEnd(promotionEndsAt)}</p> : null}
               </div>
             )}
-            <span className="inline-flex items-center gap-2 text-sm font-semibold text-link">{decisionFacts.actions.discovery.label}<ArrowRight className="size-4 transition-transform group-hover:translate-x-1" /></span>
+            <span className="inline-flex items-center gap-2 text-sm font-semibold text-link">{decisionFacts.actions.discovery.label}<ArrowRight className="size-4 transition-transform group-hover:translate-x-1 motion-reduce:transform-none" aria-hidden="true" /></span>
           </CardFooter>
         </div>
       </Card>

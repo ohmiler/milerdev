@@ -9,7 +9,7 @@ export default function ProfileLoading() {
       title="บัญชีของฉัน"
       description="ชื่อที่ใช้ในบัญชีและบนใบรับรอง และวิธีเข้าสู่ระบบของคุณ"
     >
-      <div aria-busy="true" aria-label="กำลังโหลดโปรไฟล์">
+      <div role="status" aria-busy="true" aria-label="กำลังโหลดโปรไฟล์">
         <p className="sr-only" role="status" aria-live="polite">กำลังโหลดโปรไฟล์</p>
         <div aria-hidden="true">
         <Card>

@@ -49,12 +49,14 @@ export default function PublicNavigationBar({ onRequestLogout }: PublicNavigatio
     return (
         <>
             <SkipToMainContent />
-            <nav
-                className="sticky top-0 z-50 border-b border-border/70 bg-background/95 text-foreground shadow-sm backdrop-blur-xl"
-                aria-label="เมนูหลัก"
+            <header
+                className="sticky top-0 z-50 border-b border-border/70 bg-background/80 text-foreground shadow-sm backdrop-blur-md supports-[backdrop-filter]:bg-background/80"
                 data-surface="public"
             >
-                <div className="mx-auto flex h-18 w-full max-w-7xl items-center gap-6 px-4 sm:px-6 lg:px-8">
+                <nav
+                    className="mx-auto flex h-18 w-full max-w-7xl items-center gap-6 px-4 sm:px-6 lg:px-8"
+                    aria-label="เมนูหลัก"
+                >
                     <Link
                         href="/"
                         className="group flex shrink-0 items-center gap-2.5 rounded-xl outline-none focus-visible:ring-4 focus-visible:ring-ring/30"
@@ -92,7 +94,7 @@ export default function PublicNavigationBar({ onRequestLogout }: PublicNavigatio
 
                     <div className="ml-auto hidden items-center gap-2 lg:flex">
                         {status === 'loading' ? (
-                            <div className="flex items-center gap-2" aria-label="กำลังโหลดข้อมูลผู้ใช้">
+                            <div role="status" className="flex items-center gap-2" aria-label="กำลังโหลดข้อมูลผู้ใช้">
                                 <Skeleton className="h-11 w-24 rounded-xl" />
                                 <Skeleton className="h-11 w-32 rounded-xl" />
                             </div>
@@ -172,8 +174,8 @@ export default function PublicNavigationBar({ onRequestLogout }: PublicNavigatio
                             />
                         </SheetContent>
                     </Sheet>
-                </div>
-            </nav>
+                </nav>
+            </header>
         </>
     );
 }

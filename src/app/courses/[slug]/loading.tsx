@@ -11,34 +11,62 @@ export default function CourseDetailLoading() {
       <Navbar />
       <MainContent className="min-h-screen bg-background" aria-busy="true" aria-label="กำลังโหลดรายละเอียดคอร์ส">
         <p className="sr-only" role="status" aria-live="polite">กำลังโหลดรายละเอียดคอร์ส</p>
-        <div aria-hidden="true">
-          <header className="bg-muted/30">
-            <div className="mx-auto grid max-w-[1204px] gap-8 px-5 py-10 sm:px-8 md:grid-cols-[minmax(0,1fr)_20rem] md:gap-9 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-20 lg:py-14">
-              <div className="grid content-center gap-6">
-                <Skeleton className="h-4 w-60 max-w-full" />
-                <div className="flex gap-2"><Skeleton className="h-6 w-20" /><Skeleton className="h-6 w-24" /></div>
-                <Skeleton className="h-24 w-full" />
-                <Skeleton className="h-16 w-full" />
-                <div className="flex flex-wrap gap-6">{[1, 2, 3].map(item => <Skeleton className="h-12 w-24" key={item} />)}</div>
+        <div aria-hidden="true" className="mx-auto max-w-[1264px] px-5 sm:px-8">
+          <div className="grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-x-16">
+            <header className="flex min-w-0 flex-col items-start gap-6 pt-6 pb-8 lg:col-start-1 lg:row-start-1 lg:py-10">
+              <Skeleton className="hidden h-4 w-60 max-w-full sm:block" />
+              <Skeleton className="h-14 w-full max-w-2xl" />
+              <Skeleton className="h-12 w-full max-w-xl" />
+              <div className="grid w-full grid-cols-2 gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
+                {[1, 2, 3, 4].map((item) => (
+                  <div key={item} className="grid gap-2 bg-background px-4 py-4 sm:px-5">
+                    <Skeleton className="size-5 rounded-md" />
+                    <Skeleton className="h-7 w-16" />
+                    <Skeleton className="h-4 w-24" />
+                  </div>
+                ))}
               </div>
-              <Card className="gap-0 py-0">
-                <Skeleton className="aspect-video w-full rounded-none" />
-                <CardContent className="grid gap-4 p-6"><Skeleton className="h-5 w-32" /><Skeleton className="h-9 w-28" /><Skeleton className="h-11 w-full" /><Skeleton className="h-16 w-full" /></CardContent>
+              <div className="flex items-center gap-3.5">
+                <Skeleton className="size-12 rounded-full" />
+                <div className="grid gap-2">
+                  <Skeleton className="h-4 w-40" />
+                  <Skeleton className="h-4 w-56" />
+                </div>
+              </div>
+            </header>
+
+            <aside className="contents lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:block lg:py-10">
+              <Card className="gap-0 py-0 max-lg:contents lg:sticky lg:top-24 lg:shadow-[var(--academy-shadow-card)]">
+                <Skeleton className="order-first mt-5 aspect-video w-full rounded-2xl sm:mt-8 lg:order-none lg:mt-0 lg:rounded-none" />
+                <CardContent className="grid gap-4 rounded-2xl bg-card p-6 max-lg:border lg:rounded-none">
+                  <Skeleton className="h-4 w-28" />
+                  <Skeleton className="h-12 w-40" />
+                  <Skeleton className="h-12 w-full" />
+                  <Skeleton className="h-12 w-full" />
+                  <div className="grid gap-2.5 border-t pt-4">
+                    {[1, 2, 3, 4].map((item) => <Skeleton className="h-5 w-4/5" key={item} />)}
+                  </div>
+                </CardContent>
               </Card>
+            </aside>
+
+            <div className="mt-10 min-w-0 lg:col-start-1 lg:row-start-2 lg:mt-0">
+              <div className="flex gap-6 overflow-hidden border-b py-3.5">
+                {[1, 2, 3, 4, 5].map((item) => <Skeleton className="h-6 w-20 shrink-0" key={item} />)}
+              </div>
+              <CourseDetailSection id="course-overview-loading" title="สิ่งที่คุณจะได้เรียนรู้">
+                <div className="grid gap-5 md:grid-cols-2">
+                  {[1, 2].map((item) => <Skeleton className="h-48 w-full" key={item} />)}
+                </div>
+              </CourseDetailSection>
             </div>
-          </header>
-          <div className="border-y"><div className="mx-auto flex max-w-[1204px] gap-6 overflow-hidden px-5 py-4 sm:px-8">{[1, 2, 3].map(item => <Skeleton className="h-6 w-24 shrink-0" key={item} />)}</div></div>
-          <div className="mx-auto max-w-[1204px] px-5 sm:px-8">
-            <CourseDetailSection id="course-overview-loading" title="คอร์สนี้เหมาะกับคุณไหม">
-              <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">{[1, 2, 3].map(item => <Skeleton className="h-48 w-full" key={item} />)}</div>
-            </CourseDetailSection>
-            <CourseDetailSection id="course-curriculum-loading" title="บทเรียนทั้งหมด">
-              <div className="grid gap-2">{[1, 2, 3, 4, 5].map(item => <Skeleton className="h-16 w-full" key={item} />)}</div>
-            </CourseDetailSection>
-            <CourseDetailSection id="course-reviews-loading" title="รีวิวจากผู้เรียน">
-              <Skeleton className="h-44 w-full" />
-            </CourseDetailSection>
           </div>
+
+          <CourseDetailSection id="course-curriculum-loading" title="บทเรียนทั้งหมด" className="border-t">
+            <div className="grid gap-2">
+              {[1, 2, 3, 4, 5].map((item) => <Skeleton className="h-16 w-full" key={item} />)}
+            </div>
+          </CourseDetailSection>
         </div>
       </MainContent>
       <Footer />

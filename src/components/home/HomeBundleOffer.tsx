@@ -47,7 +47,7 @@ export default function HomeBundleOffer({
         <p className="text-sm text-background/75">
           {evidence.courseCount} คอร์ส {evidence.totalLessons} บทเรียน · ชำระครั้งเดียว เรียนได้ตลอดชีพ
         </p>
-        <div aria-label={`ราคาชุดคอร์ส ${price.bundleFormatted} ซื้อแยกวันนี้ ${price.separateCurrentFormatted}`}>
+        <div role="group" aria-label={`ราคาชุดคอร์ส ${price.bundleFormatted} ซื้อแยกวันนี้ ${price.separateCurrentFormatted}`}>
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 tabular-nums">
             <strong className="font-heading text-4xl font-bold">{price.bundleFormatted}</strong>
             <span className="text-background/70">

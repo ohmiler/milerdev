@@ -17,7 +17,7 @@ export default function AdminSidebar({ userName }: AdminSidebarProps) {
   const pathname = usePathname();
   const initial = userName.slice(0, 1).toUpperCase();
   const linkClass = (active: boolean) => cn(
-    'flex min-h-9 items-center gap-2.5 rounded-lg px-3 text-sm font-medium transition-colors',
+    'flex min-h-9 items-center gap-2.5 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
     active ? 'bg-secondary text-secondary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
   );
 
@@ -35,24 +35,30 @@ export default function AdminSidebar({ userName }: AdminSidebarProps) {
 
       <nav aria-label="เมนูผู้ดูแลระบบ" className="flex flex-1 flex-col gap-5 overflow-y-auto p-3">
         <div className="flex flex-col gap-1">
-          {adminPrimaryLinks.map((link) => (
-            <Link key={link.href} href={link.href} className={linkClass(isAdminNavActive(pathname, link))}>
-              <AdminNavIcon name={link.icon} />
-              <span className="truncate">{link.label}</span>
-            </Link>
-          ))}
+          {adminPrimaryLinks.map((link) => {
+            const active = isAdminNavActive(pathname, link);
+            return (
+              <Link key={link.href} href={link.href} aria-current={active ? 'page' : undefined} className={linkClass(active)}>
+                <AdminNavIcon name={link.icon} />
+                <span className="truncate">{link.label}</span>
+              </Link>
+            );
+          })}
         </div>
 
         {adminSecondaryLinkGroups.map((group) => (
           <section key={group.title}>
             <h2 className="mb-1.5 px-3 text-xs font-semibold text-muted-foreground">{group.title}</h2>
             <div className="flex flex-col gap-1">
-              {group.items.map((link) => (
-                <Link key={link.href} href={link.href} className={linkClass(isAdminNavActive(pathname, link))}>
-                  <AdminNavIcon name={link.icon} />
-                  <span className="truncate">{link.label}</span>
-                </Link>
-              ))}
+              {group.items.map((link) => {
+                const active = isAdminNavActive(pathname, link);
+                return (
+                  <Link key={link.href} href={link.href} aria-current={active ? 'page' : undefined} className={linkClass(active)}>
+                    <AdminNavIcon name={link.icon} />
+                    <span className="truncate">{link.label}</span>
+                  </Link>
+                );
+              })}
             </div>
           </section>
         ))}

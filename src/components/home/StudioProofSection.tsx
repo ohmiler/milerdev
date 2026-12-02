@@ -51,7 +51,7 @@ export default function StudioProofSection({
             title="จารย์โอม สอนทั้งบนเวที ในห้องเรียน และในสตูดิโอของตัวเอง"
             description={`${FOUNDER.name} ผู้ก่อตั้ง MilerDev ทำคลิปสอนเขียนโปรแกรมเป็นภาษาไทยบน YouTube มาแล้วกว่า ${VIDEO_COUNT} คลิป แล้วนำความรู้นั้นมาจัดลำดับเป็นคอร์สที่เรียนต่อเนื่องได้`}
           />
-          <dl className="grid w-full grid-cols-3 gap-4 border-y border-background/15 py-6">
+          <dl className={`grid w-full gap-4 border-y border-background/15 py-6 ${stats.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
             {stats.map((stat) => (
               <div key={stat.label} className="flex min-w-0 flex-col-reverse gap-1">
                 <dt className="text-caption text-background/70">{stat.label}</dt>
