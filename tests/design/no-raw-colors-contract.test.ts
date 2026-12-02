@@ -11,7 +11,7 @@ const SKIPPED_DIRECTORIES = ['src/app/admin', 'src/components/admin'];
 // Files that need literal colours, and why. Everything else uses the semantic tokens in globals.css.
 const ALLOWED_FILES: Record<string, string> = {
   'src/components/auth/AuthIcons.tsx': "Google's logo must keep Google's brand colours",
-  'src/components/certificate/CertificateCard.tsx': "certificates render the course's stored certificate colour",
+  'src/components/certificate/CertificateCard.tsx': 'html-to-image PNG export requires a literal backgroundColor',
 };
 
 function tsxFiles(directory: string): string[] {

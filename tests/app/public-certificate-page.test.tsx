@@ -32,8 +32,6 @@ describe('public certificate page', () => {
         completedAt: '2026-08-01T00:00:00.000Z',
         issuedAt: '2026-08-02T00:00:00.000Z',
         revokedAt: null,
-        certificateTheme: '#2563eb',
-        certificateHeaderImage: null,
       },
     });
 

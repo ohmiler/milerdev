@@ -16,7 +16,6 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/components/admin/RichTextEditor', () => ({ default: () => <div data-testid="editor" /> }));
 vi.mock('@/components/admin/ImageUpload', () => ({ default: () => <div /> }));
 vi.mock('@/components/admin/TagSelector', () => ({ default: () => <div /> }));
-vi.mock('@/components/admin/CertificateColorPicker', () => ({ default: () => <div /> }));
 
 function typeTitle(value: string) {
   fireEvent.change(screen.getByLabelText(/ชื่อคอร์ส/), { target: { value } });

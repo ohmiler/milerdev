@@ -34,7 +34,6 @@ export const createCourseSchema = z.object({
     thumbnailUrl: imageUrlSchema('รูปภาพปก').optional().nullable(),
     slug: z.string().max(255, 'Slug ยาวเกิน 255 ตัวอักษร').optional().nullable(),
     tagIds: z.array(z.string()).optional(),
-    certificateColor: z.string().max(20).optional(),
 });
 
 // Promotion times must carry their offset (the editor sends Thai time as an ISO instant), so
@@ -56,8 +55,6 @@ export const updateCourseSchema = createCourseSchema.omit({ status: true }).part
     promoPrice: z.union([z.string(), z.number()]).optional().nullable(),
     promoStartsAt: promoTimeSchema,
     promoEndsAt: promoTimeSchema,
-    certificateHeaderImage: z.string().max(2000, 'ลิงก์รูป Header ใบรับรองยาวเกิน 2,000 ตัวอักษร').optional().nullable().or(z.literal('')),
-    certificateBadge: z.string().max(50).optional().nullable(),
     instructorId: z.string().min(1).max(36).optional().nullable(),
     summary: z.string().max(COURSE_SUMMARY_MAX, `คำโปรยยาวเกิน ${COURSE_SUMMARY_MAX} ตัวอักษร`).optional().nullable(),
     learningOutcomes: courseContentListSchema('สิ่งที่ผู้เรียนจะได้'),

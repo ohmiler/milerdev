@@ -86,8 +86,6 @@ async function issueCertificateWithAuthority(
     const [course] = await tx
       .select({
         title: courses.title,
-        certificateColor: courses.certificateColor,
-        certificateHeaderImage: courses.certificateHeaderImage,
       })
       .from(courses)
       .where(eq(courses.id, courseId))
@@ -109,8 +107,6 @@ async function issueCertificateWithAuthority(
           courseTitle: course.title,
           completedAt,
           issuedAt,
-          certificateTheme: course.certificateColor || '#2563eb',
-          certificateHeaderImage: course.certificateHeaderImage || null,
         });
         break;
       } catch (error) {
