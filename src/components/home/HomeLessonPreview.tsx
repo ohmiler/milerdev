@@ -38,9 +38,10 @@ export default function HomeLessonPreview({ preview }: { preview: HomeFreeLesson
               <li key={lesson.id} className="border-b">
                 <Link
                   href={lesson.href}
-                  className="group flex min-h-14 items-center gap-4 py-3 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
+                  className="group -mx-3 flex min-h-14 items-center gap-3 rounded-xl px-3 py-3 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 motion-reduce:transition-none"
                 >
-                  <span className="min-w-0 flex-1 font-medium group-hover:text-link">{lesson.title}</span>
+                  <PlayCircle className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-link motion-reduce:transition-none" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 font-medium transition-colors group-hover:text-link motion-reduce:transition-none">{lesson.title}</span>
                   {lesson.durationSeconds ? (
                     <span className="text-sm text-muted-foreground tabular-nums">{formatClock(lesson.durationSeconds)}</span>
                   ) : null}

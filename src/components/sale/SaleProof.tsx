@@ -16,7 +16,7 @@ export default function SaleProof({
 }) {
   return (
     <section aria-labelledby="sale-proof-title" className="py-16 lg:py-24">
-      <div className="mx-auto grid max-w-[1264px] items-start gap-10 px-5 sm:px-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-14">
+      <div className="mx-auto grid max-w-7xl items-start gap-10 px-4 sm:px-6 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-14 lg:px-8">
         <div className="flex flex-col gap-6">
           <SectionHeader id="sale-proof-title" eyebrow="สอนโดยจารย์โอม จากช่อง YouTube MilerDev" title="ผู้เรียนจริงพูดถึงคอร์สของจารย์โอม" />
           <div className="flex items-center gap-4">
@@ -26,7 +26,7 @@ export default function SaleProof({
               <p className="text-sm text-muted-foreground">{FOUNDER.role}</p>
             </div>
           </div>
-          <ul className="grid grid-cols-3 gap-3">
+          <ul className={`grid gap-3 ${rating ? 'grid-cols-3' : 'grid-cols-2'}`}>
             {FOUNDER.channelStats.map((stat) => (
               <li key={stat.label} className="rounded-2xl border bg-card p-4">
                 <strong className="block font-heading text-xl font-bold tabular-nums sm:text-2xl">{stat.value}</strong>
@@ -36,7 +36,7 @@ export default function SaleProof({
             {rating ? (
               <li className="rounded-2xl border bg-card p-4">
                 <strong className="flex items-center gap-1 font-heading text-xl font-bold tabular-nums sm:text-2xl">
-                  {rating.averageRating.toFixed(1)}<Star className="size-4 fill-primary text-primary" aria-hidden="true" />
+                  {rating.averageRating.toFixed(1)}<Star className="size-4 fill-current text-[var(--color-warning-strong)]" aria-hidden="true" />
                 </strong>
                 <span className="text-caption text-muted-foreground">จาก {rating.reviewCount} รีวิวที่ยืนยันแล้ว</span>
               </li>

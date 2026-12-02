@@ -31,7 +31,7 @@ export default function HomeBundleOffer({
     <Card
       role="group"
       aria-labelledby="home-bundle-title"
-      className="grid gap-0 bg-navy py-0 text-background ring-0 md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]"
+      className="grid gap-0 border-0 bg-navy py-0 text-background shadow-none md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]"
     >
       <div className="flex flex-col items-start gap-4 p-7 sm:p-10">
         <div className="flex flex-wrap items-center gap-2">

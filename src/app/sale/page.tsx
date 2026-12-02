@@ -143,7 +143,7 @@ export default async function SalePage() {
 
         {onSale.length > 0 ? (
           <section id="courses" aria-labelledby="sale-courses-title" className="scroll-mt-24 bg-muted py-16 lg:py-24">
-            <div className="mx-auto max-w-[1264px] px-5 sm:px-8">
+            <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
               <SectionHeader
                 id="sale-courses-title"
                 eyebrow="หรือเลือกเฉพาะคอร์สที่ต้องการ"
@@ -172,14 +172,14 @@ export default async function SalePage() {
         <SaleProof reviews={reviews} rating={rating} />
 
         <section aria-labelledby="sale-faq-title" className="bg-muted py-16 lg:py-24">
-          <div className="mx-auto max-w-[1264px] px-5 sm:px-8">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <SectionHeader id="sale-faq-title" title="คำถามเกี่ยวกับโปรนี้" className="mb-8" />
             <CourseFAQ items={faq} />
           </div>
         </section>
 
         <section aria-labelledby="sale-share-title" className="py-16 lg:py-24">
-          <div className="mx-auto max-w-[1264px] px-5 sm:px-8">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="flex flex-col items-center gap-4 rounded-[1.75rem] bg-muted px-5 py-10 text-center sm:px-10 sm:py-12">
               <SectionHeader id="sale-share-title" title="ชวนเพื่อนมาเรียนด้วยกัน" className="items-center [&_h2]:text-center" />
               <p className="text-muted-foreground">แชร์โปรนี้ให้เพื่อนที่อยากเริ่มเขียนเว็บ{promotion.endsAt ? ` ก่อนหมดเขต ${formatPromotionEnd(promotion.endsAt)}` : ''}</p>
@@ -189,7 +189,7 @@ export default async function SalePage() {
         </section>
 
         <section aria-labelledby="sale-final-title" className="bg-navy text-background">
-          <div className="mx-auto flex max-w-[1264px] flex-wrap items-center justify-between gap-8 px-5 py-14 sm:px-8 lg:py-18">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-8 px-4 py-14 sm:px-6 lg:px-8 lg:py-18">
             <div className="flex flex-col gap-4">
               <h2 id="sale-final-title" className="text-h2 font-bold text-balance">
                 {promotion.endsAt ? `โปรจบ ${formatSaleEnd(promotion.endsAt).replace(/ \d{4} /, ' ')}` : name}

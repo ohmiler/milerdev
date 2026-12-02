@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 const HIDDEN_FROM = {
   md: 'md:hidden',
@@ -67,24 +68,28 @@ export default function MobileActionBar({
 
   return (
     <>
-      <div aria-hidden="true" className={`${visible ? 'h-24' : 'h-0'} ${hideClass}`} />
-      {visible ? (
-        <section
-          aria-label="ทางลัดไปส่วนสมัครเรียน"
-          className={`fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_-16px_rgb(15_23_42/0.35)] backdrop-blur ${hideClass}`}
-        >
-          <div className="mx-auto flex max-w-lg items-center gap-3">
-            <div className="min-w-0 flex-1">
-              <p className="flex items-baseline gap-2">
-                <strong className="truncate text-lg leading-6 font-semibold">{summary}</strong>
-                {regular ? <del className="shrink-0 text-sm text-muted-foreground">{regular}</del> : null}
-              </p>
-              {hint ? <span className="block truncate text-caption text-muted-foreground">{hint}</span> : null}
-            </div>
-            <Button asChild className="shrink-0">{action}</Button>
+      <div aria-hidden="true" className={cn('h-24', hideClass)} />
+      <section
+        aria-label="ทางลัดไปส่วนสมัครเรียน"
+        aria-hidden={!visible}
+        inert={!visible}
+        className={cn(
+          'fixed inset-x-0 bottom-0 z-30 border-t border-border/80 bg-background/90 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_-12px_rgba(15,35,58,0.18)] backdrop-blur-md transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none',
+          visible ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-full opacity-0',
+          hideClass,
+        )}
+      >
+        <div className="mx-auto flex max-w-lg items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="flex items-baseline gap-2 tabular-nums">
+              <strong className="truncate text-lg leading-6 font-semibold">{summary}</strong>
+              {regular ? <del className="shrink-0 text-sm text-muted-foreground">{regular}</del> : null}
+            </p>
+            {hint ? <span className="block truncate text-caption text-muted-foreground">{hint}</span> : null}
           </div>
-        </section>
-      ) : null}
+          <Button asChild className="shrink-0">{action}</Button>
+        </div>
+      </section>
     </>
   );
 }

@@ -14,7 +14,7 @@ const SECONDS_PER_REVIEW = 7;
 
 function ReviewCard({ review }: { review: HomeReview }) {
   return (
-    <Card className="flex-1 bg-muted/60 p-7 ring-0 sm:p-8">
+    <Card className="flex-1 border-0 bg-muted/60 p-7 shadow-none sm:p-8">
       <figure className="m-0 flex flex-1 flex-col gap-5">
         <span aria-hidden="true" className="h-8 font-heading text-6xl leading-none text-link">“</span>
         <blockquote className="line-clamp-6 text-lg leading-8 text-pretty">{review.comment}</blockquote>
