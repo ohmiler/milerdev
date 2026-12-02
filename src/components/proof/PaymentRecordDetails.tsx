@@ -13,17 +13,17 @@ export default function PaymentRecordDetails({ record, onRefresh, showDetailsLin
   return <Card data-payment-state={p.payment.state} data-access={p.access.state}>
     <CardHeader className="min-w-0">
       <CardTitle className="break-words">{p.target.title || 'ไม่มีชื่อสินค้าในรายการเดิม'}</CardTitle>
-      <CardDescription>{p.attempt?.createdAt ? new Date(p.attempt.createdAt).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' }) + ' (เวลาไทย)' : 'ยังยืนยันวันเวลารายการไม่ได้'}</CardDescription>
+      <CardDescription className="tabular-nums">{p.attempt?.createdAt ? new Date(p.attempt.createdAt).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' }) + ' (เวลาไทย)' : 'ยังยืนยันวันเวลารายการไม่ได้'}</CardDescription>
     </CardHeader>
     <CardContent className="flex min-w-0 flex-col gap-4">
       <PaymentStatusBadge state={p.payment.state} label={p.payment.label} />
       <p className="text-sm leading-6 text-muted-foreground">{p.payment.description}</p>
-      <dl className="grid gap-4 sm:grid-cols-2 [&_dt]:text-sm [&_dt]:text-muted-foreground [&_dd]:mt-1 [&_dd]:break-words">
-        <div><dt>ยอดรายการ (THB)</dt><dd><strong>{p.quote?.amountFormatted ?? 'ยังยืนยันยอดไม่ได้'}</strong></dd></div>
+      <dl className="grid gap-4 text-sm sm:grid-cols-2 [&_dt]:text-sm [&_dt]:text-muted-foreground [&_dd]:mt-1 [&_dd]:break-words">
+        <div><dt>ยอดรายการ (THB)</dt><dd className="tabular-nums"><strong className="text-base font-semibold">{p.quote?.amountFormatted ?? 'ยังยืนยันยอดไม่ได้'}</strong></dd></div>
         <div><dt>วิธีชำระเงิน</dt><dd>{p.attempt ? methodLabels[p.attempt.method] : 'ยังยืนยันวิธีชำระไม่ได้'}</dd></div>
-        <div className="min-w-0 sm:col-span-2"><dt>เลขอ้างอิง</dt><dd className="font-mono [overflow-wrap:anywhere]">{p.attempt?.id ?? (record.id || 'ยังยืนยันเลขอ้างอิงไม่ได้')}</dd></div>
+        <div className="min-w-0 sm:col-span-2"><dt>เลขอ้างอิง</dt><dd className="font-mono text-caption text-muted-foreground [overflow-wrap:anywhere]">{p.attempt?.id ?? (record.id || 'ยังยืนยันเลขอ้างอิงไม่ได้')}</dd></div>
         <div><dt>สถานะสิทธิ์เรียน</dt><dd>{p.payment.state === 'unconfirmed' ? 'ตรวจสอบสิทธิ์ได้ในการเรียนของฉัน' : accessLabels[p.access.state]}</dd></div>
-        {p.access.state === 'partial' ? <div><dt>คอร์สที่พร้อมเรียน</dt><dd>{p.access.enrolledCount} / {p.access.totalCount}</dd></div> : null}
+        {p.access.state === 'partial' ? <div><dt>คอร์สที่พร้อมเรียน</dt><dd className="tabular-nums">{p.access.enrolledCount} / {p.access.totalCount}</dd></div> : null}
       </dl>
     </CardContent>
     <CardFooter className="flex flex-wrap gap-3">

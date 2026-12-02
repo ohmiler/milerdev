@@ -71,7 +71,11 @@ function StarRating({ rating, interactive = false, onChange }: {
       >
         {stars.map(star => (
           <ToggleGroupItem key={star} value={String(star)} size="sm" aria-label={`${star} ดาว`}>
-            <Star fill={star <= rating ? 'currentColor' : 'none'} aria-hidden="true" />
+            <Star
+              className={cn(star <= rating ? 'text-[var(--color-warning-strong)]' : 'text-muted-foreground')}
+              fill={star <= rating ? 'currentColor' : 'none'}
+              aria-hidden="true"
+            />
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
@@ -83,7 +87,7 @@ function StarRating({ rating, interactive = false, onChange }: {
       {stars.map(star => (
         <Star
           key={star}
-          className={cn('size-4', star <= rating ? 'text-primary' : 'text-muted-foreground')}
+          className={cn('size-4', star <= rating ? 'text-[var(--color-warning-strong)]' : 'text-muted-foreground/50')}
           fill={star <= rating ? 'currentColor' : 'none'}
           aria-hidden="true"
         />
@@ -200,9 +204,9 @@ export default function CourseReviews({ courseSlug, isEnrolled }: CourseReviewsP
       {/* Stats Summary: ADR 0022 puts it in its own column beside the reviews. */}
       {stats && stats.totalReviews > 0 && (
         <section aria-label="สรุปคะแนนรีวิว" className="grid content-start gap-2">
-          <div className="font-heading text-6xl leading-none font-bold tracking-tight">{stats.avgRating.toFixed(1)}</div>
+          <div className="font-heading text-6xl leading-none font-bold tracking-tight tabular-nums">{stats.avgRating.toFixed(1)}</div>
           <StarRating rating={Math.round(stats.avgRating)} />
-          <div className="text-sm text-muted-foreground">จาก {stats.totalReviews} รีวิว</div>
+          <div className="text-sm text-muted-foreground tabular-nums">จาก {stats.totalReviews} รีวิว</div>
           <div className="mt-3 grid gap-1">
             {[5, 4, 3, 2, 1].map(star => (
               <Button
@@ -214,12 +218,12 @@ export default function CourseReviews({ courseSlug, isEnrolled }: CourseReviewsP
                   rating: filterRating === star ? null : star,
                   page: 1,
                 })}
-                className="grid h-auto grid-cols-[1rem_1rem_minmax(0,1fr)_2rem] justify-normal gap-2 px-1"
+                className="grid h-auto grid-cols-[1rem_1rem_minmax(0,1fr)_2rem] justify-normal gap-2 px-1 tabular-nums transition-opacity data-[muted=true]:opacity-45 aria-pressed:bg-secondary/60"
                 data-muted={Boolean(filterRating && filterRating !== star)}
                 aria-pressed={filterRating === star}
               >
                 <span className="text-right">{star}</span>
-                <Star data-icon="inline-start" fill="currentColor" aria-hidden="true" />
+                <Star data-icon="inline-start" className="text-[var(--color-warning-strong)]" fill="currentColor" aria-hidden="true" />
                 <ReviewBar count={stats.distribution[star] || 0} total={stats.totalReviews} />
                 <span className="text-right text-muted-foreground">{stats.distribution[star] || 0}</span>
               </Button>
@@ -326,8 +330,23 @@ export default function CourseReviews({ courseSlug, isEnrolled }: CourseReviewsP
 
       {/* Reviews List */}
       {loading && reviews.length === 0 ? (
-        <div className="grid gap-3" role="status" aria-label="กำลังโหลดรีวิว">
-          <Skeleton className="h-24 w-full" /><Skeleton className="h-24 w-full" />
+        <div className="divide-y" role="status" aria-label="กำลังโหลดรีวิว">
+          {Array.from({ length: 2 }).map((_, index) => (
+            <div key={index} className="grid gap-4 py-7 first:pt-2">
+              <Skeleton className="h-4 w-24" />
+              <div className="grid gap-2">
+                <Skeleton className="h-5 w-full" />
+                <Skeleton className="h-5 w-3/4" />
+              </div>
+              <div className="flex items-center gap-3">
+                <Skeleton className="size-8 rounded-full" />
+                <div className="grid gap-1.5">
+                  <Skeleton className="h-4 w-28" />
+                  <Skeleton className="h-3.5 w-24" />
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
       ) : fetchError ? (
         <Alert variant="destructive">
@@ -370,7 +389,7 @@ export default function CourseReviews({ courseSlug, isEnrolled }: CourseReviewsP
                       <strong className="text-sm font-medium wrap-anywhere">{review.displayName}</strong>
                       {review.isVerified && <Badge variant="secondary">ผู้เรียนจริง</Badge>}
                     </div>
-                    <p className="mt-1 text-caption text-muted-foreground">{formatDate(review.createdAt)}</p>
+                    <p className="mt-1 text-caption text-muted-foreground tabular-nums">{formatDate(review.createdAt)}</p>
                   </div>
                 </div>
               </footer>
@@ -395,7 +414,7 @@ export default function CourseReviews({ courseSlug, isEnrolled }: CourseReviewsP
               </Button>
             </PaginationItem>
             <PaginationItem>
-              <span className="px-2 text-sm text-muted-foreground" aria-current="page">
+              <span className="px-2 text-sm text-muted-foreground tabular-nums" aria-current="page">
                 หน้า {currentPage} จาก {pagination.totalPages}
               </span>
             </PaginationItem>
