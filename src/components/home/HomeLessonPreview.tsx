@@ -57,7 +57,7 @@ export default function HomeLessonPreview({ preview }: { preview: HomeFreeLesson
             </Link>
           </Button>
         </div>
-        <div className="min-w-0 overflow-hidden rounded-2xl bg-card shadow-xl ring-1 ring-foreground/10">
+        <div className="min-w-0 overflow-hidden rounded-2xl border border-border/80 bg-muted shadow-[var(--academy-shadow-card)]">
           <div className="flex gap-1.5 border-b bg-muted px-4 py-3" aria-hidden="true">
             <span className="size-2.5 rounded-full bg-border" />
             <span className="size-2.5 rounded-full bg-border" />
@@ -69,7 +69,7 @@ export default function HomeLessonPreview({ preview }: { preview: HomeFreeLesson
             width={1600}
             height={1000}
             sizes="(min-width: 1024px) 640px, 100vw"
-            className="h-auto w-full"
+            className="block h-auto w-full bg-muted"
           />
         </div>
       </div>

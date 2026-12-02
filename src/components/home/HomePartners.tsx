@@ -1,6 +1,5 @@
 import Image from 'next/image';
 
-import { Card } from '@/components/ui/card';
 import { PARTNER_LOGOS } from '@/lib/content/founder';
 
 /** The organisations MilerDev has worked with, docked under the hero (ADR 0021): two rows of four. */
@@ -9,25 +8,23 @@ export default function HomePartners() {
     <section
       data-home-section="partners"
       aria-labelledby="home-partners-title"
-      className="border-b bg-background py-12 sm:py-14"
+      className="border-b bg-muted/25 py-10 sm:py-12"
     >
-      <div className="container flex flex-col items-center gap-7">
-        <p id="home-partners-title" className="text-center font-heading text-lg font-semibold text-muted-foreground">
+      <div className="container flex flex-col items-center gap-6">
+        <p id="home-partners-title" className="text-center text-sm font-medium text-muted-foreground">
           องค์กรและสถาบันที่เคยร่วมงานกับ MilerDev
         </p>
-        <ul className="grid w-full grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-5">
+        <ul className="grid w-full grid-cols-2 items-center gap-x-6 gap-y-6 sm:grid-cols-4 sm:gap-x-10 sm:gap-y-8">
           {PARTNER_LOGOS.map((logo) => (
-            <li key={logo.src}>
-              <Card size="sm" className="h-24 items-center justify-center px-5 py-4 sm:h-28">
-                <Image
-                  src={logo.src}
-                  alt={logo.alt}
-                  width={logo.width}
-                  height={logo.height}
-                  sizes="(min-width: 640px) 220px, 150px"
-                  className="h-auto max-h-14 w-auto max-w-full object-contain sm:max-h-[4.5rem]"
-                />
-              </Card>
+            <li key={logo.src} className="flex h-14 items-center justify-center px-3 sm:h-16">
+              <Image
+                src={logo.src}
+                alt={logo.alt}
+                width={logo.width}
+                height={logo.height}
+                sizes="(min-width: 640px) 180px, 140px"
+                className="h-auto max-h-10 w-auto max-w-[10.5rem] object-contain opacity-70 grayscale transition-[filter,opacity] duration-200 hover:opacity-100 hover:grayscale-0 motion-reduce:transition-none sm:max-h-11 sm:max-w-[11.5rem]"
+              />
             </li>
           ))}
         </ul>
