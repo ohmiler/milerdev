@@ -188,7 +188,7 @@ export default function CertificateCollection() {
       {recoveryMessage && <Alert role="status"><AlertDescription>{recoveryMessage}</AlertDescription></Alert>}
       <div className="grid gap-3">
         {collection.items.map((certificate, index) => (
-          <Card size="sm" key={certificate.kind === 'missing' ? certificate.courseSlug : certificate.code}>
+          <Card size="sm" className="border-border/80 transition-[border-color,box-shadow] duration-200 hover:border-link/40 hover:shadow-[var(--shadow-sm)]" key={certificate.kind === 'missing' ? certificate.courseSlug : certificate.code}>
             <CardHeader>
               <CardTitle>{certificate.courseTitle}</CardTitle>
               <CardDescription className="tabular-nums">
@@ -196,7 +196,12 @@ export default function CertificateCollection() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Badge variant={certificate.kind === 'revoked' ? 'destructive' : 'secondary'}>{certificate.kind === 'active' ? 'ใช้งานได้' : certificate.kind === 'revoked' ? 'เพิกถอนแล้ว' : 'เรียนจบแล้ว ยังไม่มีใบรับรอง'}</Badge>
+              <Badge
+                variant={certificate.kind === 'revoked' ? 'destructive' : 'secondary'}
+                className={certificate.kind === 'active' ? 'border-transparent bg-[var(--color-success-soft)] text-[var(--color-success-strong)]' : undefined}
+              >
+                {certificate.kind === 'active' ? 'ใช้งานได้' : certificate.kind === 'revoked' ? 'เพิกถอนแล้ว' : 'เรียนจบแล้ว ยังไม่มีใบรับรอง'}
+              </Badge>
               {certificate.kind !== 'missing' && <p className="mt-2 break-all font-mono text-caption text-muted-foreground">{certificate.code}</p>}
             </CardContent>
             <CardFooter className="flex-wrap gap-2">

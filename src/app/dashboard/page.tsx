@@ -56,7 +56,7 @@ function CourseThumbnail({ course, className }: {
 }) {
   const cover = resolveCoverImage(course.thumbnailUrl);
   return (
-    <div className={cn('relative aspect-video shrink-0 overflow-hidden rounded-lg bg-navy', className)}>
+    <div className={cn('relative aspect-video shrink-0 overflow-hidden rounded-lg bg-navy ring-1 ring-border/50', className)}>
       {cover
         ? <CourseCoverImage cover={cover} alt="" width={224} height={126} sizes="7rem" className="size-full object-cover" />
         : <CourseArtwork title={course.title} slug={course.slug} bare />}
@@ -89,10 +89,10 @@ export default async function DashboardPage() {
       {primary.course ? (
             <section aria-labelledby="dashboard-next-action-title">
               <p className="text-sm font-semibold text-link">สิ่งที่ควรทำต่อ</p>
-              <h2 className="mt-1 text-xl font-bold sm:mt-2 sm:text-2xl" id="dashboard-next-action-title">
+              <h2 className="mt-1 text-xl font-semibold sm:mt-2 sm:text-2xl" id="dashboard-next-action-title">
                 {primary.enrollment === 'completed' ? 'ตรวจสอบผลลัพธ์ล่าสุด' : 'เดินหน้าจากจุดล่าสุด'}
               </h2>
-              <Card className="mt-4 py-0 sm:mt-5">
+              <Card className="mt-4 overflow-hidden border-border/80 py-0 shadow-[var(--academy-shadow-card)] sm:mt-5">
                 <div className="grid lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
                   {/* On phones the course and its next step come first; the cover follows as a short strip. */}
                   <div className="relative order-last h-36 bg-navy sm:h-auto sm:min-h-64 lg:order-first">
@@ -177,7 +177,7 @@ export default async function DashboardPage() {
           {primary.course && (
             <section className="mt-10 sm:mt-12" aria-labelledby="dashboard-courses-title">
               <div className="mb-4 flex flex-wrap items-end justify-between gap-3 sm:mb-5">
-                <h2 className="text-xl font-bold sm:text-2xl" id="dashboard-courses-title">คอร์สของฉัน</h2>
+                <h2 className="text-xl font-semibold sm:text-2xl" id="dashboard-courses-title">คอร์สของฉัน</h2>
                 <Button asChild variant="outline">
                   <Link href="/courses">ดูคอร์สเพิ่มเติม</Link>
                 </Button>
@@ -186,7 +186,7 @@ export default async function DashboardPage() {
                 <ul className="grid gap-3">
                   {remaining.map((item) => item.course && (
                     <li key={item.course.slug}>
-                      <Card size="sm">
+                      <Card size="sm" className="border-border/80 transition-[border-color,box-shadow] duration-200 hover:border-link/40 hover:shadow-[var(--shadow-sm)]">
                         <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
                           <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
                             <CourseThumbnail course={item.course} className="w-24 sm:w-28" />
@@ -238,8 +238,8 @@ export default async function DashboardPage() {
 
           {nextCourse ? (
             <section className="mt-10 sm:mt-12" aria-labelledby="dashboard-next-course-title">
-              <h2 className="mb-4 text-xl font-bold sm:mb-5 sm:text-2xl" id="dashboard-next-course-title">แนะนำต่อจากนี้</h2>
-              <Card size="sm">
+              <h2 className="mb-4 text-xl font-semibold sm:mb-5 sm:text-2xl" id="dashboard-next-course-title">แนะนำต่อจากนี้</h2>
+              <Card size="sm" className="border-border/80 transition-[border-color,box-shadow] duration-200 hover:border-link/40 hover:shadow-[var(--shadow-sm)]">
                 <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
                   <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
                     <CourseThumbnail course={nextCourse} className="w-24 sm:w-28" />
