@@ -13,8 +13,8 @@ All non-admin `.tsx` files must use semantic Tailwind tokens defined in `src/app
 ### Brand & Interactive Actions
 | Role | Token | Light Value | Contrast / Usage |
 | --- | --- | --- | --- |
-| Primary CTA | `--primary` / `--primary-foreground` | `#006ce0` / `#ffffff` | **4.97:1** — Sole conversion CTA fill (`ดูคอร์สทั้งหมด`, `ซื้อคอร์สนี้`, `ซื้อชุดคอร์ส`) |
-| Primary Hover / Pressed | `--color-primary-hover` / `--color-primary-pressed` | `#0059ba` / `#004899` | **6.75:1** / **8.97:1** with white text |
+| Primary CTA | `--primary` / `--primary-foreground` | `#0062cc` / `#ffffff` | **5.80:1** — Sole conversion CTA fill (`ดูคอร์สทั้งหมด`, `ซื้อคอร์สนี้`, `ซื้อชุดคอร์ส`) |
+| Primary Hover / Pressed | `--color-primary-hover` / `--color-primary-pressed` | `#0050a8` / `#004088` | **7.85:1** / **10.1:1** with white text |
 | Brand Accent | `--accent` (`--color-accent`) | `#00abff` | Exact MilerDev cyan reserved for radial glows, progress rails, and dark-navy highlights (never white text on `#00abff`) |
 | Interactive Link | `--link` | `#005cc5` | **6.39:1** on `#ffffff`, **6.00:1** on `#f6f8fb` — Inline links, eyebrows, step labels |
 | Inverse Link | `--link-inverse` | `#38bdf8` | **9.45:1** on `#0b1526` — Links, checkmarks, and accent metadata on Navy surfaces |
@@ -84,6 +84,6 @@ Loaded via `next/font/google` in `src/app/layout.tsx`:
 
 ## 4. Visual Restraint Rules
 
-1. **One primary blue per viewport:** Reserve `bg-primary` (`#006ce0`) for the page's primary conversion or learning action. Secondary navbar actions (`สมัครสมาชิก`) use high-contrast ink (`bg-foreground text-background`).
+1. **One primary blue per viewport:** Reserve `bg-primary` (`#0062cc`) for the page's primary conversion or learning action. Secondary navbar actions (`สมัครสมาชิก`) use high-contrast ink (`bg-foreground text-background`).
 2. **Restrained Studio Course Artwork:** Courses without custom thumbnails share the same Deep Obsidian Navy (`#0b1526`) studio base with a restrained topic glow, pill, and accent rule (AI violet, React/Next sky, JS/TS amber, Git emerald, Web rose, Core cyan).
 3. **Contract Enforcement:** Every token invariant is checked automatically under `tests/design/` (`brand-color-contract`, `no-raw-colors-contract`, `min-text-size-contract`, `public-type-scale-contract`, `home-spacing-contract`, and `design-system-v2-contract`).

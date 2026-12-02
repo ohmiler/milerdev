@@ -56,16 +56,17 @@ describe('MilerDev brand color contract', () => {
   it('pairs authoritative primary blue and exact MilerDev cyan accent with readable foregrounds', () => {
     const globals = readSource('src/app/globals.css');
 
-    expect(globals).toContain('--color-primary: #006ce0;');
-    expect(globals).toContain('--color-primary-hover: #0059ba;');
+    expect(globals).toContain('--color-primary: #0062cc;');
+    expect(globals).toContain('--color-primary-hover: #0050a8;');
     expect(globals).toContain('--color-on-primary: #ffffff;');
     expect(globals).toContain('--color-accent: #00abff;');
     expect(globals).toContain('--color-on-accent: #061923;');
     expect(globals).toContain('--accent-foreground: var(--color-on-accent);');
     expect(globals).toContain('--color-on-accent-strong: #ffffff;');
     expect(globals).toContain('--accent-strong-foreground: var(--color-on-accent-strong);');
-    expect(contrastRatio('#ffffff', '#006ce0')).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio('#ffffff', '#0059ba')).toBeGreaterThanOrEqual(4.5);
+    // Keep generous headroom above 4.5:1 so transitions and subpixel compositing never dip below AA.
+    expect(contrastRatio('#ffffff', '#0062cc')).toBeGreaterThanOrEqual(5.5);
+    expect(contrastRatio('#ffffff', '#0050a8')).toBeGreaterThanOrEqual(7);
     expect(contrastRatio('#061923', '#00abff')).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio('#ffffff', '#0055b8')).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio('#061923', '#38bdf8')).toBeGreaterThanOrEqual(4.5);
