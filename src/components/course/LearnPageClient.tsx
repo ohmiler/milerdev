@@ -318,9 +318,9 @@ export default function LearnPageClient({
           <div className={cn('w-full max-w-6xl', curriculumCollapsed ? 'mx-auto' : 'mx-auto min-[1800px]:-translate-x-20 min-[2400px]:-translate-x-40')}>
             <header className="mb-6">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="secondary">บทที่ {currentIndex + 1} จาก {totalCount}</Badge>
+                <Badge variant="secondary" className="tabular-nums">บทที่ {currentIndex + 1} จาก {totalCount}</Badge>
                 {!isEnrolled && <Badge variant="outline">บทเรียนทดลอง</Badge>}
-                {duration && <span className="text-sm text-muted-foreground">{duration}</span>}
+                {duration && <span className="text-sm text-muted-foreground tabular-nums">{duration}</span>}
               </div>
               <h1 className="mt-3 max-w-4xl font-heading text-2xl font-bold sm:text-3xl lg:text-4xl">{currentLesson.title}</h1>
               <p className="mt-2 text-sm text-muted-foreground">
@@ -350,7 +350,7 @@ export default function LearnPageClient({
                   />
                 </div>
                 {resumedAtSeconds !== null && (
-                  <p role="status" aria-live="polite" className="mt-3 text-sm text-muted-foreground">
+                  <p role="status" aria-live="polite" className="mt-3 text-sm text-muted-foreground tabular-nums">
                     กลับมาเรียนต่อที่ {formatResumeTime(resumedAtSeconds)}
                   </p>
                 )}
@@ -404,7 +404,15 @@ export default function LearnPageClient({
             {/* Completion sits after the content, where the learner finishes reading or watching. */}
             <section className="mt-8 flex flex-col gap-4 rounded-2xl border bg-background p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5" aria-label="สถานะบทเรียน">
               <div className="flex items-start gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-link" aria-hidden="true">
+                <span
+                  className={cn(
+                    'flex size-10 shrink-0 items-center justify-center rounded-full',
+                    isCurrentCompleted
+                      ? 'bg-[var(--color-success-soft)] text-[var(--color-success-strong)]'
+                      : 'bg-secondary text-link',
+                  )}
+                  aria-hidden="true"
+                >
                   {isCurrentCompleted ? <CircleCheck className="size-5" /> : <FileText className="size-5" />}
                 </span>
                 <div role="status" aria-live="polite">
