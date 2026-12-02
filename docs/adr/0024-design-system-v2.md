@@ -21,7 +21,7 @@ After completing layout and UX polish across Home, Courses, Course Detail, Bundl
 
 MilerDev adopts **Design System v2 ("Crisp Precision Studio")**, documented canonically in [docs/design/system.md](../design/system.md):
 
-1. **Authoritative Primary Blue + Cyan Brand Accent:** `--primary` moves to Deep Brand Blue (`#006ce0`, hover `#0059ba`) paired with white text (`4.97:1` / `6.75:1`), harmonized with `--link: #005cc5` and soft `--secondary: #eff6ff` / `#0055b8`. Exact MilerDev cyan (`#00abff`) remains `--color-accent` for glows, progress rails, and dark-navy highlights (`--link-inverse: #38bdf8`).
+1. **Authoritative Primary Blue + Cyan Brand Accent:** `--primary` moves to Deep Brand Blue (`#0062cc`, hover `#0050a8`) paired with white text (`5.80:1` / `7.85:1`), harmonized with `--link: #005cc5` and soft `--secondary: #eff6ff` / `#0055b8`. Exact MilerDev cyan (`#00abff`) remains `--color-accent` for glows, progress rails, and dark-navy highlights (`--link-inverse: #38bdf8`).
 2. **Clean 3-Tier Light Surface Ladder + Deep Obsidian Navy:** Pure white canvas (`#ffffff`), single cool slate alternating band (`#f6f8fb`), crisp elevated white cards (`#ffffff` + `#e2e8f0` hairline borders + multi-layer micro-shadows), and Deep Obsidian Navy (`#0b1526` / `#13223b`) for dark editorial sections.
 3. **Display Typography Upgrade:** Replace `Prompt` with `Anuphan` (`500`, `600`, `700`) for headings while keeping `IBM Plex Sans Thai` for body copy (ADR 0020), `Inter` for Latin/numerals, and `JetBrains Mono` for code.
 4. **Precision Geometry & Unified Rail:** Tighten Tailwind radius tokens (`sm=6px`, `md=8px`, `lg=10px`, `xl=12px`, `2xl=16px`, `3xl=20px`) and align `.container` to the exact `max-w-7xl` (`80rem` / `1216px` inner desktop rail) across breakpoints.

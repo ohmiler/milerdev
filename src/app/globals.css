@@ -8,14 +8,14 @@
   color-scheme: light;
 
   /* MilerDev Design System v2 (ADR 0024): Crisp Precision Studio */
-  /* Primary interactive blue: white text on #006ce0 is 4.97:1 (hover #0059ba is 6.75:1). */
-  --color-primary: #006ce0;
-  --color-primary-hover: #0059ba;
-  --color-primary-pressed: #004899;
+  /* Primary interactive blue: white text on #0062cc is 5.80:1 (hover #0050a8 is 7.85:1). */
+  --color-primary: #0062cc;
+  --color-primary-hover: #0050a8;
+  --color-primary-pressed: #004088;
   --color-on-primary: #ffffff;
   /* Exact MilerDev cyan brand accent for glows, progress, and dark-surface highlights. */
   --color-accent: #00abff;
-  --color-accent-hover: #0059ba;
+  --color-accent-hover: #0050a8;
   /* Pressed accent / secondary badge ink: 6.65:1 on --color-accent-soft (#eff6ff), 7.25:1 under white. */
   --color-accent-pressed: #0055b8;
   --color-accent-soft: #eff6ff;
@@ -47,7 +47,7 @@
   --foreground: var(--color-text-primary);
 
   /* Primary Blue Palette */
-  --primary-800: #004899;
+  --primary-800: #004088;
 
   /* Neutral Colors */
   --gray-100: #f6f8fb;
@@ -88,7 +88,7 @@
   --academy-navy: var(--navy);
   --academy-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -8px rgba(15, 23, 42, 0.08);
   --academy-shadow-card-hover: 0 4px 10px -2px rgba(15, 23, 42, 0.06), 0 18px 36px -12px rgba(15, 23, 42, 0.12);
-  --home-hero-cta-shadow: 0 1px 2px rgba(0, 72, 153, 0.2), 0 10px 24px -6px rgba(0, 108, 224, 0.36);
+  --home-hero-cta-shadow: 0 1px 2px rgba(0, 64, 136, 0.22), 0 10px 24px -6px rgba(0, 98, 204, 0.34);
   --home-hero-media-shadow: 0 24px 64px -20px rgba(11, 21, 38, 0.18);
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 1px rgba(15, 23, 42, 0.02);
   --shadow-md: 0 4px 12px -2px rgba(15, 23, 42, 0.06), 0 2px 4px -2px rgba(15, 23, 42, 0.04);
@@ -103,7 +103,7 @@
   --popover: var(--color-surface);
   --popover-foreground: var(--color-text-primary);
   --primary: var(--color-primary);
-  /* Text and link color: harmonized with #006ce0 primary (6.39:1 on white, 6.00:1 on #f6f8fb). */
+  /* Text and link color: harmonized with #0062cc primary (6.39:1 on white, 6.00:1 on #f6f8fb). */
   --link: #005cc5;
   /* Links and accent text on deep obsidian navy panels (9.45:1 on #0b1526). */
   --link-inverse: #38bdf8;
@@ -131,7 +131,7 @@
   --warning-muted: var(--color-warning-soft);
   --border: var(--color-border);
   --input: var(--color-border);
-  /* Focus ring uses primary blue (4.97:1 on white) to satisfy WCAG 2.1 SC 1.4.11 (>= 3:1). */
+  /* Focus ring uses primary blue (5.80:1 on white) to satisfy WCAG 2.1 SC 1.4.11 (>= 3:1). */
   --ring: var(--color-primary);
   --radius: 0.625rem;
 }
