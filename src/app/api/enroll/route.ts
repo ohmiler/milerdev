@@ -46,6 +46,16 @@ export async function POST(request: Request) {
         // Check if course exists
         const course = await db.query.courses.findFirst({
             where: eq(courses.id, courseId),
+            columns: {
+                id: true,
+                title: true,
+                slug: true,
+                status: true,
+                price: true,
+                promoPrice: true,
+                promoStartsAt: true,
+                promoEndsAt: true,
+            },
             with: { lessons: { columns: { id: true } } },
         });
 
@@ -99,6 +109,7 @@ export async function POST(request: Request) {
                     eq(payments.courseId, courseId),
                     eq(payments.status, "completed")
                 ),
+                columns: { id: true },
             });
 
             if (!payment) {

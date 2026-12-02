@@ -41,6 +41,19 @@ export async function POST(request: Request) {
         // Get course details
         const course = await db.query.courses.findFirst({
             where: eq(courses.id, courseId),
+            columns: {
+                id: true,
+                title: true,
+                slug: true,
+                status: true,
+                summary: true,
+                description: true,
+                thumbnailUrl: true,
+                price: true,
+                promoPrice: true,
+                promoStartsAt: true,
+                promoEndsAt: true,
+            },
             with: { lessons: { columns: { id: true } } },
         });
 

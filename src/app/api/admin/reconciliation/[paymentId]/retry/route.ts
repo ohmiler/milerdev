@@ -3,6 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { auth } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { activePaymentColumns, type ActivePayment } from '@/lib/db/projections';
 import { auditLogs, courses, payments, users } from '@/lib/db/schema';
 import { sendEnrollmentEmail, sendPaymentConfirmation } from '@/lib/notifications/email';
 import { fulfillManualPayment } from '@/lib/commerce/payment-fulfillment';
@@ -46,7 +47,7 @@ export async function POST(
 
     const { paymentId } = await params;
     const [payment] = await db
-      .select()
+      .select(activePaymentColumns)
       .from(payments)
       .where(eq(payments.id, paymentId))
       .limit(1);
@@ -135,7 +136,7 @@ export async function POST(
   }
 }
 
-async function sendApprovalMessages(payment: typeof payments.$inferSelect) {
+async function sendApprovalMessages(payment: ActivePayment) {
   // Only course purchases send approval emails; bundle approvals have no message.
   if (!payment.userId || !payment.courseId) return;
 

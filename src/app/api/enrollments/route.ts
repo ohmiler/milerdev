@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { activeCourseColumns } from '@/lib/db/projections';
 import { enrollments, courses, lessons } from '@/lib/db/schema';
 import { eq, and, count, desc, isNull } from 'drizzle-orm';
 import { sendEnrollmentEmail } from '@/lib/notifications/email';
@@ -22,7 +23,7 @@ export async function GET() {
     const userEnrollments = await db
       .select({
         enrollment: enrollments,
-        course: courses,
+        course: activeCourseColumns,
       })
       .from(enrollments)
       .innerJoin(courses, eq(enrollments.courseId, courses.id))
@@ -65,7 +66,7 @@ export async function POST(request: Request) {
 
     // Check if course exists
     const [course] = await db
-      .select()
+      .select(activeCourseColumns)
       .from(courses)
       .where(eq(courses.id, courseId))
       .limit(1);

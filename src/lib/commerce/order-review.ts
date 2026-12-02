@@ -27,6 +27,15 @@ export async function loadOrderReview(
   if (input.courseId) {
     const course = await db.query.courses.findFirst({
       where: and(eq(courses.id, input.courseId), eq(courses.status, 'published')),
+      columns: {
+        id: true,
+        title: true,
+        slug: true,
+        price: true,
+        promoPrice: true,
+        promoStartsAt: true,
+        promoEndsAt: true,
+      },
       with: { lessons: { columns: { id: true } } },
     });
     if (!course) throw new OrderReviewError('ไม่พบคอร์สที่เปิดขาย', 404);
@@ -55,7 +64,19 @@ export async function loadOrderReview(
     where: and(eq(bundles.id, input.bundleId!), eq(bundles.status, 'published')),
   });
   if (!bundle) throw new OrderReviewError('ไม่พบชุดคอร์สที่เปิดขาย', 404);
-  const included = await db.select({ course: courses, orderIndex: bundleCourses.orderIndex }).from(bundleCourses)
+  const included = await db.select({
+    course: {
+      id: courses.id,
+      title: courses.title,
+      slug: courses.slug,
+      status: courses.status,
+      price: courses.price,
+      promoPrice: courses.promoPrice,
+      promoStartsAt: courses.promoStartsAt,
+      promoEndsAt: courses.promoEndsAt,
+    },
+    orderIndex: bundleCourses.orderIndex,
+  }).from(bundleCourses)
     .innerJoin(courses, eq(bundleCourses.courseId, courses.id)).where(eq(bundleCourses.bundleId, bundle.id));
   if (included.some(({ course }) => course.status !== 'published')) {
     throw new OrderReviewError('ชุดคอร์สนี้ยังไม่พร้อมรับการลงทะเบียน', 409);

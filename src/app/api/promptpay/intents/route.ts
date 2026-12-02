@@ -6,6 +6,7 @@ import { auth } from '@/lib/auth';
 import { requirePublishedBundleCourses, requireReadyBundleCourses } from '@/lib/commerce/bundle-commerce';
 import { COURSE_NOT_READY, requireCourseHasLessons } from '@/lib/courses/availability';
 import { db } from '@/lib/db';
+import { activeCourseColumns } from '@/lib/db/projections';
 import {
   bundleCourses,
   bundles,
@@ -56,7 +57,7 @@ export async function POST(request: Request) {
     const paymentId = crypto.randomUUID();
     const result = await db.transaction(async (tx) => {
       if (parsed.data.courseId) {
-        const [course] = await tx.select().from(courses)
+        const [course] = await tx.select(activeCourseColumns).from(courses)
           .where(eq(courses.id, parsed.data.courseId))
           .for('update');
         if (!course || course.status !== 'published') unavailable('COURSE_NOT_AVAILABLE', 404);

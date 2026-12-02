@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { logError } from '@/lib/error-handler';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
+import { activeCertificateColumns } from '@/lib/db/projections';
 import { certificates } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
 import { logAudit } from '@/lib/auditLog';
@@ -15,7 +16,7 @@ export async function GET(request: Request, { params }: RouteParams) {
     if (authResult instanceof NextResponse) return authResult;
 
     const { id } = await params;
-    const [cert] = await db.select().from(certificates).where(eq(certificates.id, id)).limit(1);
+    const [cert] = await db.select(activeCertificateColumns).from(certificates).where(eq(certificates.id, id)).limit(1);
 
     if (!cert) {
       return NextResponse.json({ error: 'ไม่พบใบรับรอง' }, { status: 404 });
@@ -38,7 +39,7 @@ export async function PUT(request: Request, { params }: RouteParams) {
     const { id } = await params;
     const { action, reason } = await request.json();
 
-    const [cert] = await db.select().from(certificates).where(eq(certificates.id, id)).limit(1);
+    const [cert] = await db.select({ id: certificates.id }).from(certificates).where(eq(certificates.id, id)).limit(1);
     if (!cert) {
       return NextResponse.json({ error: 'ไม่พบใบรับรอง' }, { status: 404 });
     }

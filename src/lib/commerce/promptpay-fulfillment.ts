@@ -1,13 +1,13 @@
 import { and, eq } from 'drizzle-orm';
 
 import { db } from '@/lib/db';
+import { activePaymentColumns, type ActivePayment } from '@/lib/db/projections';
 import {
   bundleCourses,
   bundles,
   courses,
   enrollments,
   payments,
-  type Payment,
 } from '@/lib/db/schema';
 import { isDuplicateKeyError } from '@/lib/db/safe-insert';
 import { recordPaymentCourseGrants } from '@/lib/commerce/payment-grants';
@@ -36,11 +36,11 @@ export async function claimPromptPayIntent({
   targetType: TargetType;
   now?: Date;
 }): Promise<
-  | { status: 'claimed'; payment: Payment; amount: number }
-  | { status: 'already_fulfilled'; payment: Payment; amount: number }
+  | { status: 'claimed'; payment: ActivePayment; amount: number }
+  | { status: 'already_fulfilled'; payment: ActivePayment; amount: number }
 > {
   return db.transaction(async (tx) => {
-    const [payment] = await tx.select().from(payments)
+    const [payment] = await tx.select(activePaymentColumns).from(payments)
       .where(eq(payments.id, paymentId))
       .for('update');
     if (!payment) throw new PromptPayIntentError('PAYMENT_OWNER_MISMATCH');
@@ -88,7 +88,7 @@ export async function fulfillPromptPayIntent({
   promptpayTransRef: string;
 }): Promise<{
   status: 'fulfilled' | 'already_fulfilled';
-  payment: Payment;
+  payment: ActivePayment;
   enrolledCount: number;
   emailDetails: { title: string; firstCourseSlug: string; courseCount?: number } | null;
 }> {
@@ -97,7 +97,7 @@ export async function fulfillPromptPayIntent({
   }
 
   const result = await db.transaction(async (tx) => {
-    const [payment] = await tx.select().from(payments)
+    const [payment] = await tx.select(activePaymentColumns).from(payments)
       .where(eq(payments.id, paymentId))
       .for('update');
     if (!payment || payment.userId !== userId || payment.method !== 'promptpay') {

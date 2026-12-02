@@ -5,6 +5,7 @@ import { normalizeContentList, normalizeSummary } from '@/lib/courses/content';
 import { CourseLifecycleError, courseLifecycleService } from '@/lib/courses/lifecycle';
 import { revalidateCoursePages } from '@/lib/courses/revalidate';
 import { db } from '@/lib/db';
+import { activeCourseColumns } from '@/lib/db/projections';
 import { courses, courseTags, tags, users } from '@/lib/db/schema';
 import { logError } from '@/lib/error-handler';
 import { adminCourseLifecycleSchema, updateCourseSchema } from '@/lib/validations/admin';
@@ -51,7 +52,7 @@ export async function GET(_request: Request, { params }: RouteParams) {
     const { id } = await params;
 
     const [course] = await db
-      .select()
+      .select(activeCourseColumns)
       .from(courses)
       .where(eq(courses.id, id))
       .limit(1);
@@ -125,7 +126,7 @@ export async function PUT(request: Request, { params }: RouteParams) {
 
     // Check if course exists
     const [existingCourse] = await db
-      .select()
+      .select(activeCourseColumns)
       .from(courses)
       .where(eq(courses.id, id))
       .limit(1);
