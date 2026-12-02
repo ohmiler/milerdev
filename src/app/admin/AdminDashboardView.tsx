@@ -97,7 +97,7 @@ export default function AdminDashboardView({ data }: { data: AdminDashboardData 
       label: 'ตรวจรายการชำระเงิน',
       detail: 'สลิป PromptPay ที่รออนุมัติหรือปฏิเสธ',
       count: paymentsNeedReview,
-      href: '/admin/reconciliation?status=verifying',
+      href: '/admin/payments?tab=reconciliation&status=verifying',
       tone: 'warning' as const,
     },
     {
@@ -105,7 +105,7 @@ export default function AdminDashboardView({ data }: { data: AdminDashboardData 
       label: 'ทบทวนรายการไม่สำเร็จ',
       detail: 'ตรวจสาเหตุและเส้นทางกู้คืนก่อนดำเนินการต่อ',
       count: data.paymentHealth.slipsFailed,
-      href: '/admin/reconciliation?status=failed',
+      href: '/admin/payments?tab=reconciliation&status=failed',
       tone: 'danger' as const,
     },
     {
@@ -186,7 +186,7 @@ export default function AdminDashboardView({ data }: { data: AdminDashboardData 
           detail={`จากทั้งหมด ${formatNumber(data.stats.enrollments)} การลงทะเบียน`}
           icon={<GraduationCap />}
           tone="info"
-          href="/admin/enrollments"
+          href="/admin/users"
         />
         <AdminMetricCard
           label="คอร์สที่เผยแพร่"
@@ -202,7 +202,7 @@ export default function AdminDashboardView({ data }: { data: AdminDashboardData 
           detail="สลิป PromptPay ที่รอตรวจ"
           icon={<CreditCard />}
           tone={paymentsNeedReview > 0 ? 'warning' : 'success'}
-          href="/admin/reconciliation?status=verifying"
+          href="/admin/payments?tab=reconciliation&status=verifying"
         />
       </section>
 

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useParams: () => ({ id: 'learner-1' }), useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
@@ -68,5 +68,60 @@ describe('admin learner detail', () => {
     expect(enrollmentRow('CSS')).toBeTruthy();
     // Without certificate data the page does not guess that one is missing.
     expect(screen.queryByText('ยังไม่มีใบรับรอง')).toBeNull();
+  });
+
+  it('lets an admin revoke and restore a certificate and jump to open PromptPay cases directly', async () => {
+    let revoked = false;
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/admin/users/learner-1/enrollments') return json(learner);
+      if (url.startsWith('/api/admin/payments?userId=learner-1')) {
+        return json({
+          payments: [{
+            id: 'pay-open',
+            amount: '990.00',
+            method: 'promptpay',
+            status: 'verifying',
+            createdAt: '2026-09-02T00:00:00.000Z',
+            itemTitle: 'React',
+            courseTitle: 'React',
+            bundleTitle: null,
+          }],
+        });
+      }
+      if (url === '/api/admin/certificates?userId=learner-1') {
+        return json({
+          certificates: [{
+            id: 'c-1',
+            certificateCode: 'MD-REACT-1',
+            courseId: 'react',
+            courseTitle: 'React',
+            issuedAt: '2026-09-20T00:00:00.000Z',
+            revokedAt: revoked ? '2026-09-25T00:00:00.000Z' : null,
+            revokedReason: revoked ? 'ออกให้ผิดพลาด' : null,
+          }],
+        });
+      }
+      if (url === '/api/admin/certificates/c-1' && init?.method === 'PUT') {
+        const body = JSON.parse(String(init.body));
+        revoked = body.action === 'revoke';
+        return json({ success: true });
+      }
+      throw new Error(`unexpected ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<AdminUserDetailPage />);
+
+    const slipLink = await screen.findByRole('link', { name: 'ตรวจสลิปเคสนี้' });
+    expect(slipLink.getAttribute('href')).toBe('/admin/payments?tab=reconciliation&status=verifying&q=pay-open');
+
+    fireEvent.click(screen.getByRole('button', { name: 'เพิกถอน ใบรับรอง MD-REACT-1' }));
+    fireEvent.change(await screen.findByLabelText('เหตุผลการเพิกถอน'), { target: { value: 'ออกให้ผิดพลาด' } });
+    fireEvent.click(screen.getByRole('button', { name: 'ยืนยันการเพิกถอน' }));
+
+    expect(await screen.findByRole('button', { name: 'กู้คืน ใบรับรอง MD-REACT-1' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'กู้คืน ใบรับรอง MD-REACT-1' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'เพิกถอน ใบรับรอง MD-REACT-1' })).toBeTruthy());
   });
 });

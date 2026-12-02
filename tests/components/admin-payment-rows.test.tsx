@@ -3,6 +3,15 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const navigation = vi.hoisted(() => ({
+  searchParams: new URLSearchParams(),
+  replace: vi.fn(),
+}));
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => navigation.searchParams,
+  useRouter: () => ({ replace: navigation.replace }),
+}));
+
 import AdminPaymentsPage from '@/app/admin/payments/page';
 
 type Row = { id: string; method: 'stripe' | 'promptpay' | 'bank_transfer'; status: 'pending' | 'completed' | 'failed' | 'refunded' | 'verifying' };
@@ -74,7 +83,7 @@ describe('Admin payment rows', () => {
     expect(optionLabels(await rowFor('pay-verifying'), 'pay-verifying')).toEqual(['เปลี่ยนสถานะ', 'สำเร็จ', 'ล้มเหลว']);
   });
 
-  it('links open PromptPay cases to their place in the reconciliation queue', async () => {
+  it('links open PromptPay cases to their place in the reconciliation tab', async () => {
     renderRows([
       { id: 'pay-verifying', method: 'promptpay', status: 'verifying' },
       { id: 'pay-failed', method: 'promptpay', status: 'failed' },
@@ -83,11 +92,25 @@ describe('Admin payment rows', () => {
     ]);
 
     const link = (await rowFor('pay-verifying')).getByRole('link', { name: 'เปิดในคิวกระทบยอด' });
-    expect(link.getAttribute('href')).toBe('/admin/reconciliation?status=verifying&q=pay-verifying');
+    expect(link.getAttribute('href')).toBe('/admin/payments?tab=reconciliation&status=verifying&q=pay-verifying');
     expect((await rowFor('pay-failed')).getByRole('link', { name: 'เปิดในคิวกระทบยอด' }).getAttribute('href'))
-      .toBe('/admin/reconciliation?status=failed&q=pay-failed');
+      .toBe('/admin/payments?tab=reconciliation&status=failed&q=pay-failed');
     for (const id of ['pay-completed', 'pay-stripe-pending']) {
       expect((await rowFor(id)).queryByRole('link', { name: 'เปิดในคิวกระทบยอด' })).toBeNull();
     }
+  });
+
+  it('opens the reconciliation tab directly when tab=reconciliation is in the URL', async () => {
+    navigation.searchParams = new URLSearchParams('tab=reconciliation&status=verifying');
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
+      payments: [],
+      summary: { verifying: 0, failed: 0, pending: 0 },
+      pagination: { page: 1, pageSize: 50, total: 0, totalPages: 1 },
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+
+    render(<AdminPaymentsPage />);
+
+    expect(await screen.findByText('ไม่พบรายการรอตรวจสอบ')).toBeTruthy();
+    navigation.searchParams = new URLSearchParams();
   });
 });

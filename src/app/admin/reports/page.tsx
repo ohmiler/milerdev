@@ -1,7 +1,8 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
-import { BookOpen, Download, GraduationCap, ReceiptText, TrendingUp, Users } from 'lucide-react';
+import { BookOpen, Download, History, ReceiptText, TrendingUp } from 'lucide-react';
 
 import {
   AdminEmptyState,
@@ -11,7 +12,6 @@ import {
   AdminPageHeader,
   AdminPendingLabel,
   AdminSection,
-  AdminStatusBadge,
 } from '@/components/admin/ui/AdminOperations';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -28,7 +28,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { showToast } from '@/components/ui/Toast';
 import { loadErrorMessage, useLoad } from '@/lib/hooks/use-load';
-import { cn } from '@/lib/utils';
 
 interface Overview {
   totalRevenue: number;
@@ -51,15 +50,6 @@ interface MonthlyData {
   count?: number;
 }
 
-interface CoursePerformance {
-  courseId: string;
-  courseTitle: string;
-  coursePrice: string;
-  enrollmentCount: number;
-  completedCount: number;
-  avgProgress: number;
-}
-
 interface RevenueByCourse {
   courseId: string;
   courseTitle: string;
@@ -74,20 +64,6 @@ interface RevenueByBundle {
   transactions: number;
 }
 
-interface UserStats {
-  total: number;
-  admins: number;
-  instructors: number;
-  students: number;
-}
-
-interface CompletionStats {
-  total: number;
-  completed: number;
-  inProgress: number;
-  notStarted: number;
-}
-
 interface PaymentMethod {
   method: string;
   count: number;
@@ -98,33 +74,31 @@ interface ReportData {
   overview: Overview;
   recentStats: RecentStats;
   monthlyRevenue: MonthlyData[];
-  monthlyEnrollments: MonthlyData[];
-  monthlyUsers: MonthlyData[];
-  coursePerformance: CoursePerformance[];
   revenueByCourse: RevenueByCourse[];
   revenueByBundle: RevenueByBundle[];
-  userStats: UserStats;
-  completionStats: CompletionStats;
   paymentMethods: PaymentMethod[];
 }
 
-type ReportTab = 'overview' | 'revenue' | 'courses' | 'users' | 'export';
+type ReportTab = 'sales' | 'export';
 
 const tabs: Array<{ id: ReportTab; label: string }> = [
-  { id: 'overview', label: 'ภาพรวม' },
-  { id: 'revenue', label: 'รายได้' },
-  { id: 'courses', label: 'คอร์ส' },
-  { id: 'users', label: 'ผู้ใช้' },
-  { id: 'export', label: 'ส่งออกข้อมูล' },
+  { id: 'sales', label: 'สรุปยอดขาย' },
+  { id: 'export', label: 'ส่งออกข้อมูล (CSV)' },
 ];
 
 const exportOptions = [
   { type: 'payments', title: 'รายงานการชำระเงิน', description: 'ข้อมูลการชำระเงินทั้งหมดในช่วงที่เลือก' },
+  { type: 'revenue-monthly', title: 'รายได้รายเดือน', description: 'สรุปรายได้แยกตามเดือนสำหรับทำบัญชี' },
+  { type: 'courses', title: 'รายงานคอร์ส', description: 'รายการคอร์ส จำนวนการลงทะเบียน และรายได้' },
   { type: 'enrollments', title: 'รายงานการลงทะเบียน', description: 'ข้อมูลการลงทะเบียนทั้งหมดในช่วงที่เลือก' },
   { type: 'users', title: 'รายงานผู้ใช้', description: 'รายชื่อผู้ใช้ทั้งหมดพร้อมข้อมูลการลงทะเบียน' },
-  { type: 'courses', title: 'รายงานคอร์ส', description: 'รายการคอร์ส จำนวนการลงทะเบียน และรายได้' },
-  { type: 'revenue-monthly', title: 'รายได้รายเดือน', description: 'สรุปรายได้แยกตามเดือนในช่วงที่เลือก' },
 ];
+
+const methodLabels: Record<string, string> = {
+  stripe: 'บัตรเครดิต/เดบิต (Stripe)',
+  promptpay: 'พร้อมเพย์ (PromptPay)',
+  bank_transfer: 'โอนเงิน',
+};
 
 function formatCurrency(amount: number | string) {
   return new Intl.NumberFormat('th-TH', {
@@ -182,7 +156,7 @@ function TrendList({
 export default function AdminReportsPage() {
   const [data, setData] = useState<ReportData | null>(null);
   const [period, setPeriod] = useState('12');
-  const [activeTab, setActiveTab] = useState<ReportTab>('overview');
+  const [activeTab, setActiveTab] = useState<ReportTab>('sales');
   const [exporting, setExporting] = useState<string | null>(null);
 
   const reportsUrl = '/api/admin/reports?period=' + period;
@@ -242,31 +216,34 @@ export default function AdminReportsPage() {
 
   if (!data) return null;
 
-  const completionTotal = Math.max(data.completionStats.total, 1);
-
   return (
     <div className="flex flex-col gap-6">
       <AdminPageHeader
-        eyebrow="สถิติ"
-        title="รายงานและวิเคราะห์"
-        description="ติดตามรายได้ การลงทะเบียน ความคืบหน้า และการเติบโตของผู้ใช้"
+        eyebrow="สถิติและบัญชี"
+        title="รายงานยอดขายและส่งออกข้อมูล"
+        description="ดูสรุปรายได้แยกตามเดือน คอร์ส ชุดคอร์ส และดาวน์โหลดไฟล์ CSV ไปใช้งานต่อ"
         actions={
-          <Select
-            value={period}
-            onValueChange={setPeriod}
-          >
-            <SelectTrigger className="w-48" aria-label="ช่วงเวลารายงาน">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem value="3">3 เดือนล่าสุด</SelectItem>
-                <SelectItem value="6">6 เดือนล่าสุด</SelectItem>
-                <SelectItem value="12">12 เดือนล่าสุด</SelectItem>
-                <SelectItem value="24">24 เดือนล่าสุด</SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+          <>
+            <Select value={period} onValueChange={setPeriod}>
+              <SelectTrigger className="w-44" aria-label="ช่วงเวลารายงาน">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value="3">3 เดือนล่าสุด</SelectItem>
+                  <SelectItem value="6">6 เดือนล่าสุด</SelectItem>
+                  <SelectItem value="12">12 เดือนล่าสุด</SelectItem>
+                  <SelectItem value="24">24 เดือนล่าสุด</SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+            <Button asChild variant="outline">
+              <Link href="/admin/audit-logs">
+                <History data-icon="inline-start" aria-hidden />
+                บันทึกกิจกรรมระบบ
+              </Link>
+            </Button>
+          </>
         }
       />
 
@@ -283,114 +260,59 @@ export default function AdminReportsPage() {
           ))}
         </TabsList>
 
-        <TabsContent value="overview" className="flex flex-col gap-6">
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <TabsContent value="sales" className="flex flex-col gap-6">
+          <div className="grid gap-3 sm:grid-cols-3">
             <AdminMetricCard
-              label="รายได้รวม"
+              label="รายได้สะสมทั้งหมด"
               value={formatCurrency(data.overview.totalRevenue)}
-              detail={formatNumber(data.overview.totalTransactions) + ' รายการชำระเงิน'}
+              detail={formatNumber(data.overview.totalTransactions) + ' รายการชำระเงินสำเร็จ'}
               icon={<ReceiptText />}
               tone="success"
             />
             <AdminMetricCard
-              label="การลงทะเบียน"
-              value={formatNumber(data.overview.totalEnrollments)}
-              icon={<GraduationCap />}
+              label="รายได้ 30 วันล่าสุด"
+              value={formatCurrency(data.recentStats.revenue)}
+              detail={formatNumber(data.recentStats.newEnrollments) + ' การลงทะเบียนใหม่'}
+              icon={<TrendingUp />}
               tone="info"
             />
-            <AdminMetricCard label="ผู้ใช้" value={formatNumber(data.overview.totalUsers)} icon={<Users />} tone="warning" />
-            <AdminMetricCard label="คอร์ส" value={formatNumber(data.overview.totalCourses)} icon={<BookOpen />} />
-          </div>
-
-          <AdminSection title="30 วันล่าสุด" description="สัญญาณการเติบโตระยะสั้นของแพลตฟอร์ม">
-            <div className="grid gap-5 sm:grid-cols-3">
-              <div>
-                <p className="text-xs text-muted-foreground">รายได้</p>
-                <p className="mt-1 text-xl font-semibold tabular-nums text-[var(--color-success-strong)]">
-                  {formatCurrency(data.recentStats.revenue)}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">ผู้ใช้ใหม่</p>
-                <p className="mt-1 text-xl font-semibold tabular-nums text-foreground">
-                  {formatNumber(data.recentStats.newUsers)}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">การลงทะเบียนใหม่</p>
-                <p className="mt-1 text-xl font-semibold tabular-nums text-foreground">
-                  {formatNumber(data.recentStats.newEnrollments)}
-                </p>
-              </div>
-            </div>
-          </AdminSection>
-
-          <div className="grid gap-6 xl:grid-cols-2">
-            <AdminSection title="สถานะการเรียน" description={formatNumber(data.completionStats.total) + ' การลงทะเบียน'}>
-              <div className="flex flex-col gap-5">
-                {[
-                  { label: 'เรียนจบ', value: data.completionStats.completed, tone: 'text-[var(--color-success-strong)]' },
-                  { label: 'กำลังเรียน', value: data.completionStats.inProgress, tone: 'text-link' },
-                  { label: 'ยังไม่เริ่ม', value: data.completionStats.notStarted, tone: 'text-muted-foreground' },
-                ].map((item) => (
-                  <div key={item.label}>
-                    <div className="mb-2 flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground">{item.label}</span>
-                      <span className={cn('font-semibold tabular-nums', item.tone)}>{formatNumber(item.value)}</span>
-                    </div>
-                    <Progress value={(item.value / completionTotal) * 100} aria-label={`${item.label} ${formatNumber(item.value)}`} />
-                  </div>
-                ))}
-              </div>
-            </AdminSection>
-
-            <AdminSection title="ประเภทผู้ใช้" description={formatNumber(data.userStats.total) + ' บัญชีทั้งหมด'}>
-              <div className="flex flex-col gap-3">
-                {[
-                  { label: 'Admin', value: data.userStats.admins, tone: 'danger' as const },
-                  { label: 'Instructor', value: data.userStats.instructors, tone: 'info' as const },
-                  { label: 'Student', value: data.userStats.students, tone: 'success' as const },
-                ].map((item) => (
-                  <div key={item.label} className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
-                    <span className="text-sm text-muted-foreground">{item.label}</span>
-                    <AdminStatusBadge tone={item.tone}>{formatNumber(item.value)}</AdminStatusBadge>
-                  </div>
-                ))}
-              </div>
-            </AdminSection>
-          </div>
-        </TabsContent>
-
-        <TabsContent value="revenue" className="grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(280px,1fr)]">
-          <AdminSection title="รายได้รายเดือน" description="เทียบสัดส่วนกับเดือนที่มีรายได้สูงสุดในช่วงที่เลือก">
-            <TrendList
-              items={data.monthlyRevenue}
-              getValue={(item) => item.revenue || 0}
-              formatValue={formatCurrency}
-              emptyDescription="ยังไม่มีรายได้ในช่วงเวลาที่เลือก"
+            <AdminMetricCard
+              label="ผู้เรียนและคอร์สทั้งหมด"
+              value={formatNumber(data.overview.totalUsers)}
+              detail={`${formatNumber(data.overview.totalEnrollments)} การลงทะเบียน · ${formatNumber(data.overview.totalCourses)} คอร์ส`}
+              icon={<BookOpen />}
             />
-          </AdminSection>
+          </div>
 
-          <AdminSection title="วิธีการชำระเงิน" description="จำนวนธุรกรรมและรายได้แยกตามช่องทาง">
-            {data.paymentMethods.length === 0 ? (
-              <AdminEmptyState title="ไม่มีข้อมูล" description="ยังไม่มีวิธีชำระเงินในช่วงที่เลือก" icon={<ReceiptText />} />
-            ) : (
-              <div className="flex flex-col gap-3">
-                {data.paymentMethods.map((method) => (
-                  <div key={method.method || 'unknown'} className="rounded-xl border border-border p-4">
-                    <p className="font-medium capitalize text-foreground">{method.method || 'ไม่ระบุ'}</p>
-                    <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
-                      <span>{formatNumber(method.count)} รายการ</span>
-                      <span className="font-semibold tabular-nums text-foreground">{formatCurrency(method.revenue)}</span>
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(280px,1fr)]">
+            <AdminSection title="รายได้รายเดือน" description="เทียบสัดส่วนกับเดือนที่มีรายได้สูงสุดในช่วงที่เลือก">
+              <TrendList
+                items={data.monthlyRevenue}
+                getValue={(item) => item.revenue || 0}
+                formatValue={formatCurrency}
+                emptyDescription="ยังไม่มีรายได้ในช่วงเวลาที่เลือก"
+              />
+            </AdminSection>
+
+            <AdminSection title="ช่องทางการชำระเงิน" description="จำนวนธุรกรรมและรายได้แยกตามช่องทาง">
+              {data.paymentMethods.length === 0 ? (
+                <AdminEmptyState title="ไม่มีข้อมูล" description="ยังไม่มีวิธีชำระเงินในช่วงที่เลือก" icon={<ReceiptText />} />
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {data.paymentMethods.map((method) => (
+                    <div key={method.method || 'unknown'} className="rounded-xl border border-border p-4">
+                      <p className="font-medium text-foreground">{methodLabels[method.method] || method.method || 'ไม่ระบุ'}</p>
+                      <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
+                        <span>{formatNumber(method.count)} รายการ</span>
+                        <span className="font-semibold tabular-nums text-foreground">{formatCurrency(method.revenue)}</span>
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </AdminSection>
-        </TabsContent>
+                  ))}
+                </div>
+              )}
+            </AdminSection>
+          </div>
 
-        <TabsContent value="courses" className="flex flex-col gap-6">
           <AdminSection title="รายได้ตามคอร์ส" description="10 คอร์สที่สร้างรายได้สูงสุด">
             {data.revenueByCourse.length === 0 ? (
               <AdminEmptyState title="ไม่มีข้อมูล" description="ยังไม่มีรายได้จากคอร์สในช่วงที่เลือก" icon={<BookOpen />} />
@@ -421,11 +343,11 @@ export default function AdminReportsPage() {
           </AdminSection>
 
           {data.revenueByBundle.length > 0 ? (
-            <AdminSection title="รายได้ตาม Bundle" description="10 Bundle ที่สร้างรายได้สูงสุด">
+            <AdminSection title="รายได้ตามชุดคอร์ส" description="10 ชุดคอร์สที่สร้างรายได้สูงสุด">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Bundle</TableHead>
+                    <TableHead>ชุดคอร์ส</TableHead>
                     <TableHead className="text-right">รายได้</TableHead>
                     <TableHead className="text-right">รายการ</TableHead>
                   </TableRow>
@@ -446,67 +368,12 @@ export default function AdminReportsPage() {
               </Table>
             </AdminSection>
           ) : null}
-
-          <AdminSection title="ความคืบหน้าตามคอร์ส" description="10 คอร์สที่มีการลงทะเบียนสูงสุด">
-            {data.coursePerformance.length === 0 ? (
-              <AdminEmptyState title="ไม่มีข้อมูล" description="ยังไม่มีข้อมูลความคืบหน้าในช่วงที่เลือก" icon={<GraduationCap />} />
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>คอร์ส</TableHead>
-                    <TableHead className="text-right">ลงทะเบียน</TableHead>
-                    <TableHead className="text-right">เรียนจบ</TableHead>
-                    <TableHead className="min-w-52">ความคืบหน้าเฉลี่ย</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.coursePerformance.map((course) => (
-                    <TableRow key={course.courseId}>
-                      <TableCell className="font-medium">{course.courseTitle || 'ไม่ระบุ'}</TableCell>
-                      <TableCell className="text-right tabular-nums">{formatNumber(course.enrollmentCount)}</TableCell>
-                      <TableCell className="text-right font-semibold tabular-nums text-[var(--color-success-strong)]">
-                        {formatNumber(course.completedCount)}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-3">
-                          <Progress value={course.avgProgress} className="min-w-24" aria-label={`ความคืบหน้าเฉลี่ย ${course.courseTitle || 'ไม่ระบุ'} ${Math.round(course.avgProgress)}%`} />
-                          <span className="w-11 text-right text-xs tabular-nums text-muted-foreground">
-                            {Math.round(course.avgProgress)}%
-                          </span>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-          </AdminSection>
-        </TabsContent>
-
-        <TabsContent value="users" className="grid gap-6 xl:grid-cols-2">
-          <AdminSection title="ผู้ใช้ใหม่รายเดือน" description="จำนวนบัญชีที่สร้างใหม่ในแต่ละเดือน">
-            <TrendList
-              items={data.monthlyUsers}
-              getValue={(item) => item.count || 0}
-              formatValue={formatNumber}
-              emptyDescription="ยังไม่มีผู้ใช้ใหม่ในช่วงเวลาที่เลือก"
-            />
-          </AdminSection>
-          <AdminSection title="การลงทะเบียนรายเดือน" description="จำนวนการลงทะเบียนใหม่ในแต่ละเดือน">
-            <TrendList
-              items={data.monthlyEnrollments}
-              getValue={(item) => item.count || 0}
-              formatValue={formatNumber}
-              emptyDescription="ยังไม่มีการลงทะเบียนในช่วงเวลาที่เลือก"
-            />
-          </AdminSection>
         </TabsContent>
 
         <TabsContent value="export">
           <AdminSection
             title="ส่งออกข้อมูลเป็น CSV"
-            description={'ดาวน์โหลดข้อมูลสำหรับ Excel หรือเครื่องมือวิเคราะห์ โดยใช้ช่วง ' + period + ' เดือนล่าสุด'}
+            description={'ดาวน์โหลดข้อมูลสำหรับ Excel หรือทำบัญชี โดยใช้ช่วง ' + period + ' เดือนล่าสุด'}
           >
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {exportOptions.map((option) => {

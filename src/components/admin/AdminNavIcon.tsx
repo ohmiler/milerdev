@@ -1,34 +1,21 @@
 import {
-  Award,
   BookOpen,
   Boxes,
-  ClipboardCheck,
   CreditCard,
   FileBarChart,
-  Image,
   LayoutDashboard,
-  RefreshCw,
-  Settings,
   Star,
-  Tags,
   Users,
   type LucideIcon,
 } from 'lucide-react';
 
 const icons: Record<string, LucideIcon> = {
   bundles: Boxes,
-  certificates: Award,
   courses: BookOpen,
   dashboard: LayoutDashboard,
-  enrollments: ClipboardCheck,
-  logs: FileBarChart,
-  media: Image,
   payments: CreditCard,
-  reconciliation: RefreshCw,
   reports: FileBarChart,
   reviews: Star,
-  settings: Settings,
-  tags: Tags,
   users: Users,
 };
 

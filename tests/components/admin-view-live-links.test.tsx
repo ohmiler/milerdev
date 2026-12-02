@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import BundlesPage from '@/app/admin/bundles/page';
 import LessonsPage from '@/app/admin/courses/[id]/lessons/page';
 import ReviewsPage from '@/app/admin/reviews/page';
-import TagsPage from '@/app/admin/tags/page';
 
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: 'course-1' }),
@@ -157,21 +156,6 @@ describe('admin links to the live site', () => {
 
       await screen.findByText('คอร์ส TypeScript');
       expect(hrefs()).not.toContain('/courses/ts-course');
-    });
-  });
-
-  describe('tags', () => {
-    it('links each tag to the course catalog filtered by it, with the slug encoded', async () => {
-      mockApi({
-        '/api/admin/tags': () => json({
-          tags: [{ id: 't1', name: 'ภาษาไทย & C#', slug: 'ภาษาไทย-c#', courseCount: 2, createdAt: '2026-09-01T00:00:00.000Z' }],
-        }),
-      });
-
-      render(<TagsPage />);
-
-      await screen.findByText('ภาษาไทย & C#');
-      expect(hrefs()).toContain(`/courses?tag=${encodeURIComponent('ภาษาไทย-c#')}`);
     });
   });
 });

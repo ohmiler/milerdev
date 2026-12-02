@@ -2,8 +2,12 @@
 
 import { ExternalLink, Search, WalletCards } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
+import AdminReconciliationPanel, {
+  type ReconciliationSummary,
+} from '@/components/admin/AdminReconciliationPanel';
 import {
   AdminEmptyState,
   AdminErrorState,
@@ -17,6 +21,7 @@ import {
   type AdminTone,
 } from '@/components/admin/ui/AdminOperations';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -30,6 +35,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { showToast } from '@/components/ui/Toast';
 import { loadErrorMessage, useLoad } from '@/lib/hooks/use-load';
@@ -69,6 +75,7 @@ interface Pagination {
   totalPages: number;
 }
 
+type PaymentTab = 'all' | 'reconciliation';
 type StatusIntent = { payment: Payment; newStatus: Payment['status'] } | null;
 
 const statusText: Record<Payment['status'], string> = {
@@ -88,10 +95,10 @@ function getPaymentStatusOptions(payment: Pick<Payment, 'status' | 'method'>) {
   return options;
 }
 
-// Open PromptPay cases live in the reconciliation queue; link straight to the case.
+// Open PromptPay cases live in the reconciliation tab; link straight to the case.
 function getReconciliationHref(payment: Pick<Payment, 'id' | 'status' | 'method'>) {
   if (payment.method !== 'promptpay' || !['pending', 'verifying', 'failed'].includes(payment.status)) return null;
-  return `/admin/reconciliation?status=${payment.status}&q=${encodeURIComponent(payment.id)}`;
+  return `/admin/payments?tab=reconciliation&status=${payment.status}&q=${encodeURIComponent(payment.id)}`;
 }
 
 const methodText: Record<Payment['method'], string> = {
@@ -101,6 +108,18 @@ const methodText: Record<Payment['method'], string> = {
 };
 
 export default function AdminPaymentsPage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const requestedTab: PaymentTab = searchParams.get('tab') === 'reconciliation' ? 'reconciliation' : 'all';
+  const [activeTab, setActiveTab] = useState<PaymentTab>(requestedTab);
+  const [urlTabSync, setUrlTabSync] = useState<PaymentTab>(requestedTab);
+  const [reconciliationSummary, setReconciliationSummary] = useState<ReconciliationSummary | null>(null);
+
+  if (requestedTab !== urlTabSync) {
+    setUrlTabSync(requestedTab);
+    setActiveTab(requestedTab);
+  }
+
   const [payments, setPayments] = useState<Payment[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [pagination, setPagination] = useState<Pagination | null>(null);
@@ -125,15 +144,25 @@ export default function AdminPaymentsPage() {
     method: methodFilter,
     ...(searchDebounce && { search: searchDebounce }),
   })}`;
-  const { loading, error, reload: reloadPayments } = useLoad(paymentsUrl, async (signal) => {
-    const response = await fetch(paymentsUrl, { signal });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || 'ไม่สามารถโหลดรายการชำระเงินได้');
-    setPayments(data.payments || []);
-    setStats(data.stats || null);
-    setPagination(data.pagination || null);
-  });
+  const { loading, error, reload: reloadPayments } = useLoad(
+    activeTab === 'all' ? paymentsUrl : null,
+    async (signal) => {
+      const response = await fetch(paymentsUrl, { signal });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'ไม่สามารถโหลดรายการชำระเงินได้');
+      setPayments(data.payments || []);
+      setStats(data.stats || null);
+      setPagination(data.pagination || null);
+    },
+  );
   const loadError = loadErrorMessage(error, 'ไม่สามารถโหลดรายการชำระเงินได้');
+
+  const handleTabChange = (value: string) => {
+    const nextTab: PaymentTab = value === 'reconciliation' ? 'reconciliation' : 'all';
+    setActiveTab(nextTab);
+    setUrlTabSync(nextTab);
+    router.replace(nextTab === 'reconciliation' ? '/admin/payments?tab=reconciliation' : '/admin/payments', { scroll: false });
+  };
 
   const openStatusDialog = (payment: Payment, newStatus: Payment['status']) => {
     if (newStatus === payment.status) return;
@@ -185,112 +214,134 @@ export default function AdminPaymentsPage() {
     <div className="mx-auto grid w-full max-w-7xl gap-6">
       <AdminPageHeader
         eyebrow="การเงิน"
-        title="รายการชำระเงิน"
-        description="ค้นหา ตรวจหลักฐาน และเปลี่ยนสถานะธุรกรรมพร้อมบันทึกเหตุผลสำหรับตรวจสอบย้อนหลัง"
+        title="การชำระเงินและตรวจสลิป"
+        description="ดูรายการชำระเงินทั้งหมด ตรวจสลิป PromptPay ที่รออนุมัติ และเปลี่ยนสถานะธุรกรรมพร้อมบันทึกเหตุผลในที่เดียว"
         meta="การยืนยันรายการอาจส่งผลต่อสิทธิ์เข้าเรียน โปรดตรวจข้อมูลก่อนดำเนินการ"
       />
 
-      {stats ? (
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-          <AdminMetricCard label="ธุรกรรมทั้งหมด" value={stats.total.toLocaleString('th-TH')} detail="รายการที่อยู่ในระบบ" />
-          <AdminMetricCard label="สำเร็จแล้ว" value={stats.completed.toLocaleString('th-TH')} tone="success" detail="ปิดยอดและมอบสิทธิ์แล้ว" />
-          <AdminMetricCard label="รอดำเนินการ" value={stats.pending.toLocaleString('th-TH')} tone="warning" detail="ควรติดตามเพื่อปิดงาน" />
-          <AdminMetricCard label="รายได้รวม" value={formatCurrency(stats.totalRevenue)} tone="info" detail="จากธุรกรรมสำเร็จ" />
-        </div>
-      ) : null}
-
-      <AdminSection title="ค้นหาและกรอง" description="ค้นหาจากชื่อ อีเมล ชื่อคอร์ส หรือชื่อ bundle">
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_12rem_12rem]">
-          <InputGroup><InputGroupAddon><Search aria-hidden /></InputGroupAddon><InputGroupInput value={search} onChange={(event) => { setSearch(event.target.value); setCurrentPage(1); }} placeholder="ชื่อ อีเมล คอร์ส หรือ bundle" aria-label="ค้นหารายการชำระเงิน" /></InputGroup>
-          <NativeSelect className="w-full" value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setCurrentPage(1); }} aria-label="กรองสถานะ">
-            <NativeSelectOption value="all">ทุกสถานะ</NativeSelectOption>
-            {(Object.keys(statusText) as Payment['status'][]).map((status) => <NativeSelectOption key={status} value={status}>{statusText[status]}</NativeSelectOption>)}
-          </NativeSelect>
-          <NativeSelect className="w-full" value={methodFilter} onChange={(event) => { setMethodFilter(event.target.value); setCurrentPage(1); }} aria-label="กรองช่องทางชำระเงิน">
-            <NativeSelectOption value="all">ทุกช่องทาง</NativeSelectOption>
-            {(Object.keys(methodText) as Payment['method'][]).map((method) => <NativeSelectOption key={method} value={method}>{methodText[method]}</NativeSelectOption>)}
-          </NativeSelect>
-        </div>
-      </AdminSection>
-
-      {loadError ? <AdminErrorState description={loadError} action={<Button variant="outline" onClick={() => void reloadPayments()}>ลองใหม่</Button>} /> : null}
-
-      <AdminSection title="สมุดรายการชำระเงิน" description={`${(pagination?.total ?? payments.length).toLocaleString('th-TH')} รายการ`}>
-        {loading && payments.length === 0 ? (
-          <AdminLoadingState title="กำลังโหลดรายการชำระเงิน" />
-        ) : payments.length === 0 ? (
-          <AdminEmptyState icon={<WalletCards aria-hidden />} title="ไม่พบรายการชำระเงิน" description="ลองเปลี่ยนคำค้นหา สถานะ หรือช่องทางชำระเงิน" />
-        ) : (
-          <>
-            <Table className={adminStackedTableClass}>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>ผู้ชำระเงิน</TableHead>
-                  <TableHead>รายการ</TableHead>
-                  <TableHead className="text-right">จำนวน</TableHead>
-                  <TableHead>ช่องทาง</TableHead>
-                  <TableHead>สถานะ</TableHead>
-                  <TableHead>เวลา</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {payments.map((payment) => {
-                  const statusOptions = getPaymentStatusOptions(payment);
-                  const reconciliationHref = getReconciliationHref(payment);
-                  return (
-                    <TableRow key={payment.id}>
-                      <TableCell className="whitespace-normal max-md:col-span-2">
-                        {payment.userId ? <Link href={`/admin/users/${payment.userId}`} className="font-semibold text-link hover:underline">{payment.userName || 'ไม่ระบุชื่อ'}</Link> : <div className="font-semibold">{payment.userName || 'ไม่ระบุชื่อ'}</div>}
-                        <div className="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">{payment.userEmail || '-'}</div>
-                      </TableCell>
-                      <TableCell className="max-md:col-span-2" data-label="รายการ">
-                        <div className="line-clamp-2 max-w-72 font-medium whitespace-normal [overflow-wrap:anywhere] max-md:max-w-none">{payment.bundleTitle || payment.courseTitle || payment.itemTitle || '-'}</div>
-                        {payment.slipUrl ? payment.slipUrl.startsWith('http') ? (
-                          <a href={payment.slipUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-link hover:underline">ดูหลักฐาน <ExternalLink className="size-3" aria-hidden /></a>
-                        ) : <div className="mt-1 line-clamp-1 max-w-72 font-mono text-xs text-muted-foreground whitespace-normal [overflow-wrap:anywhere]" title={payment.slipUrl}>Ref: {payment.slipUrl}</div> : null}
-                      </TableCell>
-                      <TableCell className="text-right font-semibold tabular-nums" data-label="จำนวน">{formatCurrency(payment.amount)}</TableCell>
-                      <TableCell data-label="ช่องทาง"><AdminStatusBadge>{methodText[payment.method]}</AdminStatusBadge></TableCell>
-                      <TableCell className="max-md:col-span-2" data-label="สถานะ">
-                        {/* Stacked so the column stays narrow; the select appears only when a transition exists. */}
-                        <div className="flex flex-col items-start gap-1.5">
-                          <AdminStatusBadge tone={statusTone(payment.status)}>{statusText[payment.status]}</AdminStatusBadge>
-                          {statusOptions.length ? (
-                            <NativeSelect
-                              size="sm"
-                              className="min-w-36"
-                              value={payment.status}
-                              disabled={updatingStatus === payment.id}
-                              onChange={(event) => openStatusDialog(payment, event.target.value as Payment['status'])}
-                              aria-label={`เปลี่ยนสถานะธุรกรรม ${payment.id}`}
-                            >
-                              <NativeSelectOption value={payment.status}>เปลี่ยนสถานะ</NativeSelectOption>
-                              {statusOptions.map((option) => <NativeSelectOption key={option.value} value={option.value}>{option.label}</NativeSelectOption>)}
-                            </NativeSelect>
-                          ) : null}
-                          {reconciliationHref ? (
-                            <Link href={reconciliationHref} className="text-xs font-medium text-link hover:underline">เปิดในคิวกระทบยอด</Link>
-                          ) : null}
-                        </div>
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap text-xs leading-5 text-muted-foreground" data-label="เวลา">{formatDate(payment.createdAt)}</TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-            {pagination && pagination.totalPages > 1 ? (
-              <div className="mt-4 flex flex-col items-center justify-between gap-3 border-t pt-4 sm:flex-row">
-                <div className="text-sm text-muted-foreground">หน้า {currentPage.toLocaleString('th-TH')} จาก {pagination.totalPages.toLocaleString('th-TH')}</div>
-                <div className="flex gap-2">
-                  <Button variant="outline" size="sm" disabled={currentPage === 1} onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}>ก่อนหน้า</Button>
-                  <Button variant="outline" size="sm" disabled={currentPage === pagination.totalPages} onClick={() => setCurrentPage((page) => Math.min(pagination.totalPages, page + 1))}>ถัดไป</Button>
-                </div>
-              </div>
+      <Tabs value={activeTab} onValueChange={handleTabChange} className="gap-6">
+        <TabsList className="h-auto flex-wrap justify-start">
+          <TabsTrigger value="all">รายการทั้งหมด</TabsTrigger>
+          <TabsTrigger value="reconciliation" className="gap-2">
+            <span>รอตรวจสลิป</span>
+            {reconciliationSummary && reconciliationSummary.verifying > 0 ? (
+              <Badge variant="secondary" className="tabular-nums">
+                {reconciliationSummary.verifying.toLocaleString('th-TH')}
+              </Badge>
             ) : null}
-          </>
-        )}
-      </AdminSection>
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="all" className="grid gap-6">
+          {stats ? (
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+              <AdminMetricCard label="ธุรกรรมทั้งหมด" value={stats.total.toLocaleString('th-TH')} detail="รายการที่อยู่ในระบบ" />
+              <AdminMetricCard label="สำเร็จแล้ว" value={stats.completed.toLocaleString('th-TH')} tone="success" detail="ปิดยอดและมอบสิทธิ์แล้ว" />
+              <AdminMetricCard label="รอดำเนินการ" value={stats.pending.toLocaleString('th-TH')} tone="warning" detail="ควรติดตามเพื่อปิดงาน" />
+              <AdminMetricCard label="รายได้รวม" value={formatCurrency(stats.totalRevenue)} tone="info" detail="จากธุรกรรมสำเร็จ" />
+            </div>
+          ) : null}
+
+          <AdminSection title="ค้นหาและกรอง" description="ค้นหาจากชื่อ อีเมล ชื่อคอร์ส หรือชื่อชุดคอร์ส">
+            <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_12rem_12rem]">
+              <InputGroup><InputGroupAddon><Search aria-hidden /></InputGroupAddon><InputGroupInput value={search} onChange={(event) => { setSearch(event.target.value); setCurrentPage(1); }} placeholder="ชื่อ อีเมล คอร์ส หรือชุดคอร์ส" aria-label="ค้นหารายการชำระเงิน" /></InputGroup>
+              <NativeSelect className="w-full" value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setCurrentPage(1); }} aria-label="กรองสถานะ">
+                <NativeSelectOption value="all">ทุกสถานะ</NativeSelectOption>
+                {(Object.keys(statusText) as Payment['status'][]).map((status) => <NativeSelectOption key={status} value={status}>{statusText[status]}</NativeSelectOption>)}
+              </NativeSelect>
+              <NativeSelect className="w-full" value={methodFilter} onChange={(event) => { setMethodFilter(event.target.value); setCurrentPage(1); }} aria-label="กรองช่องทางชำระเงิน">
+                <NativeSelectOption value="all">ทุกช่องทาง</NativeSelectOption>
+                {(Object.keys(methodText) as Payment['method'][]).map((method) => <NativeSelectOption key={method} value={method}>{methodText[method]}</NativeSelectOption>)}
+              </NativeSelect>
+            </div>
+          </AdminSection>
+
+          {loadError ? <AdminErrorState description={loadError} action={<Button variant="outline" onClick={() => void reloadPayments()}>ลองใหม่</Button>} /> : null}
+
+          <AdminSection title="สมุดรายการชำระเงิน" description={`${(pagination?.total ?? payments.length).toLocaleString('th-TH')} รายการ`}>
+            {loading && payments.length === 0 ? (
+              <AdminLoadingState title="กำลังโหลดรายการชำระเงิน" />
+            ) : payments.length === 0 ? (
+              <AdminEmptyState icon={<WalletCards aria-hidden />} title="ไม่พบรายการชำระเงิน" description="ลองเปลี่ยนคำค้นหา สถานะ หรือช่องทางชำระเงิน" />
+            ) : (
+              <>
+                <Table className={adminStackedTableClass}>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>ผู้ชำระเงิน</TableHead>
+                      <TableHead>รายการ</TableHead>
+                      <TableHead className="text-right">จำนวน</TableHead>
+                      <TableHead>ช่องทาง</TableHead>
+                      <TableHead>สถานะ</TableHead>
+                      <TableHead>เวลา</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {payments.map((payment) => {
+                      const statusOptions = getPaymentStatusOptions(payment);
+                      const reconciliationHref = getReconciliationHref(payment);
+                      return (
+                        <TableRow key={payment.id}>
+                          <TableCell className="whitespace-normal max-md:col-span-2">
+                            {payment.userId ? <Link href={`/admin/users/${payment.userId}`} className="font-semibold text-link hover:underline">{payment.userName || 'ไม่ระบุชื่อ'}</Link> : <div className="font-semibold">{payment.userName || 'ไม่ระบุชื่อ'}</div>}
+                            <div className="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">{payment.userEmail || '-'}</div>
+                          </TableCell>
+                          <TableCell className="max-md:col-span-2" data-label="รายการ">
+                            <div className="line-clamp-2 max-w-72 font-medium whitespace-normal [overflow-wrap:anywhere] max-md:max-w-none">{payment.bundleTitle || payment.courseTitle || payment.itemTitle || '-'}</div>
+                            {payment.slipUrl ? payment.slipUrl.startsWith('http') ? (
+                              <a href={payment.slipUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-link hover:underline">ดูหลักฐาน <ExternalLink className="size-3" aria-hidden /></a>
+                            ) : <div className="mt-1 line-clamp-1 max-w-72 font-mono text-xs text-muted-foreground whitespace-normal [overflow-wrap:anywhere]" title={payment.slipUrl}>Ref: {payment.slipUrl}</div> : null}
+                          </TableCell>
+                          <TableCell className="text-right font-semibold tabular-nums" data-label="จำนวน">{formatCurrency(payment.amount)}</TableCell>
+                          <TableCell data-label="ช่องทาง"><AdminStatusBadge>{methodText[payment.method]}</AdminStatusBadge></TableCell>
+                          <TableCell className="max-md:col-span-2" data-label="สถานะ">
+                            {/* Stacked so the column stays narrow; the select appears only when a transition exists. */}
+                            <div className="flex flex-col items-start gap-1.5">
+                              <AdminStatusBadge tone={statusTone(payment.status)}>{statusText[payment.status]}</AdminStatusBadge>
+                              {statusOptions.length ? (
+                                <NativeSelect
+                                  size="sm"
+                                  className="min-w-36"
+                                  value={payment.status}
+                                  disabled={updatingStatus === payment.id}
+                                  onChange={(event) => openStatusDialog(payment, event.target.value as Payment['status'])}
+                                  aria-label={`เปลี่ยนสถานะธุรกรรม ${payment.id}`}
+                                >
+                                  <NativeSelectOption value={payment.status}>เปลี่ยนสถานะ</NativeSelectOption>
+                                  {statusOptions.map((option) => <NativeSelectOption key={option.value} value={option.value}>{option.label}</NativeSelectOption>)}
+                                </NativeSelect>
+                              ) : null}
+                              {reconciliationHref ? (
+                                <Link href={reconciliationHref} className="text-xs font-medium text-link hover:underline">เปิดในคิวกระทบยอด</Link>
+                              ) : null}
+                            </div>
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-xs leading-5 text-muted-foreground" data-label="เวลา">{formatDate(payment.createdAt)}</TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+                {pagination && pagination.totalPages > 1 ? (
+                  <div className="mt-4 flex flex-col items-center justify-between gap-3 border-t pt-4 sm:flex-row">
+                    <div className="text-sm text-muted-foreground">หน้า {currentPage.toLocaleString('th-TH')} จาก {pagination.totalPages.toLocaleString('th-TH')}</div>
+                    <div className="flex gap-2">
+                      <Button variant="outline" size="sm" disabled={currentPage === 1} onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}>ก่อนหน้า</Button>
+                      <Button variant="outline" size="sm" disabled={currentPage === pagination.totalPages} onClick={() => setCurrentPage((page) => Math.min(pagination.totalPages, page + 1))}>ถัดไป</Button>
+                    </div>
+                  </div>
+                ) : null}
+              </>
+            )}
+          </AdminSection>
+        </TabsContent>
+
+        <TabsContent value="reconciliation">
+          {activeTab === 'reconciliation' ? (
+            <AdminReconciliationPanel onSummaryChange={setReconciliationSummary} />
+          ) : null}
+        </TabsContent>
+      </Tabs>
 
       <Dialog
         open={Boolean(statusIntent)}
