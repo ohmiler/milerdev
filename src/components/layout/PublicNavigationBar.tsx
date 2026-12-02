@@ -128,7 +128,11 @@ export default function PublicNavigationBar({
                                 <Button asChild variant="ghost">
                                     <Link href={LOGIN_NAVIGATION.href}>{LOGIN_NAVIGATION.label}</Link>
                                 </Button>
-                                <Button asChild>
+                                <Button
+                                    asChild
+                                    variant="ghost"
+                                    className="bg-foreground text-background shadow-sm hover:bg-foreground/90 hover:text-background dark:hover:bg-foreground/90"
+                                >
                                     <Link href={REGISTER_NAVIGATION.href}>
                                         <UserRoundPlus data-icon="inline-start" aria-hidden="true" />
                                         {REGISTER_NAVIGATION.label}

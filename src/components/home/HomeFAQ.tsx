@@ -17,7 +17,7 @@ export default function HomeFAQ({ items }: HomeFAQProps) {
     <Accordion
       type="single"
       collapsible
-      className="rounded-2xl border bg-card text-card-foreground shadow-sm"
+      className="rounded-2xl border border-border/80 bg-card text-card-foreground shadow-[var(--shadow-sm)]"
     >
       {items.map((item, index) => (
         <AccordionItem key={item.q} value={`home-faq-${index + 1}`}>

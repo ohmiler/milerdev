@@ -53,7 +53,7 @@ export default function SectionHeader({
           </p>
         ) : null}
         {/* scroll-mt keeps a heading clear of the sticky navbar when a link jumps to it. */}
-        <h2 id={id} className={cn('scroll-mt-24 text-h2 font-bold text-balance', eyebrow && 'mt-3')}>
+        <h2 id={id} className={cn('scroll-mt-24 text-h2 font-semibold text-balance', eyebrow && 'mt-3')}>
           {keepPhrasesWhole(title)}
         </h2>
         {description ? (
