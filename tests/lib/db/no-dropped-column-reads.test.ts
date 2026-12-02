@@ -121,14 +121,13 @@ describe('Zero-downtime column-drop readiness', () => {
     }
   });
 
-  it('has no remaining references to deprecated columns outside schema.ts and projections.ts', () => {
+  it('has no remaining references to dropped columns anywhere in src', () => {
     const files = walkTsFiles(SRC_ROOT);
     const forbiddenPattern = new RegExp(`\\b(${DEPRECATED_COLUMNS.join('|')})\\b`);
     const offending: string[] = [];
 
     for (const file of files) {
       const rel = path.relative(SRC_ROOT, file).replace(/\\/g, '/');
-      if (rel === 'lib/db/schema.ts' || rel === 'lib/db/projections.ts') continue;
       const content = fs.readFileSync(file, 'utf8');
       const match = forbiddenPattern.exec(content);
       if (match) offending.push(`${rel}: ${match[1]}`);

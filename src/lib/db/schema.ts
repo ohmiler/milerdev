@@ -87,9 +87,6 @@ export const courses = mysqlTable('courses', {
     price: decimal('price', { precision: 10, scale: 2 }).notNull().default('0'),
     status: varchar('status', { length: 20, enum: ['draft', 'published', 'archived'] }).default('draft').notNull(),
     instructorId: varchar('instructor_id', { length: 36 }).references(() => users.id),
-    certificateColor: varchar('certificate_color', { length: 20 }).default('#2563eb'),
-    certificateHeaderImage: text('certificate_header_image'),
-    certificateBadge: varchar('certificate_badge', { length: 50 }),
     previewVideoUrl: text('preview_video_url'),
     promoPrice: decimal('promo_price', { precision: 10, scale: 2 }),
     promoStartsAt: datetime('promo_starts_at'),
@@ -233,8 +230,6 @@ export const payments = mysqlTable('payments', {
     userId: varchar('user_id', { length: 36 }).references(() => users.id, { onDelete: 'set null' }),
     courseId: varchar('course_id', { length: 36 }).references(() => courses.id, { onDelete: 'set null' }),
     bundleId: varchar('bundle_id', { length: 36 }).references(() => bundles.id, { onDelete: 'set null' }),
-    couponId: varchar('coupon_id', { length: 36 }),
-    attributedExposureId: varchar('attributed_exposure_id', { length: 36 }),
     amount: decimal('amount', { precision: 10, scale: 2 }).notNull(),
     currency: varchar('currency', { length: 10 }).default('THB').notNull(),
     method: varchar('method', { length: 20, enum: ['stripe', 'promptpay', 'bank_transfer'] }).notNull(),
@@ -250,7 +245,6 @@ export const payments = mysqlTable('payments', {
     index('idx_payments_user_id').on(table.userId),
     index('idx_payments_created_at').on(table.createdAt),
     index('idx_payments_status').on(table.status),
-    index('idx_payments_coupon_id').on(table.couponId),
     uniqueIndex('uq_payments_promptpay_trans_ref').on(table.promptpayTransRef),
 ]);
 
@@ -451,8 +445,6 @@ export const certificates = mysqlTable('certificates', {
     courseTitle: varchar('course_title', { length: 255 }).notNull(),
     completedAt: datetime('completed_at').notNull(),
     issuedAt: datetime('issued_at').$defaultFn(() => new Date()),
-    certificateTheme: varchar('certificate_theme', { length: 20 }),
-    certificateHeaderImage: text('certificate_header_image'),
     revokedAt: datetime('revoked_at'),
     revokedReason: text('revoked_reason'),
 }, (table) => [
