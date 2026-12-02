@@ -41,14 +41,14 @@ export default async function FAQPage() {
             nav={(
               <nav className="flex flex-col gap-1" aria-label="หมวดคำถาม">
                 {FAQ_CATEGORIES.map((category, index) => (
-                  <a className="block rounded-xl px-3 py-2.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground" href={`#faq-category-${index + 1}`} key={category.title}>
+                  <a className="block rounded-xl px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href={`#faq-category-${index + 1}`} key={category.title}>
                     {category.title}
                   </a>
                 ))}
               </nav>
             )}
             footer={(
-              <Card className="bg-[var(--academy-navy)] text-white" aria-labelledby="faq-contact-title"><CardContent className="pt-6"><h2 id="faq-contact-title" className="text-h3 font-semibold">ยังไม่เจอคำตอบที่ตรงกับเรื่องของคุณ</h2><p className="mt-3 max-w-2xl text-sm leading-7 text-white/65">ส่งรายละเอียดให้ทีม MilerDev พร้อมข้อมูลที่จำเป็น เราจะตอบกลับผ่านอีเมลที่คุณระบุ</p><Button className="mt-6" asChild><Link href="/contact">ติดต่อทีม MilerDev →</Link></Button></CardContent></Card>
+              <Card className="border-0 bg-[var(--academy-navy)] py-0 text-white shadow-[var(--academy-shadow-card)]" aria-labelledby="faq-contact-title"><CardContent className="p-6 sm:p-8"><h2 id="faq-contact-title" className="text-h3 font-semibold">ยังไม่เจอคำตอบที่ตรงกับเรื่องของคุณ</h2><p className="mt-3 max-w-2xl text-sm leading-7 text-white/80">ส่งรายละเอียดให้ทีม MilerDev พร้อมข้อมูลที่จำเป็น เราจะตอบกลับผ่านอีเมลที่คุณระบุ</p><Button className="mt-6" asChild><Link href="/contact">ติดต่อทีม MilerDev →</Link></Button></CardContent></Card>
             )}
           >
             {FAQ_CATEGORIES.map((category, index) => (
