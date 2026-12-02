@@ -14,7 +14,6 @@ describe('public pages use the shared type scale', () => {
       'src/app/courses/page.tsx',
       'src/app/bundles/[slug]/page.tsx',
       'src/app/faq/page.tsx',
-      'src/app/stack/page.tsx',
       'src/components/course/CourseDetailSection.tsx',
     ]) {
       const source = readSource(path);

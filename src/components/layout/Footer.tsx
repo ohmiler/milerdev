@@ -8,7 +8,6 @@ import { Separator } from '@/components/ui/separator';
 const quickLinks = [
   { href: '/courses', label: 'คอร์สทั้งหมด' },
   { href: '/about', label: 'เกี่ยวกับเรา' },
-  { href: '/stack', label: 'เบื้องหลัง MilerDev' },
   { href: '/hostinger', label: 'Hostinger (สปอนเซอร์)' },
   { href: '/contact', label: 'ติดต่อ' },
 ];
