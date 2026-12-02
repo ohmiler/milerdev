@@ -8,6 +8,7 @@ import { BookOpen, Check, Lock, SearchX } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+import { cn } from '@/lib/utils';
 
 interface Lesson {
   id: string;
@@ -99,19 +100,38 @@ export default function LessonList({
     const meta = formatDuration(lesson.videoDuration) ?? (lesson.isFreePreview && !isEnrolled ? 'ทดลองเรียนฟรี' : null);
     const number = String(originalIndex + 1).padStart(2, '0');
 
-    const itemClassName = 'grid h-auto min-h-16 w-full grid-cols-[2rem_minmax(0,1fr)_auto] justify-normal gap-3 px-3 py-2.5 text-left whitespace-normal';
+    const itemClassName = cn(
+      'grid h-auto min-h-15 w-full grid-cols-[2rem_minmax(0,1fr)_auto] items-center justify-normal gap-3 rounded-xl px-3 py-2.5 text-left whitespace-normal',
+      isCurrent && 'ring-1 ring-link/25',
+      isLocked && 'text-muted-foreground hover:text-foreground',
+    );
+
+    const badgeClassName = cn(
+      'font-mono',
+      isCompleted && !isCurrent && 'border-transparent bg-[var(--color-success-soft)] text-[var(--color-success-strong)]',
+      isLocked && 'border-transparent bg-muted text-muted-foreground',
+    );
 
     const content = (
       <>
-        <Badge variant={isCurrent ? 'default' : 'secondary'} className="font-mono">
+        <Badge variant={isCurrent ? 'default' : 'secondary'} className={badgeClassName}>
           {isCompleted ? <Check aria-hidden="true" /> : number}
         </Badge>
         <span className="min-w-0">
-          <strong className="block truncate text-sm font-medium text-current">{lesson.title}</strong>
+          <strong className={cn('block truncate text-sm text-current', isCurrent ? 'font-semibold' : 'font-medium')}>{lesson.title}</strong>
           {/* The badge already numbers the lesson; the line under the title shows only what the badge does not. */}
-          {meta ? <small className="mt-1 block text-caption text-muted-foreground">{meta}</small> : null}
+          {meta ? <small className="mt-0.5 block text-caption text-muted-foreground tabular-nums">{meta}</small> : null}
         </span>
-        <span className="flex items-center gap-1 text-caption font-medium text-muted-foreground">
+        <span
+          className={cn(
+            'flex items-center gap-1 text-caption font-medium',
+            isCurrent
+              ? 'text-link'
+              : isCompleted
+                ? 'text-[var(--color-success-strong)]'
+                : 'text-muted-foreground',
+          )}
+        >
           {isLocked ? <><Lock className="size-3" aria-hidden="true" />ล็อก</> : isCurrent ? 'กำลังเรียน' : isCompleted ? 'จบแล้ว' : 'เปิด'}
         </span>
       </>
