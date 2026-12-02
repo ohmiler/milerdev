@@ -11,8 +11,20 @@ vi.mock('next/link', () => ({
 vi.mock('@/components/analytics/LearningWorkspaceAnalytics', () => ({ default: () => null }));
 vi.mock('@/components/course/LearningCurriculum', () => ({ default: () => null }));
 vi.mock('@/components/course/LearningNavbar', () => ({
-  default: ({ onOpenSidebar }: { onOpenSidebar?: (el: HTMLElement | null) => void }) => (
-    <button type="button" onClick={(event) => onOpenSidebar?.(event.currentTarget)}>open-mobile-curriculum</button>
+  default: ({
+    onOpenSidebar,
+    sidebarCollapsed,
+  }: {
+    onOpenSidebar?: (el: HTMLElement | null) => void;
+    sidebarCollapsed?: boolean;
+  }) => (
+    <button
+      type="button"
+      data-sidebar-collapsed={String(Boolean(sidebarCollapsed))}
+      onClick={(event) => onOpenSidebar?.(event.currentTarget)}
+    >
+      open-mobile-curriculum
+    </button>
   ),
 }));
 vi.mock('@/components/ui/Toast', () => ({ showToast: vi.fn() }));
@@ -115,6 +127,27 @@ describe('end of a lesson', () => {
     fireEvent.click(screen.getByRole('button', { name: 'open-mobile-curriculum' }));
     expect(videoFrame.className).toContain('invisible');
     expect(videoFrame.className).toContain('[&_iframe]:hidden');
+  });
+
+  it('toggles the curriculum rail with Ctrl+B / Cmd+B while ignoring plain keys and text inputs', () => {
+    renderLesson({ completed: false });
+    const navButton = screen.getByRole('button', { name: 'open-mobile-curriculum' });
+    expect(navButton.getAttribute('data-sidebar-collapsed')).toBe('false');
+
+    fireEvent.keyDown(window, { key: 'b' });
+    expect(navButton.getAttribute('data-sidebar-collapsed')).toBe('false');
+
+    fireEvent.keyDown(window, { key: 'b', ctrlKey: true });
+    expect(navButton.getAttribute('data-sidebar-collapsed')).toBe('true');
+
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    fireEvent.keyDown(input, { key: 'b', ctrlKey: true });
+    expect(navButton.getAttribute('data-sidebar-collapsed')).toBe('true');
+    input.remove();
+
+    fireEvent.keyDown(window, { key: 'b', metaKey: true });
+    expect(navButton.getAttribute('data-sidebar-collapsed')).toBe('false');
   });
 });
 
