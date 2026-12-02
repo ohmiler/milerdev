@@ -1,11 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomBytes } from 'node:crypto';
 import { inArray, sql } from 'drizzle-orm';
-import { courses, lessonQuizQuestions, lessons, reviews, users } from '@/lib/db/schema';
+import { courses, reviews, users } from '@/lib/db/schema';
 
 /**
- * Home's evidence on real MySQL: only reviews the course page already shows publicly reach Home,
- * and a published course's quiz is what lets Home mention quizzes.
+ * Home's evidence on real MySQL: only reviews the course page already shows publicly reach Home.
  */
 
 let db: typeof import('@/lib/db').db;
@@ -141,19 +140,5 @@ describe('Home proof on real MySQL', () => {
 
     expect(after?.reviewCount).toBe(beforeCount + 2);
     expect(after?.averageRating).toBeCloseTo((beforeTotal + 7) / (beforeCount + 2), 3);
-  });
-
-  it('reports a practice quiz once a published course has one', async () => {
-    const published = await course('published');
-    const lessonId = id('l');
-    await db.insert(lessons).values({ id: lessonId, courseId: published, title: 'Lesson', orderIndex: 100 });
-    await db.insert(lessonQuizQuestions).values({
-      lessonId,
-      prompt: 'ข้อหนึ่ง',
-      options: [{ id: 'a', text: 'ถูก', isCorrect: true }, { id: 'b', text: 'ผิด', isCorrect: false }],
-      orderIndex: 100,
-    });
-
-    expect(await proof.hasPublishedLessonQuiz()).toBe(true);
   });
 });

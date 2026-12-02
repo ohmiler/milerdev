@@ -149,23 +149,6 @@ async function main() {
     console.log('✅ Course tags linked');
 
     // =====================
-    // 9. SETTINGS (defaults)
-    // =====================
-    const settingsData = [
-        { key: 'site_name', value: 'MilerDev', type: 'string', desc: 'ชื่อเว็บไซต์' },
-        { key: 'analytics_enabled', value: 'false', type: 'boolean', desc: 'เปิด/ปิด Analytics' },
-        { key: 'maintenance_mode', value: 'false', type: 'boolean', desc: 'โหมดปิดปรับปรุง' },
-    ];
-    for (const s of settingsData) {
-        await connection.execute(
-            `INSERT IGNORE INTO settings (\`id\`, \`key\`, \`value\`, \`type\`, \`description\`, \`updated_at\`)
-             VALUES (?, ?, ?, ?, ?, ?)`,
-            [createId(), s.key, s.value, s.type, s.desc, now]
-        );
-    }
-    console.log('✅ Default settings created');
-
-    // =====================
     // DONE
     // =====================
     console.log('\n🎉 Seed complete! You can now login with:');

@@ -1,8 +1,8 @@
-// Real evidence Home may show: verified reviews, and whether any published course has a practice quiz.
+// Real evidence Home may show: verified reviews of published courses.
 import { and, asc, avg, count, desc, eq, gte, sql } from 'drizzle-orm';
 
 import { db } from '@/lib/db';
-import { courses, lessonQuizQuestions, lessons, reviews, users } from '@/lib/db/schema';
+import { courses, reviews, users } from '@/lib/db/schema';
 import { logError } from '@/lib/error-handler';
 import { HOME_LEARNING_PATH_SLUGS } from '@/lib/home/course-plan';
 
@@ -211,22 +211,5 @@ export async function getHomeReviewSummary(): Promise<HomeReviewSummary | null> 
   } catch (error) {
     logError(error, { action: 'home.review_summary.load_failed' });
     return null;
-  }
-}
-
-/** Home only mentions practice quizzes once a learner could actually meet one. */
-export async function hasPublishedLessonQuiz(): Promise<boolean> {
-  try {
-    const [row] = await db
-      .select({ id: lessonQuizQuestions.id })
-      .from(lessonQuizQuestions)
-      .innerJoin(lessons, eq(lessonQuizQuestions.lessonId, lessons.id))
-      .innerJoin(courses, eq(lessons.courseId, courses.id))
-      .where(eq(courses.status, 'published'))
-      .limit(1);
-    return Boolean(row);
-  } catch (error) {
-    logError(error, { action: 'home.quiz_presence.load_failed' });
-    return false;
   }
 }

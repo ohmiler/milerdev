@@ -66,7 +66,6 @@ function getEntityTypeText(type: string) {
     payment: 'การชำระเงิน',
     enrollment: 'การลงทะเบียน',
     review: 'รีวิว',
-    lesson_quiz: 'แบบทดสอบท้ายบท',
     certificate: 'ใบรับรอง',
     bundle: 'ชุดคอร์ส',
     tag: 'แท็ก',

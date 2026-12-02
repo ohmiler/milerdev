@@ -26,10 +26,6 @@ describe('E2E fixture manifest', () => {
       'active',
       'revoked',
     ]);
-    expect(E2E_FIXTURES.analyticsDisabled).toEqual({
-      key: 'analytics_enabled',
-      value: 'false',
-    });
   });
 
   it('uses unique stable identities and an actually long Thai specimen', () => {

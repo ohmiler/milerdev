@@ -31,7 +31,6 @@ describe('E2E fixture database readiness', () => {
       'bundles',
       'bundle_courses',
       'certificates',
-      'settings',
     ]));
   });
 

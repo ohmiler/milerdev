@@ -4,7 +4,6 @@ import type {
   NewCourse,
   NewCourseSection,
   NewLesson,
-  NewLessonQuizQuestion,
   NewReview,
   NewUser,
 } from '../../src/lib/db/schema';
@@ -57,7 +56,6 @@ export type DemoRows = {
   courseTagNames: { courseId: string; tagName: string }[];
   sections: NewCourseSection[];
   lessons: NewLesson[];
-  quizQuestions: NewLessonQuizQuestion[];
   reviews: NewReview[];
   bundle: NewBundle;
   bundleCourses: NewBundleCourse[];
@@ -79,7 +77,6 @@ export function buildDemoRows(now: Date): DemoRows {
     courseTagNames: [],
     sections: [],
     lessons: [],
-    quizQuestions: [],
     reviews: [],
     bundle: {
       id: DEMO_BUNDLE_ID,
@@ -138,21 +135,6 @@ export function buildDemoRows(now: Date): DemoRows {
           orderIndex: lessonPosition * ORDER_GAP,
           isFreePreview: Boolean(lesson.freePreview),
           createdAt,
-        });
-        lesson.quiz?.forEach((question, questionIndex) => {
-          // The catalog lists the correct option first; rotate so it is not always first on screen.
-          const shift = (lessonPosition + questionIndex) % question.options.length;
-          const options = [...question.options.slice(shift), ...question.options.slice(0, shift)];
-          rows.quizQuestions.push({
-            id: `${DEMO_ID_PREFIX}quiz-${course.key}-${lesson.key}-${questionIndex + 1}`,
-            lessonId,
-            prompt: question.prompt,
-            options: options.map((option, optionIndex) => ({ id: `opt-${optionIndex + 1}`, ...option })),
-            explanation: question.explanation ?? null,
-            orderIndex: (questionIndex + 1) * ORDER_GAP,
-            createdAt,
-            updatedAt: createdAt,
-          });
         });
       }
     });
