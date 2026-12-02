@@ -70,7 +70,7 @@ const principles = [
   ['เรียนต่อได้ไม่เสียจังหวะ', 'บทเรียน ความคืบหน้า และสิ่งที่ควรทำต่อ ช่วยให้กลับมาเรียนต่อได้ทันที'],
 ];
 
-const founderLinkClass = 'inline-flex min-h-11 items-center gap-2 rounded-xl border bg-card px-4 text-sm font-medium hover:bg-muted';
+const founderLinkClass = 'inline-flex min-h-11 items-center gap-2 rounded-xl border bg-card px-4 text-sm font-medium transition-colors hover:border-link/40 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
 
 export default async function AboutPage() {
   const [pathCourses, promotion, initialSession] = await Promise.all([
@@ -115,7 +115,7 @@ export default async function AboutPage() {
                 {FOUNDER.channelStats.map((stat) => (
                   <div key={stat.label} className={'rounded-2xl border bg-card p-4'}>
                     <dt className={'text-sm text-muted-foreground'}>{stat.label}</dt>
-                    <dd className={'mt-1 text-h3 font-semibold'}>{stat.value}</dd>
+                    <dd className={'mt-1 text-h3 font-semibold tabular-nums'}>{stat.value}</dd>
                   </div>
                 ))}
               </dl>
@@ -194,7 +194,7 @@ export default async function AboutPage() {
                   const cover = resolveCoverImage(course.thumbnailUrl);
                   return (
                     <li key={course.slug} className={'min-w-0'}>
-                      <Link href={`/courses/${course.slug}`} className={'group flex h-full flex-col overflow-hidden rounded-2xl border bg-card hover:border-link'}>
+                      <Link href={`/courses/${course.slug}`} className={'group flex h-full flex-col overflow-hidden rounded-2xl border bg-card transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-link/40 hover:shadow-[var(--academy-shadow-card-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transform-none'}>
                         <div className={'relative aspect-video bg-navy'}>
                           {cover
                             ? <CourseCoverImage cover={cover} alt={''} fill sizes={'(max-width: 767px) 100vw, 33vw'} className={'object-cover'} />
@@ -202,7 +202,7 @@ export default async function AboutPage() {
                         </div>
                         <div className={'flex flex-1 flex-col gap-1 p-5'}>
                           <p className={'text-caption font-medium text-link'}>{describePathStep(index, index > 0 ? pathSteps[index - 1].title : null)}</p>
-                          <p className={'font-semibold leading-snug group-hover:text-link'}>{course.title}</p>
+                          <p className={'font-semibold leading-snug transition-colors group-hover:text-link'}>{course.title}</p>
                           {course.summary ? <p className={'line-clamp-3 text-sm leading-6 text-muted-foreground'}>{course.summary}</p> : null}
                         </div>
                       </Link>
@@ -229,15 +229,17 @@ export default async function AboutPage() {
         </section>
 
         <section className={'pb-14 sm:pb-20'} aria-labelledby={'about-cta-title'}>
-          <div className={'container grid gap-6 rounded-3xl border bg-card p-8 shadow-[var(--academy-shadow-card)] sm:p-10 md:grid-cols-[1fr_auto] md:items-end'}>
-            <SectionHeader
-              id={'about-cta-title'}
-              title={'เลือกทักษะที่อยากพัฒนา แล้วเริ่มสร้างโปรเจกต์แรก'}
-              description={'ดูรายละเอียด ผลลัพธ์ และเนื้อหาของแต่ละคอร์สก่อนตัดสินใจเรียน'}
-            />
-            <div className={'flex flex-wrap gap-3'}>
-              <Button asChild><Link href={'/courses'}>ดูคอร์สทั้งหมด <ArrowRight data-icon={'inline-end'} aria-hidden={'true'} /></Link></Button>
-              <Button variant={'outline'} asChild><Link href={'/contact'}>ติดต่อ MilerDev</Link></Button>
+          <div className={'container'}>
+            <div className={'grid gap-6 rounded-3xl border bg-card p-6 shadow-[var(--academy-shadow-card)] sm:p-10 md:grid-cols-[1fr_auto] md:items-end'}>
+              <SectionHeader
+                id={'about-cta-title'}
+                title={'เลือกทักษะที่อยากพัฒนา แล้วเริ่มสร้างโปรเจกต์แรก'}
+                description={'ดูรายละเอียด ผลลัพธ์ และเนื้อหาของแต่ละคอร์สก่อนตัดสินใจเรียน'}
+              />
+              <div className={'flex flex-wrap gap-3'}>
+                <Button asChild><Link href={'/courses'}>ดูคอร์สทั้งหมด <ArrowRight data-icon={'inline-end'} aria-hidden={'true'} /></Link></Button>
+                <Button variant={'outline'} asChild><Link href={'/contact'}>ติดต่อ MilerDev</Link></Button>
+              </div>
             </div>
           </div>
         </section>

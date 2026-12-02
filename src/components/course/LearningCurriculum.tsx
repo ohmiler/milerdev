@@ -61,7 +61,7 @@ export default function LearningCurriculum({
           <div className="mt-5 rounded-xl border bg-muted/30 p-3.5">
             <div className="flex items-center justify-between gap-3 text-sm">
               <span className="flex items-center gap-2 font-medium">
-                {isReviewMode && <Check className="text-primary" aria-hidden="true" />}
+                {isReviewMode && <Check className="size-4 text-[var(--color-success-strong)]" aria-hidden="true" />}
                 {isReviewMode ? 'เรียนครบแล้ว · กำลังทบทวน' : 'ความคืบหน้าของคุณ'}
               </span>
               <span className="shrink-0 tabular-nums text-muted-foreground">{completedCount}/{lessons.length}</span>
