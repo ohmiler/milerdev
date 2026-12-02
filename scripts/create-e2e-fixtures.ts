@@ -108,7 +108,6 @@ async function assertFixtureReadback(
     seededEnrollments,
     seededPayments,
     seededCertificates,
-    seededSettings,
   ] = await Promise.all([
     fixtureDb.select().from(schema.users),
     fixtureDb.select().from(schema.courses),
@@ -117,7 +116,6 @@ async function assertFixtureReadback(
     fixtureDb.select().from(schema.enrollments),
     fixtureDb.select().from(schema.payments),
     fixtureDb.select().from(schema.certificates),
-    fixtureDb.select().from(schema.settings),
   ]);
 
   const expectedUsers = [
@@ -201,17 +199,6 @@ async function assertFixtureReadback(
     || seededCertificates.some(({ userId }) => userId === emptyMemberId)
   ) {
     throw new E2EFixtureError('Empty-data member fixture unexpectedly owns domain records');
-  }
-
-  const analyticsSetting = seededSettings.find(
-    ({ key }) => key === E2E_FIXTURES.analyticsDisabled.key,
-  );
-  if (
-    seededSettings.length !== 1
-    || analyticsSetting?.value !== E2E_FIXTURES.analyticsDisabled.value
-    || analyticsSetting.type !== 'boolean'
-  ) {
-    throw new E2EFixtureError('Analytics-disabled fixture readback did not match the manifest');
   }
 }
 
@@ -311,15 +298,6 @@ async function seedFixtures(connection: mysql.Connection): Promise<void> {
         revokedReason: 'เพิกถอนสำหรับสถานะทดสอบ E2E',
       },
     ]);
-    await tx.insert(schema.settings).values({
-      id: 'e2e-setting-analytics-disabled',
-      key: E2E_FIXTURES.analyticsDisabled.key,
-      value: E2E_FIXTURES.analyticsDisabled.value,
-      type: 'boolean',
-      description: 'Required E2E keeps optional analytics disabled',
-      updatedAt: FIXED_TIME,
-      updatedBy: users.instructor.id,
-    });
   });
 
   await assertFixtureReadback(fixtureDb);

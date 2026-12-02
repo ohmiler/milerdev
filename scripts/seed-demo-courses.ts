@@ -29,7 +29,7 @@ function askLine(question: string): Promise<string> {
   }));
 }
 
-const { bundleCourses, bundles, courseSections, courseTags, courses, enrollments, lessonQuizQuestions, lessons, reviews, tags, users } = schema;
+const { bundleCourses, bundles, courseSections, courseTags, courses, enrollments, lessons, reviews, tags, users } = schema;
 const demo = `${DEMO_ID_PREFIX}%`;
 
 if (!process.env.DATABASE_URL) dotenv.config({ path: '.env.local' });
@@ -104,7 +104,6 @@ async function seedDemoRows(tx: Transaction) {
   })));
   await tx.insert(courseSections).values(rows.sections);
   await tx.insert(lessons).values(rows.lessons);
-  await tx.insert(lessonQuizQuestions).values(rows.quizQuestions);
   await tx.insert(reviews).values(rows.reviews);
   await tx.insert(bundles).values(rows.bundle);
   await tx.insert(bundleCourses).values(rows.bundleCourses);
@@ -150,7 +149,7 @@ async function main() {
       }
       const rows = await seedDemoRows(tx);
       console.log(`Seeded ${rows.courses.length} demo courses, ${rows.sections.length} sections, ${rows.lessons.length} lessons, `
-        + `${rows.quizQuestions.length} quiz questions, ${rows.reviews.length} reviews and 1 bundle.`);
+        + `${rows.reviews.length} reviews and 1 bundle.`);
       if (options.enrollEmail) {
         const count = await enrollUser(tx, options.enrollEmail);
         console.log(`Enrolled ${options.enrollEmail} in ${count} published demo courses.`);

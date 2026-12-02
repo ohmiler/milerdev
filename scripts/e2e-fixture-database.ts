@@ -10,7 +10,6 @@ export const REQUIRED_E2E_TABLES = [
   'bundles',
   'bundle_courses',
   'certificates',
-  'settings',
 ] as const;
 
 export type E2EFixtureDatabaseState = {

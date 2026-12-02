@@ -168,8 +168,4 @@ export const E2E_FIXTURES = {
       courseId: 'e2e-course-free',
     },
   },
-  analyticsDisabled: {
-    key: 'analytics_enabled',
-    value: 'false',
-  },
 } as const;

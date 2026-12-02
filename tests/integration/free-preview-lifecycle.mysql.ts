@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomBytes } from 'node:crypto';
 import { eq, inArray, sql } from 'drizzle-orm';
-import { courses, enrollments, lessonProgress, lessonQuizAttempts, lessonQuizQuestions, lessons, users } from '@/lib/db/schema';
+import { courses, enrollments, lessonProgress, lessons, users } from '@/lib/db/schema';
 
 /**
  * Free previews are public only while their course is published. A visitor who is not enrolled
  * gets nothing from a draft or archived course: no lesson content, no playback URL, no curriculum,
- * and no progress or quiz writes. An enrolled learner keeps access when a course is archived.
+ * and no progress writes. An enrolled learner keeps access when a course is archived.
  */
 
 type CourseStatus = 'draft' | 'published' | 'archived';
@@ -14,7 +14,6 @@ type CourseStatus = 'draft' | 'published' | 'archived';
 let db: typeof import('@/lib/db').db;
 let workspace: typeof import('@/lib/learning/workspace');
 let progress: typeof import('@/lib/learning/progress');
-let quiz: typeof import('@/lib/learning/lesson-quiz-store');
 const suffix = randomBytes(6).toString('hex');
 let counter = 0;
 const created = { courses: [] as string[], users: [] as string[] };
@@ -31,10 +30,6 @@ async function seedCourse(status: CourseStatus) {
         { id: previewId, courseId, title: 'Preview lesson', content: '<p>preview</p>', orderIndex: 0, isFreePreview: true },
         { id: paidId, courseId, title: 'Unreleased lesson', content: '<p>paid</p>', orderIndex: 1, isFreePreview: false },
     ]);
-    await db.insert(lessonQuizQuestions).values({
-        id: id('qq'), lessonId: previewId, prompt: 'Question', orderIndex: 0,
-        options: [{ id: 'a', text: 'A', isCorrect: true }, { id: 'b', text: 'B', isCorrect: false }],
-    });
     return { courseId, slug, previewId, paidId };
 }
 
@@ -57,7 +52,6 @@ beforeAll(async () => {
     ({ db } = await import('@/lib/db'));
     workspace = await import('@/lib/learning/workspace');
     progress = await import('@/lib/learning/progress');
-    quiz = await import('@/lib/learning/lesson-quiz-store');
     await db.execute(sql`SELECT 1`);
 });
 
@@ -65,14 +59,10 @@ afterAll(async () => {
     if (!db) return;
     // Only rows created here are removed, children first; shared tables are never truncated.
     if (created.users.length) {
-        await db.delete(lessonQuizAttempts).where(inArray(lessonQuizAttempts.userId, created.users));
         await db.delete(lessonProgress).where(inArray(lessonProgress.userId, created.users));
         await db.delete(enrollments).where(inArray(enrollments.userId, created.users));
     }
     if (created.courses.length) {
-        const lessonIds = (await db.select({ id: lessons.id }).from(lessons).where(inArray(lessons.courseId, created.courses)))
-            .map((row) => row.id);
-        if (lessonIds.length) await db.delete(lessonQuizQuestions).where(inArray(lessonQuizQuestions.lessonId, lessonIds));
         await db.delete(lessons).where(inArray(lessons.courseId, created.courses));
         await db.delete(courses).where(inArray(courses.id, created.courses));
     }
@@ -101,14 +91,12 @@ describe('free-preview lessons and the course lifecycle', () => {
             }
         });
 
-        it(`rejects progress and quiz writes on the free preview of a ${status} course without an enrollment`, async () => {
+        it(`rejects progress writes on the free preview of a ${status} course without an enrollment`, async () => {
             const seed = await seedCourse(status);
             const memberId = await seedUser();
 
             expect(await progress.updateLearningProgress({ userId: memberId, lessonId: seed.previewId, completed: true }))
                 .toMatchObject({ status: 'forbidden' });
-            expect(await quiz.submitLessonQuizAttempt({ userId: memberId, lessonId: seed.previewId, answers: {} }))
-                .toEqual({ status: 'forbidden' });
             expect(await db.select().from(lessonProgress).where(eq(lessonProgress.userId, memberId))).toEqual([]);
         });
     }

@@ -33,7 +33,7 @@ describe('demo course rows', () => {
   const allIds = [
     rows.instructor.id!, rows.bundle.id!,
     ...rows.courses.map((row) => row.id!), ...rows.sections.map((row) => row.id!),
-    ...rows.lessons.map((row) => row.id!), ...rows.quizQuestions.map((row) => row.id!),
+    ...rows.lessons.map((row) => row.id!),
     ...rows.reviews.map((row) => row.id!), ...rows.bundleCourses.map((row) => row.id!),
   ];
 
@@ -61,21 +61,6 @@ describe('demo course rows', () => {
       expect(byId.get(youtubeId)?.seconds).toBe(lesson.videoDuration);
     }
     expect(rows.lessons.filter((row) => !row.videoUrl).every((row) => row.videoDuration === 0)).toBe(true);
-  });
-
-  it('writes quizzes within the editor rules, without always putting the answer first', () => {
-    // Same limits as the admin quiz editor: 2-6 options, exactly one correct, bounded text.
-    for (const question of rows.quizQuestions) {
-      expect(question.options.length).toBeGreaterThanOrEqual(2);
-      expect(question.options.length).toBeLessThanOrEqual(6);
-      expect(question.options.filter((option) => option.isCorrect)).toHaveLength(1);
-      expect(new Set(question.options.map((option) => option.id)).size).toBe(question.options.length);
-      expect(question.prompt.length).toBeLessThanOrEqual(2000);
-      expect(question.options.every((option) => option.text.trim().length > 0 && option.text.length <= 500)).toBe(true);
-    }
-    const perLesson = Map.groupBy(rows.quizQuestions, (question) => question.lessonId);
-    expect([...perLesson.values()].every((questions) => questions.length <= 20)).toBe(true);
-    expect(rows.quizQuestions.some((question) => !question.options[0].isCorrect)).toBe(true);
   });
 
   it('gives every published course a free preview and keeps promotions below the price', () => {

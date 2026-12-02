@@ -3,7 +3,6 @@ import { redirect, notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { auth } from '@/lib/auth';
 import LearnPageClient from '@/components/course/LearnPageClient';
-import { readLearnerQuiz } from '@/lib/learning/lesson-quiz-store';
 import { getLearningWorkspaceProjection } from '@/lib/learning/workspace';
 
 export const dynamic = 'force-dynamic';
@@ -38,15 +37,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function LessonPage({ params }: Props) {
   const { slug, lessonId } = await params;
-  const { session, projection } = await loadLesson(slug, lessonId);
+  const { projection } = await loadLesson(slug, lessonId);
 
   if (projection.kind === 'not_found') notFound();
   if (projection.kind === 'access_denied') {
     redirect(`/courses/${projection.courseSlug}?access=denied`);
   }
 
-  // The projection has already authorized this lesson, so its quiz may be shown (without answers).
-  const quiz = await readLearnerQuiz(projection.canTrackProgress ? session?.user?.id ?? null : null, lessonId);
   const { playbackUrl: videoUrl, ...currentLesson } = projection.currentLesson;
   return (
     <LearnPageClient
@@ -60,7 +57,6 @@ export default async function LessonPage({ params }: Props) {
       canTrackProgress={projection.canTrackProgress}
       completedLessonIds={projection.completedLessonIds}
       currentProgress={projection.currentProgress}
-      quiz={quiz}
     />
   );
 }
