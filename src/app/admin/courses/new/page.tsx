@@ -27,13 +27,11 @@ import {
   InputGroupInput,
 } from '@/components/ui/input-group';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
-import { DEFAULT_CERTIFICATE_COLOR } from '@/lib/certificates/color';
 import { hasUnsavedCourseInput } from '@/lib/courses/form-draft';
 
 const RichTextEditor = dynamic(() => import('@/components/admin/RichTextEditor'), { ssr: false });
 const ImageUpload = dynamic(() => import('@/components/admin/ImageUpload'), { ssr: false });
 const TagSelector = dynamic(() => import('@/components/admin/TagSelector'), { ssr: false });
-const CertificateColorPicker = dynamic(() => import('@/components/admin/CertificateColorPicker'), { ssr: false });
 
 export default function NewCoursePage() {
   const router = useRouter();
@@ -46,7 +44,6 @@ export default function NewCoursePage() {
     price: '0',
     status: 'draft',
     thumbnailUrl: '',
-    certificateColor: DEFAULT_CERTIFICATE_COLOR,
   });
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
@@ -70,7 +67,7 @@ export default function NewCoursePage() {
       const response = await fetch('/api/admin/courses', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...formData, tagIds: selectedTagIds, certificateColor: formData.certificateColor }),
+        body: JSON.stringify({ ...formData, tagIds: selectedTagIds }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'สร้างคอร์สไม่สำเร็จ');
@@ -167,11 +164,8 @@ export default function NewCoursePage() {
             </div>
           </AdminSection>
 
-          <AdminSection title="ภาพลักษณ์และใบรับรอง" description="เพิ่มภาพปกและเลือกสีหลักของใบรับรอง">
-            <div className="grid gap-6 md:grid-cols-2">
-              <Field><FieldLabel>รูปภาพปก</FieldLabel><ImageUpload value={formData.thumbnailUrl} onChange={(thumbnailUrl) => setFormData((previous) => ({ ...previous, thumbnailUrl }))} folder="courses" /></Field>
-              <Field><FieldLabel>สีใบรับรอง</FieldLabel><CertificateColorPicker value={formData.certificateColor} onChange={(certificateColor) => setFormData((previous) => ({ ...previous, certificateColor }))} /></Field>
-            </div>
+          <AdminSection title="ภาพปกคอร์ส" description="อัปโหลดภาพปกคอร์ส ส่วนใบรับรองจะใช้ดีไซน์มาตรฐานแบรนด์ MilerDev อัตโนมัติ">
+            <Field><FieldLabel>รูปภาพปก</FieldLabel><ImageUpload value={formData.thumbnailUrl} onChange={(thumbnailUrl) => setFormData((previous) => ({ ...previous, thumbnailUrl }))} folder="courses" /></Field>
           </AdminSection>
         </div>
 

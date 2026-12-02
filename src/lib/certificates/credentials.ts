@@ -26,10 +26,7 @@ type OwnerCertificateFact = {
   revokedAt: Date | null;
 };
 
-type PublicCertificateFact = Omit<OwnerCertificateFact, 'courseId'> & {
-  certificateTheme: string | null;
-  certificateHeaderImage: string | null;
-};
+type PublicCertificateFact = Omit<OwnerCertificateFact, 'courseId'>;
 
 export type CertificateProjectionStore = {
   readOwner(memberId: string): Promise<{
@@ -68,8 +65,6 @@ export type PublicCertificateVerification =
       completedAt: string;
       issuedAt: string | null;
       revokedAt: string | null;
-      certificateTheme: string | null;
-      certificateHeaderImage: string | null;
     };
   };
 
@@ -143,8 +138,6 @@ const databaseProjectionStore: CertificateProjectionStore = {
         completedAt: certificates.completedAt,
         issuedAt: certificates.issuedAt,
         revokedAt: certificates.revokedAt,
-        certificateTheme: certificates.certificateTheme,
-        certificateHeaderImage: certificates.certificateHeaderImage,
       })
       .from(certificates)
       .innerJoin(courses, eq(certificates.courseId, courses.id))
@@ -258,8 +251,6 @@ export async function getPublicCertificateVerification(
       completedAt: certificate.completedAt.toISOString(),
       issuedAt: certificate.issuedAt?.toISOString() ?? null,
       revokedAt: certificate.revokedAt?.toISOString() ?? null,
-      certificateTheme: certificate.certificateTheme ?? null,
-      certificateHeaderImage: certificate.certificateHeaderImage ?? null,
     },
   };
 }

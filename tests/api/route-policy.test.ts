@@ -36,7 +36,6 @@ const MANIFEST: Record<string, RouteClass> = {
     'enrollments/route.ts': 'auth',
     'health/route.ts': 'public',
     'learning/continue/route.ts': 'auth',
-    'image-proxy/route.ts': 'mixed',
     'payments/route.ts': 'auth',
     'profile/route.ts': 'auth',
     'progress/route.ts': 'auth',

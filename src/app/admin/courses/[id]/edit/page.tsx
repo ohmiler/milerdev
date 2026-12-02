@@ -32,10 +32,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { showToast } from '@/components/ui/Toast';
 import { transitionAdminCourse } from '@/lib/courses/admin-lifecycle-client';
 import {
-  DEFAULT_CERTIFICATE_COLOR,
-  normalizeCertificateColor,
-} from '@/lib/certificates/color';
-import {
   COURSE_CONTENT_LIST_MAX,
   COURSE_SUMMARY_MAX,
   contentLinesToList,
@@ -48,7 +44,6 @@ import { loadErrorMessage, useLoad } from '@/lib/hooks/use-load';
 const RichTextEditor = dynamic(() => import('@/components/admin/RichTextEditor'), { ssr: false });
 const ImageUpload = dynamic(() => import('@/components/admin/ImageUpload'), { ssr: false });
 const TagSelector = dynamic(() => import('@/components/admin/TagSelector'), { ssr: false });
-const CertificateColorPicker = dynamic(() => import('@/components/admin/CertificateColorPicker'), { ssr: false });
 
 export default function EditCoursePage() {
   const router = useRouter();
@@ -65,8 +60,6 @@ export default function EditCoursePage() {
     price: '0',
     status: 'draft' as CourseStatus,
     thumbnailUrl: '',
-    certificateColor: DEFAULT_CERTIFICATE_COLOR,
-    certificateHeaderImage: '',
     previewVideoUrl: '',
     promoPrice: '',
     promoStartsAt: '',
@@ -94,8 +87,6 @@ export default function EditCoursePage() {
         price: String(data.course.price || 0),
         status: data.course.status || 'draft',
         thumbnailUrl: data.course.thumbnailUrl || '',
-        certificateColor: normalizeCertificateColor(data.course.certificateColor),
-        certificateHeaderImage: data.course.certificateHeaderImage || '',
         previewVideoUrl: data.course.previewVideoUrl || '',
         promoPrice: data.course.promoPrice ? String(data.course.promoPrice) : '',
         promoStartsAt: toThaiDateTimeInput(data.course.promoStartsAt),
@@ -264,15 +255,11 @@ export default function EditCoursePage() {
             </FieldGroup>
           </AdminSection>
 
-          <AdminSection title="ภาพลักษณ์และสื่อ" description="ภาพปก วิดีโอแนะนำ และองค์ประกอบของใบรับรอง">
+          <AdminSection title="ภาพปกและวิดีโอแนะนำ" description="ภาพปกและวิดีโอแนะนำบนหน้าขาย ส่วนใบรับรองใช้ดีไซน์มาตรฐานแบรนด์ MilerDev อัตโนมัติ">
             <FieldGroup>
               <div className="grid gap-6 md:grid-cols-2">
                 <Field><FieldLabel>รูปภาพปก</FieldLabel><ImageUpload value={formData.thumbnailUrl} onChange={(thumbnailUrl) => setFormData((previous) => ({ ...previous, thumbnailUrl }))} folder="courses" /></Field>
-                <Field><FieldLabel>สีใบรับรอง</FieldLabel><CertificateColorPicker value={formData.certificateColor} onChange={(certificateColor) => setFormData((previous) => ({ ...previous, certificateColor }))} /></Field>
-              </div>
-              <div className="grid gap-6 md:grid-cols-2">
                 <Field><FieldLabel htmlFor="preview-video">วิดีโอแนะนำคอร์ส</FieldLabel><Input id="preview-video" value={formData.previewVideoUrl} onChange={(event) => setFormData((previous) => ({ ...previous, previewVideoUrl: event.target.value }))} placeholder="Bunny.net, YouTube หรือ Vimeo URL" /></Field>
-                <Field><FieldLabel>รูป Header ใบรับรอง</FieldLabel><ImageUpload value={formData.certificateHeaderImage} onChange={(certificateHeaderImage) => setFormData((previous) => ({ ...previous, certificateHeaderImage }))} folder="certificates" /><FieldDescription>แนะนำ 1800 × 500 px</FieldDescription></Field>
               </div>
             </FieldGroup>
           </AdminSection>

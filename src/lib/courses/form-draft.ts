@@ -1,5 +1,3 @@
-import { DEFAULT_CERTIFICATE_COLOR } from '@/lib/certificates/color';
-
 export interface CourseFormInput {
   title: string;
   slug: string;
@@ -7,7 +5,6 @@ export interface CourseFormInput {
   price: string;
   status: string;
   thumbnailUrl: string;
-  certificateColor: string;
 }
 
 function hasText(html: string): boolean {
@@ -24,7 +21,6 @@ export function hasUnsavedCourseInput(form: CourseFormInput, tagIds: readonly st
     || (form.price.trim() !== '' && Number(form.price) !== 0)
     || form.status !== 'draft'
     || form.thumbnailUrl
-    || form.certificateColor !== DEFAULT_CERTIFICATE_COLOR
     || tagIds.length > 0,
   );
 }

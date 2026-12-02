@@ -5,7 +5,6 @@ import { courses, courseTags } from '@/lib/db/schema';
 import { createId } from '@paralleldrive/cuid2';
 import { desc, eq } from 'drizzle-orm';
 import { logAudit } from '@/lib/auditLog';
-import { normalizeCertificateColor } from '@/lib/certificates/color';
 import { revalidateCoursePages } from '@/lib/courses/revalidate';
 import { createCourseSchema, validateBody } from '@/lib/validations/admin';
 import { logError } from '@/lib/error-handler';
@@ -40,7 +39,7 @@ export async function POST(request: Request) {
     if (!validation.success) {
       return NextResponse.json({ error: validation.error }, { status: 400 });
     }
-    const { title, description, price, status, thumbnailUrl, slug: customSlug, tagIds, certificateColor } = validation.data;
+    const { title, description, price, status, thumbnailUrl, slug: customSlug, tagIds } = validation.data;
 
     // Use custom slug or generate from title
     const slug = (customSlug || title)
@@ -69,7 +68,6 @@ export async function POST(request: Request) {
       price: String(parseFloat(String(price ?? 0)) || 0),
       status: status || 'draft',
       thumbnailUrl: thumbnailUrl || null,
-      certificateColor: normalizeCertificateColor(certificateColor),
       instructorId: session.user.id,
       createdAt: new Date(),
       updatedAt: new Date(),

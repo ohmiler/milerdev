@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAuditContext, logAudit } from '@/lib/auditLog';
 import { requireAdmin } from '@/lib/auth/helpers';
-import { normalizeCertificateColor } from '@/lib/certificates/color';
 import { normalizeContentList, normalizeSummary } from '@/lib/courses/content';
 import { CourseLifecycleError, courseLifecycleService } from '@/lib/courses/lifecycle';
 import { revalidateCoursePages } from '@/lib/courses/revalidate';
@@ -122,7 +121,7 @@ export async function PUT(request: Request, { params }: RouteParams) {
         code: 'INVALID_REQUEST',
       }, { status: 400 });
     }
-    const { title, description, price, thumbnailUrl, slug, tagIds, certificateColor, certificateHeaderImage, previewVideoUrl, promoPrice, promoStartsAt, promoEndsAt, instructorId, summary, learningOutcomes, targetAudience, prerequisites, prerequisiteCourseId } = parsed.data;
+    const { title, description, price, thumbnailUrl, slug, tagIds, previewVideoUrl, promoPrice, promoStartsAt, promoEndsAt, instructorId, summary, learningOutcomes, targetAudience, prerequisites, prerequisiteCourseId } = parsed.data;
 
     // Check if course exists
     const [existingCourse] = await db
@@ -180,10 +179,6 @@ export async function PUT(request: Request, { params }: RouteParams) {
         description: description !== undefined ? description : existingCourse.description,
         price: price !== undefined ? String(parseFloat(String(price)) || 0) : existingCourse.price,
         thumbnailUrl: thumbnailUrl !== undefined ? thumbnailUrl : existingCourse.thumbnailUrl,
-        certificateColor: certificateColor !== undefined
-          ? normalizeCertificateColor(certificateColor)
-          : existingCourse.certificateColor,
-        certificateHeaderImage: certificateHeaderImage !== undefined ? (certificateHeaderImage || null) : existingCourse.certificateHeaderImage,
         previewVideoUrl: previewVideoUrl !== undefined ? (previewVideoUrl || null) : existingCourse.previewVideoUrl,
         promoPrice: promoPrice !== undefined ? (promoPrice ? String(parseFloat(String(promoPrice))) : null) : existingCourse.promoPrice,
         promoStartsAt: promoStartsAt !== undefined ? (promoStartsAt ? new Date(promoStartsAt) : null) : existingCourse.promoStartsAt,

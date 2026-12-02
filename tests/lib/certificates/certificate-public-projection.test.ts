@@ -23,8 +23,6 @@ const publicFact = {
   completedAt: new Date('2026-07-20T00:00:00.000Z'),
   issuedAt: new Date('2026-07-21T00:00:00.000Z'),
   revokedAt: null,
-  certificateTheme: '#2563eb',
-  certificateHeaderImage: '/certificate-header.png',
 };
 
 describe('getPublicCertificateVerification', () => {
@@ -55,8 +53,6 @@ describe('getPublicCertificateVerification', () => {
         completedAt: '2026-07-20T00:00:00.000Z',
         issuedAt: '2026-07-21T00:00:00.000Z',
         revokedAt: null,
-        certificateTheme: '#2563eb',
-        certificateHeaderImage: '/certificate-header.png',
       },
     });
     expect(revoked).toMatchObject({

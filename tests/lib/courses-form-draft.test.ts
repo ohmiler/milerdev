@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_CERTIFICATE_COLOR } from '@/lib/certificates/color';
 import { hasUnsavedCourseInput, type CourseFormInput } from '@/lib/courses/form-draft';
 
 const pristine: CourseFormInput = {
@@ -10,7 +9,6 @@ const pristine: CourseFormInput = {
   price: '0',
   status: 'draft',
   thumbnailUrl: '',
-  certificateColor: DEFAULT_CERTIFICATE_COLOR,
 };
 
 describe('hasUnsavedCourseInput', () => {
@@ -25,7 +23,6 @@ describe('hasUnsavedCourseInput', () => {
     ['a price', { price: '990' }],
     ['a published status', { status: 'published' }],
     ['a thumbnail', { thumbnailUrl: 'cdn.example.com/a.jpg' }],
-    ['a certificate colour', { certificateColor: '#112233' }],
   ])('is true once the admin sets %s', (_label, change) => {
     expect(hasUnsavedCourseInput({ ...pristine, ...change }, [])).toBe(true);
   });
