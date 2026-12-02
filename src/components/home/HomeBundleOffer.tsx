@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import type { PublishedBundle } from '@/lib/bundles/published-bundles';
 import { resolveCoverImage } from '@/lib/courses/cover-image';
+import { cn } from '@/lib/utils';
 
 /**
  * A bundle at the end of the learning path (ADR 0021), on navy, priced against buying its courses
@@ -26,12 +27,13 @@ export default function HomeBundleOffer({
   const { decisionFacts } = bundle;
   const { price, evidence } = decisionFacts;
   const showRegular = price.separateRegular > price.separateCurrent;
+  const shownCourses = decisionFacts.courses.slice(0, 4);
 
   return (
     <Card
       role="group"
       aria-labelledby="home-bundle-title"
-      className="grid gap-0 border-0 bg-navy py-0 text-background shadow-none md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]"
+      className="grid gap-0 border-0 bg-navy py-0 text-background shadow-[var(--academy-shadow-card)] [background-image:radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--color-accent)_16%,transparent),transparent_58%)] md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]"
     >
       <div className="flex flex-col items-start gap-4 p-7 sm:p-10">
         <div className="flex flex-wrap items-center gap-2">
@@ -40,17 +42,17 @@ export default function HomeBundleOffer({
           </Badge>
           {price.comparison.kind === 'savings' ? <Badge variant="discount">{price.comparison.label}</Badge> : null}
         </div>
-        <h3 id="home-bundle-title" className="text-h3 font-bold text-balance">{bundle.title}</h3>
-        <p className="text-background/75">
+        <h3 id="home-bundle-title" className="text-h3 font-semibold text-balance">{bundle.title}</h3>
+        <p className="text-background/80">
           {decisionFacts.courses.map((course) => course.title).join(' · ')}
         </p>
-        <p className="text-sm text-background/75">
+        <p className="text-sm text-background/75 tabular-nums">
           {evidence.courseCount} คอร์ส {evidence.totalLessons} บทเรียน · ชำระครั้งเดียว เรียนได้ตลอดชีพ
         </p>
         <div role="group" aria-label={`ราคาชุดคอร์ส ${price.bundleFormatted} ซื้อแยกวันนี้ ${price.separateCurrentFormatted}`}>
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 tabular-nums">
             <strong className="font-heading text-4xl font-bold">{price.bundleFormatted}</strong>
-            <span className="text-background/70">
+            <span className="text-background/75">
               {showRegular ? <>ราคาปกติ <s>{price.separateRegularFormatted}</s> · </> : null}
               ซื้อแยกวันนี้ {price.separateCurrentFormatted}
             </span>
@@ -64,13 +66,26 @@ export default function HomeBundleOffer({
         </Button>
       </div>
 
-      <div className="grid grid-cols-2 content-center gap-3 bg-navy-raised p-5 sm:p-7" aria-hidden="true">
-        {decisionFacts.courses.slice(0, 4).map((course) => {
+      <div
+        className={cn(
+          'grid content-center gap-3 border-t border-white/10 bg-navy-raised/80 p-5 sm:p-7 md:border-t-0 md:border-l',
+          shownCourses.length === 1 ? 'grid-cols-1' : 'grid-cols-2',
+        )}
+        aria-hidden="true"
+      >
+        {shownCourses.map((course, index) => {
           const cover = resolveCoverImage(covers.get(course.slug) ?? null);
+          const spanLead = shownCourses.length === 3 && index === 0;
           return (
-            <div key={course.id} className="relative aspect-[16/9] overflow-hidden rounded-xl bg-navy">
+            <div
+              key={course.id}
+              className={cn(
+                'relative overflow-hidden rounded-xl bg-navy ring-1 ring-white/10',
+                spanLead ? 'col-span-2 aspect-[21/9]' : 'aspect-[16/9]',
+              )}
+            >
               {cover
-                ? <CourseCoverImage cover={cover} alt="" width={320} height={180} sizes="(min-width: 768px) 20vw, 45vw" className="size-full object-cover" />
+                ? <CourseCoverImage cover={cover} alt="" width={320} height={180} sizes={spanLead ? '(min-width: 768px) 38vw, 90vw' : '(min-width: 768px) 20vw, 45vw'} className="size-full object-cover" />
                 : <CourseArtwork title={course.title} slug={course.slug} compact />}
             </div>
           );

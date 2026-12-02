@@ -21,9 +21,9 @@ export default function HomeSponsor({ flushTop = false }: { flushTop?: boolean }
       className={cn('bg-background pb-16 sm:pb-20 lg:pb-24', !flushTop && 'pt-16 sm:pt-20 lg:pt-24')}
     >
       <div className="container">
-        <div className="grid overflow-hidden rounded-[1.75rem] bg-card ring-1 ring-foreground/10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+        <div className="grid overflow-hidden rounded-[1.75rem] border border-border/80 bg-card shadow-[var(--academy-shadow-card)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
           {/* The founder's open hand points at the offer: the photo sits right of the text from lg up. */}
-          <div className="relative aspect-[16/10] lg:order-last lg:aspect-auto lg:min-h-[28rem]">
+          <div className="relative aspect-[16/10] bg-muted lg:order-last lg:aspect-auto lg:min-h-[28rem]">
             <Image
               src={HOSTINGER_PHOTOS.steps.src}
               alt={HOSTINGER_PHOTOS.steps.alt}

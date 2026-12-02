@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic';
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRight, PlayCircle } from 'lucide-react';
+import { ArrowRight, Check, PlayCircle } from 'lucide-react';
 import { desc, eq, inArray, sql } from 'drizzle-orm';
 
 import { HOME_FAQ_ITEMS } from '@/app/faq/faq-data';
@@ -149,7 +149,7 @@ async function getPublishedCourses() {
 const PATH_GRID_COLUMNS: Record<number, string> = {
   2: 'lg:grid-cols-2',
   3: 'lg:grid-cols-3',
-  4: 'lg:grid-cols-4',
+  4: 'lg:grid-cols-2',
 };
 
 export default async function HomePage() {
@@ -190,11 +190,11 @@ export default async function HomePage() {
         {/* ADR 0021: the founder facing the camera beside the offer on white, still, with the channel's numbers. */}
         <section
           data-home-section="hero"
-          className="border-b bg-background text-foreground"
+          className="border-b bg-background text-foreground [background-image:radial-gradient(ellipse_at_80%_0%,color-mix(in_srgb,var(--color-accent-soft)_70%,transparent),transparent_55%)]"
           aria-labelledby="home-hero-title"
         >
           <div className="container grid items-center gap-5 py-4 sm:gap-8 sm:py-10 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-16 lg:py-14 xl:grid-cols-[minmax(0,1fr)_30rem] xl:gap-22">
-            <div className="relative aspect-[11/6] overflow-hidden rounded-2xl bg-muted sm:aspect-[2/1] lg:order-last lg:aspect-[24/29] lg:rounded-3xl">
+            <div className="relative aspect-[11/6] overflow-hidden rounded-2xl bg-muted shadow-[var(--academy-shadow-card)] ring-1 ring-border/70 sm:aspect-[2/1] lg:order-last lg:aspect-[24/29] lg:rounded-3xl">
               <Image
                 src={HOME_HERO_PHOTO.src}
                 alt={HOME_HERO_PHOTO.alt}
@@ -356,7 +356,7 @@ export default async function HomePage() {
           className="bg-muted/40 py-16 sm:py-20 lg:py-24"
           aria-labelledby="home-faq-title"
         >
-          <div className="container grid items-start gap-10 lg:grid-cols-2 lg:gap-12">
+          <div className="container grid items-start gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-12">
             <div className="min-w-0">
               <SectionHeader
                 id="home-faq-title"
@@ -372,7 +372,7 @@ export default async function HomePage() {
               </Button>
             </div>
 
-            <div className="flex flex-col items-start gap-6 rounded-2xl bg-navy px-6 py-10 text-background sm:px-10 sm:py-12">
+            <div className="flex flex-col items-start gap-6 rounded-2xl bg-navy px-6 py-9 text-background shadow-[var(--academy-shadow-card)] [background-image:radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--color-accent)_18%,transparent),transparent_60%)] sm:px-9 sm:py-11 lg:sticky lg:top-24">
               {promotionLine ? <Badge variant="discount">{promotionLine}</Badge> : null}
               <SectionHeader
                 id="home-final-cta-title"
@@ -382,6 +382,20 @@ export default async function HomePage() {
                   ? `ดูบทเรียนฟรีก่อน แล้วค่อยเลือกคอร์สแรก หรือเรียนครบทั้งเส้นทางในราคา ${bundleOffer.decisionFacts.price.bundleFormatted}`
                   : 'ดูบทเรียนฟรีก่อน แล้วค่อยเลือกคอร์สแรกที่ใช่'}
               />
+              <ul className="grid w-full gap-2.5 border-y border-white/10 py-5 text-sm text-background/80">
+                <li className="flex items-center gap-2.5">
+                  <Check className="size-4 shrink-0 text-link-inverse" aria-hidden="true" />
+                  ดูบทเรียนทดลองฟรีก่อนตัดสินใจ
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <Check className="size-4 shrink-0 text-link-inverse" aria-hidden="true" />
+                  ชำระครั้งเดียว เรียนทบทวนได้ตลอดชีพ
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <Check className="size-4 shrink-0 text-link-inverse" aria-hidden="true" />
+                  ออกใบรับรองที่ตรวจสอบได้เมื่อเรียนจบ
+                </li>
+              </ul>
               <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
                 <Button asChild size="lg" variant="hero">
                   <Link href="/courses">

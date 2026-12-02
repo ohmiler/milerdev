@@ -14,7 +14,7 @@ const SECONDS_PER_REVIEW = 7;
 
 function ReviewCard({ review }: { review: HomeReview }) {
   return (
-    <Card className="flex-1 border-0 bg-muted/60 p-7 shadow-none sm:p-8">
+    <Card className="flex-1 border-border/80 bg-card p-7 shadow-[var(--shadow-sm)] sm:p-8">
       <figure className="m-0 flex flex-1 flex-col gap-5">
         <span aria-hidden="true" className="h-8 font-heading text-6xl leading-none text-link">“</span>
         <blockquote className="line-clamp-6 text-lg leading-8 text-pretty">{review.comment}</blockquote>
@@ -74,7 +74,7 @@ export default function HomeReviews({ reviews, summary }: { reviews: HomeReview[
 
       <div
         data-paused={paused}
-        className="group mt-10 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_3rem,black_calc(100%-3rem),transparent)] motion-reduce:overflow-x-auto motion-reduce:[mask-image:none]"
+        className="group mt-10 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_2.5rem,black_calc(100%-2.5rem),transparent)] sm:[mask-image:linear-gradient(to_right,transparent,black_6rem,black_calc(100%-6rem),transparent)] lg:[mask-image:linear-gradient(to_right,transparent,black_9rem,black_calc(100%-9rem),transparent)] motion-reduce:overflow-x-auto motion-reduce:[mask-image:none]"
       >
         {/* Two copies of the row move left by one copy, then start again, so the loop has no seam. */}
         <div
