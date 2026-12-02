@@ -8,7 +8,7 @@ export default function HomePartners() {
     <section
       data-home-section="partners"
       aria-labelledby="home-partners-title"
-      className="border-b bg-muted/25 py-10 sm:py-12"
+      className="border-b bg-muted py-10 sm:py-12"
     >
       <div className="container flex flex-col items-center gap-6">
         <p id="home-partners-title" className="text-center text-sm font-medium text-muted-foreground">

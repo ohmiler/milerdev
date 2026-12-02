@@ -66,7 +66,7 @@ export default async function CertificatePage({ params }: Props) {
   return (
     <>
       <Navbar initialSession={initialSession} />
-      <MainContent className="min-h-screen bg-muted/20 py-10 [background-image:radial-gradient(ellipse_at_80%_0%,color-mix(in_srgb,var(--color-accent-soft)_55%,transparent),transparent_50%)] sm:py-14">
+      <MainContent className="min-h-screen bg-muted py-10 [background-image:radial-gradient(ellipse_at_80%_0%,color-mix(in_srgb,var(--color-accent-soft)_55%,transparent),transparent_50%)] sm:py-14">
         <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
           <header className="mb-10 grid gap-6 border-b border-border/80 pb-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-end">
             <div>

@@ -13,7 +13,7 @@ export default function TransactionReceipt({ record, start }: { record: PaymentR
   const cardLinksDashboard = record.presentation.recovery.href === '/dashboard';
   return <>
     <Navbar />
-    <MainContent className="min-h-screen bg-muted/20 py-10 sm:py-14">
+    <MainContent className="min-h-screen bg-muted py-10 sm:py-14">
       <div className="mx-auto flex max-w-3xl flex-col gap-8 px-4 sm:px-6">
         <header>
           <h1 className="break-words text-3xl font-bold sm:text-4xl">{record.presentation.payment.heading}</h1>

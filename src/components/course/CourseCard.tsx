@@ -58,7 +58,7 @@ export default function CourseCard({
     <div className="group relative h-full rounded-2xl">
       <Card className="h-full gap-0 overflow-hidden border-border/80 py-0 transition-[transform,box-shadow,border-color] duration-200 group-hover:-translate-y-1 group-hover:border-link/40 group-hover:shadow-[var(--academy-shadow-card-hover)] motion-reduce:transform-none">
         {/* One aspect ratio at every width keeps cards in a row the same height. */}
-        <div className="relative aspect-[16/9] overflow-hidden border-b border-border/60 bg-[var(--academy-navy)]">
+        <div className="relative aspect-[16/9] overflow-hidden border-b border-border/60 bg-navy">
           {/* Morphs into the cover on the course page when the card is opened. */}
           <ViewTransition name={courseCoverTransitionName(slug)} share="morph" default="none">
             {cover

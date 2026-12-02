@@ -11,7 +11,7 @@ export default function PurchaseSummary({ purchase }: { purchase: PurchaseContex
   });
   const grid = covers.length > 1;
   return (
-    <section aria-label="รายการที่กำลังซื้อ" className="flex items-center gap-3.5 rounded-2xl border bg-muted/50 p-3">
+    <section aria-label="รายการที่กำลังซื้อ" className="flex items-center gap-3.5 rounded-2xl border bg-muted p-3">
       {covers.length > 0 ? (
         <div aria-hidden="true" className={cn('w-24 shrink-0 overflow-hidden rounded-lg bg-navy', grid && 'grid grid-cols-2 gap-0.5 p-1')}>
           {covers.map((cover) => (

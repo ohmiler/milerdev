@@ -84,7 +84,7 @@ export default async function AboutPage() {
   return (
     <>
       <Navbar promotion={promotion} initialSession={initialSession} />
-      <MainContent className={'bg-[var(--academy-canvas)]'}>
+      <MainContent className={'bg-background'}>
         <PublicPageHeader
           variant={'story'}
           title={'พื้นที่เรียนโค้ดสำหรับคนที่อยากสร้างจริง'}

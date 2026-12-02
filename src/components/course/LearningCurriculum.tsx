@@ -69,7 +69,7 @@ export default function LearningCurriculum({
             <Progress className="mt-3" value={progressPercent} aria-label={`เรียนจบแล้ว ${progressPercent}%`} />
           </div>
         ) : (
-          <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-border/80 bg-muted/35 p-3.5 text-sm leading-6 text-muted-foreground">
+          <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-border/80 bg-muted p-3.5 text-sm leading-6 text-muted-foreground">
             <Lock className="mt-1 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             <p>กำลังดูบทเรียนทดลอง บทที่เหลือต้องลงทะเบียนเรียนก่อน</p>
           </div>

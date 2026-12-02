@@ -41,9 +41,9 @@ export default function AuthShell({
   return (
     <>
       <Navbar />
-      <MainContent className="bg-[var(--academy-canvas)] px-4 py-10 sm:py-16 lg:py-20">
+      <MainContent className="bg-muted px-4 py-10 sm:py-16 lg:py-20">
         <div className={cn('mx-auto w-full', showContextPanel ? 'grid max-w-6xl gap-6 lg:grid-cols-[minmax(0,.9fr)_minmax(24rem,1.1fr)]' : 'max-w-lg', variant === 'register' && 'max-w-2xl')}>
-          {showContextPanel ? <Card className="order-2 justify-center border-0 bg-[var(--academy-navy)] py-0 text-white shadow-[var(--academy-shadow-card)] lg:order-1" aria-labelledby={contextTitleId}>
+          {showContextPanel ? <Card className="order-2 justify-center border-0 bg-navy py-0 text-white shadow-[var(--academy-shadow-card)] [background-image:radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--color-accent)_16%,transparent),transparent_58%)] lg:order-1" aria-labelledby={contextTitleId}>
             <CardHeader className="gap-6 p-7 pb-0 sm:p-10 sm:pb-0">
               <div className="flex items-center gap-3"><Image src="/milerdev-logo-transparent.png" alt="" width={44} height={44} priority /><span className="font-heading text-lg font-semibold">MilerDev Learning</span></div>
               <div>

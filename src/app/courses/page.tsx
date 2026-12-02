@@ -410,7 +410,7 @@ export default async function CoursesPage({ searchParams }: Props) {
   return (
     <>
       <Navbar promotion={promotion} />
-      <MainContent key={catalogHref} className="bg-[var(--academy-canvas)]">
+      <MainContent key={catalogHref} className="bg-background">
         <section className="border-b bg-background" aria-labelledby="courses-catalog-title">
           <div className="container flex flex-col gap-4 py-6 sm:gap-5 sm:py-8 lg:py-10">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-10">

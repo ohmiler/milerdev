@@ -26,7 +26,7 @@ export default function TermsPage() {
   return (
     <>
       <Navbar />
-      <MainContent className="bg-[var(--academy-canvas)]">
+      <MainContent className="bg-background">
         <LegalDocument
           title="เงื่อนไขการใช้งาน"
           lede="ข้อตกลงเกี่ยวกับบัญชี การเข้าถึงบทเรียน การชำระเงิน ใบรับรอง และขอบเขตการใช้บริการ MilerDev"

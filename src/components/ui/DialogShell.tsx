@@ -95,7 +95,7 @@ export default function DialogShell({
             <div id={descriptionId} className="text-pretty leading-6">{description}</div>
           </DialogDescription>
         </DialogHeader>
-        {body ? <div className="rounded-xl border bg-muted/35 p-4">{body}</div> : null}
+        {body ? <div className="rounded-xl border bg-muted p-4">{body}</div> : null}
         {children ? <DialogFooter>{children}</DialogFooter> : null}
       </DialogContent>
     </Dialog>

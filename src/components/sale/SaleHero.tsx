@@ -74,7 +74,7 @@ export default function SaleHero({
         </div>
 
         {shownCovers.length > 0 ? (
-          <div className="relative rounded-[1.75rem] bg-navy p-4 text-background shadow-[0_40px_80px_-48px_rgb(11_29_51/0.6)] [background-image:radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--color-accent)_18%,transparent),transparent_58%)] sm:p-6">
+          <div className="relative rounded-2xl bg-navy p-4 text-background shadow-[0_40px_80px_-48px_rgb(11_29_51/0.6)] [background-image:radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--color-accent)_18%,transparent),transparent_58%)] sm:p-6">
             {bundle?.savingsRegularFormatted ? (
               <p className="absolute -top-4 right-6 rounded-full bg-discount px-4.5 py-2 font-heading font-bold text-discount-foreground shadow-lg">
                 ประหยัด {bundle.savingsRegularFormatted}

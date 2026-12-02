@@ -315,7 +315,7 @@ export default function LearnPageClient({
 
   return (
     <>
-    <div className="min-h-screen bg-[var(--academy-canvas)] text-foreground" data-theme="light" data-surface="learning">
+    <div className="min-h-screen bg-muted text-foreground" data-theme="light" data-surface="learning">
       <LearningNavbar
         courseSlug={course.slug}
         courseTitle={course.title}

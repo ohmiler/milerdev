@@ -188,7 +188,7 @@ export default async function SalePage() {
 
         <section aria-labelledby="sale-share-title" className="py-16 lg:py-24">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="flex flex-col items-center gap-4 rounded-[1.75rem] border border-border/80 bg-muted/50 px-5 py-10 text-center sm:px-10 sm:py-12">
+            <div className="flex flex-col items-center gap-4 rounded-2xl border border-border/80 bg-muted px-5 py-10 text-center sm:px-10 sm:py-12">
               <SectionHeader id="sale-share-title" title="ชวนเพื่อนมาเรียนด้วยกัน" className="items-center [&_h2]:text-center" />
               <p className="text-muted-foreground">แชร์โปรนี้ให้เพื่อนที่อยากเริ่มเขียนเว็บ{promotion.endsAt ? ` ก่อนหมดเขต ${formatPromotionEnd(promotion.endsAt)}` : ''}</p>
               <ShareButtons url={absoluteUrl(SALE_PATH)} text={seo.title} />

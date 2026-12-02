@@ -90,7 +90,7 @@ export default function LearningNavbar({
             <strong className="block truncate text-sm font-semibold">{lessonTitle}</strong>
           </div>
 
-          <div role="status" className="flex shrink-0 items-center gap-2 rounded-full border border-border/70 bg-muted/45 px-3 py-1 text-caption font-medium text-foreground/80 tabular-nums" aria-label={isEnrolled ? `ความคืบหน้า ${progressPercent}%` : 'บทเรียนทดลอง'}>
+          <div role="status" className="flex shrink-0 items-center gap-2 rounded-full border border-border/70 bg-muted px-3 py-1 text-caption font-medium text-foreground/80 tabular-nums" aria-label={isEnrolled ? `ความคืบหน้า ${progressPercent}%` : 'บทเรียนทดลอง'}>
             <span>{isEnrolled ? `${progressPercent}%` : 'ทดลองเรียน'}</span>
             <span className="hidden text-muted-foreground sm:inline" aria-hidden="true">·</span>
             <span className="hidden text-muted-foreground tabular-nums sm:inline">{currentIndex + 1} / {totalCount}</span>

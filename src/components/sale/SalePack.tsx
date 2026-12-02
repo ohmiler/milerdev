@@ -37,7 +37,7 @@ export default function SalePack({
           description={`${decisionFacts.courses.map((course) => course.title).join(' · ')} เข้าเรียนได้ทุกคอร์สทันทีหลังชำระเงิน`}
           className="mb-10"
         />
-        <div className="grid overflow-hidden rounded-[1.75rem] bg-navy text-background shadow-[var(--academy-shadow-card)] [background-image:radial-gradient(ellipse_at_top_left,color-mix(in_srgb,var(--color-accent)_16%,transparent),transparent_55%)] lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
+        <div className="grid overflow-hidden rounded-2xl bg-navy text-background shadow-[var(--academy-shadow-card)] [background-image:radial-gradient(ellipse_at_top_left,color-mix(in_srgb,var(--color-accent)_16%,transparent),transparent_55%)] lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
           <div className="flex flex-col gap-5 p-6 sm:p-10">
             <Badge className="h-auto bg-background/10 px-3.5 py-1 text-sm text-link-inverse">
               {offer.courseCount} คอร์ส · {offer.lessonCount} บทเรียน{duration ? ` · ${duration}` : ''}

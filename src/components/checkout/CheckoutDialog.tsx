@@ -439,7 +439,7 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
                     type="button"
                     disabled={pending}
                     onClick={() => startPayment(method.id)}
-                    className="flex w-full min-w-0 items-center gap-2.5 rounded-xl border bg-card p-3 text-left transition-colors hover:border-link hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 sm:gap-3 sm:p-4"
+                    className="flex w-full min-w-0 items-center gap-2.5 rounded-xl border bg-card p-3 text-left transition-colors hover:border-link hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 sm:gap-3 sm:p-4"
                   >
                     <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted sm:size-10"><method.icon className="size-5" aria-hidden="true" /></span>
                     {/* Words may break anywhere so a long name never sets a minimum width wider than a 320px screen. */}

@@ -43,7 +43,7 @@ function InstructorLayout({ photo, role, name, bio, stats, links }: {
       className={cn(
         'grid gap-8',
         photo && 'md:grid-cols-[16rem_minmax(0,1fr)] md:items-start md:gap-10',
-        compactProfile && 'max-w-xl rounded-2xl border border-border/80 bg-muted/30 p-5 sm:p-6',
+        compactProfile && 'max-w-xl rounded-2xl border border-border/80 bg-muted p-5 sm:p-6',
       )}
     >
       {photo ? <div className="relative aspect-[4/3] overflow-hidden rounded-3xl bg-muted shadow-[var(--academy-shadow-card)] ring-1 ring-border/70 md:aspect-[4/5]">{photo}</div> : null}
@@ -61,7 +61,7 @@ function InstructorLayout({ photo, role, name, bio, stats, links }: {
         {stats?.length ? (
           <ul className="grid max-w-md grid-cols-2 gap-3">
             {stats.map((stat) => (
-              <li key={stat.label} className="rounded-2xl border border-border/60 bg-muted/60 px-4 py-3.5">
+              <li key={stat.label} className="rounded-2xl border border-border/60 bg-muted px-4 py-3.5">
                 <strong className="block font-heading text-2xl font-bold tabular-nums">{stat.value}</strong>
                 <span className="text-sm text-muted-foreground">{stat.label}</span>
               </li>
