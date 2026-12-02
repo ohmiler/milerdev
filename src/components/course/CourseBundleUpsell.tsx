@@ -26,7 +26,7 @@ export default function CourseBundleUpsell({
     <Link
       href={decisionFacts.actions.discovery.href}
       className={cn(
-        'group flex items-center gap-3.5 bg-muted px-5 py-4 text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:ring-inset motion-reduce:transition-none',
+        'group flex items-center gap-3.5 bg-muted px-5 py-4 text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset motion-reduce:transition-none',
         className,
       )}
     >

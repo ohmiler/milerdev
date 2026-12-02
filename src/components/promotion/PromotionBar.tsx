@@ -31,7 +31,7 @@ export default function PromotionBar({ promotion }: { promotion: SitePromotion }
     <aside aria-label="โปรโมชั่น" className="bg-navy text-background">
       <Link
         href="/sale"
-        className="container flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 py-2.5 text-center text-sm focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/40 sm:gap-x-3"
+        className="container flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 py-2.5 text-center text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:gap-x-3"
       >
         <Badge variant="discount" className="h-auto px-2.5 py-0.5 text-sm font-semibold">{promotion.label}</Badge>
         {endsAt ? <span>ถึง {formatPromotionEnd(endsAt)}</span> : null}

@@ -24,7 +24,7 @@ const safeLinks = (links: InstructorProfileLink[] | null) => (links ?? []).filte
   }
 });
 
-const linkClass = 'inline-flex items-center gap-1.5 font-heading font-semibold text-link underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30';
+const linkClass = 'inline-flex items-center gap-1.5 rounded-sm font-heading font-semibold text-link underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
 
 /** The photo beside the profile, then who they are, what they wrote, and where to find them (ADR 0022). */
 function InstructorLayout({ photo, role, name, bio, stats, links }: {

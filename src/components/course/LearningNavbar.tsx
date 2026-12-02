@@ -70,7 +70,7 @@ export default function LearningNavbar({
 
           <Link
             href="/"
-            className="hidden items-center gap-2 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/40 sm:flex"
+            className="hidden items-center gap-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:flex"
             aria-label="MilerDev หน้าแรก"
           >
             <Image

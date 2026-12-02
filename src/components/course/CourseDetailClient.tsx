@@ -175,7 +175,7 @@ export default function CourseDetailClient({
           <Button asChild size="lg" className="w-full">
             <Link href={decisionFacts.actions.learner.href!}>{learnerAction}</Link>
           </Button>
-          <a href="#course-curriculum" className="text-center text-caption text-muted-foreground underline underline-offset-4 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30">ดูรายการบทเรียนทั้งหมด</a>
+          <a href="#course-curriculum" className="rounded-sm text-center text-caption text-muted-foreground underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">ดูรายการบทเรียนทั้งหมด</a>
         </div>
       );
     }

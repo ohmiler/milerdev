@@ -69,7 +69,7 @@ export default function PublicNavigationBar({
                 >
                     <Link
                         href="/"
-                        className="group flex shrink-0 items-center gap-2.5 rounded-xl outline-none focus-visible:ring-4 focus-visible:ring-ring/30"
+                        className="group flex shrink-0 items-center gap-2.5 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                         aria-label="MilerDev หน้าแรก"
                         aria-current={pathname === '/' ? 'page' : undefined}
                     >

@@ -27,19 +27,19 @@ export default function HomeCourseRow({ title, slug, thumbnailUrl: rawThumbnailU
   return (
     <Link
       href={`/courses/${slug}`}
-      className="group block rounded-2xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
+      className="group block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
-      <Card size="sm" className="flex-row items-center gap-4 p-3 pr-5 transition-shadow group-hover:ring-link/40">
+      <Card size="sm" className="flex-row items-center gap-4 p-3 pr-5 transition-[box-shadow,border-color] group-hover:border-link/40 group-hover:shadow-[var(--academy-shadow-card-hover)]">
       <div className="relative aspect-[16/9] w-28 shrink-0 overflow-hidden rounded-xl bg-navy">
         {cover
           ? <CourseCoverImage cover={cover} alt="" width={224} height={126} sizes="7rem" className="size-full object-cover" />
           : <CourseArtwork title={title} slug={slug} compact />}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="font-semibold leading-snug group-hover:text-link">{title}</span>
-        <span className="text-sm text-muted-foreground">{meta}</span>
+        <span className="font-semibold leading-snug transition-colors group-hover:text-link">{title}</span>
+        <span className="text-sm text-muted-foreground tabular-nums">{meta}</span>
       </div>
-      <span className="hidden shrink-0 items-baseline gap-2 font-semibold sm:flex">
+      <span className="hidden shrink-0 items-baseline gap-2 font-semibold tabular-nums sm:flex">
         {readiness === 'preparing' ? 'ยังไม่เปิด' : price.effective === 0 ? 'ฟรี' : price.effectiveFormatted}
         {readiness === 'ready' && price.discountPercent !== null
           ? <s className="text-sm font-normal text-muted-foreground">{price.regularFormatted}</s>

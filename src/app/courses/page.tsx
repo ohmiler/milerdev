@@ -441,7 +441,7 @@ export default async function CoursesPage({ searchParams }: Props) {
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <h2 id="courses-list-title" className="text-lead font-semibold" aria-live="polite">{listLabel}</h2>
                 {filtering ? (
-                  <Link href="/courses" className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-link hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40">
+                  <Link href="/courses" className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
                     ล้างตัวกรอง
                   </Link>
                 ) : null}
