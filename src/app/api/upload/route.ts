@@ -1,9 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { createId } from "@paralleldrive/cuid2";
 import { uploadToBunny } from "@/lib/bunny/storage";
-import { db } from "@/lib/db";
-import { media } from "@/lib/db/schema";
 import { checkRateLimit, rateLimitResponse } from '@/lib/security/rate-limit';
 import { logError } from '@/lib/error-handler';
 
@@ -56,24 +53,10 @@ export async function POST(request: Request) {
         // Upload to Bunny CDN
         const { url, fileName } = await uploadToBunny(file, folder);
 
-        // Save to media table for tracking
-        const mediaId = createId();
-        await db.insert(media).values({
-            id: mediaId,
-            filename: fileName,
-            originalName: file.name,
-            mimeType: file.type,
-            size: file.size,
-            url,
-            type: 'image',
-            uploadedBy: session.user.id,
-        });
-
         return NextResponse.json({
             success: true,
             url,
             fileName,
-            mediaId,
         });
     } catch (error) {
         logError(error, { action: 'upload.fetch_failed' });
@@ -83,4 +66,3 @@ export async function POST(request: Request) {
         );
     }
 }
-
