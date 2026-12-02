@@ -5,16 +5,20 @@
   --certificate-light: #e6f7ff;
   position: relative;
   overflow: hidden;
-  border: 1px solid var(--certificate-primary);
+  border: 1px solid color-mix(in srgb, var(--certificate-primary) 45%, #d8e1e8);
+  border-radius: 16px;
   background: #fff;
   color: #111820;
+  box-shadow: 0 24px 64px -24px rgba(15, 35, 58, 0.16);
 }
 .certificateMasthead {
   position: relative;
   min-height: 230px;
   overflow: hidden;
-  padding: 30px 36px 34px;
-  background: linear-gradient(135deg, var(--certificate-secondary), var(--certificate-primary));
+  padding: 32px 38px 36px;
+  background:
+    radial-gradient(ellipse at 85% 15%, rgba(255, 255, 255, 0.18), transparent 52%),
+    linear-gradient(135deg, var(--certificate-secondary), var(--certificate-primary));
   color: #fff;
 }
 .certificateHeaderImage { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -23,7 +27,7 @@
 .certificateHeading,
 .certificateSerial { position: relative; z-index: 2; }
 .certificateBrand { display: flex; align-items: center; gap: 10px; font-size: .8125rem; font-weight: 750; }
-.certificateBrand img { width: 34px; height: 34px; object-fit: contain; background: #fff; }
+.certificateBrand img { width: 34px; height: 34px; padding: 3px; border-radius: 8px; object-fit: contain; background: #fff; }
 .certificateHeading { margin-top: 46px; }
 .certificateHeading p { margin: 0 0 6px; color: rgba(255, 255, 255, .74); font: 700 .6875rem/1.4 var(--font-code); letter-spacing: .12em; text-transform: uppercase; }
 .certificateHeading strong { display: block; max-width: 20ch; margin: 0; color: #fff; font-size: clamp(1.45rem, 3vw, 2.4rem); line-height: 1.25; letter-spacing: -.02em; }

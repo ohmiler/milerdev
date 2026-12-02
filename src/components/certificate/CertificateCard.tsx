@@ -3,6 +3,7 @@
 import type { CSSProperties } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { ArrowRight, Download, Share2 } from 'lucide-react';
 import { toPng } from 'html-to-image';
 import { absoluteUrl } from '@/lib/content/seo';
 import styles from './CertificateArtifact.module.css';
@@ -215,12 +216,12 @@ export default function CertificateCard({ cert }: { cert: CertificateData }) {
         </div>
       </div>
 
-      <div role="group" className="mt-6 flex flex-wrap justify-center gap-3" aria-label="เครื่องมือใบรับรอง">
+      <div role="group" className="mt-8 flex flex-wrap justify-center gap-3" aria-label="เครื่องมือใบรับรอง">
         <Button type="button" onClick={handleDownload} disabled={downloading}>
-          {downloading ? <><Spinner data-icon="inline-start" />กำลังสร้างไฟล์...</> : 'ดาวน์โหลด PNG'}
+          {downloading ? <><Spinner data-icon="inline-start" />กำลังสร้างไฟล์...</> : <><Download data-icon="inline-start" aria-hidden="true" />ดาวน์โหลด PNG</>}
         </Button>
-        <Button variant="outline" type="button" onClick={handleShare}>แชร์ลิงก์ตรวจสอบ</Button>
-        {cert.courseSlug && <Button asChild variant="outline"><Link href={`/courses/${cert.courseSlug}`}>ดูรายละเอียดคอร์ส</Link></Button>}
+        <Button variant="outline" type="button" onClick={handleShare}><Share2 data-icon="inline-start" aria-hidden="true" />แชร์ลิงก์ตรวจสอบ</Button>
+        {cert.courseSlug && <Button asChild variant="outline"><Link href={`/courses/${cert.courseSlug}`}>ดูรายละเอียดคอร์ส<ArrowRight data-icon="inline-end" aria-hidden="true" /></Link></Button>}
       </div>
 
       {feedback ? (
