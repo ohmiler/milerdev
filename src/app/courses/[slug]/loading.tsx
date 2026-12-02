@@ -11,7 +11,7 @@ export default function CourseDetailLoading() {
       <Navbar />
       <MainContent className="min-h-screen bg-background" aria-busy="true" aria-label="กำลังโหลดรายละเอียดคอร์ส">
         <p className="sr-only" role="status" aria-live="polite">กำลังโหลดรายละเอียดคอร์ส</p>
-        <div aria-hidden="true" className="mx-auto max-w-[1264px] px-5 sm:px-8">
+        <div aria-hidden="true" className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-x-16">
             <header className="flex min-w-0 flex-col items-start gap-6 pt-6 pb-8 lg:col-start-1 lg:row-start-1 lg:py-10">
               <Skeleton className="hidden h-4 w-60 max-w-full sm:block" />

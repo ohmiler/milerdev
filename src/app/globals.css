@@ -65,9 +65,9 @@
      Thai stacks vowels and tone marks above and below the line, so no heading line height goes below 1.22. */
   /* The Home hero title: two short lines, 40px on a phone and 68px from 1440 up. */
   --type-hero: clamp(2.5rem, 1.25rem + 3.4vw, 4.25rem);
-  /* A landing hero title such as /hostinger. At 52px its first line fits the hero text column from lg up. */
-  --type-display: clamp(2.25rem, 1.2rem + 2.6vw, 3.25rem);
-  --type-h1: clamp(2.25rem, 1.65rem + 2.4vw, 3.5rem);
+  /* A landing hero title such as /hostinger: stays strictly larger than --type-h1 across viewports. */
+  --type-display: clamp(2.25rem, 1.35rem + 2.6vw, 3.5rem);
+  --type-h1: clamp(2.125rem, 1.55rem + 1.8vw, 3rem);
   --type-h2: clamp(1.75rem, 1.25rem + 1.5vw, 2.5rem);
   --type-h3: 1.25rem;
   --type-lead: 1.125rem;
@@ -84,13 +84,8 @@
   --academy-shadow-card-hover: 0 18px 44px rgba(15, 35, 58, 0.12);
   --home-hero-cta-shadow: 0 12px 28px rgba(0, 171, 255, 0.24);
   --home-hero-media-shadow: 0 28px 80px rgba(15, 35, 58, 0.16);
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
-  --shadow-sm: 0 1px 2px rgba(16, 32, 51, 0.06);
-  --shadow-md: 0 8px 24px rgba(16, 32, 51, 0.08);
+  --shadow-sm: 0 1px 2px rgba(16, 32, 51, 0.05), 0 1px 1px rgba(16, 32, 51, 0.03);
+  --shadow-md: 0 8px 24px -4px rgba(16, 32, 51, 0.08), 0 2px 6px -1px rgba(16, 32, 51, 0.04);
   --canvas: var(--color-background);
   --ink: var(--color-text-primary);
   --accent: var(--color-accent);
@@ -170,6 +165,31 @@
   --ink: var(--color-text-primary);
   --accent: var(--color-accent);
   --accent-strong: var(--color-accent-hover);
+  /* Re-bind semantic aliases so nested [data-theme="dark"] surfaces cascade to shadcn primitives. */
+  --background: #080b0f;
+  --foreground: #f5f8fa;
+  --card: #10151c;
+  --card-foreground: #f5f8fa;
+  --popover: #10151c;
+  --popover-foreground: #f5f8fa;
+  --primary: #33bcff;
+  --primary-foreground: #061923;
+  --secondary: #17202a;
+  --secondary-foreground: #f5f8fa;
+  --muted: #17202a;
+  --muted-foreground: #9aa8b5;
+  --accent-foreground: #061923;
+  --destructive: #fb7185;
+  --destructive-muted: #45101c;
+  --info: #7dd3fc;
+  --info-muted: #0c3045;
+  --success: #86efac;
+  --success-muted: #123a25;
+  --warning: #fde047;
+  --warning-muted: #49340d;
+  --border: #26313d;
+  --input: #394857;
+  --ring: #33bcff;
 }
 
 .theme-surface {
@@ -211,6 +231,11 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 /* Custom Scrollbar */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -230,286 +255,296 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--gray-100);
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--gray-300);
+  background: var(--border);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--gray-400);
+  background: var(--muted-foreground);
 }
 
-/* Container */
-.container {
-  max-width: 1200px;
-  margin-inline: auto;
-  padding-inline: 1.5rem;
-}
-
-/* Rich Content (Blog / Course descriptions) — overrides Tailwind Preflight */
-.rich-content {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.rich-content h1,
-.rich-content h2,
-.rich-content h3,
-.rich-content h4 {
-  font-weight: 700 !important;
-  color: #1e293b !important;
-}
-
-.rich-content h2,
-.rich-content h3 {
-  scroll-margin-top: 7rem;
-}
-
-.rich-content h2:focus-visible,
-.rich-content h3:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 0.375rem;
-}
-
-.rich-content h1 {
-  font-size: 1.875rem !important;
-  margin: 2rem 0 1rem !important;
-  line-height: 1.3 !important;
-}
-
-.rich-content h2 {
-  font-size: 1.5rem !important;
-  margin: 1.75rem 0 0.75rem !important;
-  line-height: 1.35 !important;
-  padding-bottom: 0.5rem !important;
-  border-bottom: 2px solid #e2e8f0 !important;
-}
-
-.rich-content h3 {
-  font-size: 1.25rem !important;
-  font-weight: 600 !important;
-  color: #334155 !important;
-  margin: 1.75rem 0 0.5rem !important;
-  line-height: 1.4 !important;
-}
-
-.rich-content p {
-  margin: 0 0 1.25rem !important;
-  line-height: 1.8 !important;
-}
-
-.rich-content strong,
-.rich-content b {
-  font-weight: 600 !important;
-  color: #1e293b !important;
-}
-
-.rich-content a {
-  color: var(--accent-strong) !important;
-  text-decoration: underline !important;
-  text-underline-offset: 2px !important;
-  overflow-wrap: anywhere;
-}
-
-.rich-content a:hover {
-  color: var(--primary-800) !important;
-}
-
-.rich-content ul,
-.rich-content ol {
-  margin: 0 0 1.25rem !important;
-  padding-left: 1.75rem !important;
-}
-
-.rich-content ul {
-  list-style-type: disc !important;
-}
-
-.rich-content ol {
-  list-style-type: decimal !important;
-}
-
-.rich-content li {
-  margin-bottom: 0.5rem !important;
-  line-height: 1.7 !important;
-  display: list-item !important;
-}
-
-.rich-content li::marker {
-  color: var(--accent-strong) !important;
-}
-
-.rich-content blockquote {
-  margin: 1.5rem 0 !important;
-  padding: 1rem 1.5rem !important;
-  border: 1px solid #dbe8f2 !important;
-  background: #f8fafc !important;
-  border-radius: 8px !important;
-  color: #475569 !important;
-  font-style: italic !important;
-}
-
-.rich-content pre {
-  margin: 1.5rem 0 !important;
-  padding: 1.25rem !important;
-  background: #1e293b !important;
-  color: #e2e8f0 !important;
-  border-radius: 12px !important;
-  overflow-x: auto !important;
-  font-size: 0.875rem !important;
-  line-height: 1.7 !important;
-  max-width: 100% !important;
-  white-space: pre !important;
-  word-break: normal !important;
-  font-family: 'Fira Code', 'Cascadia Code', 'Consolas', monospace !important;
-  position: relative;
-}
-
-.rich-content code {
-  font-family: 'Fira Code', 'JetBrains Mono', monospace !important;
-  /* Never under 13px (text-caption): code often holds Thai strings. */
-  font-size: max(0.8125rem, 0.875em) !important;
-}
-
-.rich-content :not(pre) > code {
-  padding: 0.15em 0.4em !important;
-  background: #f1f5f9 !important;
-  color: #e11d48 !important;
-  border-radius: 4px !important;
-  font-size: max(0.8125rem, 0.85em) !important;
-}
-
-.rich-content img {
-  max-width: 100% !important;
-  height: auto !important;
-  border-radius: 12px !important;
-  margin: 1.5rem 0 !important;
-}
-
-.rich-content table {
-  display: block;
-  max-width: 100%;
-  overflow-x: auto;
-  overscroll-behavior-inline: contain;
-}
-
-.rich-content hr {
-  border: none !important;
-  border-top: 2px solid #e2e8f0 !important;
-  margin: 2rem 0 !important;
-}
-
-.rich-content > *:first-child {
-  margin-top: 0 !important;
-}
-
-.rich-content > *:last-child {
-  margin-bottom: 0 !important;
-}
-
-.rich-content pre code {
-  background: none;
-  color: inherit;
-  padding: 0;
-  border-radius: 0;
-  font-size: inherit;
-  font-family: inherit;
-}
-
-/* Syntax Highlighting (lowlight / highlight.js classes) */
-.rich-content pre .hljs-keyword,
-.rich-content pre .hljs-selector-tag { color: #c792ea; }
-
-.rich-content pre .hljs-string,
-.rich-content pre .hljs-template-string,
-.rich-content pre .hljs-template-variable { color: #c3e88d; }
-
-.rich-content pre .hljs-number,
-.rich-content pre .hljs-literal { color: #f78c6c; }
-
-.rich-content pre .hljs-comment { color: #94a3b8; font-style: italic; }
-
-.rich-content pre .hljs-title,
-.rich-content pre .hljs-function,
-.rich-content pre .hljs-title.function_ { color: #82aaff; }
-
-.rich-content pre .hljs-variable,
-.rich-content pre .hljs-params { color: #e2e8f0; }
-
-.rich-content pre .hljs-attr,
-.rich-content pre .hljs-attribute { color: #f07178; }
-
-.rich-content pre .hljs-built_in,
-.rich-content pre .hljs-type { color: #ffcb6b; }
-
-.rich-content pre .hljs-tag { color: #f07178; }
-.rich-content pre .hljs-name { color: #c792ea; }
-
-.rich-content pre .hljs-operator,
-.rich-content pre .hljs-punctuation { color: #89ddff; }
-
-.rich-content pre .hljs-property { color: #f07178; }
-.rich-content pre .hljs-meta { color: #ffcb6b; }
-.rich-content pre .hljs-symbol { color: #f78c6c; }
-
-/* Language badge on code blocks */
-.rich-content pre[data-language]::before {
-  content: attr(data-language);
-  display: block;
-  text-align: right;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: #94a3b8;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin-bottom: 10px;
-  font-family: system-ui, sans-serif;
-}
-
-/* Sanitized lesson rich content */
-/* About 70 characters a line, so long notes stay readable beside a wide video. */
-.lesson-content { max-width: 72ch; }
-.lesson-content p { margin: 0.6em 0; color: var(--muted-foreground); }
-.lesson-content h2 { font-size: 1.35rem; font-weight: 600; color: var(--foreground); margin: 1.2em 0 0.5em; }
-.lesson-content h3 { font-size: 1.1rem; font-weight: 600; color: var(--foreground); margin: 1em 0 0.4em; }
-.lesson-content ul { padding-left: 1.5em; margin: 0.5em 0; list-style-type: disc; }
-.lesson-content ol { padding-left: 1.5em; margin: 0.5em 0; list-style-type: decimal; }
-.lesson-content li { margin: 0.3em 0; display: list-item; }
-.lesson-content a { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
-.lesson-content a:hover { color: color-mix(in srgb, var(--primary) 78%, black); }
-.lesson-content code {
-  background: var(--muted);
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: max(0.8125rem, 0.9em);
-  color: var(--foreground);
-  font-family: 'Fira Code', 'Consolas', monospace;
-}
-.lesson-content pre {
-  background: #0f172a;
-  border: 1px solid #334155;
-  color: #e2e8f0;
-  padding: 16px;
-  border-radius: 8px;
-  overflow-x: auto;
-  margin: 0.75em 0;
-  font-family: 'Fira Code', 'Consolas', monospace;
-  font-size: max(0.8125rem, 0.9em);
-  line-height: 1.6;
-}
-.lesson-content pre code { background: none; color: inherit; padding: 0; border-radius: 0; font-size: inherit; }
-.lesson-content blockquote { border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; margin: 0.75em 0; background: var(--muted); color: var(--muted-foreground); font-style: italic; }
-.lesson-content hr { border: none; border-top: 1px solid var(--border); margin: 1.2em 0; }
-.lesson-content strong { color: var(--foreground); font-weight: 600; }
-.lesson-content em { color: var(--muted-foreground); }
-
-@media (max-width: 768px) {
+@layer components {
+  /* Container */
   .container {
-    padding-inline: 1rem;
+    /* 1264px minus 48px inline padding = 1216px inner rail, matching max-w-7xl + lg:px-8 on Navbar. */
+    max-width: 79rem;
+    margin-inline: auto;
+    padding-inline: 1.5rem;
   }
+
+  @media (max-width: 768px) {
+    .container {
+      padding-inline: 1rem;
+    }
+  }
+
+  /* Rich Content (Course descriptions & long-form prose) — layered without !important so utilities compose. */
+  .rich-content {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: color-mix(in srgb, var(--foreground) 88%, var(--background));
+  }
+
+  .rich-content h1,
+  .rich-content h2,
+  .rich-content h3,
+  .rich-content h4 {
+    font-weight: 700;
+    color: var(--foreground);
+  }
+
+  .rich-content h2,
+  .rich-content h3 {
+    scroll-margin-top: 7rem;
+  }
+
+  .rich-content h2:focus-visible,
+  .rich-content h3:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 0.375rem;
+  }
+
+  .rich-content h1 {
+    font-size: 1.875rem;
+    margin: 2rem 0 1rem;
+    line-height: 1.3;
+  }
+
+  .rich-content h2 {
+    font-size: 1.5rem;
+    margin: 1.75rem 0 0.75rem;
+    line-height: 1.35;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .rich-content h3 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    margin: 1.75rem 0 0.5rem;
+    line-height: 1.4;
+  }
+
+  .rich-content p {
+    margin: 0 0 1.25rem;
+    line-height: 1.8;
+  }
+
+  .rich-content strong,
+  .rich-content b {
+    font-weight: 600;
+    color: var(--foreground);
+  }
+
+  .rich-content a {
+    color: var(--link);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    overflow-wrap: anywhere;
+  }
+
+  .rich-content a:hover {
+    color: var(--primary-800);
+  }
+
+  .rich-content ul,
+  .rich-content ol {
+    margin: 0 0 1.25rem;
+    padding-left: 1.75rem;
+  }
+
+  .rich-content ul {
+    list-style-type: disc;
+  }
+
+  .rich-content ol {
+    list-style-type: decimal;
+  }
+
+  .rich-content li {
+    margin-bottom: 0.5rem;
+    line-height: 1.7;
+    display: list-item;
+  }
+
+  .rich-content li::marker {
+    color: var(--link);
+  }
+
+  .rich-content blockquote {
+    margin: 1.5rem 0;
+    padding: 1rem 1.5rem;
+    border: 1px solid var(--border);
+    background: var(--muted);
+    border-radius: 8px;
+    color: var(--muted-foreground);
+    font-style: italic;
+  }
+
+  .rich-content pre {
+    margin: 1.5rem 0;
+    padding: 1.25rem;
+    background: #1e293b;
+    color: #e2e8f0;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 12px;
+    overflow-x: auto;
+    font-size: 0.875rem;
+    line-height: 1.7;
+    max-width: 100%;
+    white-space: pre;
+    word-break: normal;
+    font-family: var(--font-code);
+    position: relative;
+  }
+
+  .rich-content code {
+    font-family: var(--font-code);
+    /* Never under 13px (text-caption): code often holds Thai strings. */
+    font-size: max(0.8125rem, 0.875em);
+  }
+
+  .rich-content :not(pre) > code {
+    padding: 0.15em 0.45em;
+    background: var(--muted);
+    color: var(--foreground);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: max(0.8125rem, 0.85em);
+  }
+
+  .rich-content img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 12px;
+    margin: 1.5rem 0;
+  }
+
+  .rich-content table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+  }
+
+  .rich-content hr {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 2rem 0;
+  }
+
+  .rich-content > *:first-child {
+    margin-top: 0;
+  }
+
+  .rich-content > *:last-child {
+    margin-bottom: 0;
+  }
+
+  .rich-content pre code {
+    background: none;
+    color: inherit;
+    border: 0;
+    padding: 0;
+    border-radius: 0;
+    font-size: inherit;
+    font-family: inherit;
+  }
+
+  /* Syntax Highlighting (lowlight / highlight.js classes) */
+  .rich-content pre .hljs-keyword,
+  .rich-content pre .hljs-selector-tag { color: #c792ea; }
+
+  .rich-content pre .hljs-string,
+  .rich-content pre .hljs-template-string,
+  .rich-content pre .hljs-template-variable { color: #c3e88d; }
+
+  .rich-content pre .hljs-number,
+  .rich-content pre .hljs-literal { color: #f78c6c; }
+
+  .rich-content pre .hljs-comment { color: #94a3b8; font-style: italic; }
+
+  .rich-content pre .hljs-title,
+  .rich-content pre .hljs-function,
+  .rich-content pre .hljs-title.function_ { color: #82aaff; }
+
+  .rich-content pre .hljs-variable,
+  .rich-content pre .hljs-params { color: #e2e8f0; }
+
+  .rich-content pre .hljs-attr,
+  .rich-content pre .hljs-attribute { color: #f07178; }
+
+  .rich-content pre .hljs-built_in,
+  .rich-content pre .hljs-type { color: #ffcb6b; }
+
+  .rich-content pre .hljs-tag { color: #f07178; }
+  .rich-content pre .hljs-name { color: #c792ea; }
+
+  .rich-content pre .hljs-operator,
+  .rich-content pre .hljs-punctuation { color: #89ddff; }
+
+  .rich-content pre .hljs-property { color: #f07178; }
+  .rich-content pre .hljs-meta { color: #ffcb6b; }
+  .rich-content pre .hljs-symbol { color: #f78c6c; }
+
+  /* Language badge on code blocks */
+  .rich-content pre[data-language]::before {
+    content: attr(data-language);
+    display: block;
+    text-align: right;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 10px;
+    font-family: var(--font-body);
+  }
+
+  /* Sanitized lesson rich content */
+  /* About 70 characters a line, so long notes stay readable beside a wide video. */
+  .lesson-content {
+    max-width: 72ch;
+    color: color-mix(in srgb, var(--foreground) 88%, var(--background));
+  }
+  .lesson-content p { margin: 0.65em 0; color: inherit; line-height: 1.8; }
+  .lesson-content h2 { font-size: 1.35rem; font-weight: 600; color: var(--foreground); margin: 1.2em 0 0.5em; }
+  .lesson-content h3 { font-size: 1.1rem; font-weight: 600; color: var(--foreground); margin: 1em 0 0.4em; }
+  .lesson-content ul { padding-left: 1.5em; margin: 0.5em 0; list-style-type: disc; }
+  .lesson-content ol { padding-left: 1.5em; margin: 0.5em 0; list-style-type: decimal; }
+  .lesson-content li { margin: 0.35em 0; display: list-item; line-height: 1.75; }
+  .lesson-content a { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+  .lesson-content a:hover { color: var(--primary-800); }
+  .lesson-content code {
+    background: var(--muted);
+    border: 1px solid var(--border);
+    padding: 0.15em 0.4em;
+    border-radius: 6px;
+    font-size: max(0.8125rem, 0.875em);
+    color: var(--foreground);
+    font-family: var(--font-code);
+  }
+  .lesson-content pre {
+    background: #0f172a;
+    border: 1px solid #334155;
+    color: #e2e8f0;
+    padding: 16px;
+    border-radius: 12px;
+    overflow-x: auto;
+    margin: 0.85em 0;
+    font-family: var(--font-code);
+    font-size: max(0.8125rem, 0.875em);
+    line-height: 1.65;
+  }
+  .lesson-content pre code { background: none; border: 0; color: inherit; padding: 0; border-radius: 0; font-size: inherit; }
+  .lesson-content blockquote { border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; margin: 0.75em 0; background: var(--muted); color: var(--muted-foreground); font-style: italic; }
+  .lesson-content hr { border: none; border-top: 1px solid var(--border); margin: 1.2em 0; }
+  .lesson-content strong { color: var(--foreground); font-weight: 600; }
+  .lesson-content em { color: var(--muted-foreground); }
 }
 
 /* =============================================

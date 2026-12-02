@@ -336,7 +336,7 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
           {accessDenied ? <CourseAccessDeniedNotice /> : null}
 
           {/* ADR 0022: the course on white with the purchase card beside it; on a phone the cover leads. */}
-          <div className="mx-auto max-w-[1264px] px-5 sm:px-8">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-x-16">
               <header className="flex min-w-0 flex-col items-start gap-6 pt-6 pb-8 lg:col-start-1 lg:row-start-1 lg:py-10">
                 <NavigationBreadcrumbs

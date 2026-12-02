@@ -78,7 +78,7 @@ export default function CoursePathSection({
 
   return (
     <section aria-labelledby="course-next-title" className="bg-muted py-20 lg:py-28">
-      <div className="mx-auto max-w-[1264px] px-5 sm:px-8">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <SectionHeader
           id="course-next-title"
           eyebrow={path ? `เส้นทางเรียน ${path.steps.length} ขั้น` : undefined}

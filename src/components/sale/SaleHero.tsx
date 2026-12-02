@@ -38,7 +38,7 @@ export default function SaleHero({
 
   return (
     <section aria-labelledby="sale-title" className="border-b">
-      <div className="mx-auto grid max-w-[1264px] items-center gap-10 px-5 pt-8 pb-11 sm:px-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-14 lg:pt-16 lg:pb-18">
+      <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 pt-8 pb-11 sm:px-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-14 lg:px-8 lg:pt-16 lg:pb-18">
         <div className="flex flex-col items-start gap-6">
           <p className="inline-flex items-center gap-2 rounded-full bg-discount px-4 py-1.5 font-heading text-sm font-semibold text-discount-foreground">
             <Clock className="size-4" aria-hidden="true" />
