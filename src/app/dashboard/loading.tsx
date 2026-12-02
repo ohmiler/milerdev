@@ -9,7 +9,7 @@ export default function DashboardLoading() {
       title="ภาพรวมการเรียน"
       description="กำลังเตรียมคอร์ส ความคืบหน้า และสิ่งที่ควรทำต่อ"
     >
-      <div aria-busy="true" aria-label="กำลังโหลดแดชบอร์ดการเรียน">
+      <div role="status" aria-busy="true" aria-label="กำลังโหลดแดชบอร์ดการเรียน">
         <p className="sr-only">กำลังโหลดแดชบอร์ดการเรียน กรุณารอสักครู่</p>
         {/* The same order as the page: the next step, then the member's courses with their covers. */}
         <div aria-hidden="true">

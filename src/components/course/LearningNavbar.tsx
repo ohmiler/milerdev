@@ -90,7 +90,7 @@ export default function LearningNavbar({
             <strong className="block truncate text-sm font-semibold">{lessonTitle}</strong>
           </div>
 
-          <div className="flex shrink-0 items-center gap-3 text-caption text-muted-foreground" aria-label={isEnrolled ? `ความคืบหน้า ${progressPercent}%` : 'บทเรียนทดลอง'}>
+          <div role="status" className="flex shrink-0 items-center gap-3 text-caption text-muted-foreground tabular-nums" aria-label={isEnrolled ? `ความคืบหน้า ${progressPercent}%` : 'บทเรียนทดลอง'}>
             <span>{isEnrolled ? `${progressPercent}%` : 'ทดลองเรียน'}</span>
             <span className="hidden tabular-nums sm:inline">{currentIndex + 1} / {totalCount}</span>
           </div>

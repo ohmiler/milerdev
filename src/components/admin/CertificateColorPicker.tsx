@@ -86,7 +86,7 @@ export default function CertificateColorPicker({ value, onChange }: Props) {
         </Field>
       </div>
 
-      <div className="flex flex-wrap gap-2" aria-label="สีสำเร็จรูป">
+      <div role="group" className="flex flex-wrap gap-2" aria-label="สีสำเร็จรูป">
         {PRESET_COLORS.map(({ color, label }) => {
           const selected = committedColor === color;
           return (

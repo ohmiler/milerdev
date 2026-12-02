@@ -150,7 +150,7 @@ export default async function SalePage() {
                 title={`${promotion.label}${promotion.endsAt ? ` ถึง ${formatPromotionEnd(promotion.endsAt)}` : ''}`}
                 className="mb-10"
               />
-              <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+              <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                 {onSale.map((course) => (
                   <li key={course.id} className="flex">
                     <CourseCard

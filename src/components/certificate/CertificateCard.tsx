@@ -215,7 +215,7 @@ export default function CertificateCard({ cert }: { cert: CertificateData }) {
         </div>
       </div>
 
-      <div className="mt-6 flex flex-wrap justify-center gap-3" aria-label="เครื่องมือใบรับรอง">
+      <div role="group" className="mt-6 flex flex-wrap justify-center gap-3" aria-label="เครื่องมือใบรับรอง">
         <Button type="button" onClick={handleDownload} disabled={downloading}>
           {downloading ? <><Spinner data-icon="inline-start" />กำลังสร้างไฟล์...</> : 'ดาวน์โหลด PNG'}
         </Button>

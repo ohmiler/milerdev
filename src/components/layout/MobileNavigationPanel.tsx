@@ -41,9 +41,9 @@ export default function MobileNavigationPanel({
     const adminState = getNavigationState(pathname, ADMIN_NAVIGATION);
 
     return (
-        <div className="flex flex-1 flex-col overflow-y-auto p-4" aria-label="เมนูหลัก">
+        <div className="flex flex-1 flex-col overflow-y-auto p-4">
             {sessionStatus === 'loading' ? (
-                <div className="flex items-center gap-3 px-3 py-4" aria-label="กำลังโหลดเมนูบัญชี">
+                <div role="status" className="flex items-center gap-3 px-3 py-4" aria-label="กำลังโหลดเมนูบัญชี">
                     <Skeleton className="size-12 rounded-full" />
                     <span className="grid flex-1 gap-2">
                         <Skeleton className="h-4 w-28" />

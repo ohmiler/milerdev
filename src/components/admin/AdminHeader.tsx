@@ -28,7 +28,7 @@ export default function AdminHeader({ userName }: AdminHeaderProps) {
   const activeTitle = getAdminNavTitle(pathname);
   const initial = userName.slice(0, 1).toUpperCase();
   const linkClass = (active: boolean) => cn(
-    'flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors',
+    'flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
     active ? 'bg-secondary text-secondary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
   );
 
@@ -76,28 +76,34 @@ export default function AdminHeader({ userName }: AdminHeaderProps) {
 
               <nav aria-label="เมนูผู้ดูแลระบบบนมือถือ" className="flex flex-1 flex-col gap-5 overflow-y-auto p-4">
                 <div className="flex flex-col gap-1">
-                  {adminPrimaryLinks.map((link) => (
-                    <SheetClose asChild key={link.href}>
-                      <Link href={link.href} className={linkClass(isAdminNavActive(pathname, link))}>
-                        <AdminNavIcon name={link.icon} />
-                        <span>{link.label}</span>
-                      </Link>
-                    </SheetClose>
-                  ))}
+                  {adminPrimaryLinks.map((link) => {
+                    const active = isAdminNavActive(pathname, link);
+                    return (
+                      <SheetClose asChild key={link.href}>
+                        <Link href={link.href} aria-current={active ? 'page' : undefined} className={linkClass(active)}>
+                          <AdminNavIcon name={link.icon} />
+                          <span>{link.label}</span>
+                        </Link>
+                      </SheetClose>
+                    );
+                  })}
                 </div>
 
                 {adminSecondaryLinkGroups.map((group) => (
                   <section key={group.title}>
                     <h2 className="mb-1.5 px-3 text-xs font-semibold text-muted-foreground">{group.title}</h2>
                     <div className="flex flex-col gap-1">
-                      {group.items.map((link) => (
-                        <SheetClose asChild key={link.href}>
-                          <Link href={link.href} className={linkClass(isAdminNavActive(pathname, link))}>
-                            <AdminNavIcon name={link.icon} />
-                            <span>{link.label}</span>
-                          </Link>
-                        </SheetClose>
-                      ))}
+                      {group.items.map((link) => {
+                        const active = isAdminNavActive(pathname, link);
+                        return (
+                          <SheetClose asChild key={link.href}>
+                            <Link href={link.href} aria-current={active ? 'page' : undefined} className={linkClass(active)}>
+                              <AdminNavIcon name={link.icon} />
+                              <span>{link.label}</span>
+                            </Link>
+                          </SheetClose>
+                        );
+                      })}
                     </div>
                   </section>
                 ))}

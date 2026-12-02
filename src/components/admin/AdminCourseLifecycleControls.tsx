@@ -95,7 +95,7 @@ export function AdminCourseLifecycleActions({
   onRequest: (action: CourseLifecycleAction) => void;
 }) {
   return (
-    <div className="inline-flex flex-wrap gap-2" aria-label="เปลี่ยนสถานะคอร์ส">
+    <div role="group" className="inline-flex flex-wrap gap-2" aria-label="เปลี่ยนสถานะคอร์ส">
       {allowedActions[status].map((action) => {
         const presentation = actionPresentation[action];
         return (
