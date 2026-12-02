@@ -16,7 +16,7 @@ interface CourseDetailSectionProps {
 
 export default function CourseDetailSection({ id, title, eyebrow, description, meta, className, children }: CourseDetailSectionProps) {
   return (
-    <section id={id} aria-labelledby={id + '-title'} className={cn('scroll-mt-28 py-12 lg:py-16', className)}>
+    <section id={id} tabIndex={-1} aria-labelledby={id + '-title'} className={cn('scroll-mt-32 py-12 focus:outline-none lg:py-16', className)}>
       <SectionHeader
         id={id + '-title'}
         title={title}
