@@ -10,9 +10,7 @@
 /src/lib/users/ @ohmiler
 /src/app/api/auth/ @ohmiler
 /src/app/api/profile/ @ohmiler
-/src/app/api/image-proxy/ @ohmiler
 /src/app/api/admin/users/ @ohmiler
-/src/app/api/admin/settings/ @ohmiler
 
 # Payments, enrollment and webhooks
 /src/lib/commerce/ @ohmiler
@@ -39,7 +37,6 @@
 # Uploads
 /src/lib/bunny/ @ohmiler
 /src/app/api/upload/ @ohmiler
-/src/app/api/admin/media/ @ohmiler
 
 # Database schema and migrations
 /src/lib/db/ @ohmiler
