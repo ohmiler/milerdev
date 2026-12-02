@@ -404,7 +404,7 @@ export default function LearnPageClient({
             {/* Completion sits after the content, where the learner finishes reading or watching. */}
             <section className="mt-8 flex flex-col gap-4 rounded-2xl border bg-background p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5" aria-label="สถานะบทเรียน">
               <div className="flex items-start gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary" aria-hidden="true">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-link" aria-hidden="true">
                   {isCurrentCompleted ? <CircleCheck className="size-5" /> : <FileText className="size-5" />}
                 </span>
                 <div role="status" aria-live="polite">

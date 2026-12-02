@@ -7,7 +7,6 @@ import SectionHeader from '@/components/layout/SectionHeader';
 import { Button } from '@/components/ui/button';
 import { FOUNDER, HOME_INSTRUCTOR_PHOTOS } from '@/lib/content/founder';
 
-const darkOutline = 'border-background/40 bg-transparent text-background hover:border-background/70 hover:bg-background/10 hover:text-background';
 const VIDEO_COUNT = FOUNDER.channelStats[1].value.replace('+', '');
 
 /**
@@ -61,10 +60,10 @@ export default function StudioProofSection({
             ))}
           </dl>
           <div className="flex flex-wrap gap-3">
-            <Button asChild size="lg" variant="outline" className={darkOutline}>
+            <Button asChild size="lg" variant="inverseOutline">
               <a href={FOUNDER.youtube} target="_blank" rel="noopener noreferrer"><YouTubeIcon />ช่อง YouTube</a>
             </Button>
-            <Button asChild size="lg" variant="outline" className={darkOutline}>
+            <Button asChild size="lg" variant="inverseOutline">
               <Link href="/about">
                 รู้จัก MilerDev
                 <ArrowRight data-icon="inline-end" aria-hidden="true" />

@@ -9,7 +9,8 @@
 
   /* MilerDev light-default palette */
   --color-accent: #00abff;
-  --color-accent-hover: #008ed6;
+  /* Keeps dark ink (#061923) at 5.44:1 on hover with no light/dark polarity flicker. */
+  --color-accent-hover: #0095e0;
   /* Pressed accent, and accent text on soft fills: 4.95:1 on --color-accent-soft, 5.56:1 under white text. */
   --color-accent-pressed: #006dab;
   --color-accent-soft: #e0f5ff;
@@ -57,7 +58,7 @@
   /* Typography */
   --font-display: var(--font-prompt), var(--font-inter), sans-serif;
   --font-body: var(--font-plex-thai), var(--font-inter), sans-serif;
-  --font-code: "Fira Code", "JetBrains Mono", "Cascadia Code", monospace;
+  --font-code: var(--font-jetbrains-mono), "Fira Code", "JetBrains Mono", "Cascadia Code", ui-monospace, monospace;
   /* Type scale, used through the text-display, text-h1, text-h2, text-h3, text-lead and text-caption
      utilities. text-caption (13px) is the smallest text people read on non-admin pages.
      Headings grow with the viewport from a phone size to a desktop size, so they need no breakpoints.
@@ -122,13 +123,15 @@
   --muted-foreground: var(--color-text-secondary);
   /* Destructive buttons carry white text and badges use a 10% tint, so this needs the strong red (6.57:1 / 5.58:1). */
   --destructive: var(--color-error-strong);
+  --destructive-muted: var(--color-error-soft);
   --info: var(--color-info-strong);
   --info-muted: var(--color-info-soft);
   --success-muted: var(--color-success-soft);
   --warning-muted: var(--color-warning-soft);
   --border: var(--color-border);
   --input: var(--color-border);
-  --ring: var(--color-accent);
+  /* Focus ring uses pressed brand blue (5.56:1 on white) to satisfy WCAG 2.1 SC 1.4.11 (>= 3:1). */
+  --ring: var(--color-accent-pressed);
   --radius: 0.75rem;
 }
 
@@ -427,7 +430,7 @@ h1, h2, h3, h4, h5, h6 {
 .rich-content pre .hljs-number,
 .rich-content pre .hljs-literal { color: #f78c6c; }
 
-.rich-content pre .hljs-comment { color: #546e7a; font-style: italic; }
+.rich-content pre .hljs-comment { color: #94a3b8; font-style: italic; }
 
 .rich-content pre .hljs-title,
 .rich-content pre .hljs-function,
@@ -459,7 +462,7 @@ h1, h2, h3, h4, h5, h6 {
   text-align: right;
   font-size: 0.8125rem;
   font-weight: 600;
-  color: #64748b;
+  color: #94a3b8;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   margin-bottom: 10px;
@@ -601,6 +604,7 @@ h1, h2, h3, h4, h5, h6 {
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-destructive-muted: var(--destructive-muted);
   --color-info: var(--info);
   --color-info-muted: var(--info-muted);
   --color-success: var(--success);
@@ -664,6 +668,7 @@ h1, h2, h3, h4, h5, h6 {
   --accent: #33bcff;
   --accent-foreground: #061923;
   --destructive: #fb7185;
+  --destructive-muted: #45101c;
   --info: #7dd3fc;
   --info-muted: #0c3045;
   --success: #86efac;

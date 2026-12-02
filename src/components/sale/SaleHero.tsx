@@ -63,7 +63,7 @@ export default function SaleHero({
           <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
             {rating ? (
               <li className="inline-flex items-center gap-2">
-                <span className="flex gap-0.5" aria-hidden="true">{[1, 2, 3, 4, 5].map((star) => <Star key={star} className="size-4 fill-primary text-primary" />)}</span>
+                <span className="flex gap-0.5 text-[var(--color-warning-strong)]" aria-hidden="true">{[1, 2, 3, 4, 5].map((star) => <Star key={star} className="size-4 fill-current" />)}</span>
                 {rating.averageRating.toFixed(1)} จาก {rating.reviewCount} รีวิวที่ยืนยันแล้ว
               </li>
             ) : null}
