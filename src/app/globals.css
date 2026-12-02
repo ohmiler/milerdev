@@ -7,56 +7,62 @@
 :root {
   color-scheme: light;
 
-  /* MilerDev light-default palette */
+  /* MilerDev Design System v2 (ADR 0024): Crisp Precision Studio */
+  /* Primary interactive blue: white text on #006ce0 is 4.97:1 (hover #0059ba is 6.75:1). */
+  --color-primary: #006ce0;
+  --color-primary-hover: #0059ba;
+  --color-primary-pressed: #004899;
+  --color-on-primary: #ffffff;
+  /* Exact MilerDev cyan brand accent for glows, progress, and dark-surface highlights. */
   --color-accent: #00abff;
-  /* Keeps dark ink (#061923) at 5.44:1 on hover with no light/dark polarity flicker. */
-  --color-accent-hover: #0095e0;
-  /* Pressed accent, and accent text on soft fills: 4.95:1 on --color-accent-soft, 5.56:1 under white text. */
-  --color-accent-pressed: #006dab;
-  --color-accent-soft: #e0f5ff;
+  --color-accent-hover: #0059ba;
+  /* Pressed accent / secondary badge ink: 6.65:1 on --color-accent-soft (#eff6ff), 7.25:1 under white. */
+  --color-accent-pressed: #0055b8;
+  --color-accent-soft: #eff6ff;
   --color-on-accent: #061923;
   --color-on-accent-strong: #ffffff;
-  --color-background: #f7f9fb;
+  /* 3-tier clean neutral surface ladder: Canvas (#ffffff) -> Subtle Band (#f6f8fb) -> Elevated Card (#ffffff). */
+  --color-background: #ffffff;
   --color-surface: #ffffff;
-  --color-surface-hover: #f0f5f8;
-  --color-border: #d8e1e8;
-  --color-text-primary: #111820;
-  --color-text-secondary: #52616d;
-  --color-success: #22c55e;
+  --color-surface-hover: #f6f8fb;
+  --color-border: #e2e8f0;
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #475569;
+  --color-success: #10b981;
   --color-warning: #f59e0b;
-  /* Discount badges: friendly orange instead of the error red. White on this is 5.2:1. */
+  /* Discount badges: friendly orange instead of the error red. White on this is 5.18:1. */
   --discount: #c2410c;
   --discount-foreground: #ffffff;
-  --color-success-strong: #067647;
-  --color-success-soft: #e9f9f1;
-  --color-warning-strong: #956000;
-  --color-warning-soft: #fff9e8;
-  --color-error-strong: #b42318;
-  --color-error-soft: #fff1f0;
-  --color-info-strong: #176b93;
-  --color-info-soft: #eef8fd;
+  --color-success-strong: #047857;
+  --color-success-soft: #ecfdf5;
+  --color-warning-strong: #92400e;
+  --color-warning-soft: #fffbeb;
+  --color-error-strong: #be123c;
+  --color-error-soft: #fff1f2;
+  --color-info-strong: #0369a1;
+  --color-info-soft: #f0f9ff;
 
   /* Compatibility aliases for existing surfaces */
   --background: var(--color-background);
   --foreground: var(--color-text-primary);
 
   /* Primary Blue Palette */
-  --primary-800: #075b8d;
+  --primary-800: #004899;
 
   /* Neutral Colors */
-  --gray-100: #f1f5f9;
+  --gray-100: #f6f8fb;
   --gray-200: #e2e8f0;
   --gray-300: #cbd5e1;
   --gray-400: #94a3b8;
 
   /* Semantic Colors */
   /* Success and warning alerts put this colour as text on their soft tint, so they need the strong
-     shade: #22c55e and #f59e0b are about 2:1 there, the strong shades 5.2:1 and 5:1. */
+     shade: #10b981 and #f59e0b are below 3:1 there, the strong shades are 5.29:1 and 6.86:1. */
   --success: var(--color-success-strong);
   --warning: var(--color-warning-strong);
 
   /* Typography */
-  --font-display: var(--font-prompt), var(--font-inter), sans-serif;
+  --font-display: var(--font-anuphan), var(--font-inter), sans-serif;
   --font-body: var(--font-plex-thai), var(--font-inter), sans-serif;
   --font-code: var(--font-jetbrains-mono), "Fira Code", "JetBrains Mono", "Cascadia Code", ui-monospace, monospace;
   /* Type scale, used through the text-display, text-h1, text-h2, text-h3, text-lead and text-caption
@@ -77,15 +83,15 @@
   --leading-heading: 1.3;
   --leading-thai: 1.75;
 
-  /* Adaptive Dual foundation */
-  --academy-canvas: #f7fbfe;
-  --academy-navy: #0f233a;
-  --academy-shadow-card: 0 10px 30px rgba(15, 35, 58, 0.07);
-  --academy-shadow-card-hover: 0 18px 44px rgba(15, 35, 58, 0.12);
-  --home-hero-cta-shadow: 0 12px 28px rgba(0, 171, 255, 0.24);
-  --home-hero-media-shadow: 0 28px 80px rgba(15, 35, 58, 0.16);
-  --shadow-sm: 0 1px 2px rgba(16, 32, 51, 0.05), 0 1px 1px rgba(16, 32, 51, 0.03);
-  --shadow-md: 0 8px 24px -4px rgba(16, 32, 51, 0.08), 0 2px 6px -1px rgba(16, 32, 51, 0.04);
+  /* Elevation & legacy compatibility aliases */
+  --academy-canvas: var(--color-background);
+  --academy-navy: var(--navy);
+  --academy-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -8px rgba(15, 23, 42, 0.08);
+  --academy-shadow-card-hover: 0 4px 10px -2px rgba(15, 23, 42, 0.06), 0 18px 36px -12px rgba(15, 23, 42, 0.12);
+  --home-hero-cta-shadow: 0 1px 2px rgba(0, 72, 153, 0.2), 0 10px 24px -6px rgba(0, 108, 224, 0.36);
+  --home-hero-media-shadow: 0 24px 64px -20px rgba(11, 21, 38, 0.18);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 1px rgba(15, 23, 42, 0.02);
+  --shadow-md: 0 4px 12px -2px rgba(15, 23, 42, 0.06), 0 2px 4px -2px rgba(15, 23, 42, 0.04);
   --canvas: var(--color-background);
   --ink: var(--color-text-primary);
   --accent: var(--color-accent);
@@ -96,14 +102,14 @@
   --card-foreground: var(--color-text-primary);
   --popover: var(--color-surface);
   --popover-foreground: var(--color-text-primary);
-  --primary: var(--color-accent);
-  /* Text and link color: #00abff is only 2.5:1 on white, so text uses the deeper brand blue (5.6:1). */
-  --link: #006dab;
-  /* Links and accent text on navy panels: #006dab is only 2.85:1 there; this is 7.4:1. */
-  --link-inverse: #33bcff;
-  /* Brand navy for dark editorial sections (instead of the near-black text color). */
-  --navy: #0f233a;
-  --navy-raised: #102f4a;
+  --primary: var(--color-primary);
+  /* Text and link color: harmonized with #006ce0 primary (6.39:1 on white, 6.00:1 on #f6f8fb). */
+  --link: #005cc5;
+  /* Links and accent text on deep obsidian navy panels (9.45:1 on #0b1526). */
+  --link-inverse: #38bdf8;
+  /* Deep obsidian navy for dark editorial sections and course artwork base. */
+  --navy: #0b1526;
+  --navy-raised: #13223b;
   /* Topic hues for tags and categories: soft fill + dark text, each pair >= 4.5:1. */
   --hue-orange-bg: #fff1e3; --hue-orange-fg: #9a4a00;
   --hue-violet-bg: #efeaff; --hue-violet-fg: #5b3fd0;
@@ -111,12 +117,12 @@
   --hue-teal-bg: #e0f7fb; --hue-teal-fg: #0b6477;
   --hue-pink-bg: #ffeaf1; --hue-pink-fg: #b4234f;
   --hue-green-bg: #e6f7ee; --hue-green-fg: #0b6b3a;
-  --primary-foreground: var(--color-on-accent);
+  --primary-foreground: var(--color-on-primary);
   --secondary: var(--color-accent-soft);
   --secondary-foreground: var(--color-accent-pressed);
   --muted: var(--color-surface-hover);
   --muted-foreground: var(--color-text-secondary);
-  /* Destructive buttons carry white text and badges use a 10% tint, so this needs the strong red (6.57:1 / 5.58:1). */
+  /* Destructive buttons carry white text and badges use a 10% tint, so this needs the strong red (6.15:1 / 5.3:1). */
   --destructive: var(--color-error-strong);
   --destructive-muted: var(--color-error-soft);
   --info: var(--color-info-strong);
@@ -125,9 +131,9 @@
   --warning-muted: var(--color-warning-soft);
   --border: var(--color-border);
   --input: var(--color-border);
-  /* Focus ring uses pressed brand blue (5.56:1 on white) to satisfy WCAG 2.1 SC 1.4.11 (>= 3:1). */
-  --ring: var(--color-accent-pressed);
-  --radius: 0.75rem;
+  /* Focus ring uses primary blue (4.97:1 on white) to satisfy WCAG 2.1 SC 1.4.11 (>= 3:1). */
+  --ring: var(--color-primary);
+  --radius: 0.625rem;
 }
 
 [data-theme="light"] {
@@ -140,13 +146,17 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
+  --color-primary: #38bdf8;
+  --color-primary-hover: #7dd3fc;
+  --color-primary-pressed: #0ea5e9;
+  --color-on-primary: #061923;
   --color-accent: #00abff;
-  --color-accent-hover: #33bcff;
-  --color-accent-pressed: #0089cc;
-  --color-accent-soft: #003d5c;
+  --color-accent-hover: #7dd3fc;
+  --color-accent-pressed: #0284c7;
+  --color-accent-soft: #0c2640;
   --color-on-accent: #061923;
   --color-on-accent-strong: #061923;
-  --link: #33bcff;
+  --link: #38bdf8;
   --discount: #fdba74;
   --discount-foreground: #431407;
   --hue-orange-bg: #3d2a14; --hue-orange-fg: #ffc58a;
@@ -172,7 +182,7 @@
   --card-foreground: #f5f8fa;
   --popover: #10151c;
   --popover-foreground: #f5f8fa;
-  --primary: #33bcff;
+  --primary: #38bdf8;
   --primary-foreground: #061923;
   --secondary: #17202a;
   --secondary-foreground: #f5f8fa;
@@ -189,7 +199,7 @@
   --warning-muted: #49340d;
   --border: #26313d;
   --input: #394857;
-  --ring: #33bcff;
+  --ring: #38bdf8;
 }
 
 .theme-surface {
@@ -270,15 +280,21 @@ h1, h2, h3, h4, h5, h6 {
 @layer components {
   /* Container */
   .container {
-    /* 1264px minus 48px inline padding = 1216px inner rail, matching max-w-7xl + lg:px-8 on Navbar. */
-    max-width: 79rem;
+    /* Aligns with max-w-7xl + px-4 sm:px-6 lg:px-8 (1280px outer, 1216px inner rail from lg up). */
+    max-width: 80rem;
     margin-inline: auto;
     padding-inline: 1.5rem;
   }
 
-  @media (max-width: 768px) {
+  @media (max-width: 639px) {
     .container {
       padding-inline: 1rem;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .container {
+      padding-inline: 2rem;
     }
   }
 
@@ -650,13 +666,13 @@ h1, h2, h3, h4, h5, h6 {
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+  --radius-3xl: 1.25rem;
+  --radius-4xl: 9999px;
 }
 
 .dark {
@@ -666,13 +682,13 @@ h1, h2, h3, h4, h5, h6 {
   --card-foreground: #f5f8fa;
   --popover: #10151c;
   --popover-foreground: #f5f8fa;
-  --primary: #33bcff;
+  --primary: #38bdf8;
   --primary-foreground: #061923;
   --secondary: #17202a;
   --secondary-foreground: #f5f8fa;
   --muted: #17202a;
   --muted-foreground: #9aa8b5;
-  --accent: #33bcff;
+  --accent: #38bdf8;
   --accent-foreground: #061923;
   --destructive: #fb7185;
   --destructive-muted: #45101c;
@@ -684,7 +700,7 @@ h1, h2, h3, h4, h5, h6 {
   --warning-muted: #49340d;
   --border: #26313d;
   --input: #394857;
-  --ring: #33bcff;
+  --ring: #38bdf8;
 }
 
 @utility no-scrollbar {

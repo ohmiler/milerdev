@@ -25,7 +25,7 @@ describe('share image colours', () => {
     const { parseThemeColors } = await import('@/lib/sale/share-image');
     const colors = parseThemeColors(readFileSync('src/app/globals.css', 'utf8'));
 
-    expect(colors).toEqual({ background: '#f7f9fb', ink: '#111820', muted: '#52616d', navy: '#0f233a', navyRaised: '#102f4a', discount: '#c2410c', discountOnNavy: '#fdba74', linkOnNavy: '#33bcff' });
+    expect(colors).toEqual({ background: '#ffffff', ink: '#0f172a', muted: '#475569', navy: '#0b1526', navyRaised: '#13223b', discount: '#c2410c', discountOnNavy: '#fdba74', linkOnNavy: '#38bdf8' });
   });
 
   it('refuses a theme without the tokens it needs', async () => {

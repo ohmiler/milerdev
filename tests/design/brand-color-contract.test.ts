@@ -53,20 +53,25 @@ const accentSurfaceFiles = [
 ];
 
 describe('MilerDev brand color contract', () => {
-  it('pairs exact MilerDev blue with a readable semantic foreground', () => {
+  it('pairs authoritative primary blue and exact MilerDev cyan accent with readable foregrounds', () => {
     const globals = readSource('src/app/globals.css');
 
+    expect(globals).toContain('--color-primary: #006ce0;');
+    expect(globals).toContain('--color-primary-hover: #0059ba;');
+    expect(globals).toContain('--color-on-primary: #ffffff;');
     expect(globals).toContain('--color-accent: #00abff;');
     expect(globals).toContain('--color-on-accent: #061923;');
     expect(globals).toContain('--accent-foreground: var(--color-on-accent);');
     expect(globals).toContain('--color-on-accent-strong: #ffffff;');
     expect(globals).toContain('--accent-strong-foreground: var(--color-on-accent-strong);');
+    expect(contrastRatio('#ffffff', '#006ce0')).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio('#ffffff', '#0059ba')).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio('#061923', '#00abff')).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio('#ffffff', '#006dab')).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio('#061923', '#33bcff')).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio('#ffffff', '#0055b8')).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio('#061923', '#38bdf8')).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('uses MilerDev blue for the Home primary action', () => {
+  it('uses MilerDev primary blue for the Home primary action', () => {
     const globals = readSource('src/app/globals.css');
     const home = readSource('src/app/page.tsx');
     const button = readSource('src/components/ui/button.tsx');
@@ -74,8 +79,8 @@ describe('MilerDev brand color contract', () => {
     expect(home).toContain('<Link href="/courses">');
     expect(home).toContain('ดูคอร์สทั้งหมด');
     expect(button).toContain('bg-primary');
-    expect(globals).toContain('--primary: var(--color-accent);');
-    expect(globals).toContain('--primary-foreground: var(--color-on-accent);');
+    expect(globals).toContain('--primary: var(--color-primary);');
+    expect(globals).toContain('--primary-foreground: var(--color-on-primary);');
   });
 
   it('does not pair white text directly with exact accent surfaces in scoped learner UI', () => {
@@ -92,16 +97,16 @@ describe('MilerDev brand color contract', () => {
     }
   });
 
-  it('uses a readable link blue for text and keeps the exact brand blue for fills', () => {
+  it('uses a readable link blue for text and keeps the exact brand cyan for highlights', () => {
     const globals = readSource('src/app/globals.css');
 
-    expect(globals).toContain('--link: #006dab;');
+    expect(globals).toContain('--link: #005cc5;');
     expect(globals).toContain('--color-link: var(--link);');
-    expect(contrastRatio('#006dab', '#ffffff')).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio('#006dab', '#f7f9fb')).toBeGreaterThanOrEqual(4.5);
-    expect(globals).toContain('--link: #33bcff;');
-    expect(contrastRatio('#33bcff', '#080b0f')).toBeGreaterThanOrEqual(4.5);
-    // The exact brand blue is too light to be text on white; that is why text uses --link.
+    expect(contrastRatio('#005cc5', '#ffffff')).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio('#005cc5', '#f6f8fb')).toBeGreaterThanOrEqual(4.5);
+    expect(globals).toContain('--link: #38bdf8;');
+    expect(contrastRatio('#38bdf8', '#080b0f')).toBeGreaterThanOrEqual(4.5);
+    // The exact brand cyan is too light to be text on white; that is why text uses --link.
     expect(contrastRatio('#00abff', '#ffffff')).toBeLessThan(4.5);
   });
 
@@ -125,7 +130,7 @@ describe('MilerDev brand color contract', () => {
     expect(contrastRatio(red, tintOnWhite(red, 0.1))).toBeGreaterThanOrEqual(4.5);
 
     // Links and numbers on the navy contact and sign-in panels.
-    expect(contrastRatio(token('link-inverse'), token('academy-navy'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(token('link-inverse'), token('navy'))).toBeGreaterThanOrEqual(4.5);
   });
 
   it('keeps text-primary for icons and graphics only; text and links use text-link', () => {
@@ -190,7 +195,7 @@ describe('MilerDev brand color contract', () => {
     expect(globals).toContain('--discount: #fdba74;');
     expect(contrastRatio('#ffffff', '#c2410c')).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio('#431407', '#fdba74')).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio('#176b93', '#eef8fd')).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio('#0369a1', '#f0f9ff')).toBeGreaterThanOrEqual(4.5);
     expect(readSource('src/components/course/CourseCard.tsx')).toContain('<Badge variant="discount">');
     expect(readSource('src/components/bundle/BundleCard.tsx')).toContain("'discount'");
   });
@@ -200,10 +205,10 @@ describe('MilerDev brand color contract', () => {
     const proof = readSource('src/components/home/StudioProofSection.tsx');
     const home = readSource('src/app/page.tsx');
 
-    expect(globals).toContain('--navy: #0f233a;');
+    expect(globals).toContain('--navy: #0b1526;');
     expect(globals).toContain('--color-navy: var(--navy);');
-    expect(contrastRatio('#f7f9fb', '#0f233a')).toBeGreaterThanOrEqual(7);
-    expect(contrastRatio('#aebbc5', '#0f233a')).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio('#ffffff', '#0b1526')).toBeGreaterThanOrEqual(7);
+    expect(contrastRatio('#aebbc5', '#0b1526')).toBeGreaterThanOrEqual(4.5);
     expect(proof).toContain('bg-navy py-16');
     expect(proof).not.toContain('bg-foreground');
     expect(home).toContain('rounded-2xl bg-navy px-6');
