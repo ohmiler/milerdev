@@ -1,30 +1,43 @@
+import { BookOpen, CirclePlay, Clock, Layers } from 'lucide-react';
 import type { BundleDecisionFacts } from '@/lib/commerce/bundle-decision-facts';
 import { formatCourseDuration } from '@/lib/courses/duration';
+import { cn } from '@/lib/utils';
 
 type BundleEvidenceSummaryProps = {
   evidence: BundleDecisionFacts['evidence'];
 };
 
+const GRID_COLUMNS: Record<number, string> = {
+  1: 'grid-cols-1',
+  2: 'grid-cols-2',
+  3: 'grid-cols-2 sm:grid-cols-3 max-sm:[&>div:last-child]:col-span-2',
+  4: 'grid-cols-2 lg:grid-cols-4',
+};
+
 export default function BundleEvidenceSummary({ evidence }: BundleEvidenceSummaryProps) {
   const durationText = formatCourseDuration(evidence.knownDurationSeconds);
   const items = [
-    { label: 'คอร์ส', value: `${evidence.courseCount} คอร์ส` },
-    { label: 'บทเรียน', value: `${evidence.totalLessons} บทเรียน` },
-    ...(durationText ? [{ label: 'ระยะเวลา', value: durationText }] : []),
+    { icon: Layers, label: 'คอร์ส', value: `${evidence.courseCount} คอร์ส` },
+    { icon: BookOpen, label: 'บทเรียน', value: `${evidence.totalLessons} บทเรียน` },
+    ...(durationText ? [{ icon: Clock, label: 'ระยะเวลา', value: durationText }] : []),
     ...(evidence.freePreviewCount > 0
-      ? [{ label: 'บททดลอง', value: `ทดลองเรียน ${evidence.freePreviewCount} บท` }]
+      ? [{ icon: CirclePlay, label: 'บททดลอง', value: `ทดลองเรียน ${evidence.freePreviewCount} บท` }]
       : []),
   ];
 
   return (
     <dl
-      className={'grid grid-cols-2 gap-3 lg:grid-cols-4 max-sm:[&>div:last-child:nth-child(odd)]:col-span-2'}
+      className={cn(
+        'grid gap-px overflow-hidden rounded-2xl border border-border/80 bg-border shadow-[var(--shadow-sm)]',
+        GRID_COLUMNS[items.length] ?? 'grid-cols-2 lg:grid-cols-4',
+      )}
       aria-label={'ข้อมูลชุดคอร์ส'}
     >
-      {items.map((item) => (
-        <div key={item.label} className={'min-w-0 rounded-xl border bg-background p-4'}>
-          <dt className={'text-sm text-muted-foreground'}>{item.label}</dt>
-          <dd className={'mt-1 break-words text-lg font-semibold tabular-nums'}>{item.value}</dd>
+      {items.map(({ icon: Icon, label, value }) => (
+        <div key={label} className={'flex min-w-0 flex-col gap-0.5 bg-card px-4 py-4 sm:px-5'}>
+          <Icon className={'mb-1.5 size-[1.125rem] text-link'} aria-hidden="true" />
+          <dd className={'break-words font-heading text-xl font-semibold tabular-nums'}>{value}</dd>
+          <dt className={'text-sm text-muted-foreground'}>{label}</dt>
         </div>
       ))}
     </dl>

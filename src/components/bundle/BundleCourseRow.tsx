@@ -35,7 +35,7 @@ export default function BundleCourseRow({
   const review = course.evidence.verifiedReview;
 
   return (
-    <Card className={'group h-full gap-0 overflow-hidden py-0 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-link/40 hover:shadow-[var(--academy-shadow-card-hover)] motion-reduce:transform-none'}>
+    <Card className={'group h-full gap-0 overflow-hidden border-border/80 py-0 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-link/40 hover:shadow-[var(--academy-shadow-card-hover)] motion-reduce:transform-none'}>
       <Link
         className={'grid h-full min-w-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:grid-cols-[12rem_minmax(0,1fr)]'}
         href={`/courses/${course.slug}`}
@@ -49,12 +49,12 @@ export default function BundleCourseRow({
               height={360}
               // The cover column is 12rem from the sm breakpoint and full width below it.
               sizes={'(min-width: 640px) 12rem, 100vw'}
-              className={'size-full object-cover'}
+              className={'size-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transform-none'}
             />
           ) : (
             <CourseArtwork compact title={course.title} slug={course.slug} />
           )}
-          <Badge className={'absolute top-4 left-4'}>
+          <Badge variant={'outline'} className={'absolute top-3.5 left-3.5 border-white/20 bg-slate-950/75 font-mono text-white backdrop-blur-sm'}>
             {String(position).padStart(2, '0')}
           </Badge>
         </div>

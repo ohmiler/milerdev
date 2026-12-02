@@ -35,9 +35,10 @@ export default function SaleHero({
   rating: { averageRating: number; reviewCount: number } | null;
 }) {
   const { lead: before, highlight, rest } = splitDiscountLabel(label);
+  const shownCovers = covers.slice(0, 4);
 
   return (
-    <section aria-labelledby="sale-title" className="border-b">
+    <section aria-labelledby="sale-title" className="border-b bg-background [background-image:radial-gradient(ellipse_at_80%_0%,color-mix(in_srgb,var(--color-accent-soft)_70%,transparent),transparent_55%)]">
       <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 pt-8 pb-11 sm:px-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-14 lg:px-8 lg:pt-16 lg:pb-18">
         <div className="flex flex-col items-start gap-6">
           <p className="inline-flex items-center gap-2 rounded-full bg-discount px-4 py-1.5 font-heading text-sm font-semibold text-discount-foreground">
@@ -46,7 +47,7 @@ export default function SaleHero({
           </p>
           <h1 id="sale-title" className="font-heading text-5xl leading-[1.22] font-bold text-balance sm:text-6xl xl:text-7xl">
             {before}<span className="text-discount">{highlight}</span>{rest}
-            {bundleLine ? <span className="mt-2.5 block text-3xl font-bold sm:text-4xl">{bundleLine}</span> : null}
+            {bundleLine ? <span className="mt-2.5 block text-3xl font-semibold sm:text-4xl">{bundleLine}</span> : null}
           </h1>
           <p className="max-w-xl text-lead leading-8 text-muted-foreground text-pretty">{lead}</p>
           {endsAt ? <SaleCountdown endsAt={endsAt} /> : null}
@@ -72,18 +73,27 @@ export default function SaleHero({
           </ul>
         </div>
 
-        {covers.length > 0 ? (
-          <div className="relative rounded-[1.75rem] bg-navy p-4 text-background shadow-[0_40px_80px_-48px_rgb(11_29_51/0.6)] sm:p-6">
+        {shownCovers.length > 0 ? (
+          <div className="relative rounded-[1.75rem] bg-navy p-4 text-background shadow-[0_40px_80px_-48px_rgb(11_29_51/0.6)] [background-image:radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--color-accent)_18%,transparent),transparent_58%)] sm:p-6">
             {bundle?.savingsRegularFormatted ? (
               <p className="absolute -top-4 right-6 rounded-full bg-discount px-4.5 py-2 font-heading font-bold text-discount-foreground shadow-lg">
                 ประหยัด {bundle.savingsRegularFormatted}
               </p>
             ) : null}
-            <ul className="grid grid-cols-2 gap-3" aria-label={bundle ? `คอร์สใน ${bundle.title}` : 'คอร์สที่ลดราคา'}>
-              {covers.slice(0, 4).map((course) => {
+            <ul
+              className={shownCovers.length === 1 ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-2 gap-3'}
+              aria-label={bundle ? `คอร์สใน ${bundle.title}` : 'คอร์สที่ลดราคา'}
+            >
+              {shownCovers.map((course, index) => {
                 const cover = resolveCoverImage(course.thumbnailUrl);
+                const leadBento = shownCovers.length === 3 && index === 0;
                 return (
-                  <li key={course.slug} className="relative aspect-video overflow-hidden rounded-xl bg-navy-raised">
+                  <li
+                    key={course.slug}
+                    className={leadBento
+                      ? 'relative col-span-2 aspect-[21/9] overflow-hidden rounded-xl bg-navy-raised ring-1 ring-white/10'
+                      : 'relative aspect-video overflow-hidden rounded-xl bg-navy-raised ring-1 ring-white/10'}
+                  >
                     {cover ? (
                       <CourseCoverImage cover={cover} alt={`ปกคอร์ส ${course.title}`} width={480} height={270} sizes="(min-width: 1024px) 15rem, 45vw" loading="eager" className="size-full object-cover" />
                     ) : <CourseArtwork title={course.title} slug={course.slug} compact />}

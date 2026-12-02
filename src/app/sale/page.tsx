@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, PlayCircle } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 
 import { SALE_FAQ_ITEMS, type FAQItem } from '@/app/faq/faq-data';
 import CourseCard from '@/components/course/CourseCard';
@@ -66,11 +67,15 @@ export default async function SalePage() {
     return (
       <>
         <Navbar promotion={null} initialSession={initialSession} />
-        <MainContent className="bg-background text-foreground">
+        <MainContent className="bg-background text-foreground [background-image:radial-gradient(ellipse_at_50%_0%,color-mix(in_srgb,var(--color-accent-soft)_65%,transparent),transparent_55%)]">
           <section aria-labelledby="sale-ended-title" className="mx-auto flex max-w-2xl flex-col items-center gap-5 px-5 py-24 text-center sm:py-32">
-            <h1 id="sale-ended-title" className="text-h1 font-bold text-balance">โปรโมชันนี้จบแล้ว</h1>
+            <Badge variant="secondary" className="font-medium">โปรโมชันสิ้นสุดแล้ว</Badge>
+            <h1 id="sale-ended-title" className="text-h1 font-semibold text-balance">โปรโมชันนี้จบแล้ว</h1>
             <p className="text-lead text-muted-foreground text-pretty">ขอบคุณที่สนใจ ดูคอร์สทั้งหมดในราคาปัจจุบัน และดูบทเรียนทดลองได้ฟรีก่อนตัดสินใจ</p>
-            <Button asChild size="hero" variant="hero"><Link href="/courses">ดูคอร์สทั้งหมด<ArrowRight data-icon="inline-end" aria-hidden="true" /></Link></Button>
+            <div className="mt-2 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">
+              <Button asChild size="hero" variant="hero"><Link href="/courses">ดูคอร์สทั้งหมด<ArrowRight data-icon="inline-end" aria-hidden="true" /></Link></Button>
+              <Button asChild size="hero" variant="heroOutline"><Link href="/courses?preview=free"><PlayCircle data-icon="inline-start" aria-hidden="true" />ดูบทเรียนทดลองฟรี</Link></Button>
+            </div>
           </section>
         </MainContent>
         <Footer />
@@ -183,7 +188,7 @@ export default async function SalePage() {
 
         <section aria-labelledby="sale-share-title" className="py-16 lg:py-24">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="flex flex-col items-center gap-4 rounded-[1.75rem] bg-muted px-5 py-10 text-center sm:px-10 sm:py-12">
+            <div className="flex flex-col items-center gap-4 rounded-[1.75rem] border border-border/80 bg-muted/50 px-5 py-10 text-center sm:px-10 sm:py-12">
               <SectionHeader id="sale-share-title" title="ชวนเพื่อนมาเรียนด้วยกัน" className="items-center [&_h2]:text-center" />
               <p className="text-muted-foreground">แชร์โปรนี้ให้เพื่อนที่อยากเริ่มเขียนเว็บ{promotion.endsAt ? ` ก่อนหมดเขต ${formatPromotionEnd(promotion.endsAt)}` : ''}</p>
               <ShareButtons url={absoluteUrl(SALE_PATH)} text={seo.title} />
@@ -191,10 +196,10 @@ export default async function SalePage() {
           </div>
         </section>
 
-        <section aria-labelledby="sale-final-title" className="bg-navy text-background">
+        <section aria-labelledby="sale-final-title" className="bg-navy text-background [background-image:radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--color-accent)_18%,transparent),transparent_58%)]">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-8 px-4 py-14 sm:px-6 lg:px-8 lg:py-18">
             <div className="flex flex-col gap-4">
-              <h2 id="sale-final-title" className="text-h2 font-bold text-balance">
+              <h2 id="sale-final-title" className="text-h2 font-semibold text-balance">
                 {promotion.endsAt ? `โปรจบ ${formatSaleEnd(promotion.endsAt).replace(/ \d{4} /, ' ')}` : name}
               </h2>
               {promotion.endsAt ? <SaleCountdown endsAt={promotion.endsAt} tone="inverse" /> : null}

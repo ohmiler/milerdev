@@ -122,10 +122,10 @@ export default async function BundleDetailPage({ params, searchParams }: Props) 
       <Navbar promotion={promotion} initialSession={toNavbarSession(session)} />
         <MainContent className="min-h-screen bg-background text-foreground">
           {cancelled ? <PaymentCancellationNotice /> : null}
-        <header className="border-b bg-muted/30">
+        <header className="border-b bg-background [background-image:radial-gradient(ellipse_at_80%_0%,color-mix(in_srgb,var(--color-accent-soft)_70%,transparent),transparent_55%)]">
           <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
             <NavigationBreadcrumbs
-              className="mb-10"
+              className="mb-8"
               items={[
                 { href: '/', label: 'หน้าแรก' },
                 { href: '/courses', label: 'คอร์สทั้งหมด' },
@@ -135,14 +135,14 @@ export default async function BundleDetailPage({ params, searchParams }: Props) 
 
             <div className={'flex flex-col gap-8'}>
               <div>
-                <Badge variant={'outline'}>
+                <Badge variant={'secondary'} className="font-medium">
                   ชุดคอร์ส · {decisionFacts.evidence.courseCount} คอร์ส
                 </Badge>
-                <h1 className={'mt-5 max-w-4xl text-h1 font-bold'}>
+                <h1 className={'mt-4 max-w-4xl text-h1 font-semibold text-balance'}>
                   {bundle.title}
                 </h1>
                 {bundle.description ? (
-                  <p className={'mt-5 max-w-3xl text-lg leading-8 text-muted-foreground'}>
+                  <p className={'mt-4 max-w-3xl text-lead text-pretty text-muted-foreground'}>
                     {bundle.description}
                   </p>
                 ) : null}
@@ -181,15 +181,15 @@ export default async function BundleDetailPage({ params, searchParams }: Props) 
             </div>
 
             <aside id="bundle-action" className="scroll-mt-24 lg:sticky lg:top-24 lg:self-start" aria-label={'สรุปและสมัครชุดคอร์ส'}>
-              <Card className="shadow-[var(--academy-shadow-card)]">
-                <CardHeader>
-                  <CardTitle className="text-2xl">เริ่มเส้นทางนี้</CardTitle>
+              <Card className="border-border/80 shadow-[var(--academy-shadow-card)]">
+                <CardHeader className="border-b border-border/60 pb-4">
+                  <CardTitle className="text-xl font-semibold">เริ่มเส้นทางนี้</CardTitle>
                 </CardHeader>
 
-                <CardContent className="flex flex-col gap-6">
+                <CardContent className="flex flex-col gap-5 pt-5">
                   <BundlePriceSummary price={decisionFacts.price} />
 
-                  <dl className="grid gap-3 text-sm tabular-nums [&_div]:flex [&_div]:justify-between [&_div]:gap-4 [&_dt]:text-muted-foreground [&_dd]:font-medium">
+                  <dl className="divide-y divide-border/60 text-sm tabular-nums [&_div]:flex [&_div]:justify-between [&_div]:gap-4 [&_div]:py-2.5 [&_div:first-child]:pt-0 [&_div:last-child]:pb-0 [&_dt]:text-muted-foreground [&_dd]:font-medium">
                     <div><dt>คอร์สทั้งหมด</dt><dd>{decisionFacts.evidence.courseCount} คอร์ส</dd></div>
                     <div><dt>เนื้อหาทั้งหมด</dt><dd>{decisionFacts.evidence.totalLessons} บทเรียน</dd></div>
                     <div><dt>ใบรับรอง</dt><dd>ทุกคอร์ส</dd></div>
@@ -206,7 +206,7 @@ export default async function BundleDetailPage({ params, searchParams }: Props) 
                     }}
                   />
                 </CardContent>
-                <CardFooter><p className="text-caption leading-5 text-muted-foreground">ตรวจสอบคอร์สและยอดชำระก่อนยืนยัน ระบบจะเปิดสิทธิ์หลังการชำระเงินได้รับการตรวจสอบแล้ว</p></CardFooter>
+                <CardFooter className="border-t border-border/60 pt-4"><p className="text-center text-caption leading-5 text-muted-foreground text-balance">ตรวจสอบคอร์สและยอดชำระก่อนยืนยัน ระบบจะเปิดสิทธิ์หลังการชำระเงินได้รับการตรวจสอบแล้ว</p></CardFooter>
               </Card>
             </aside>
           </div>

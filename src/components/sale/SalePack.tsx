@@ -37,19 +37,19 @@ export default function SalePack({
           description={`${decisionFacts.courses.map((course) => course.title).join(' · ')} เข้าเรียนได้ทุกคอร์สทันทีหลังชำระเงิน`}
           className="mb-10"
         />
-        <div className="grid overflow-hidden rounded-[1.75rem] bg-navy text-background lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
+        <div className="grid overflow-hidden rounded-[1.75rem] bg-navy text-background shadow-[var(--academy-shadow-card)] [background-image:radial-gradient(ellipse_at_top_left,color-mix(in_srgb,var(--color-accent)_16%,transparent),transparent_55%)] lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
           <div className="flex flex-col gap-5 p-6 sm:p-10">
             <Badge className="h-auto bg-background/10 px-3.5 py-1 text-sm text-link-inverse">
               {offer.courseCount} คอร์ส · {offer.lessonCount} บทเรียน{duration ? ` · ${duration}` : ''}
             </Badge>
-            <h3 className="text-h3 font-bold text-balance sm:text-3xl">{offer.title}</h3>
+            <h3 className="text-h3 font-semibold text-balance sm:text-3xl">{offer.title}</h3>
             <ol className="border-t border-background/15">
               {decisionFacts.courses.map((course) => {
                 const cover = resolveCoverImage(thumbnails.get(course.id) ?? null);
                 const courseDuration = formatCourseDuration(course.evidence.knownDurationSeconds);
                 return (
                   <li key={course.id} className="flex items-center gap-4 border-b border-background/15 py-3.5">
-                    <span className="relative block aspect-video w-16 shrink-0 overflow-hidden rounded-lg bg-navy-raised sm:w-20" aria-hidden="true">
+                    <span className="relative block aspect-video w-16 shrink-0 overflow-hidden rounded-lg bg-navy-raised ring-1 ring-white/10 sm:w-20" aria-hidden="true">
                       {cover ? <CourseCoverImage cover={cover} alt="" width={160} height={90} sizes="5rem" className="size-full object-cover" /> : <CourseArtwork title={course.title} slug={course.slug} compact />}
                     </span>
                     <span className="min-w-0 flex-1">
@@ -94,7 +94,7 @@ export default function SalePack({
               decisionFacts={{ price: decisionFacts.price, ownership: decisionFacts.ownership, actions: decisionFacts.actions }}
               size="lg"
             />
-            <p className="text-center text-sm text-background/70">จ่ายด้วยบัตรหรือ PromptPay · ได้เรียนทันทีหลังชำระสำเร็จ</p>
+            <p className="text-center text-sm text-background/70 text-balance">จ่ายด้วยบัตรหรือ PromptPay · ได้เรียนทันทีหลังชำระสำเร็จ</p>
           </div>
         </div>
       </div>
