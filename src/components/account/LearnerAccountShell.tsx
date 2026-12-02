@@ -44,7 +44,7 @@ export default function LearnerAccountShell({
   return (
     <>
       <Navbar initialSession={initialSession} />
-      <MainContent className="min-h-screen bg-muted/20 py-6 [background-image:radial-gradient(ellipse_at_80%_0%,color-mix(in_srgb,var(--color-accent-soft)_55%,transparent),transparent_48%)] sm:py-14">
+      <MainContent className="min-h-screen bg-muted py-6 [background-image:radial-gradient(ellipse_at_80%_0%,color-mix(in_srgb,var(--color-accent-soft)_55%,transparent),transparent_48%)] sm:py-14">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           {/* Compact on phones so the page's own content starts within the first screen. */}
           <header className="mb-5 border-b border-border/80 pb-5 sm:mb-10 sm:pb-8">

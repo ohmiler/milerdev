@@ -221,7 +221,7 @@ export default function StackExplorer() {
   );
 
   return (
-    <section ref={heroRef} aria-labelledby="stack-title" className="relative h-[calc(100svh-4.5rem-1px)] min-h-[36rem] overflow-hidden bg-[var(--academy-navy)] text-white">
+    <section ref={heroRef} aria-labelledby="stack-title" className="relative h-[calc(100svh-4.5rem-1px)] min-h-[36rem] overflow-hidden bg-navy text-white">
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_40%_50%,rgba(0,171,255,.18),transparent_60%)]" aria-hidden />
       <div role="group" aria-label="แผนภาพ 3 มิติของระบบ MilerDev กดที่ชื่อแต่ละส่วนเพื่อดูรายละเอียด" className="absolute inset-0">
         {unavailable

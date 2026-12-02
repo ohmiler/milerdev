@@ -89,7 +89,7 @@ export default function HostingerPage() {
           </div>
         </section>
 
-        <section id="products" aria-labelledby="hostinger-products-title" className="scroll-mt-24 border-b bg-muted/40 py-16 sm:py-20 lg:py-24">
+        <section id="products" aria-labelledby="hostinger-products-title" className="scroll-mt-24 border-b bg-muted py-16 sm:py-20 lg:py-24">
           <div className="container">
             <SectionHeader
               id="hostinger-products-title"
@@ -139,7 +139,7 @@ export default function HostingerPage() {
               </ol>
               <HostingerLink className="mt-8 w-full sm:w-auto">เริ่มที่ Hostinger</HostingerLink>
             </div>
-            <div className="relative aspect-[16/10] overflow-hidden rounded-[1.75rem] shadow-[var(--home-hero-media-shadow)]">
+            <div className="relative aspect-[16/10] overflow-hidden rounded-2xl shadow-[var(--home-hero-media-shadow)]">
               <Image
                 src={HOSTINGER_PHOTOS.steps.src}
                 alt={HOSTINGER_PHOTOS.steps.alt}
@@ -151,7 +151,7 @@ export default function HostingerPage() {
           </div>
         </section>
 
-        <section aria-labelledby="hostinger-faq-title" className="border-y bg-muted/40 py-16 sm:py-20 lg:py-24">
+        <section aria-labelledby="hostinger-faq-title" className="border-y bg-muted py-16 sm:py-20 lg:py-24">
           <div className="container">
             <SectionHeader id="hostinger-faq-title" title="ก่อนกดไปที่ Hostinger" className="mb-8" />
             <CourseFAQ items={HOSTINGER_FAQ_ITEMS} />

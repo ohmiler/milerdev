@@ -19,7 +19,7 @@ export default async function ContactPage() {
   return (
     <>
       <Navbar promotion={promotion} initialSession={initialSession} />
-      <MainContent className="bg-[var(--academy-canvas)]">
+      <MainContent className="bg-background">
         <PublicPageHeader
           variant="task"
           title="ติดต่อทีม MilerDev"
@@ -39,11 +39,11 @@ export default async function ContactPage() {
               </CardContent>
             </Card>
 
-            <Card className="h-fit border-0 bg-[var(--academy-navy)] text-white shadow-[var(--academy-shadow-card)]" aria-label="ช่องทางติดต่ออื่น">
+            <Card className="h-fit border-0 bg-navy text-white shadow-[var(--academy-shadow-card)] [background-image:radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--color-accent)_16%,transparent),transparent_58%)]" aria-label="ช่องทางติดต่ออื่น">
               <CardHeader><CardTitle className="text-2xl text-white">ช่องทางอื่น</CardTitle></CardHeader>
               <CardContent><dl className="divide-y divide-white/10 border-y border-white/10">{[
-                ['อีเมล', <a key="email" className="rounded-sm text-link-inverse hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--academy-navy)]" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>],
-                ['เพจ Facebook', <a key="facebook" className="inline-flex items-center gap-2 rounded-sm text-link-inverse hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--academy-navy)]" href={FACEBOOK_PAGE_URL} target="_blank" rel="noopener noreferrer"><FacebookIcon />ทักแชทเพจ MilerDev</a>],
+                ['อีเมล', <a key="email" className="rounded-sm text-link-inverse hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-navy" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>],
+                ['เพจ Facebook', <a key="facebook" className="inline-flex items-center gap-2 rounded-sm text-link-inverse hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-navy" href={FACEBOOK_PAGE_URL} target="_blank" rel="noopener noreferrer"><FacebookIcon />ทักแชทเพจ MilerDev</a>],
                 ['เวลาทำการ', <span key="hours" className="tabular-nums">จันทร์ถึงศุกร์<br />09:00 ถึง 18:00 น.</span>],
                 ['ตอบกลับ', CONTACT_RESPONSE_TIME],
               ].map(([label, value]) => <div key={String(label)} className="grid gap-2 py-5 sm:grid-cols-[7rem_1fr]"><dt className="text-sm font-semibold text-white">{label}</dt><dd className="text-sm leading-6 text-white/80">{value}</dd></div>)}</dl><p className="mt-6 rounded-xl bg-white/5 p-4 text-caption leading-6 text-white/75">หลีกเลี่ยงการส่งรหัสผ่าน ข้อมูลบัตร หรือข้อมูลส่วนตัวที่ไม่จำเป็นผ่านแบบฟอร์มนี้</p></CardContent>

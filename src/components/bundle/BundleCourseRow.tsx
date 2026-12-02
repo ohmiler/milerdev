@@ -40,7 +40,7 @@ export default function BundleCourseRow({
         className={'grid h-full min-w-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:grid-cols-[12rem_minmax(0,1fr)]'}
         href={`/courses/${course.slug}`}
       >
-        <div className={'relative aspect-[16/9] overflow-hidden bg-[var(--academy-navy)] sm:aspect-auto sm:min-h-52'}>
+        <div className={'relative aspect-[16/9] overflow-hidden bg-navy sm:aspect-auto sm:min-h-52'}>
           {cover ? (
             <CourseCoverImage
               cover={cover}

@@ -235,7 +235,7 @@ export default async function HomePage() {
         <section
           id="home-courses"
           data-home-section="courses"
-          className="border-b bg-muted/40 py-16 sm:py-20 lg:py-24"
+          className="border-b bg-muted py-16 sm:py-20 lg:py-24"
           aria-labelledby="home-courses-title"
         >
           <div className="container">
@@ -353,7 +353,7 @@ export default async function HomePage() {
 
         <section
           data-home-section="faq"
-          className="bg-muted/40 py-16 sm:py-20 lg:py-24"
+          className="bg-muted py-16 sm:py-20 lg:py-24"
           aria-labelledby="home-faq-title"
         >
           <div className="container grid items-start gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-12">

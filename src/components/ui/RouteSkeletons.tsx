@@ -8,7 +8,7 @@ export function CatalogRouteSkeleton({ label = 'กำลังโหลดร�
   return (
     <>
       <Navbar />
-      <MainContent className="min-h-screen bg-[var(--academy-canvas)]" aria-busy="true" aria-label={label}>
+      <MainContent className="min-h-screen bg-background" aria-busy="true" aria-label={label}>
         <p className="sr-only" role="status" aria-live="polite">{label}</p>
         <div aria-hidden="true">
           <header className="border-b bg-background">
@@ -57,7 +57,7 @@ export function ProofRouteSkeleton({ label = 'กำลังตรวจสอ�
   return (
     <>
       <Navbar />
-      <MainContent className="min-h-screen bg-muted/20 py-10" aria-busy="true" aria-label={label}>
+      <MainContent className="min-h-screen bg-muted py-10" aria-busy="true" aria-label={label}>
         <p className="sr-only" role="status" aria-live="polite">{label}</p>
         <div aria-hidden="true" className="mx-auto max-w-5xl px-4 sm:px-6">
           <Skeleton className="h-4 w-36" />

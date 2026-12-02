@@ -35,7 +35,7 @@ export default function StackPage() {
   return (
     <>
       <Navbar />
-      <MainContent className={'bg-[var(--academy-canvas)]'}>
+      <MainContent className={'bg-background'}>
         <StackExplorer />
 
         <section className={'py-14 sm:py-20'} aria-labelledby={'stack-parts-title'}>

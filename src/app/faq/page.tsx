@@ -26,9 +26,9 @@ export default async function FAQPage() {
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(faqJsonLd) }}
       />
       <Navbar promotion={promotion} initialSession={initialSession} />
-      <MainContent className="bg-[var(--academy-canvas)]">
+      <MainContent className="bg-background">
         {/* Short, so a phone shows the search and the first question on its first screen. */}
-        <header className="border-b bg-[radial-gradient(circle_at_15%_10%,var(--color-accent-soft),transparent_34%),var(--academy-canvas)] py-8 sm:py-14">
+        <header className="border-b border-border/80 bg-background py-8 [background-image:radial-gradient(ellipse_at_18%_0%,color-mix(in_srgb,var(--color-accent-soft)_75%,transparent),transparent_55%)] sm:py-14">
           <div className="container">
             <h1 className="text-h1 font-semibold">คำตอบที่ช่วยให้ไปต่อได้</h1>
             <p className="mt-4 max-w-2xl text-base leading-8 text-muted-foreground sm:text-lg">เรื่องการเริ่มเรียน คอร์ส การชำระเงิน และบัญชี ถ้ายังไม่เจอคำตอบ <Link className="font-medium text-link hover:underline" href="/contact">ถามทีมได้เลย</Link></p>
@@ -48,7 +48,7 @@ export default async function FAQPage() {
               </nav>
             )}
             footer={(
-              <Card className="border-0 bg-[var(--academy-navy)] py-0 text-white shadow-[var(--academy-shadow-card)]" aria-labelledby="faq-contact-title"><CardContent className="p-6 sm:p-8"><h2 id="faq-contact-title" className="text-h3 font-semibold">ยังไม่เจอคำตอบที่ตรงกับเรื่องของคุณ</h2><p className="mt-3 max-w-2xl text-sm leading-7 text-white/80">ส่งรายละเอียดให้ทีม MilerDev พร้อมข้อมูลที่จำเป็น เราจะตอบกลับผ่านอีเมลที่คุณระบุ</p><Button className="mt-6" asChild><Link href="/contact">ติดต่อทีม MilerDev →</Link></Button></CardContent></Card>
+              <Card className="border-0 bg-navy py-0 text-white shadow-[var(--academy-shadow-card)] [background-image:radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--color-accent)_16%,transparent),transparent_58%)]" aria-labelledby="faq-contact-title"><CardContent className="p-6 sm:p-8"><h2 id="faq-contact-title" className="text-h3 font-semibold">ยังไม่เจอคำตอบที่ตรงกับเรื่องของคุณ</h2><p className="mt-3 max-w-2xl text-sm leading-7 text-white/80">ส่งรายละเอียดให้ทีม MilerDev พร้อมข้อมูลที่จำเป็น เราจะตอบกลับผ่านอีเมลที่คุณระบุ</p><Button className="mt-6" asChild><Link href="/contact">ติดต่อทีม MilerDev →</Link></Button></CardContent></Card>
             )}
           >
             {FAQ_CATEGORIES.map((category, index) => (
