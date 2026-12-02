@@ -34,7 +34,7 @@ export default function LearningNavbar({
   return (
     <>
       <SkipToMainContent />
-      <header className="sticky top-0 z-40 h-16 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85" data-surface="learning" aria-label="แถบควบคุมการเรียน">
+      <header className="sticky top-0 z-40 h-16 border-b border-border/80 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85" data-surface="learning" aria-label="แถบควบคุมการเรียน">
         <div className="flex h-full items-center gap-3 px-3 sm:px-5">
           <Button
             type="button"
@@ -90,9 +90,10 @@ export default function LearningNavbar({
             <strong className="block truncate text-sm font-semibold">{lessonTitle}</strong>
           </div>
 
-          <div role="status" className="flex shrink-0 items-center gap-3 text-caption text-muted-foreground tabular-nums" aria-label={isEnrolled ? `ความคืบหน้า ${progressPercent}%` : 'บทเรียนทดลอง'}>
+          <div role="status" className="flex shrink-0 items-center gap-2 rounded-full border border-border/70 bg-muted/45 px-3 py-1 text-caption font-medium text-foreground/80 tabular-nums" aria-label={isEnrolled ? `ความคืบหน้า ${progressPercent}%` : 'บทเรียนทดลอง'}>
             <span>{isEnrolled ? `${progressPercent}%` : 'ทดลองเรียน'}</span>
-            <span className="hidden tabular-nums sm:inline">{currentIndex + 1} / {totalCount}</span>
+            <span className="hidden text-muted-foreground sm:inline" aria-hidden="true">·</span>
+            <span className="hidden text-muted-foreground tabular-nums sm:inline">{currentIndex + 1} / {totalCount}</span>
           </div>
 
           <Button asChild size="icon-sm" variant="ghost" className="min-h-11 min-w-11 lg:w-auto lg:px-3">
@@ -108,6 +109,14 @@ export default function LearningNavbar({
             </Link>
           </Button>
         </div>
+        {isEnrolled ? (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-border/40" aria-hidden="true">
+            <div
+              className="h-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
+              style={{ width: `${Math.max(0, Math.min(100, progressPercent))}%` }}
+            />
+          </div>
+        ) : null}
       </header>
     </>
   );

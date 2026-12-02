@@ -46,7 +46,7 @@ export default function LearningCurriculum({
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
-      <div className="border-b px-5 pb-5 pt-6">
+      <div className="border-b border-border/80 px-5 pb-5 pt-6">
         <div className="flex items-start gap-3 pr-8">
           <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-link" aria-hidden="true">
             <BookOpen className="size-4" />
@@ -58,7 +58,7 @@ export default function LearningCurriculum({
         </div>
 
         {isEnrolled ? (
-          <div className="mt-5 rounded-xl border bg-muted/30 p-3.5">
+          <div className="mt-5 rounded-xl border border-border/80 bg-card p-3.5 shadow-[var(--shadow-sm)]">
             <div className="flex items-center justify-between gap-3 text-sm">
               <span className="flex items-center gap-2 font-medium">
                 {isReviewMode && <Check className="size-4 text-[var(--color-success-strong)]" aria-hidden="true" />}
@@ -69,8 +69,8 @@ export default function LearningCurriculum({
             <Progress className="mt-3" value={progressPercent} aria-label={`เรียนจบแล้ว ${progressPercent}%`} />
           </div>
         ) : (
-          <div className="mt-5 flex items-start gap-2 rounded-xl border bg-muted/30 p-3.5 text-sm text-muted-foreground">
-            <Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-border/80 bg-muted/35 p-3.5 text-sm leading-6 text-muted-foreground">
+            <Lock className="mt-1 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             <p>กำลังดูบทเรียนทดลอง บทที่เหลือต้องลงทะเบียนเรียนก่อน</p>
           </div>
         )}

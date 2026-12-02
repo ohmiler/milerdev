@@ -338,7 +338,7 @@ export default function LearnPageClient({
                 {!isEnrolled && <Badge variant="outline">บทเรียนทดลอง</Badge>}
                 {duration && <span className="text-sm text-muted-foreground tabular-nums">{duration}</span>}
               </div>
-              <h1 className="mt-3 max-w-4xl font-heading text-2xl font-bold sm:text-3xl lg:text-4xl">{currentLesson.title}</h1>
+              <h1 className="mt-3 max-w-4xl font-heading text-2xl font-semibold text-balance sm:text-3xl lg:text-4xl">{currentLesson.title}</h1>
               <p className="mt-2 text-sm text-muted-foreground">
                 {course.title}
                 {currentSectionTitle ? ` · ${currentSectionTitle}` : null}
@@ -350,7 +350,7 @@ export default function LearnPageClient({
                 <div
                   data-learning-video-frame
                   className={cn(
-                    'relative aspect-video overflow-hidden rounded-2xl bg-slate-950 shadow-[0_22px_60px_-32px_rgba(15,23,42,0.65)] ring-1 ring-slate-950/10 [&_iframe]:h-full [&_iframe]:w-full',
+                    'relative aspect-video overflow-hidden rounded-2xl bg-slate-950 shadow-[0_24px_64px_-28px_rgba(15,35,58,0.45)] ring-1 ring-border/80 [&_iframe]:h-full [&_iframe]:w-full',
                     hideVideoForOverlay && 'invisible [&_iframe]:hidden',
                   )}
                 >
@@ -386,11 +386,11 @@ export default function LearnPageClient({
             )}
 
             {sanitizedContent && (
-              <Card className="mt-6" aria-labelledby="lesson-content-title">
-                <CardHeader>
-                  <CardTitle id="lesson-content-title">เนื้อหาบทเรียน</CardTitle>
+              <Card className="mt-6 border-border/80 shadow-[var(--shadow-sm)]" aria-labelledby="lesson-content-title">
+                <CardHeader className="border-b border-border/60 pb-4">
+                  <CardTitle id="lesson-content-title" className="text-lg font-semibold">เนื้อหาบทเรียน</CardTitle>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="pt-5">
                   <div className="lesson-content" dangerouslySetInnerHTML={{ __html: sanitizedContent }} />
                 </CardContent>
               </Card>
@@ -418,7 +418,7 @@ export default function LearnPageClient({
             )}
 
             {/* Completion sits after the content, where the learner finishes reading or watching. */}
-            <section className="mt-8 flex flex-col gap-4 rounded-2xl border bg-background p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5" aria-label="สถานะบทเรียน">
+            <section className="mt-8 flex flex-col gap-4 rounded-2xl border border-border/80 bg-card p-4 shadow-[var(--shadow-sm)] sm:flex-row sm:items-center sm:justify-between sm:p-5" aria-label="สถานะบทเรียน">
               <div className="flex items-start gap-3">
                 <span
                   className={cn(
@@ -466,30 +466,30 @@ export default function LearnPageClient({
               )}
             </section>
 
-            <nav className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2 border-t pt-6" aria-label="เปลี่ยนบทเรียน">
+            <nav className="mt-8 grid grid-cols-1 gap-3 border-t border-border/80 pt-6 sm:grid-cols-2" aria-label="เปลี่ยนบทเรียน">
               {prevLesson && (isEnrolled || prevLesson.isFreePreview) ? (
-                <Button asChild variant="outline" className="h-auto min-h-12 justify-start px-4 py-3">
+                <Button asChild variant="outline" className="h-auto min-h-14 justify-start border-border/80 bg-card px-4 py-3 hover:border-link/40 hover:bg-card hover:shadow-[var(--shadow-sm)]">
                   <Link href={`/courses/${course.slug}/learn/${prevLesson.id}`}>
                     <ArrowLeft data-icon="inline-start" aria-hidden="true" />
-                    <span className="min-w-0 text-left"><small className="block text-caption font-normal text-muted-foreground">บทก่อนหน้า</small><strong className="block truncate text-sm">{prevLesson.title}</strong></span>
+                    <span className="min-w-0 text-left"><small className="block text-caption font-normal text-muted-foreground">บทก่อนหน้า</small><strong className="block truncate text-sm font-semibold">{prevLesson.title}</strong></span>
                   </Link>
                 </Button>
               ) : prevLesson ? (
-                <Button type="button" variant="outline" className="h-auto min-h-12 justify-start px-4 py-3" onClick={() => openLockedDialog(prevLesson.id)}>
+                <Button type="button" variant="outline" className="h-auto min-h-14 justify-start border-border/80 bg-card px-4 py-3 text-muted-foreground hover:border-link/40 hover:bg-card" onClick={() => openLockedDialog(prevLesson.id)}>
                   <Lock data-icon="inline-start" aria-hidden="true" />บทก่อนหน้า · {prevLesson.title}
                 </Button>
               ) : <span className="hidden sm:block" />}
 
               {nextLesson && (isEnrolled || nextLesson.isFreePreview) ? (
-                <Button asChild variant={nextIsPrimary ? 'default' : 'outline'} className="h-auto min-h-12 justify-end px-4 py-3">
+                <Button asChild variant={nextIsPrimary ? 'default' : 'outline'} className={cn('h-auto min-h-14 justify-end px-4 py-3', !nextIsPrimary && 'border-border/80 bg-card hover:border-link/40 hover:bg-card hover:shadow-[var(--shadow-sm)]')}>
                   <Link href={`/courses/${course.slug}/learn/${nextLesson.id}`}>
-                    <span className="min-w-0 text-right"><small className={cn('block text-caption font-normal', nextIsPrimary ? 'text-primary-foreground/75' : 'text-muted-foreground')}>{nextLabel}</small><strong className="block truncate text-sm">{nextLesson.title}</strong></span>
+                    <span className="min-w-0 text-right"><small className={cn('block text-caption font-normal', nextIsPrimary ? 'text-primary-foreground/75' : 'text-muted-foreground')}>{nextLabel}</small><strong className="block truncate text-sm font-semibold">{nextLesson.title}</strong></span>
                     <ArrowRight data-icon="inline-end" aria-hidden="true" />
                   </Link>
                 </Button>
               ) : nextLesson ? (
-                <Button type="button" variant="secondary" className="h-auto min-h-12 justify-end px-4 py-3" onClick={() => openLockedDialog(nextLesson.id)}>
-                  <span className="min-w-0 text-right"><small className="block text-caption font-normal text-muted-foreground">บทถัดไป</small><strong className="block truncate text-sm">{nextLesson.title}</strong></span>
+                <Button type="button" variant="secondary" className="h-auto min-h-14 justify-end border border-border/80 px-4 py-3 hover:border-link/40" onClick={() => openLockedDialog(nextLesson.id)}>
+                  <span className="min-w-0 text-right"><small className="block text-caption font-normal text-muted-foreground">บทถัดไป</small><strong className="block truncate text-sm font-semibold">{nextLesson.title}</strong></span>
                   <Lock data-icon="inline-end" aria-hidden="true" />
                 </Button>
               ) : <span />}
@@ -498,7 +498,7 @@ export default function LearnPageClient({
         </MainContent>
 
         {!curriculumCollapsed && (
-          <aside className="sticky top-16 hidden h-[calc(100dvh-4rem)] min-h-0 border-r bg-background lg:order-1 lg:block" aria-label="ลำดับบทเรียน">
+          <aside className="sticky top-16 hidden h-[calc(100dvh-4rem)] min-h-0 border-r border-border/80 bg-background lg:order-1 lg:block" aria-label="ลำดับบทเรียน">
             {curriculum}
           </aside>
         )}
