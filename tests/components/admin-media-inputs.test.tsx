@@ -51,13 +51,13 @@ function tagResponse(tags: Array<{ id: string; name: string; slug: string }>, ok
 }
 
 describe('TagSelector', () => {
-  it('renders a dedicated empty state', async () => {
+  it('renders an empty state with inline tag creation ready', async () => {
     fetchMock.mockResolvedValue(tagResponse([]));
 
     render(<TagSelector selectedTagIds={[]} onChange={vi.fn()} />);
 
-    expect(await screen.findByText('ยังไม่มีแท็กในระบบ')).toBeTruthy();
-    expect(screen.queryByRole('combobox', { name: 'เลือกแท็ก' })).toBeNull();
+    expect(await screen.findByText(/ยังไม่มีแท็กในระบบ/)).toBeTruthy();
+    expect(screen.getByLabelText('ชื่อแท็กใหม่')).toBeTruthy();
   });
 
   it('shows an API error separately and retries', async () => {
@@ -71,11 +71,11 @@ describe('TagSelector', () => {
     expect(await screen.findByText('โหลดแท็กไม่สำเร็จ')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'ลองใหม่' }));
 
-    expect(await screen.findByRole('combobox', { name: 'เลือกแท็ก' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'React' })).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it('searches and selects a tag with the keyboard', async () => {
+  it('toggles a tag directly via its button', async () => {
     fetchMock.mockResolvedValue(tagResponse([
       { id: 'tag-react', name: 'React', slug: 'react' },
       { id: 'tag-next', name: 'Next.js', slug: 'nextjs' },
@@ -85,10 +85,9 @@ describe('TagSelector', () => {
 
     render(<TagSelector selectedTagIds={[]} onChange={onChange} />);
 
-    await user.click(await screen.findByRole('combobox', { name: 'เลือกแท็ก' }));
-    const search = await screen.findByRole('combobox', { name: 'ค้นหาแท็ก' });
-    await user.type(search, 'React');
-    await user.keyboard('{ArrowDown}{Enter}');
+    const reactBtn = await screen.findByRole('button', { name: 'React' });
+    reactBtn.focus();
+    await user.keyboard('{Enter}');
 
     expect(onChange).toHaveBeenCalledWith(['tag-react']);
   });

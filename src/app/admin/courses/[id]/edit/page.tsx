@@ -20,6 +20,7 @@ import {
   AdminStatusBadge,
 } from '@/components/admin/ui/AdminOperations';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
@@ -192,6 +193,14 @@ export default function EditCoursePage() {
   const readyCount = checklist.filter((item) => item.ready).length;
   const readinessPercent = Math.round((readyCount / checklist.length) * 100);
 
+  const optionalFilledCount = [
+    formData.learningOutcomes.trim(),
+    formData.targetAudience.trim(),
+    formData.prerequisites.trim(),
+    formData.prerequisiteCourseId.trim(),
+    formData.instructorId.trim(),
+  ].filter(Boolean).length;
+
   if (loading) return <AdminLoadingState title="กำลังโหลดคอร์ส" />;
   if (pageError && !formData.title) return <AdminErrorState description={pageError} action={<Button variant="outline" onClick={() => router.refresh()}>ลองใหม่</Button>} />;
 
@@ -222,63 +231,19 @@ export default function EditCoursePage() {
 
       <form id="course-edit-form" onSubmit={handleSubmit} className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="grid gap-6">
-          <AdminSection title="ตัวตนและบริบทของคอร์ส" description="ชื่อ URL คำอธิบาย และแท็กที่ใช้ทั้งบนหน้าขายและระบบผู้ดูแล">
+          <AdminSection title="ข้อมูลหลักของคอร์ส" description="ชื่อ URL คำโปรย คำอธิบาย และแท็กที่ใช้บนหน้าขายและแคตตาล็อก">
             <FieldGroup>
               <div className="grid gap-5 sm:grid-cols-2">
                 <Field><FieldLabel htmlFor="course-title">ชื่อคอร์ส *</FieldLabel><Input id="course-title" value={formData.title} onChange={(event) => setFormData((previous) => ({ ...previous, title: event.target.value }))} required /><FieldDescription>ชื่อที่สื่อผลลัพธ์ของคอร์สอย่างชัดเจน</FieldDescription></Field>
                 <Field><FieldLabel htmlFor="course-slug">Slug</FieldLabel><InputGroup><InputGroupAddon>/courses/</InputGroupAddon><InputGroupInput id="course-slug" value={formData.slug} onChange={(event) => setFormData((previous) => ({ ...previous, slug: event.target.value }))} /></InputGroup><FieldDescription>เปลี่ยนอย่างระมัดระวังหากเคยแชร์ลิงก์แล้ว</FieldDescription></Field>
               </div>
-              <Field><FieldLabel id="course-description-label">คำอธิบาย</FieldLabel><RichTextEditor labelledBy="course-description-label" content={formData.description} onChange={(description) => setFormData((previous) => ({ ...previous, description }))} /></Field>
-              <Field>
-                <FieldLabel htmlFor="course-instructor">ผู้สอน</FieldLabel>
-                <NativeSelect id="course-instructor" className="w-full" value={formData.instructorId} onChange={(event) => setFormData((previous) => ({ ...previous, instructorId: event.target.value }))}>
-                  <NativeSelectOption value="">ไม่ระบุผู้สอน</NativeSelectOption>
-                  {instructorOptions.map((option) => (
-                    <NativeSelectOption key={option.id} value={option.id}>{option.name || option.email}</NativeSelectOption>
-                  ))}
-                </NativeSelect>
-                <FieldDescription>ชื่อนี้จะแสดงบนหน้าคอร์สสาธารณะ เลือกได้เฉพาะบัญชีผู้สอนหรือผู้ดูแลที่ยังใช้งานอยู่</FieldDescription>
-              </Field>
-              <Field><FieldLabel>แท็ก</FieldLabel><TagSelector selectedTagIds={selectedTagIds} onChange={setSelectedTagIds} /></Field>
-            </FieldGroup>
-          </AdminSection>
-
-          <AdminSection title="เนื้อหาบนหน้าคอร์ส" description="ข้อความสั้นที่ช่วยผู้เรียนตัดสินใจ แสดงเหนือรายละเอียดคอร์ส ช่องที่เว้นว่างจะไม่แสดงบนหน้าเว็บ">
-            <FieldGroup>
               <Field>
                 <FieldLabel htmlFor="course-summary">คำโปรย</FieldLabel>
                 <Textarea id="course-summary" rows={2} maxLength={COURSE_SUMMARY_MAX} value={formData.summary} onChange={(event) => setFormData((previous) => ({ ...previous, summary: event.target.value }))} placeholder="เช่น ก้าวสู่การเป็น Front-end Developer ด้วย React ตั้งแต่พื้นฐาน จนสร้างเว็บแอปที่ใส่พอร์ตได้" />
                 <FieldDescription>หนึ่งถึงสองประโยคใต้ชื่อคอร์ส {formData.summary.length}/{COURSE_SUMMARY_MAX} ตัวอักษร</FieldDescription>
               </Field>
-              <div className="grid gap-5 md:grid-cols-2">
-                <Field>
-                  <FieldLabel htmlFor="course-outcomes">สิ่งที่ผู้เรียนจะได้</FieldLabel>
-                  <Textarea id="course-outcomes" rows={5} value={formData.learningOutcomes} onChange={(event) => setFormData((previous) => ({ ...previous, learningOutcomes: event.target.value }))} />
-                  <FieldDescription>บรรทัดละหนึ่งข้อ ไม่เกิน {COURSE_CONTENT_LIST_MAX} ข้อ</FieldDescription>
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="course-audience">เหมาะกับใคร</FieldLabel>
-                  <Textarea id="course-audience" rows={5} value={formData.targetAudience} onChange={(event) => setFormData((previous) => ({ ...previous, targetAudience: event.target.value }))} />
-                  <FieldDescription>บรรทัดละหนึ่งข้อ ไม่เกิน {COURSE_CONTENT_LIST_MAX} ข้อ</FieldDescription>
-                </Field>
-              </div>
-              <div className="grid gap-5 md:grid-cols-2">
-                <Field>
-                  <FieldLabel htmlFor="course-prerequisites">ควรรู้ก่อนเรียน</FieldLabel>
-                  <Textarea id="course-prerequisites" rows={3} value={formData.prerequisites} onChange={(event) => setFormData((previous) => ({ ...previous, prerequisites: event.target.value }))} />
-                  <FieldDescription>บรรทัดละหนึ่งข้อ เว้นว่างถ้าเริ่มจากศูนย์ได้</FieldDescription>
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="course-prerequisite-course">คอร์สที่ควรเรียนก่อน</FieldLabel>
-                  <NativeSelect id="course-prerequisite-course" className="w-full" value={formData.prerequisiteCourseId} onChange={(event) => setFormData((previous) => ({ ...previous, prerequisiteCourseId: event.target.value }))}>
-                    <NativeSelectOption value="">ไม่ระบุ</NativeSelectOption>
-                    {prerequisiteOptions.map((option) => (
-                      <NativeSelectOption key={option.id} value={option.id}>{option.title}{option.status === 'draft' ? ' (แบบร่าง)' : option.status === 'archived' ? ' (เก็บเข้าคลัง)' : ''}</NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                  <FieldDescription>แสดงเป็นลิงก์ใต้ “ควรรู้ก่อนเรียน” สำหรับผู้เรียนที่ยังไม่พร้อม</FieldDescription>
-                </Field>
-              </div>
+              <Field><FieldLabel id="course-description-label">คำอธิบาย</FieldLabel><RichTextEditor labelledBy="course-description-label" content={formData.description} onChange={(description) => setFormData((previous) => ({ ...previous, description }))} /></Field>
+              <Field><FieldLabel>แท็ก</FieldLabel><TagSelector selectedTagIds={selectedTagIds} onChange={setSelectedTagIds} /></Field>
             </FieldGroup>
           </AdminSection>
 
@@ -310,6 +275,63 @@ export default function EditCoursePage() {
                 <Field><FieldLabel>รูป Header ใบรับรอง</FieldLabel><ImageUpload value={formData.certificateHeaderImage} onChange={(certificateHeaderImage) => setFormData((previous) => ({ ...previous, certificateHeaderImage }))} folder="certificates" /><FieldDescription>แนะนำ 1800 × 500 px</FieldDescription></Field>
               </div>
             </FieldGroup>
+          </AdminSection>
+
+          <AdminSection
+            title="ตั้งค่าเสริมสำหรับหน้าขายและผู้สอน"
+            description="ช่องเสริมที่ช่วยผู้เยี่ยมชมตัดสินใจ หากเว้นว่างจะไม่แสดงบนหน้าเว็บ"
+            actions={<AdminStatusBadge tone={optionalFilledCount > 0 ? 'info' : 'neutral'}>กรอกแล้ว {optionalFilledCount}/5</AdminStatusBadge>}
+          >
+            <Accordion type="single" collapsible>
+              <AccordionItem value="course-optional-details" className="border-b-0">
+                <AccordionTrigger className="py-1 text-sm font-medium">
+                  รายละเอียดเสริม (สิ่งที่ผู้เรียนจะได้, เหมาะกับใคร, ควรรู้ก่อนเรียน, ผู้สอน)
+                </AccordionTrigger>
+                <AccordionContent className="pt-4">
+                  <FieldGroup>
+                    <div className="grid gap-5 md:grid-cols-2">
+                      <Field>
+                        <FieldLabel htmlFor="course-outcomes">สิ่งที่ผู้เรียนจะได้</FieldLabel>
+                        <Textarea id="course-outcomes" rows={5} value={formData.learningOutcomes} onChange={(event) => setFormData((previous) => ({ ...previous, learningOutcomes: event.target.value }))} />
+                        <FieldDescription>บรรทัดละหนึ่งข้อ ไม่เกิน {COURSE_CONTENT_LIST_MAX} ข้อ</FieldDescription>
+                      </Field>
+                      <Field>
+                        <FieldLabel htmlFor="course-audience">เหมาะกับใคร</FieldLabel>
+                        <Textarea id="course-audience" rows={5} value={formData.targetAudience} onChange={(event) => setFormData((previous) => ({ ...previous, targetAudience: event.target.value }))} />
+                        <FieldDescription>บรรทัดละหนึ่งข้อ ไม่เกิน {COURSE_CONTENT_LIST_MAX} ข้อ</FieldDescription>
+                      </Field>
+                    </div>
+                    <div className="grid gap-5 md:grid-cols-2">
+                      <Field>
+                        <FieldLabel htmlFor="course-prerequisites">ควรรู้ก่อนเรียน</FieldLabel>
+                        <Textarea id="course-prerequisites" rows={3} value={formData.prerequisites} onChange={(event) => setFormData((previous) => ({ ...previous, prerequisites: event.target.value }))} />
+                        <FieldDescription>บรรทัดละหนึ่งข้อ เว้นว่างถ้าเริ่มจากศูนย์ได้</FieldDescription>
+                      </Field>
+                      <Field>
+                        <FieldLabel htmlFor="course-prerequisite-course">คอร์สที่ควรเรียนก่อน</FieldLabel>
+                        <NativeSelect id="course-prerequisite-course" className="w-full" value={formData.prerequisiteCourseId} onChange={(event) => setFormData((previous) => ({ ...previous, prerequisiteCourseId: event.target.value }))}>
+                          <NativeSelectOption value="">ไม่ระบุ</NativeSelectOption>
+                          {prerequisiteOptions.map((option) => (
+                            <NativeSelectOption key={option.id} value={option.id}>{option.title}{option.status === 'draft' ? ' (แบบร่าง)' : option.status === 'archived' ? ' (เก็บเข้าคลัง)' : ''}</NativeSelectOption>
+                          ))}
+                        </NativeSelect>
+                        <FieldDescription>แสดงเป็นลิงก์ใต้ “ควรรู้ก่อนเรียน” สำหรับผู้เรียนที่ยังไม่พร้อม</FieldDescription>
+                      </Field>
+                    </div>
+                    <Field>
+                      <FieldLabel htmlFor="course-instructor">ผู้สอน</FieldLabel>
+                      <NativeSelect id="course-instructor" className="w-full" value={formData.instructorId} onChange={(event) => setFormData((previous) => ({ ...previous, instructorId: event.target.value }))}>
+                        <NativeSelectOption value="">ไม่ระบุผู้สอน</NativeSelectOption>
+                        {instructorOptions.map((option) => (
+                          <NativeSelectOption key={option.id} value={option.id}>{option.name || option.email}</NativeSelectOption>
+                        ))}
+                      </NativeSelect>
+                      <FieldDescription>ชื่อนี้จะแสดงบนหน้าคอร์สสาธารณะ เลือกได้เฉพาะบัญชีผู้สอนหรือผู้ดูแลที่ยังใช้งานอยู่</FieldDescription>
+                    </Field>
+                  </FieldGroup>
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
           </AdminSection>
         </div>
 

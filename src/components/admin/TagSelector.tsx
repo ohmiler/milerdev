@@ -1,34 +1,22 @@
 'use client';
 
 import { useState } from 'react';
-import { AlertCircle, ChevronsUpDown, Tags, X } from 'lucide-react';
+import { AlertCircle, Check, Plus, Search, Trash2 } from 'lucide-react';
 
+import { AdminConfirmActionDialog } from '@/components/admin/ui/AdminConfirmActionDialog';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command';
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/components/ui/empty';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Input } from '@/components/ui/input';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { Spinner } from '@/components/ui/spinner';
+import { showToast } from '@/components/ui/Toast';
 import { useLoad } from '@/lib/hooks/use-load';
 
 interface Tag {
   id: string;
   name: string;
   slug: string;
+  courseCount?: number;
 }
 
 interface TagSelectorProps {
@@ -36,11 +24,15 @@ interface TagSelectorProps {
   onChange: (tagIds: string[]) => void;
 }
 
-type LoadState = 'loading' | 'error' | 'empty' | 'ready';
-
 export default function TagSelector({ selectedTagIds, onChange }: TagSelectorProps) {
   const [allTags, setAllTags] = useState<Tag[]>([]);
-  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [newTagName, setNewTagName] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState('');
+  const [manageMode, setManageMode] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Tag | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const { loading, error, reload: reloadTags } = useLoad('/api/admin/tags', async (signal) => {
     try {
@@ -58,7 +50,6 @@ export default function TagSelector({ selectedTagIds, onChange }: TagSelectorPro
       throw caughtError;
     }
   });
-  const loadState: LoadState = loading ? 'loading' : error ? 'error' : allTags.length > 0 ? 'ready' : 'empty';
 
   const toggleTag = (tagId: string) => {
     if (selectedTagIds.includes(tagId)) {
@@ -68,39 +59,88 @@ export default function TagSelector({ selectedTagIds, onChange }: TagSelectorPro
     }
   };
 
-  const selectedTags = allTags.filter((tag) => selectedTagIds.includes(tag.id));
+  const handleCreateTag = async () => {
+    const trimmed = newTagName.trim();
+    if (!trimmed || creating) return;
+
+    setCreating(true);
+    setCreateError('');
+    try {
+      const response = await fetch('/api/admin/tags', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: trimmed }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const message = typeof data.error === 'string' ? data.error : 'สร้างแท็กไม่สำเร็จ';
+        setCreateError(message);
+        return;
+      }
+
+      const created = data.tag as Tag | undefined;
+      setNewTagName('');
+      if (created?.id) {
+        setAllTags((previous) => (
+          previous.some((tag) => tag.id === created.id)
+            ? previous
+            : [...previous, { ...created, courseCount: 0 }].sort((left, right) => left.name.localeCompare(right.name))
+        ));
+        if (!selectedTagIds.includes(created.id)) {
+          onChange([...selectedTagIds, created.id]);
+        }
+      } else {
+        await reloadTags();
+      }
+      showToast('สร้างแท็กสำเร็จ', 'success');
+    } catch {
+      setCreateError('เชื่อมต่อไม่ได้ กรุณาลองใหม่');
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleDeleteTag = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    try {
+      const response = await fetch(`/api/admin/tags/${deleteTarget.id}`, { method: 'DELETE' });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        showToast(typeof data.error === 'string' ? data.error : 'ลบแท็กไม่สำเร็จ', 'error');
+        return;
+      }
+      if (selectedTagIds.includes(deleteTarget.id)) {
+        onChange(selectedTagIds.filter((id) => id !== deleteTarget.id));
+      }
+      setAllTags((previous) => previous.filter((tag) => tag.id !== deleteTarget.id));
+      setDeleteTarget(null);
+      showToast('ลบแท็กสำเร็จ', 'success');
+    } catch {
+      showToast('ลบแท็กไม่สำเร็จ กรุณาลองใหม่', 'error');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const normalizedSearch = search.trim().toLowerCase();
+  const visibleTags = normalizedSearch
+    ? allTags.filter((tag) => (
+      tag.name.toLowerCase().includes(normalizedSearch)
+      || tag.slug.toLowerCase().includes(normalizedSearch)
+    ))
+    : allTags;
 
   return (
     <div className="flex flex-col gap-3">
-      {selectedTags.length > 0 ? (
-        <div role="group" className="flex flex-wrap gap-2" aria-label="แท็กที่เลือก">
-          {selectedTags.map((tag) => (
-            <Badge key={tag.id} variant="secondary" className="gap-1 pr-1">
-              {tag.name}
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                aria-label={`นำแท็ก ${tag.name} ออก`}
-                onClick={() => toggleTag(tag.id)}
-              >
-                <X data-icon="inline-end" aria-hidden />
-              </Button>
-            </Badge>
-          ))}
-        </div>
-      ) : (
-        <p className="text-sm text-muted-foreground">ยังไม่ได้เลือกแท็ก</p>
-      )}
-
-      {loadState === 'loading' ? (
+      {loading ? (
         <Button type="button" variant="outline" className="w-full" disabled aria-live="polite">
           <Spinner data-icon="inline-start" aria-hidden />
           กำลังโหลดแท็ก
         </Button>
       ) : null}
 
-      {loadState === 'error' ? (
+      {!loading && error ? (
         <Alert variant="destructive">
           <AlertCircle aria-hidden />
           <AlertTitle>โหลดแท็กไม่สำเร็จ</AlertTitle>
@@ -113,48 +153,114 @@ export default function TagSelector({ selectedTagIds, onChange }: TagSelectorPro
         </Alert>
       ) : null}
 
-      {loadState === 'empty' ? (
-        <Empty className="border p-6">
-          <EmptyHeader>
-            <EmptyMedia variant="icon"><Tags aria-hidden /></EmptyMedia>
-            <EmptyTitle>ยังไม่มีแท็กในระบบ</EmptyTitle>
-            <EmptyDescription>สร้างแท็กในหน้าจัดการแท็กก่อนนำมาใช้กับคอร์ส</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+      {!loading && !error ? (
+        <>
+          {allTags.length > 8 ? (
+            <InputGroup>
+              <InputGroupAddon><Search aria-hidden /></InputGroupAddon>
+              <InputGroupInput
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="กรองชื่อแท็ก..."
+                aria-label="กรองชื่อแท็ก"
+              />
+            </InputGroup>
+          ) : null}
+
+          {allTags.length === 0 ? (
+            <p className="text-sm text-muted-foreground">ยังไม่มีแท็กในระบบ พิมพ์ชื่อแท็กด้านล่างเพื่อสร้างแท็กแรกได้ทันที</p>
+          ) : visibleTags.length === 0 ? (
+            <p className="text-sm text-muted-foreground">ไม่พบแท็กที่ตรงกับคำค้นหา</p>
+          ) : (
+            <div role="group" className="flex flex-wrap gap-2" aria-label="รายการแท็กทั้งหมด">
+              {visibleTags.map((tag) => {
+                const selected = selectedTagIds.includes(tag.id);
+                return (
+                  <div key={tag.id} className="inline-flex items-center gap-1">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={selected ? 'default' : 'outline'}
+                      aria-pressed={selected}
+                      onClick={() => toggleTag(tag.id)}
+                    >
+                      {selected ? <Check data-icon="inline-start" aria-hidden /> : null}
+                      {tag.name}
+                    </Button>
+                    {manageMode ? (
+                      <Button
+                        type="button"
+                        size="icon-xs"
+                        variant="ghost"
+                        aria-label={`ลบแท็ก ${tag.name}`}
+                        onClick={() => setDeleteTarget(tag)}
+                      >
+                        <Trash2 aria-hidden />
+                      </Button>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <Input
+              value={newTagName}
+              onChange={(event) => {
+                setNewTagName(event.target.value);
+                if (createError) setCreateError('');
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  void handleCreateTag();
+                }
+              }}
+              placeholder="พิมพ์ชื่อแท็กใหม่ เช่น Next.js"
+              aria-label="ชื่อแท็กใหม่"
+              disabled={creating}
+            />
+            <div className="flex shrink-0 items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={creating || !newTagName.trim()}
+                onClick={() => void handleCreateTag()}
+              >
+                <Plus data-icon="inline-start" aria-hidden />
+                {creating ? 'กำลังเพิ่ม' : 'เพิ่มแท็ก'}
+              </Button>
+              {allTags.length > 0 ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-pressed={manageMode}
+                  onClick={() => setManageMode((previous) => !previous)}
+                >
+                  {manageMode ? 'เสร็จสิ้น' : 'จัดการลบแท็ก'}
+                </Button>
+              ) : null}
+            </div>
+          </div>
+
+          {createError ? <p className="text-sm text-destructive" role="alert">{createError}</p> : null}
+        </>
       ) : null}
 
-      {loadState === 'ready' ? (
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>
-            <Button type="button" variant="outline" role="combobox" aria-expanded={open} aria-label="เลือกแท็ก" className="w-full justify-between">
-              <span className="inline-flex items-center gap-2">
-                <Tags data-icon="inline-start" aria-hidden />
-                {selectedTagIds.length > 0 ? `เลือกแล้ว ${selectedTagIds.length.toLocaleString('th-TH')} แท็ก` : 'เลือกแท็ก'}
-              </span>
-              <ChevronsUpDown data-icon="inline-end" aria-hidden />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent align="start" className="w-(--radix-popover-trigger-width) p-0">
-            <Command label="ค้นหาแท็ก">
-              <CommandInput placeholder="ค้นหาแท็ก..." aria-label="ค้นหาแท็ก" />
-              <CommandList>
-                <CommandEmpty>ไม่พบแท็กที่ค้นหา</CommandEmpty>
-                <CommandGroup heading={`${allTags.length.toLocaleString('th-TH')} แท็กในระบบ`}>
-                  {allTags.map((tag) => {
-                    const selected = selectedTagIds.includes(tag.id);
-                    return (
-                      <CommandItem key={tag.id} value={`${tag.name} ${tag.slug}`} data-checked={selected} onSelect={() => toggleTag(tag.id)}>
-                        <span className="truncate">{tag.name}</span>
-                        <span className="sr-only">{selected ? 'เลือกแล้ว' : 'ยังไม่ได้เลือก'}</span>
-                      </CommandItem>
-                    );
-                  })}
-                </CommandGroup>
-              </CommandList>
-            </Command>
-          </PopoverContent>
-        </Popover>
-      ) : null}
+      <AdminConfirmActionDialog
+        open={Boolean(deleteTarget)}
+        title="ลบแท็กออกจากระบบ"
+        description="การลบแท็กจะนำแท็กนี้ออกจากทุกคอร์สที่ใช้งานอยู่"
+        target={deleteTarget?.name || ''}
+        confirmLabel="ลบแท็ก"
+        pending={deleting}
+        pendingLabel="กำลังลบ"
+        onConfirm={() => void handleDeleteTag()}
+        onOpenChange={(open) => { if (!open && !deleting) setDeleteTarget(null); }}
+      />
     </div>
   );
 }
