@@ -21,7 +21,7 @@ interface Props {
 
 async function getCourseWithAccess(slug: string, userId: string) {
   const [course] = await db
-    .select()
+    .select({ id: courses.id, title: courses.title })
     .from(courses)
     .where(eq(courses.slug, slug))
     .limit(1);

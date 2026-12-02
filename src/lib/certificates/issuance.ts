@@ -5,12 +5,13 @@ import { and, asc, eq } from 'drizzle-orm';
 
 import { generateCertificateCode } from '@/lib/certificates/code';
 import { db } from '@/lib/db';
+import { activeCertificateColumns, type ActiveCertificate } from '@/lib/db/projections';
 import { certificates, courses, enrollments, users } from '@/lib/db/schema';
 import { isDuplicateKeyError } from '@/lib/db/safe-insert';
 import { sendCertificateEmail } from '@/lib/notifications/email';
 import { logError } from '@/lib/error-handler';
 
-type CertificateRecord = typeof certificates.$inferSelect;
+type CertificateRecord = ActiveCertificate;
 type IssuanceAuthority = 'explicit_admin_intent' | 'verified_completion';
 
 type IssuanceOutcome =
@@ -52,7 +53,7 @@ async function issueCertificateWithAuthority(
     if (!user) throw new Error('Certificate subject not found');
 
     const [existing] = await tx
-      .select()
+      .select(activeCertificateColumns)
       .from(certificates)
       .where(and(
         eq(certificates.userId, userId),
@@ -117,7 +118,7 @@ async function issueCertificateWithAuthority(
     }
 
     const [certificate] = await tx
-      .select()
+      .select(activeCertificateColumns)
       .from(certificates)
       .where(eq(certificates.id, id))
       .limit(1);

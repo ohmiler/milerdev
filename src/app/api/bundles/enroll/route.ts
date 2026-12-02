@@ -43,7 +43,7 @@ export async function POST(request: Request) {
         let hasAcceptedPayment = false;
         if (bundlePrice > 0 && paymentId) {
             const [payment] = await db
-                .select()
+                .select({ id: payments.id })
                 .from(payments)
                 .where(
                     and(

@@ -1,6 +1,7 @@
 import Stripe from 'stripe';
 import { and, eq } from 'drizzle-orm';
 import { db } from '@/lib/db';
+import { activePaymentColumns, type ActivePayment } from '@/lib/db/projections';
 import {
   bundleCourses,
   bundles,
@@ -9,7 +10,6 @@ import {
   enrollments,
   payments,
   stripeEvents,
-  type Payment,
 } from '@/lib/db/schema';
 import { isDuplicateKeyError } from '@/lib/db/safe-insert';
 import { recordPaymentCourseGrants } from '@/lib/commerce/payment-grants';
@@ -34,7 +34,7 @@ interface FulfillmentEmailDetails {
 export type StripeFulfillmentResult =
   | {
       status: 'fulfilled' | 'already_fulfilled';
-      payment: Payment;
+      payment: ActivePayment;
       emailDetails: FulfillmentEmailDetails | null;
     }
   | { status: 'replayed' }
@@ -162,7 +162,7 @@ export async function fulfillStripeCheckoutSession({
   }
 
   try {
-    const result: Extract<StripeFulfillmentResult, { payment: Payment }> = await db.transaction(
+    const result: Extract<StripeFulfillmentResult, { payment: ActivePayment }> = await db.transaction(
       async (tx) => {
       if (event && (!event.id || !event.type)) reject('INVALID_EVENT');
 
@@ -171,7 +171,7 @@ export async function fulfillStripeCheckoutSession({
       // after the refund deleted the enrollment. Locking first also queues concurrent events for
       // one session behind a single lock rather than deadlocking on the event row's FK check.
       const [payment] = await tx
-        .select()
+        .select(activePaymentColumns)
         .from(payments)
         .where(eq(payments.id, identity.paymentId))
         .limit(1)
@@ -230,6 +230,7 @@ export async function fulfillStripeCheckoutSession({
         await insertEnrollment(tx, identity.userId, identity.target.itemId);
         const course = await tx.query.courses.findFirst({
           where: eq(courses.id, identity.target.itemId),
+          columns: { title: true, slug: true },
         });
         if (course) {
           emailDetails = { title: course.title, firstCourseSlug: course.slug };
@@ -280,7 +281,7 @@ export async function fulfillStripeCheckoutSession({
 }
 
 export type ManualPaymentFulfillmentResult =
-  | { status: 'fulfilled' | 'already_fulfilled'; payment: Payment; enrolledCount: number }
+  | { status: 'fulfilled' | 'already_fulfilled'; payment: ActivePayment; enrolledCount: number }
   | { status: 'rejected'; code: string; retryable: boolean };
 
 /** Complete a non-Stripe payment from an explicit, audited admin action. */
@@ -300,9 +301,9 @@ export async function fulfillManualPayment({
   }
 
   try {
-    const result: Extract<ManualPaymentFulfillmentResult, { payment: Payment }> = await db.transaction(async (tx) => {
+    const result: Extract<ManualPaymentFulfillmentResult, { payment: ActivePayment }> = await db.transaction(async (tx) => {
       const [payment] = await tx
-        .select()
+        .select(activePaymentColumns)
         .from(payments)
         .where(eq(payments.id, paymentId))
         .limit(1);

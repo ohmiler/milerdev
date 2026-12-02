@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { logError } from '@/lib/error-handler';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
+import { activePaymentColumns } from '@/lib/db/projections';
 import { auditLogs, payments, enrollments, bundleCourses } from '@/lib/db/schema';
 import { eq, and, isNull, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -21,7 +22,7 @@ export async function GET(request: Request, { params }: RouteParams) {
     const { id } = await params;
 
     const [payment] = await db
-      .select()
+      .select(activePaymentColumns)
       .from(payments)
       .where(eq(payments.id, id))
       .limit(1);
@@ -86,7 +87,7 @@ export async function PUT(request: Request, { params }: RouteParams) {
 
     // Get existing payment
     const [existingPayment] = await db
-      .select()
+      .select(activePaymentColumns)
       .from(payments)
       .where(eq(payments.id, id))
       .limit(1);

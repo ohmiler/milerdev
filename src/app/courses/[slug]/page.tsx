@@ -26,6 +26,7 @@ import CourseReviewsWrapper from '@/components/course/CourseReviewsWrapper';
 import CoursePreviewVideo from '@/components/course/CoursePreviewVideo';
 import { COURSE_FAQ_ITEMS } from '@/app/faq/faq-data';
 import { db } from '@/lib/db';
+import { activeCourseColumns } from '@/lib/db/projections';
 import { courses, users, courseTags, tags } from '@/lib/db/schema';
 import { readCoursePageLessons } from '@/lib/courses/page-lessons';
 import { eq, and } from 'drizzle-orm';
@@ -141,7 +142,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 async function getCourse(slug: string) {
   const [course] = await db
-    .select()
+    .select(activeCourseColumns)
     .from(courses)
     .where(and(eq(courses.slug, slug), eq(courses.status, 'published')))
     .limit(1);

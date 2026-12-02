@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { activeCourseColumns } from "@/lib/db/projections";
 import { courses, users, lessons, courseTags, tags } from "@/lib/db/schema";
 import { eq, desc, asc, and, count, like, gt, sql } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
@@ -221,7 +222,7 @@ export async function POST(request: Request) {
 
         // Fetch the created course
         const [newCourse] = await db
-            .select()
+            .select(activeCourseColumns)
             .from(courses)
             .where(eq(courses.id, courseId))
             .limit(1);
