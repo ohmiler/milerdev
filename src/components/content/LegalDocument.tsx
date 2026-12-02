@@ -70,7 +70,7 @@ function LegalTableOfContents({ title, sections, mobile = false }: LegalTableOfC
 export function LegalSection({ id, number, title, children }: LegalSectionProps) {
   return (
     <section
-      className={'scroll-mt-24 border-b py-8 outline-none first:pt-0 last:border-0 last:pb-0 focus-visible:ring-[3px] focus-visible:ring-ring/50'}
+      className={'scroll-mt-24 border-b py-8 outline-none first:pt-0 last:border-0 last:pb-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'}
       id={id}
       aria-labelledby={`${id}-title`}
       tabIndex={-1}

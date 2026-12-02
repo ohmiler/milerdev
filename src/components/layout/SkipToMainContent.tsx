@@ -17,7 +17,7 @@ export default function SkipToMainContent() {
     <a
       href={`#${MAIN_CONTENT_ID}`}
       onClick={focusMainContent}
-      className="sr-only fixed left-4 top-4 z-[60] rounded-lg bg-background px-4 py-2 font-semibold text-foreground shadow-lg outline-none focus:not-sr-only focus:ring-4 focus:ring-ring/30"
+      className="sr-only fixed left-4 top-4 z-[60] rounded-lg bg-background px-4 py-2 font-semibold text-foreground shadow-lg outline-none focus:not-sr-only focus:ring-2 focus:ring-ring focus:ring-offset-2"
     >
       ข้ามไปเนื้อหาหลัก
     </a>

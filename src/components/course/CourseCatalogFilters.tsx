@@ -74,7 +74,7 @@ export function CourseCatalogTopics({
                 href={buildCourseCatalogHref(query, { tag: topic.slug, page: 1 })}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40',
+                  'inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
                   active
                     ? 'border-navy bg-navy text-background'
                     : 'bg-background text-foreground hover:border-link/40 hover:text-link',

@@ -152,7 +152,7 @@ function CourseIdentity({ course }: { course: Course }) {
       <CourseCover course={course} />
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <Link href={`/admin/courses/${course.id}/edit`} className="max-w-64 truncate rounded text-sm font-semibold text-foreground hover:text-link hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30">{course.title}</Link>
+          <Link href={`/admin/courses/${course.id}/edit`} className="max-w-64 truncate rounded-sm text-sm font-semibold text-foreground hover:text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">{course.title}</Link>
           <AdminStatusBadge tone={health.tone}>{health.label}</AdminStatusBadge>
         </div>
         <p className="mt-1 max-w-64 truncate text-xs text-muted-foreground">{course.slug}</p>

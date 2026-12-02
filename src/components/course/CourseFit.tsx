@@ -66,7 +66,7 @@ export default function CourseFit({ content }: { content: CourseFitContent }) {
             </ul>
           ) : null}
           {prerequisiteCourse ? (
-            <Link href={`/courses/${prerequisiteCourse.slug}`} className="mt-2 inline-flex items-center gap-1.5 font-semibold text-link-inverse hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40">
+            <Link href={`/courses/${prerequisiteCourse.slug}`} className="mt-2 inline-flex items-center gap-1.5 rounded-sm font-semibold text-link-inverse hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-navy">
               ยังไม่พร้อม เริ่มที่ {prerequisiteCourse.title}
               <ArrowRight className="size-4" aria-hidden="true" />
             </Link>

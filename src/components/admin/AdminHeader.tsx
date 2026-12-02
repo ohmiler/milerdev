@@ -40,7 +40,7 @@ export default function AdminHeader({ userName }: AdminHeaderProps) {
           {/* Each page renders its own h1; the bar only names the section. */}
           <p className="mt-1 font-heading text-lg font-semibold text-foreground">{activeTitle}</p>
         </div>
-        <Link href="/profile" className="flex items-center gap-3 rounded-lg p-1.5 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
+        <Link href="/profile" className="flex items-center gap-3 rounded-lg p-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
           {/* The name comes from this content, so the visible name stays inside it (WCAG 2.5.3). */}
           <span className="sr-only">เปิดบัญชีของฉัน</span>{' '}
           <div className="hidden text-right xl:block">

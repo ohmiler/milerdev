@@ -78,7 +78,7 @@ export default function CourseCard({
             <h3 className="line-clamp-3 text-xl leading-snug font-semibold text-balance group-hover:text-link">
               {/* A full prefetch lets the course page render in the same commit as the navigation, which the
                   cover morph needs. The course page has no render side effects, so prefetching only reads. */}
-              <Link href={`/courses/${slug}`} prefetch data-card-link className="after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-3 focus-visible:after:ring-ring/40">
+              <Link href={`/courses/${slug}`} prefetch data-card-link className="after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">
                 {title}
               </Link>
             </h3>
@@ -92,7 +92,7 @@ export default function CourseCard({
             {hasFreePreview && freeLessonHref ? (
               <Link
                 href={freeLessonHref}
-                className="relative z-10 mt-4 inline-flex min-h-11 items-center gap-1.5 self-start rounded-lg text-sm font-semibold text-link hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
+                className="relative z-10 mt-4 inline-flex min-h-11 items-center gap-1.5 self-start rounded-lg text-sm font-semibold text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 <PlayCircle className="size-4" aria-hidden="true" />
                 ดูบทเรียนฟรี {evidence.freePreviewCount} บท

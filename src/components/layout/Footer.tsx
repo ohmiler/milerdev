@@ -19,7 +19,7 @@ const supportLinks = [
   { href: '/privacy', label: 'นโยบายความเป็นส่วนตัว' },
 ];
 
-const linkClass = 'text-sm leading-6 text-muted-foreground transition-colors hover:text-foreground focus-visible:rounded focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30';
+const linkClass = 'text-sm leading-6 text-muted-foreground transition-colors hover:text-foreground focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
 
 export default function Footer() {
   return (

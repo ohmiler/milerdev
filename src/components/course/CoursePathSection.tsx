@@ -39,7 +39,7 @@ function PathStepCard({ step }: { step: CoursePathStep }) {
         ) : null}
         {step.current ? null : (
           <span className="mt-auto inline-flex items-center gap-1.5 pt-3 font-heading text-sm font-semibold text-link">
-            ดูคอร์ส<ArrowRight className="size-4" aria-hidden="true" />
+            ดูคอร์ส<ArrowRight className="size-4 transition-transform group-hover/path:translate-x-1 motion-reduce:transform-none" aria-hidden="true" />
           </span>
         )}
       </div>
@@ -50,8 +50,8 @@ function PathStepCard({ step }: { step: CoursePathStep }) {
     return <Card aria-current="page" className="h-full gap-0 py-0 ring-2 ring-primary">{body}</Card>;
   }
   return (
-    <Link href={`/courses/${step.slug}`} className="group/path block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40">
-      <Card className="h-full gap-0 py-0 transition-[transform,box-shadow] duration-200 group-hover/path:-translate-y-0.5 group-hover/path:shadow-lg motion-reduce:transition-none">{body}</Card>
+    <Link href={`/courses/${step.slug}`} className="group/path block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+      <Card className="h-full gap-0 py-0 transition-[transform,box-shadow,border-color] duration-200 group-hover/path:-translate-y-0.5 group-hover/path:border-link/40 group-hover/path:shadow-[var(--academy-shadow-card-hover)] motion-reduce:transform-none">{body}</Card>
     </Link>
   );
 }
