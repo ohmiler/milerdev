@@ -53,7 +53,7 @@ export default function AdminHeader({ userName }: AdminHeaderProps) {
 
       <header className="sticky top-0 z-40 flex min-h-16 items-center justify-between gap-3 border-b border-border bg-background/95 px-4 backdrop-blur lg:hidden">
         <Link href="/admin" className="flex min-w-0 items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary text-[0.68rem] font-black text-primary-foreground">MD</span>
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary text-[0.68rem] font-bold text-primary-foreground">MD</span>
           <div className="min-w-0">
             <strong className="block truncate text-sm font-semibold text-foreground">MilerDev</strong>
             <span className="block truncate text-xs text-muted-foreground">{activeTitle}</span>

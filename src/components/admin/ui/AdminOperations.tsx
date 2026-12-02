@@ -42,7 +42,7 @@ export function AdminPageHeader({
         {eyebrow ? (
           <p className="mb-2 text-xs font-semibold text-link">{eyebrow}</p>
         ) : null}
-        <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">{title}</h1>
+        <h1 className="font-heading text-2xl font-semibold text-foreground sm:text-3xl">{title}</h1>
         {description ? <p className="mt-2 text-sm leading-6 text-muted-foreground sm:text-base">{description}</p> : null}
         {meta ? <div className="mt-3 text-xs text-muted-foreground">{meta}</div> : null}
       </div>

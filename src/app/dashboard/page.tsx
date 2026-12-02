@@ -126,7 +126,7 @@ export default async function DashboardPage() {
                             value={primary.progress.percent}
                             aria-label={`ความคืบหน้า ${primary.progress.percent}%`}
                           />
-                          <span className="text-sm font-medium">{primary.progress.percent}%</span>
+                          <span className="text-sm font-medium tabular-nums">{primary.progress.percent}%</span>
                         </div>
                       </CardContent>
                     )}
@@ -199,7 +199,7 @@ export default async function DashboardPage() {
                                     value={item.progress.percent}
                                     aria-label={`ความคืบหน้า ${item.progress.percent}%`}
                                   />
-                                  <span className="text-sm text-muted-foreground">{item.progress.percent}%</span>
+                                  <span className="text-sm text-muted-foreground tabular-nums">{item.progress.percent}%</span>
                                 </div>
                               )}
                             </div>

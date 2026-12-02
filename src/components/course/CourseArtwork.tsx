@@ -67,7 +67,7 @@ export default function CourseArtwork({ title, slug, tags, compact = false, bare
               ))}
             </div>
           )}
-          <strong className={cn('line-clamp-2 max-w-[16rem] leading-tight tracking-[-.025em] text-balance', compact ? 'text-base' : 'text-xl sm:text-2xl')}>{title}</strong>
+          <strong className={cn('line-clamp-2 max-w-[16rem] leading-tight text-balance', compact ? 'text-base' : 'text-xl sm:text-2xl')}>{title}</strong>
           <span className={cn('block h-1 w-12 rounded-full', compact ? 'mt-3' : 'mt-4 sm:mt-5', theme.accent)} />
         </div>
       )}

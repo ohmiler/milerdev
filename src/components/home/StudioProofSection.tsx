@@ -55,7 +55,7 @@ export default function StudioProofSection({
             {stats.map((stat) => (
               <div key={stat.label} className="flex min-w-0 flex-col-reverse gap-1">
                 <dt className="text-caption text-background/70">{stat.label}</dt>
-                <dd className="font-heading text-2xl font-bold leading-tight sm:text-3xl">{stat.value}</dd>
+                <dd className="font-heading text-2xl font-bold leading-tight tabular-nums sm:text-3xl">{stat.value}</dd>
               </div>
             ))}
           </dl>

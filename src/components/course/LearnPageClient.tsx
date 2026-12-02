@@ -322,7 +322,7 @@ export default function LearnPageClient({
                 {!isEnrolled && <Badge variant="outline">บทเรียนทดลอง</Badge>}
                 {duration && <span className="text-sm text-muted-foreground">{duration}</span>}
               </div>
-              <h1 className="mt-3 max-w-4xl font-heading text-2xl font-bold tracking-tight sm:text-3xl lg:text-4xl">{currentLesson.title}</h1>
+              <h1 className="mt-3 max-w-4xl font-heading text-2xl font-bold sm:text-3xl lg:text-4xl">{currentLesson.title}</h1>
               <p className="mt-2 text-sm text-muted-foreground">
                 {course.title}
                 {currentSectionTitle ? ` · ${currentSectionTitle}` : null}

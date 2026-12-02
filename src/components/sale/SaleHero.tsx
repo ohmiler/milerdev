@@ -44,9 +44,9 @@ export default function SaleHero({
             <Clock className="size-4" aria-hidden="true" />
             {name}{endsAt ? ` · ถึง ${formatPromotionEnd(endsAt)}` : null}
           </p>
-          <h1 id="sale-title" className="font-heading text-5xl leading-[1.12] font-extrabold tracking-tight text-balance sm:text-6xl xl:text-7xl">
+          <h1 id="sale-title" className="font-heading text-5xl leading-[1.22] font-bold text-balance sm:text-6xl xl:text-7xl">
             {before}<span className="text-discount">{highlight}</span>{rest}
-            {bundleLine ? <span className="mt-2.5 block text-3xl font-bold tracking-normal sm:text-4xl">{bundleLine}</span> : null}
+            {bundleLine ? <span className="mt-2.5 block text-3xl font-bold sm:text-4xl">{bundleLine}</span> : null}
           </h1>
           <p className="max-w-xl text-lead leading-8 text-muted-foreground text-pretty">{lead}</p>
           {endsAt ? <SaleCountdown endsAt={endsAt} /> : null}
@@ -95,9 +95,9 @@ export default function SaleHero({
               <div className="mt-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
                 <div>
                   <p className="text-sm text-background/75">{bundle.title} · {bundle.courseCount} คอร์ส</p>
-                  <p className="font-heading text-4xl leading-none font-extrabold sm:text-5xl">{bundle.priceFormatted}</p>
+                  <p className="font-heading text-4xl leading-none font-bold tabular-nums sm:text-5xl">{bundle.priceFormatted}</p>
                 </div>
-                {bundle.savingsRegularFormatted ? <p className="text-background/70">ราคาปกติ <s>{bundle.separateRegularFormatted}</s></p> : null}
+                {bundle.savingsRegularFormatted ? <p className="text-background/70 tabular-nums">ราคาปกติ <s>{bundle.separateRegularFormatted}</s></p> : null}
               </div>
             ) : (
               <p className="mt-5 text-background/80"><Link href="/courses" className="font-semibold text-link-inverse underline-offset-4 hover:underline">ดูคอร์สทั้งหมด</Link></p>

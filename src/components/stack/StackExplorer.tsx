@@ -231,7 +231,7 @@ export default function StackExplorer() {
 
       <div ref={titleRef} className="pointer-events-none absolute top-4 left-4 max-w-md pr-4 sm:top-8 sm:left-8">
         <p className="text-sm font-medium text-link-inverse">เบื้องหลัง MilerDev</p>
-        <h1 id="stack-title" className="mt-1 text-2xl leading-tight font-semibold tracking-[-.02em] sm:text-4xl">เว็บนี้สร้างด้วยอะไร</h1>
+        <h1 id="stack-title" className="mt-1 text-2xl leading-tight font-semibold sm:text-4xl">เว็บนี้สร้างด้วยอะไร</h1>
         <p className="mt-2 hidden text-sm leading-6 text-white/65 sm:block">หมุนดูโมเดล กดที่แต่ละส่วนเพื่ออ่านรายละเอียด หรือเลือกเหตุการณ์เพื่อดูข้อมูลวิ่งทีละขั้น</p>
       </div>
 

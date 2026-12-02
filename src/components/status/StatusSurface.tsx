@@ -20,7 +20,7 @@ export default function StatusSurface({ code, routeLabel, title, description, no
           <strong className="font-mono text-7xl font-semibold tracking-[-.08em] sm:text-8xl">{code}</strong>
         </div>
         <CardContent className="flex flex-col justify-center p-8 sm:p-12 lg:p-16">
-          <h1 id="status-surface-title" className="text-3xl leading-tight font-semibold tracking-[-.03em] sm:text-5xl">{title}</h1>
+          <h1 id="status-surface-title" className="text-3xl leading-tight font-semibold sm:text-5xl">{title}</h1>
           <p className="mt-5 max-w-xl leading-8 text-muted-foreground">{description}</p>
           <div className="mt-8 flex flex-wrap gap-3">{children}</div>
           <Separator className="my-7" />

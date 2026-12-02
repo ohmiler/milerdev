@@ -70,7 +70,7 @@ export default function BundleCourseRow({
               ) : null}
             </div>
             <CardTitle>
-              <h3 className={'break-words text-xl leading-snug font-semibold tracking-tight'}>
+              <h3 className={'break-words text-xl leading-snug font-semibold'}>
                 {course.title}
               </h3>
             </CardTitle>
@@ -91,7 +91,7 @@ export default function BundleCourseRow({
           </CardContent>
 
           <CardFooter className={'mt-5 flex-wrap justify-between gap-3 border-t py-5 text-sm'}>
-            <span className={'flex flex-wrap items-baseline gap-2'}>
+            <span className={'flex flex-wrap items-baseline gap-2 tabular-nums'}>
               <span>ราคาปัจจุบัน</span>
               <strong>{course.price.effectiveFormatted}</strong>
               {course.price.hasActiveDiscount ? (

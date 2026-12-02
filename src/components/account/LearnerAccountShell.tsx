@@ -41,7 +41,7 @@ export default function LearnerAccountShell({ children, current, title, descript
           {/* Compact on phones so the page's own content starts within the first screen. */}
           <header className="mb-5 border-b pb-5 sm:mb-10 sm:pb-8">
             <NavigationBreadcrumbs className="mb-5 hidden sm:block" items={breadcrumbs} />
-            <h1 className="text-2xl font-bold tracking-tight sm:text-4xl">{title}</h1>
+            <h1 className="text-2xl font-bold sm:text-4xl">{title}</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground sm:mt-3 sm:text-base sm:leading-7">{description}</p>
           </header>
 

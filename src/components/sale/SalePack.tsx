@@ -66,7 +66,7 @@ export default function SalePack({
             </ol>
           </div>
           <div id="sale-pack-action" className="flex flex-col justify-center gap-4.5 bg-navy-raised p-6 sm:p-10">
-            <ul aria-label="เทียบราคา" className="grid gap-2.5">
+            <ul aria-label="เทียบราคา" className="grid gap-2.5 tabular-nums">
               {offer.savingsRegularFormatted ? (
                 <li className="flex justify-between gap-3 text-background/80"><span>ราคาปกติ {offer.courseCount} คอร์ส</span><s>{offer.separateRegularFormatted}</s></li>
               ) : null}
@@ -75,7 +75,7 @@ export default function SalePack({
               ) : null}
               <li className="flex items-baseline justify-between gap-3 border-t border-background/15 pt-3">
                 <span>ราคาแพ็ก</span>
-                <strong className="font-heading text-5xl leading-none font-extrabold">{offer.priceFormatted}</strong>
+                <strong className="font-heading text-5xl leading-none font-bold">{offer.priceFormatted}</strong>
               </li>
             </ul>
             {offer.savingsTodayFormatted ? (
