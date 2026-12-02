@@ -1,5 +1,5 @@
-import { mysqlTable, varchar, char, text, int, decimal, datetime, boolean, json, uniqueIndex, index, check, type AnyMySqlColumn } from 'drizzle-orm/mysql-core';
-import { relations, sql } from 'drizzle-orm';
+import { mysqlTable, varchar, char, text, int, decimal, datetime, boolean, json, uniqueIndex, index, type AnyMySqlColumn } from 'drizzle-orm/mysql-core';
+import { relations } from 'drizzle-orm';
 import { createId } from '@paralleldrive/cuid2';
 
 // =====================
