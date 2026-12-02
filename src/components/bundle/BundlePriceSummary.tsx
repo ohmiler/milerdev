@@ -10,10 +10,10 @@ export default function BundlePriceSummary({ price }: BundlePriceSummaryProps) {
   return (
     <div className={'rounded-lg bg-muted p-5'}>
       <p className={'text-sm text-muted-foreground'}>ราคาชุด</p>
-      <strong className={'mt-1 block text-3xl tracking-tight'}>
+      <strong className={'mt-1 block text-3xl tabular-nums'}>
         {price.isFree ? 'ฟรี' : price.bundleFormatted}
       </strong>
-      <dl className={'mt-4 flex flex-col gap-2 text-sm'}>
+      <dl className={'mt-4 flex flex-col gap-2 text-sm tabular-nums'}>
         <div className={'flex flex-wrap justify-between gap-2'}>
           <dt className={'text-muted-foreground'}>ซื้อแยกวันนี้</dt>
           <dd className={'font-medium'}>{price.separateCurrentFormatted}</dd>

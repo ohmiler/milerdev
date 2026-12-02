@@ -48,7 +48,7 @@ export default function LearningCurriculum({
     <div className="flex h-full min-h-0 flex-col bg-background" aria-label="ลำดับบทเรียน">
       <div className="border-b px-5 pb-5 pt-6">
         <div className="flex items-start gap-3 pr-8">
-          <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary" aria-hidden="true">
+          <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-link" aria-hidden="true">
             <BookOpen className="size-4" />
           </span>
           <div className="min-w-0">

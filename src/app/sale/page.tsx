@@ -198,7 +198,7 @@ export default async function SalePage() {
             </div>
             <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
               {offer ? <Button asChild size="hero" variant="hero"><a href="#pack">ซื้อแพ็ก {offer.priceFormatted}</a></Button> : null}
-              <Button asChild size="hero" variant="heroOutline" className="border-background/40 bg-transparent text-background hover:bg-background/10 hover:text-background">
+              <Button asChild size="hero" variant="inverseOutline">
                 <a href="#courses">ดูคอร์สเดี่ยว</a>
               </Button>
             </div>

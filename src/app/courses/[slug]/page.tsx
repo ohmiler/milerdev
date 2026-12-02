@@ -368,8 +368,8 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
                     {verifiedReview && (
                       <li className="bg-background">
                         <a href="#course-reviews" className="flex h-full flex-col gap-0.5 px-4 py-4 hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:ring-inset sm:px-5">
-                          <span className="mb-1.5 flex gap-0.5" aria-hidden="true">
-                            {[1, 2, 3, 4, 5].map((star) => <Star key={star} className="size-4 fill-primary text-primary" />)}
+                          <span className="mb-1.5 flex gap-0.5 text-[var(--color-warning-strong)]" aria-hidden="true">
+                            {[1, 2, 3, 4, 5].map((star) => <Star key={star} className="size-4 fill-current" />)}
                           </span>
                           <strong className="font-heading text-xl font-semibold tabular-nums">{verifiedReview.average.toFixed(1)}</strong>
                           <span className="text-sm text-muted-foreground">จาก {verifiedReview.count} รีวิวที่ยืนยันแล้ว</span>

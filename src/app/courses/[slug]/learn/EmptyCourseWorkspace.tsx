@@ -71,7 +71,7 @@ export default function EmptyCourseWorkspace({
         </Card>
 
         <section aria-labelledby="empty-course-title">
-          <h1 className="mb-6 text-3xl font-bold tracking-tight" id="empty-course-title">
+          <h1 className="mb-6 text-3xl font-bold" id="empty-course-title">
             คอร์สนี้ยังไม่มีบทเรียนที่เปิดให้เรียน
           </h1>
           <Empty className="border">

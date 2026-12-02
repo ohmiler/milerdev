@@ -75,7 +75,7 @@ export default function CourseCard({
             {eyebrow
               ? <p className="mb-3 text-sm font-semibold text-link">{eyebrow}</p>
               : topicLine ? <p className="mb-2 text-sm font-semibold text-link">{topicLine}</p> : null}
-            <h3 className="line-clamp-3 text-xl leading-snug font-semibold tracking-[-.02em] text-balance group-hover:text-link">
+            <h3 className="line-clamp-3 text-xl leading-snug font-semibold text-balance group-hover:text-link">
               {/* A full prefetch lets the course page render in the same commit as the navigation, which the
                   cover morph needs. The course page has no render side effects, so prefetching only reads. */}
               <Link href={`/courses/${slug}`} prefetch data-card-link className="after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-3 focus-visible:after:ring-ring/40">
@@ -107,7 +107,7 @@ export default function CourseCard({
               <strong className="text-sm text-muted-foreground">ยังไม่เปิดลงทะเบียน</strong>
             ) : (
               <div aria-label={displayPrice === 0 ? 'ราคา ฟรี' : showOriginalPrice ? `ราคาพิเศษ ${pricing.effectiveFormatted} จาก ${pricing.regularFormatted} ลด ${discountPercent}%` : `ราคา ${pricing.effectiveFormatted}`}>
-                {displayPrice === 0 ? <strong className="text-xl text-link">ฟรี</strong> : <div className="flex flex-wrap items-baseline gap-2"><strong className="text-xl">{pricing.effectiveFormatted}</strong>{showOriginalPrice ? <><s className="text-sm text-muted-foreground">{pricing.regularFormatted}</s><Badge variant="discount">ลด {discountPercent}%</Badge></> : null}</div>}
+                {displayPrice === 0 ? <strong className="text-xl text-link">ฟรี</strong> : <div className="flex flex-wrap items-baseline gap-2 tabular-nums"><strong className="text-xl">{pricing.effectiveFormatted}</strong>{showOriginalPrice ? <><s className="text-sm text-muted-foreground">{pricing.regularFormatted}</s><Badge variant="discount">ลด {discountPercent}%</Badge></> : null}</div>}
                 {showOriginalPrice && promotionEndsAt ? <p className="mt-1 text-caption text-muted-foreground">ราคานี้ถึง {formatPromotionEnd(promotionEndsAt)}</p> : null}
               </div>
             )}

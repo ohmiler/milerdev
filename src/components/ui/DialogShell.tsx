@@ -71,7 +71,7 @@ export default function DialogShell({
         data-tone={tone}
         variant={variant === 'informational' ? 'default' : variant}
         size={size}
-        className="max-h-[calc(100vh-2rem)] overflow-y-auto"
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
         onPointerDownOutside={(event) => { if (!dismissOnBackdrop) event.preventDefault(); }}
         onOpenAutoFocus={(event) => {
           if (!initialFocusRef?.current) return;
@@ -95,7 +95,7 @@ export default function DialogShell({
             <div id={descriptionId} className="text-pretty leading-6">{description}</div>
           </DialogDescription>
         </DialogHeader>
-        {body ? <div className="rounded-2xl border bg-muted/35 p-4">{body}</div> : null}
+        {body ? <div className="rounded-xl border bg-muted/35 p-4">{body}</div> : null}
         {children ? <DialogFooter>{children}</DialogFooter> : null}
       </DialogContent>
     </Dialog>

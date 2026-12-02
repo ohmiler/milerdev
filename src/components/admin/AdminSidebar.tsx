@@ -25,7 +25,7 @@ export default function AdminSidebar({ userName }: AdminSidebarProps) {
     <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-border bg-card lg:flex">
       <div className="border-b border-border p-4">
         <Link href="/admin" className="flex items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
-          <span className="grid size-10 place-items-center rounded-lg bg-primary text-xs font-black text-primary-foreground">MD</span>
+          <span className="grid size-10 place-items-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">MD</span>
           <div className="min-w-0">
             <strong className="block truncate text-sm font-semibold text-foreground">MilerDev</strong>
             <span className="block text-xs text-muted-foreground">ศูนย์จัดการระบบ</span>

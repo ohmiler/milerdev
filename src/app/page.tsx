@@ -151,8 +151,6 @@ const PATH_GRID_COLUMNS: Record<number, string> = {
   4: 'lg:grid-cols-4',
 };
 
-const darkOutline = 'border-background/40 bg-transparent text-background hover:border-background/70 hover:bg-background/10 hover:text-background';
-
 export default async function HomePage() {
   const now = new Date();
   const [publishedCourses, reviews, reviewSummary, continueLearning, promotion, publishedBundles] = await Promise.all([
@@ -390,7 +388,7 @@ export default async function HomePage() {
                   </Link>
                 </Button>
                 {freeLessonHref ? (
-                  <Button asChild size="lg" variant="outline" className={darkOutline}>
+                  <Button asChild size="lg" variant="inverseOutline">
                     <Link href={freeLessonHref}>
                       <PlayCircle data-icon="inline-start" aria-hidden="true" />
                       ดูบทเรียนแรกฟรี

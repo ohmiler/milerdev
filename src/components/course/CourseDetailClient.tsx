@@ -191,12 +191,12 @@ export default function CourseDetailClient({
         ) : (
           <div className="grid gap-2">
             <p className="text-sm font-semibold text-muted-foreground">{onSale ? 'ราคาช่วงโปรโมชัน' : 'ค่าสมัครคอร์ส'}</p>
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 tabular-nums">
               {decisionFacts.price.isFree ? (
-                <strong className="font-heading text-4xl font-bold tracking-tight text-link">ฟรี</strong>
+                <strong className="font-heading text-4xl font-bold text-link">ฟรี</strong>
               ) : (
                 <>
-                  <strong className="font-heading text-4xl font-bold tracking-tight sm:text-5xl">{decisionFacts.price.effectiveFormatted}</strong>
+                  <strong className="font-heading text-4xl font-bold sm:text-5xl">{decisionFacts.price.effectiveFormatted}</strong>
                   {onSale && (
                     <del className="text-lg text-muted-foreground">{decisionFacts.price.regularFormatted}</del>
                   )}

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans_Thai, Inter, Prompt } from "next/font/google";
+import { IBM_Plex_Sans_Thai, Inter, JetBrains_Mono, Prompt } from "next/font/google";
 import "./globals.css";
 import SessionProvider from "@/components/providers/SessionProvider";
 import ThemeSurface from "@/components/theme/ThemeSurface";
@@ -17,7 +17,7 @@ const prompt = Prompt({
   variable: "--font-prompt",
   subsets: ["thai", "latin"],
   display: "swap",
-  weight: ["300", "400", "500", "600", "700", "800", "900"],
+  weight: ["500", "600", "700"],
 });
 
 // Running text (ADR 0020): a Thai face made for reading; Prompt stays for headings.
@@ -26,6 +26,15 @@ const plexThai = IBM_Plex_Sans_Thai({
   subsets: ["thai", "latin"],
   display: "swap",
   weight: ["400", "500", "600", "700"],
+});
+
+// Loaded on demand only on pages that render code or monospaced identifiers, keeping Home LCP lean.
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-jetbrains-mono",
+  subsets: ["latin"],
+  display: "swap",
+  weight: ["400", "500"],
+  preload: false,
 });
 
 const siteDescription = 'เรียนเขียนโปรแกรมออนไลน์ภาษาไทยกับ MilerDev เข้าใจแนวคิด ลงมือสร้างโปรเจกต์จริง ดูเนื้อหา ราคา และบททดลองฟรีก่อนสมัคร เรียนต่อได้ทุกเวลา';
@@ -87,7 +96,7 @@ export default function RootLayout({
     <html
       lang="th"
       data-scroll-behavior="smooth"
-      className={`${inter.variable} ${prompt.variable} ${plexThai.variable}`}
+      className={`${inter.variable} ${prompt.variable} ${plexThai.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
       <body className="antialiased">

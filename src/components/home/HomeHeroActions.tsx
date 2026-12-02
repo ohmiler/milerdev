@@ -57,7 +57,7 @@ export default function HomeHeroActions({
           {stats.map((stat) => (
             <div key={stat.label} className="flex min-w-0 flex-col-reverse gap-0.5">
               <dt className="text-caption text-muted-foreground sm:text-sm">{stat.label}</dt>
-              <dd className="flex items-center gap-1.5 font-heading text-xl leading-tight font-bold sm:text-3xl">
+              <dd className="flex items-center gap-1.5 font-heading text-xl leading-tight font-bold tabular-nums sm:text-3xl">
                 {stat.value}
                 {stat.rated ? (
                   <Star className="size-4 fill-current text-[var(--color-warning-strong)] sm:size-5" aria-hidden="true" />
