@@ -169,59 +169,6 @@ export const lessonsRelations = relations(lessons, ({ one, many }) => ({
         references: [courseSections.id],
     }),
     progress: many(lessonProgress),
-    quizQuestions: many(lessonQuizQuestions),
-}));
-
-// =====================
-// LESSON QUIZ TABLES
-// =====================
-// A practice quiz after a lesson. It never gates lesson completion or certificates.
-export type LessonQuizOption = { id: string; text: string; isCorrect: boolean };
-
-export const lessonQuizQuestions = mysqlTable('lesson_quiz_questions', {
-    id: varchar('id', { length: 36 }).primaryKey().$defaultFn(() => createId()),
-    lessonId: varchar('lesson_id', { length: 36 }).references(() => lessons.id, { onDelete: 'cascade' }).notNull(),
-    prompt: text('prompt').notNull(),
-    // isCorrect is answer data: strip it before sending options to a learner.
-    options: json('options').$type<LessonQuizOption[]>().notNull(),
-    explanation: text('explanation'),
-    orderIndex: int('order_index').notNull(),
-    createdAt: datetime('created_at').$defaultFn(() => new Date()),
-    updatedAt: datetime('updated_at').$defaultFn(() => new Date()),
-}, (table) => [
-    index('idx_lesson_quiz_questions_lesson_id').on(table.lessonId),
-]);
-
-export const lessonQuizQuestionsRelations = relations(lessonQuizQuestions, ({ one }) => ({
-    lesson: one(lessons, {
-        fields: [lessonQuizQuestions.lessonId],
-        references: [lessons.id],
-    }),
-}));
-
-export const lessonQuizAttempts = mysqlTable('lesson_quiz_attempts', {
-    id: varchar('id', { length: 36 }).primaryKey().$defaultFn(() => createId()),
-    userId: varchar('user_id', { length: 36 }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
-    lessonId: varchar('lesson_id', { length: 36 }).references(() => lessons.id, { onDelete: 'cascade' }).notNull(),
-    score: int('score').notNull(),
-    total: int('total').notNull(),
-    // questionId -> chosen option id, graded against the questions at submit time.
-    answers: json('answers').$type<Record<string, string>>().notNull(),
-    submittedAt: datetime('submitted_at').notNull().$defaultFn(() => new Date()),
-}, (table) => [
-    index('idx_lesson_quiz_attempts_lesson_user').on(table.lessonId, table.userId),
-    index('idx_lesson_quiz_attempts_user_id').on(table.userId),
-]);
-
-export const lessonQuizAttemptsRelations = relations(lessonQuizAttempts, ({ one }) => ({
-    user: one(users, {
-        fields: [lessonQuizAttempts.userId],
-        references: [users.id],
-    }),
-    lesson: one(lessons, {
-        fields: [lessonQuizAttempts.lessonId],
-        references: [lessons.id],
-    }),
 }));
 
 // =====================
@@ -371,26 +318,6 @@ export const stripeEventsRelations = relations(stripeEvents, ({ one }) => ({
 }));
 
 // =====================
-// SETTINGS TABLE
-// =====================
-export const settings = mysqlTable('settings', {
-    id: varchar('id', { length: 36 }).primaryKey().$defaultFn(() => createId()),
-    key: varchar('key', { length: 100 }).notNull().unique(),
-    value: text('value'),
-    type: varchar('type', { length: 20, enum: ['string', 'number', 'boolean', 'json'] }).default('string').notNull(),
-    description: text('description'),
-    updatedAt: datetime('updated_at').$defaultFn(() => new Date()),
-    updatedBy: varchar('updated_by', { length: 36 }).references(() => users.id, { onDelete: 'set null' }),
-});
-
-export const settingsRelations = relations(settings, ({ one }) => ({
-    updater: one(users, {
-        fields: [settings.updatedBy],
-        references: [users.id],
-    }),
-}));
-
-// =====================
 // AUDIT LOGS TABLE
 // =====================
 export const auditLogs = mysqlTable('audit_logs', {
@@ -409,28 +336,6 @@ export const auditLogs = mysqlTable('audit_logs', {
 export const auditLogsRelations = relations(auditLogs, ({ one }) => ({
     user: one(users, {
         fields: [auditLogs.userId],
-        references: [users.id],
-    }),
-}));
-
-// =====================
-// MEDIA TABLE
-// =====================
-export const media = mysqlTable('media', {
-    id: varchar('id', { length: 36 }).primaryKey().$defaultFn(() => createId()),
-    filename: varchar('filename', { length: 255 }).notNull(),
-    originalName: varchar('original_name', { length: 255 }).notNull(),
-    mimeType: varchar('mime_type', { length: 100 }).notNull(),
-    size: int('size').notNull(),
-    url: text('url').notNull(),
-    type: varchar('type', { length: 20, enum: ['image', 'video', 'document'] }).default('image').notNull(),
-    uploadedBy: varchar('uploaded_by', { length: 36 }).references(() => users.id, { onDelete: 'set null' }),
-    createdAt: datetime('created_at').$defaultFn(() => new Date()),
-});
-
-export const mediaRelations = relations(media, ({ one }) => ({
-    uploader: one(users, {
-        fields: [media.uploadedBy],
         references: [users.id],
     }),
 }));
@@ -495,9 +400,6 @@ export const reviewsRelations = relations(reviews, ({ one }) => ({
     }),
 }));
 
-// =====================
-// BLOG POSTS TABLE
-// =====================
 // =====================
 // BUNDLES TABLE
 // =====================
@@ -569,15 +471,6 @@ export const certificatesRelations = relations(certificates, ({ one }) => ({
 }));
 
 // =====================
-// ANALYTICS EVENTS TABLE
-// =====================
-// =====================
-// WEB VITALS TABLE
-// =====================
-// =====================
-// MEASUREMENT OUTBOX TABLE
-// =====================
-// =====================
 // TYPE EXPORTS
 // =====================
 export type User = typeof users.$inferSelect;
@@ -588,10 +481,6 @@ export type Lesson = typeof lessons.$inferSelect;
 export type NewLesson = typeof lessons.$inferInsert;
 export type CourseSection = typeof courseSections.$inferSelect;
 export type NewCourseSection = typeof courseSections.$inferInsert;
-export type LessonQuizQuestion = typeof lessonQuizQuestions.$inferSelect;
-export type NewLessonQuizQuestion = typeof lessonQuizQuestions.$inferInsert;
-export type LessonQuizAttempt = typeof lessonQuizAttempts.$inferSelect;
-export type NewLessonQuizAttempt = typeof lessonQuizAttempts.$inferInsert;
 export type Enrollment = typeof enrollments.$inferSelect;
 export type NewEnrollment = typeof enrollments.$inferInsert;
 export type LessonProgress = typeof lessonProgress.$inferSelect;
@@ -600,12 +489,8 @@ export type Payment = typeof payments.$inferSelect;
 export type NewPayment = typeof payments.$inferInsert;
 export type StripeEvent = typeof stripeEvents.$inferSelect;
 export type NewStripeEvent = typeof stripeEvents.$inferInsert;
-export type Media = typeof media.$inferSelect;
-export type NewMedia = typeof media.$inferInsert;
 export type Tag = typeof tags.$inferSelect;
 export type NewTag = typeof tags.$inferInsert;
-export type Setting = typeof settings.$inferSelect;
-export type NewSetting = typeof settings.$inferInsert;
 export type AuditLog = typeof auditLogs.$inferSelect;
 export type NewAuditLog = typeof auditLogs.$inferInsert;
 export type Review = typeof reviews.$inferSelect;
@@ -617,20 +502,3 @@ export type NewBundle = typeof bundles.$inferInsert;
 export type BundleCourse = typeof bundleCourses.$inferSelect;
 export type NewBundleCourse = typeof bundleCourses.$inferInsert;
 export type RateLimitBucket = typeof rateLimitBuckets.$inferSelect;
-
-// =====================
-// AFFILIATE BANNERS TABLE
-// =====================
-export const affiliateBanners = mysqlTable('affiliate_banners', {
-    id: varchar('id', { length: 36 }).primaryKey().$defaultFn(() => createId()),
-    title: varchar('title', { length: 255 }).notNull(),
-    imageUrl: text('image_url').notNull(),
-    linkUrl: text('link_url').notNull(),
-    orderIndex: int('order_index').default(0).notNull(),
-    isActive: boolean('is_active').default(true).notNull(),
-    createdAt: datetime('created_at').$defaultFn(() => new Date()),
-    updatedAt: datetime('updated_at').$defaultFn(() => new Date()),
-});
-
-export type AffiliateBanner = typeof affiliateBanners.$inferSelect;
-export type NewAffiliateBanner = typeof affiliateBanners.$inferInsert;
