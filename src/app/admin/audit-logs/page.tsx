@@ -1,7 +1,8 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ChevronDown, History, Search } from 'lucide-react';
+import { ArrowLeft, ChevronDown, History, Search } from 'lucide-react';
 
 import {
   AdminEmptyState,
@@ -58,20 +59,16 @@ function getActionPresentation(action: string): { label: string; tone: AdminTone
 
 function getEntityTypeText(type: string) {
   const types: Record<string, string> = {
-    setting: 'การตั้งค่า',
     user: 'ผู้ใช้',
     course: 'คอร์ส',
     lesson: 'บทเรียน',
     course_section: 'หมวดบทเรียน',
     payment: 'การชำระเงิน',
     enrollment: 'การลงทะเบียน',
-    coupon: 'คูปอง',
-    announcement: 'ประกาศ',
     review: 'รีวิว',
     lesson_quiz: 'แบบทดสอบท้ายบท',
     certificate: 'ใบรับรอง',
-    blog: 'บทความ',
-    bundle: 'Bundle',
+    bundle: 'ชุดคอร์ส',
     tag: 'แท็ก',
   };
   return types[type] || type;
@@ -127,6 +124,14 @@ export default function AdminAuditLogsPage() {
         eyebrow="ตรวจสอบย้อนหลัง"
         title="บันทึกการใช้งาน"
         description="ติดตามว่าใครเปลี่ยนข้อมูลอะไร เมื่อใด และตรวจค่าก่อนกับหลังสำหรับการวิเคราะห์เหตุการณ์"
+        actions={
+          <Button asChild variant="outline">
+            <Link href="/admin/reports">
+              <ArrowLeft data-icon="inline-start" aria-hidden />
+              กลับไปหน้ารายงาน
+            </Link>
+          </Button>
+        }
         meta={pagination ? pagination.total.toLocaleString('th-TH') + ' เหตุการณ์ตามตัวกรองปัจจุบัน' : undefined}
       />
 

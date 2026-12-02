@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, Award, Ban, BookOpen, ExternalLink, Plus, RotateCcw, Search, WalletCards } from 'lucide-react';
+import { ArrowLeft, Award, Ban, BookOpen, ExternalLink, Plus, RotateCcw, Search, ShieldAlert, WalletCards } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -17,14 +17,25 @@ import {
   AdminLoadingState,
   AdminMetricCard,
   AdminPageHeader,
+  AdminPendingLabel,
   AdminSection,
   AdminStatusBadge,
 } from '@/components/admin/ui/AdminOperations';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Field, FieldLabel } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { Progress } from '@/components/ui/progress';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Textarea } from '@/components/ui/textarea';
 import { showToast } from '@/components/ui/Toast';
 import { loadErrorMessage, useLoad } from '@/lib/hooks/use-load';
 import {
@@ -77,6 +88,7 @@ interface LearnerCertificate {
   courseTitle: string;
   issuedAt: string | null;
   revokedAt: string | null;
+  revokedReason?: string | null;
 }
 
 const paymentStatusText: Record<LearnerPayment['status'], string> = {
@@ -88,6 +100,11 @@ const paymentStatusText: Record<LearnerPayment['status'], string> = {
 };
 const paymentStatusTone = (status: LearnerPayment['status']) => status === 'completed' ? 'success' : status === 'failed' ? 'danger' : status === 'pending' || status === 'verifying' ? 'warning' : 'neutral';
 const paymentMethodText: Record<LearnerPayment['method'], string> = { stripe: 'บัตร (Stripe)', promptpay: 'พร้อมเพย์', bank_transfer: 'โอนเงิน' };
+
+function getReconciliationHref(payment: Pick<LearnerPayment, 'id' | 'method' | 'status'>) {
+  if (payment.method !== 'promptpay' || !['pending', 'verifying', 'failed'].includes(payment.status)) return null;
+  return `/admin/payments?tab=reconciliation&status=${payment.status}&q=${encodeURIComponent(payment.id)}`;
+}
 
 interface AvailableCourse {
   id: string;
@@ -113,6 +130,11 @@ export default function AdminUserDetailPage() {
   const [searchEnrolled, setSearchEnrolled] = useState('');
   const [lifecycleConfirm, setLifecycleConfirm] = useState(false);
   const [updatingLifecycle, setUpdatingLifecycle] = useState(false);
+  const [revokeCertTarget, setRevokeCertTarget] = useState<LearnerCertificate | null>(null);
+  const [revokeCertReason, setRevokeCertReason] = useState('');
+  const [revokingCert, setRevokingCert] = useState(false);
+  const [revokeCertError, setRevokeCertError] = useState('');
+  const [restoringCertId, setRestoringCertId] = useState<string | null>(null);
 
   const userDataUrl = `/api/admin/users/${userId}/enrollments`;
   const { loading, error, reload: reloadUserData } = useLoad(userId ? userDataUrl : null, async () => {
@@ -180,6 +202,49 @@ export default function AdminUserDetailPage() {
       showToast(caughtError instanceof Error ? caughtError.message : 'คืนสิทธิ์เรียนไม่สำเร็จ', 'error');
     } finally {
       setEnrollingCourseId(null);
+    }
+  };
+
+  const handleRevokeCertificate = async () => {
+    if (!revokeCertTarget) return;
+    setRevokingCert(true);
+    setRevokeCertError('');
+    try {
+      const response = await fetch(`/api/admin/certificates/${revokeCertTarget.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'revoke', reason: revokeCertReason }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'ไม่สามารถเพิกถอนใบรับรองได้');
+      setRevokeCertTarget(null);
+      setRevokeCertReason('');
+      showToast('เพิกถอนใบรับรองสำเร็จ', 'success');
+      await reloadHistory();
+    } catch (caughtError) {
+      setRevokeCertError(caughtError instanceof Error ? caughtError.message : 'ไม่สามารถเพิกถอนใบรับรองได้');
+    } finally {
+      setRevokingCert(false);
+    }
+  };
+
+  const handleRestoreCertificate = async (certificate: LearnerCertificate) => {
+    if (restoringCertId) return;
+    setRestoringCertId(certificate.id);
+    try {
+      const response = await fetch(`/api/admin/certificates/${certificate.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'restore' }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'ไม่สามารถกู้คืนใบรับรองได้');
+      showToast('กู้คืนใบรับรองสำเร็จ', 'success');
+      await reloadHistory();
+    } catch (caughtError) {
+      showToast(caughtError instanceof Error ? caughtError.message : 'ไม่สามารถกู้คืนใบรับรองได้', 'error');
+    } finally {
+      setRestoringCertId(null);
     }
   };
 
@@ -326,15 +391,25 @@ export default function AdminUserDetailPage() {
           <Table>
             <TableHeader><TableRow><TableHead>รายการ</TableHead><TableHead className="text-right">จำนวน</TableHead><TableHead>ช่องทาง</TableHead><TableHead>สถานะ</TableHead><TableHead>เวลา</TableHead></TableRow></TableHeader>
             <TableBody>
-              {learnerPayments.map((payment) => (
-                <TableRow key={payment.id}>
-                  <TableCell><div className="font-medium">{payment.bundleTitle || payment.courseTitle || payment.itemTitle || '-'}</div><div className="mt-1 font-mono text-xs text-muted-foreground">{payment.id}</div></TableCell>
-                  <TableCell className="text-right font-semibold tabular-nums">{formatAmount(payment.amount)}</TableCell>
-                  <TableCell>{paymentMethodText[payment.method] ?? payment.method}</TableCell>
-                  <TableCell><AdminStatusBadge tone={paymentStatusTone(payment.status)}>{paymentStatusText[payment.status] ?? payment.status}</AdminStatusBadge></TableCell>
-                  <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(payment.createdAt)}</TableCell>
-                </TableRow>
-              ))}
+              {learnerPayments.map((payment) => {
+                const reconciliationHref = getReconciliationHref(payment);
+                return (
+                  <TableRow key={payment.id}>
+                    <TableCell><div className="font-medium">{payment.bundleTitle || payment.courseTitle || payment.itemTitle || '-'}</div><div className="mt-1 font-mono text-xs text-muted-foreground">{payment.id}</div></TableCell>
+                    <TableCell className="text-right font-semibold tabular-nums">{formatAmount(payment.amount)}</TableCell>
+                    <TableCell>{paymentMethodText[payment.method] ?? payment.method}</TableCell>
+                    <TableCell>
+                      <div className="flex flex-col items-start gap-1">
+                        <AdminStatusBadge tone={paymentStatusTone(payment.status)}>{paymentStatusText[payment.status] ?? payment.status}</AdminStatusBadge>
+                        {reconciliationHref ? (
+                          <Link href={reconciliationHref} className="text-xs font-medium text-link hover:underline">ตรวจสลิปเคสนี้</Link>
+                        ) : null}
+                      </div>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(payment.createdAt)}</TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         )}
@@ -344,18 +419,57 @@ export default function AdminUserDetailPage() {
         {historyError ? null : !learnerCertificates ? (
           <AdminLoadingState title="กำลังโหลดใบรับรอง" />
         ) : learnerCertificates.length === 0 ? (
-          <AdminEmptyState icon={<Award aria-hidden />} title="ยังไม่มีใบรับรอง" description="ใบรับรองออกเมื่อเรียนจบคอร์ส หรือเมื่อผู้ดูแลออกให้จากหน้าใบรับรอง" />
+          <AdminEmptyState icon={<Award aria-hidden />} title="ยังไม่มีใบรับรอง" description="ใบรับรองจะออกให้อัตโนมัติเมื่อผู้เรียนเรียนจบคอร์สครบทุกบทเรียน" />
         ) : (
           <Table>
-            <TableHeader><TableRow><TableHead>คอร์ส</TableHead><TableHead>รหัส</TableHead><TableHead>ออกเมื่อ</TableHead><TableHead>สถานะ</TableHead><TableHead className="text-right">ดู</TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>คอร์ส</TableHead><TableHead>รหัส</TableHead><TableHead>ออกเมื่อ</TableHead><TableHead>สถานะ</TableHead><TableHead className="text-right">จัดการ</TableHead></TableRow></TableHeader>
             <TableBody>
               {learnerCertificates.map((certificate) => (
                 <TableRow key={certificate.id}>
                   <TableCell className="font-medium">{certificate.courseTitle}</TableCell>
                   <TableCell className="font-mono text-xs">{certificate.certificateCode}</TableCell>
                   <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(certificate.issuedAt)}</TableCell>
-                  <TableCell><AdminStatusBadge tone={certificate.revokedAt ? 'danger' : 'success'}>{certificate.revokedAt ? 'ถูกเพิกถอน' : 'ใช้งานได้'}</AdminStatusBadge></TableCell>
-                  <TableCell><div className="flex justify-end"><Button asChild variant="ghost" size="icon-sm"><a href={`/certificate/${certificate.certificateCode}`} target="_blank" rel="noreferrer" aria-label={`เปิดหน้าใบรับรอง ${certificate.certificateCode}`}><ExternalLink aria-hidden /></a></Button></div></TableCell>
+                  <TableCell>
+                    <div className="flex flex-col items-start gap-1">
+                      <AdminStatusBadge tone={certificate.revokedAt ? 'danger' : 'success'}>{certificate.revokedAt ? 'ถูกเพิกถอน' : 'ใช้งานได้'}</AdminStatusBadge>
+                      {certificate.revokedReason ? <span className="text-xs text-muted-foreground">{certificate.revokedReason}</span> : null}
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center justify-end gap-1.5">
+                      <Button asChild variant="ghost" size="icon-sm">
+                        <a href={`/certificate/${certificate.certificateCode}`} target="_blank" rel="noreferrer" aria-label={`เปิดหน้าใบรับรอง ${certificate.certificateCode}`}>
+                          <ExternalLink aria-hidden />
+                        </a>
+                      </Button>
+                      {certificate.revokedAt ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={restoringCertId === certificate.id}
+                          onClick={() => void handleRestoreCertificate(certificate)}
+                          aria-label={`กู้คืนใบรับรอง ${certificate.certificateCode}`}
+                        >
+                          <RotateCcw data-icon="inline-start" aria-hidden />
+                          {restoringCertId === certificate.id ? 'กำลังกู้คืน' : 'กู้คืน'}
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setRevokeCertReason('');
+                            setRevokeCertError('');
+                            setRevokeCertTarget(certificate);
+                          }}
+                          aria-label={`เพิกถอนใบรับรอง ${certificate.certificateCode}`}
+                        >
+                          <ShieldAlert data-icon="inline-start" aria-hidden />
+                          เพิกถอน
+                        </Button>
+                      )}
+                    </div>
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -408,6 +522,42 @@ export default function AdminUserDetailPage() {
         onConfirm={() => void executeLifecycleAction('deactivate')}
         onOpenChange={setLifecycleConfirm}
       />
+      <Dialog
+        open={Boolean(revokeCertTarget)}
+        onOpenChange={(open) => {
+          if (!open && !revokingCert) {
+            setRevokeCertTarget(null);
+            setRevokeCertReason('');
+            setRevokeCertError('');
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>เพิกถอนใบรับรอง</DialogTitle>
+            <DialogDescription>
+              {revokeCertTarget ? `ระบุเหตุผลการเพิกถอนใบรับรอง ${revokeCertTarget.certificateCode} (${revokeCertTarget.courseTitle}) หน้าตรวจสอบสาธารณะจะแสดงสถานะถูกเพิกถอน` : 'ระบุเหตุผลการเพิกถอนใบรับรอง'}
+            </DialogDescription>
+          </DialogHeader>
+          {revokeCertError ? <Alert variant="destructive"><AlertTitle>เพิกถอนไม่สำเร็จ</AlertTitle><AlertDescription>{revokeCertError}</AlertDescription></Alert> : null}
+          <Field>
+            <FieldLabel htmlFor="revoke-certificate-reason">เหตุผลการเพิกถอน</FieldLabel>
+            <Textarea
+              id="revoke-certificate-reason"
+              value={revokeCertReason}
+              onChange={(event) => setRevokeCertReason(event.target.value)}
+              rows={3}
+              placeholder="เช่น ออกให้ผิดพลาด หรือมีการคืนเงินและยกเลิกสิทธิ์"
+            />
+          </Field>
+          <DialogFooter>
+            <Button variant="outline" disabled={revokingCert} onClick={() => setRevokeCertTarget(null)}>ยกเลิก</Button>
+            <Button variant="destructive" disabled={revokingCert} onClick={() => void handleRevokeCertificate()}>
+              {revokingCert ? <AdminPendingLabel>กำลังเพิกถอน</AdminPendingLabel> : 'ยืนยันการเพิกถอน'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

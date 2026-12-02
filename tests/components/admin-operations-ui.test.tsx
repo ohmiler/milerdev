@@ -59,17 +59,21 @@ function collectTsxFiles(directory: string): string[] {
 }
 
 describe('Admin operations UI', () => {
-  it('uses Thai-first navigation and keeps nested routes active', () => {
-    expect(adminAllLinks.map((link) => link.label)).toEqual(expect.arrayContaining([
+  it('uses lean Thai-first navigation with 7 menus and keeps nested routes active', () => {
+    expect(adminAllLinks.map((link) => link.label)).toEqual([
       'ภาพรวม',
       'คอร์ส',
-      'ผู้เรียน',
+      'ชุดคอร์ส',
       'การชำระเงิน',
-    ]));
+      'ผู้เรียน',
+      'รีวิว',
+      'รายงาน',
+    ]);
     const coursesLink = adminAllLinks.find((link) => link.href === '/admin/courses');
     expect(coursesLink).toBeDefined();
     expect(isAdminNavActive('/admin/courses/course-1/edit', coursesLink!)).toBe(true);
     expect(getAdminNavTitle('/admin/courses/course-1/edit')).toBe('คอร์ส');
+    expect(getAdminNavTitle('/admin/audit-logs')).toBe('บันทึกกิจกรรม');
     expect(getAdminNavTitle('/admin')).toBe('ภาพรวม');
   });
 
@@ -111,8 +115,8 @@ describe('Admin operations UI', () => {
     expect(markup).toContain('12,345');
     expect(markup).toContain('การชำระเงินที่ต้องตรวจ');
     expect(markup).toContain('ตรวจรายการชำระเงิน');
-    expect(markup).toContain('href="/admin/reconciliation?status=verifying"');
-    expect(markup).toContain('href="/admin/reconciliation?status=failed"');
+    expect(markup).toContain('href="/admin/payments?tab=reconciliation&amp;status=verifying"');
+    expect(markup).toContain('href="/admin/payments?tab=reconciliation&amp;status=failed"');
     expect(markup).toContain('เติมบทเรียนให้คอร์ส');
     expect(markup).not.toContain('+12.5%');
     expect(markup).not.toContain('กราฟ');
@@ -212,7 +216,7 @@ describe('Admin operations UI', () => {
       ...collectTsxFiles(join(process.cwd(), 'src/components/admin')),
     ].map((path) => readFileSync(path, 'utf8'));
     const eyebrows = sources.flatMap((source) => [...source.matchAll(/eyebrow="([^"]+)"/g)].map((match) => match[1]));
-    expect(eyebrows.length).toBeGreaterThan(15);
+    expect(eyebrows.length).toBeGreaterThanOrEqual(14);
     expect(eyebrows.filter((eyebrow) => /[A-Za-z]/.test(eyebrow))).toEqual([]);
   });
 

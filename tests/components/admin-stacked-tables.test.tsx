@@ -23,7 +23,6 @@ describe('admin tables on phones', () => {
   it.each([
     ['src/app/admin/payments/page.tsx', ['รายการ', 'จำนวน', 'ช่องทาง', 'สถานะ', 'เวลา']],
     ['src/app/admin/users/page.tsx', ['บทบาท', 'สถานะ', 'คอร์ส', 'วันที่สมัคร']],
-    ['src/app/admin/enrollments/page.tsx', ['คอร์ส', 'ความคืบหน้า', 'วันที่ลงทะเบียน', 'สถานะ', 'จัดการ']],
   ])('%s stacks its rows and names each narrow cell', (path, labels) => {
     const page = source(path);
 

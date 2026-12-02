@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const navigation = vi.hoisted(() => ({ searchParams: new URLSearchParams() }));
 vi.mock('next/navigation', () => ({ useSearchParams: () => navigation.searchParams }));
 
-import ReconciliationPage from '@/app/admin/reconciliation/page';
+import ReconciliationPage from '@/components/admin/AdminReconciliationPanel';
 
 const summary = { verifying: 0, failed: 0, pending: 0 };
 
