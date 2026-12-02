@@ -30,7 +30,7 @@ import { courses, users, courseTags, tags } from '@/lib/db/schema';
 import { readCoursePageLessons } from '@/lib/courses/page-lessons';
 import { eq, and } from 'drizzle-orm';
 import { extractBunnyVideoInfo, generateSignedVideoUrl, isBunnyVideo } from '@/lib/bunny/stream';
-import { getExcerpt, getSanitizedRichContentCached } from '@/lib/security/sanitize';
+import { getExcerpt, getSanitizedRichContentCached, htmlToPlainText } from '@/lib/security/sanitize';
 import { absoluteUrl, DEFAULT_OG_IMAGE, serializeJsonLd, SITE_URL } from '@/lib/content/seo';
 import { FOUNDER } from '@/lib/content/founder';
 import { Card, CardContent } from '@/components/ui/card';
@@ -53,6 +53,31 @@ function normalizeUrl(url: string | null): string | null {
     if (!url || url.trim() === '') return null;
     if (url.startsWith('http')) return url;
     return `https://${url}`;
+}
+
+function buildCourseLead(summary: string | null, description: string | null): string | null {
+  if (summary?.trim()) return summary.trim();
+  if (!description) return null;
+
+  const firstParagraphMatch = description.match(/<p\b[^>]*>([\s\S]*?)<\/p>/i);
+  if (firstParagraphMatch) {
+    const firstParagraph = htmlToPlainText(firstParagraphMatch[1]);
+    if (firstParagraph.length >= 40 && firstParagraph.length <= 260) {
+      return firstParagraph;
+    }
+  }
+
+  const plain = htmlToPlainText(description);
+  if (!plain) return null;
+  if (plain.length <= 240) return plain;
+
+  const segmenter = new Intl.Segmenter('th', { granularity: 'word' });
+  let result = '';
+  for (const { segment } of segmenter.segment(plain)) {
+    if (result.length + segment.length > 220) break;
+    result += segment;
+  }
+  return `${(result || plain.slice(0, 220)).trimEnd()}…`;
 }
 
 export const revalidate = 3600;
@@ -228,8 +253,8 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
   const verifiedReview = decisionFacts.evidence.verifiedReview;
   const instructorAvatarUrl = normalizeUrl(course.instructor?.avatarUrl || null);
   const cover = resolveCoverImage(course.thumbnailUrl);
-  // An admin-written summary leads; the description excerpt stays the fallback (ADR 0005).
-  const lead = course.summary ?? (course.description ? getExcerpt(course.description, 200) : null);
+  // An admin-written summary leads; a clean opening paragraph or Thai-word-aware excerpt stays the fallback (ADR 0005).
+  const lead = buildCourseLead(course.summary, course.description);
   const fit = {
     learningOutcomes: course.learningOutcomes,
     targetAudience: course.targetAudience,
@@ -348,7 +373,7 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
                   ]}
                 />
 
-                <h1 className="max-w-3xl text-h1 font-bold text-balance">{course.title}</h1>
+                <h1 className="max-w-3xl text-h1 font-semibold text-balance">{course.title}</h1>
                 {lead && (
                   <p className="-mt-2 max-w-2xl text-lead text-muted-foreground text-pretty">{lead}</p>
                 )}
@@ -396,7 +421,7 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
 
               {/* Keep display: contents on a plain layout wrapper so the <aside> landmark always retains its box. */}
               <div className="contents lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:block lg:py-10">
-                <Card className="gap-0 py-0 max-lg:contents lg:sticky lg:top-24 lg:shadow-[var(--academy-shadow-card)]">
+                <Card className="gap-0 border-border/80 py-0 max-lg:contents lg:sticky lg:top-24 lg:shadow-[var(--academy-shadow-card)]">
                   <div className="relative order-first mt-5 overflow-hidden rounded-2xl bg-muted sm:mt-8 lg:order-none lg:mt-0 lg:rounded-none">
                     <ViewTransition name={courseCoverTransitionName(course.slug)} share="morph" default="none">
                       {cover ? (

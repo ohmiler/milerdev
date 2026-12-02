@@ -56,7 +56,7 @@ export default function CourseCard({
     // The title's link covers the whole card (its ::after), so the free lesson can be a link of its own
     // without nesting one link in another.
     <div className="group relative h-full rounded-2xl">
-      <Card className="h-full gap-0 overflow-hidden py-0 transition-[transform,box-shadow] duration-200 group-hover:-translate-y-1 group-hover:shadow-[var(--academy-shadow-card-hover)] motion-reduce:transform-none">
+      <Card className="h-full gap-0 overflow-hidden border-border/80 py-0 transition-[transform,box-shadow,border-color] duration-200 group-hover:-translate-y-1 group-hover:border-link/40 group-hover:shadow-[var(--academy-shadow-card-hover)] motion-reduce:transform-none">
         {/* One aspect ratio at every width keeps cards in a row the same height. */}
         <div className="relative aspect-[16/9] overflow-hidden border-b border-border/60 bg-[var(--academy-navy)]">
           {/* Morphs into the cover on the course page when the card is opened. */}
