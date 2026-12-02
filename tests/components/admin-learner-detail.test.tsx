@@ -115,13 +115,13 @@ describe('admin learner detail', () => {
     const slipLink = await screen.findByRole('link', { name: 'ตรวจสลิปเคสนี้' });
     expect(slipLink.getAttribute('href')).toBe('/admin/payments?tab=reconciliation&status=verifying&q=pay-open');
 
-    fireEvent.click(screen.getByRole('button', { name: 'เพิกถอนใบรับรอง MD-REACT-1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'เพิกถอน ใบรับรอง MD-REACT-1' }));
     fireEvent.change(await screen.findByLabelText('เหตุผลการเพิกถอน'), { target: { value: 'ออกให้ผิดพลาด' } });
     fireEvent.click(screen.getByRole('button', { name: 'ยืนยันการเพิกถอน' }));
 
-    expect(await screen.findByRole('button', { name: 'กู้คืนใบรับรอง MD-REACT-1' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'กู้คืน ใบรับรอง MD-REACT-1' })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'กู้คืนใบรับรอง MD-REACT-1' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'เพิกถอนใบรับรอง MD-REACT-1' })).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'กู้คืน ใบรับรอง MD-REACT-1' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'เพิกถอน ใบรับรอง MD-REACT-1' })).toBeTruthy());
   });
 });

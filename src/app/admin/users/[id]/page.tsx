@@ -448,10 +448,10 @@ export default function AdminUserDetailPage() {
                           size="sm"
                           disabled={restoringCertId === certificate.id}
                           onClick={() => void handleRestoreCertificate(certificate)}
-                          aria-label={`กู้คืนใบรับรอง ${certificate.certificateCode}`}
                         >
                           <RotateCcw data-icon="inline-start" aria-hidden />
-                          {restoringCertId === certificate.id ? 'กำลังกู้คืน' : 'กู้คืน'}
+                          {restoringCertId === certificate.id ? 'กำลังกู้คืน' : 'กู้คืน'}{' '}
+                          <span className="sr-only">ใบรับรอง {certificate.certificateCode}</span>
                         </Button>
                       ) : (
                         <Button
@@ -462,10 +462,10 @@ export default function AdminUserDetailPage() {
                             setRevokeCertError('');
                             setRevokeCertTarget(certificate);
                           }}
-                          aria-label={`เพิกถอนใบรับรอง ${certificate.certificateCode}`}
                         >
                           <ShieldAlert data-icon="inline-start" aria-hidden />
-                          เพิกถอน
+                          เพิกถอน{' '}
+                          <span className="sr-only">ใบรับรอง {certificate.certificateCode}</span>
                         </Button>
                       )}
                     </div>
