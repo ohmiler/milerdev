@@ -6,16 +6,19 @@ import { getTableConfig } from 'drizzle-orm/mysql-core';
 import { payments } from '@/lib/db/schema';
 
 describe('payment intent schema contract', () => {
-  it('exposes a nullable coupon identity with a lookup index', () => {
+  it('excludes retired coupon and exposure attribution columns from payments', () => {
     const config = getTableConfig(payments);
     const couponId = config.columns.find((column) => column.name === 'coupon_id');
+    const attributedExposureId = config.columns.find(
+      (column) => column.name === 'attributed_exposure_id',
+    );
     const couponIndex = config.indexes.find(
       (candidate) => candidate.config.name === 'idx_payments_coupon_id',
     );
 
-    expect(couponId).toBeDefined();
-    expect(couponId?.notNull).toBe(false);
-    expect(couponIndex).toBeDefined();
+    expect(couponId).toBeUndefined();
+    expect(attributedExposureId).toBeUndefined();
+    expect(couponIndex).toBeUndefined();
   });
 
   it('keeps migration 0013 additive, nullable, and free of data rewrites', () => {

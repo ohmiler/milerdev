@@ -67,17 +67,8 @@ export const activePaymentColumns = {
   createdAt: payments.createdAt,
 } as const;
 
-export type ActiveCourse = Omit<
-  Course,
-  'certificateColor' | 'certificateHeaderImage' | 'certificateBadge'
->;
+export type ActiveCourse = Course;
 
-export type ActiveCertificate = Omit<
-  Certificate,
-  'certificateTheme' | 'certificateHeaderImage'
->;
+export type ActiveCertificate = Certificate;
 
-export type ActivePayment = Omit<
-  Payment,
-  'couponId' | 'attributedExposureId'
->;
+export type ActivePayment = Payment;
