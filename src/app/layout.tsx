@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans_Thai, Inter, JetBrains_Mono, Prompt } from "next/font/google";
+import { Anuphan, IBM_Plex_Sans_Thai, Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import SessionProvider from "@/components/providers/SessionProvider";
 import ThemeSurface from "@/components/theme/ThemeSurface";
@@ -13,14 +13,15 @@ const inter = Inter({
   display: "swap",
 });
 
-const prompt = Prompt({
-  variable: "--font-prompt",
+// Display headings (ADR 0024): crisp Thai neo-grotesque pairing cleanly with IBM Plex Sans Thai.
+const anuphan = Anuphan({
+  variable: "--font-anuphan",
   subsets: ["thai", "latin"],
   display: "swap",
   weight: ["500", "600", "700"],
 });
 
-// Running text (ADR 0020): a Thai face made for reading; Prompt stays for headings.
+// Running text (ADR 0020): a Thai face made for reading; Anuphan carries headings.
 const plexThai = IBM_Plex_Sans_Thai({
   variable: "--font-plex-thai",
   subsets: ["thai", "latin"],
@@ -96,7 +97,7 @@ export default function RootLayout({
     <html
       lang="th"
       data-scroll-behavior="smooth"
-      className={`${inter.variable} ${prompt.variable} ${plexThai.variable} ${jetbrainsMono.variable}`}
+      className={`${inter.variable} ${anuphan.variable} ${plexThai.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
       <body className="antialiased">
