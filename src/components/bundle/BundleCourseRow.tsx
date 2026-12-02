@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ArrowRight, Star } from 'lucide-react';
 import CourseArtwork from '@/components/course/CourseArtwork';
 import CourseCoverImage from '@/components/course/CourseCoverImage';
 
@@ -34,9 +35,9 @@ export default function BundleCourseRow({
   const review = course.evidence.verifiedReview;
 
   return (
-    <Card className={'h-full gap-0 overflow-hidden py-0 transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-md motion-reduce:transform-none'}>
+    <Card className={'group h-full gap-0 overflow-hidden py-0 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-link/40 hover:shadow-[var(--academy-shadow-card-hover)] motion-reduce:transform-none'}>
       <Link
-        className={'grid h-full min-w-0 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 sm:grid-cols-[12rem_minmax(0,1fr)]'}
+        className={'grid h-full min-w-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:grid-cols-[12rem_minmax(0,1fr)]'}
         href={`/courses/${course.slug}`}
       >
         <div className={'relative aspect-[16/9] overflow-hidden bg-[var(--academy-navy)] sm:aspect-auto sm:min-h-52'}>
@@ -70,7 +71,7 @@ export default function BundleCourseRow({
               ) : null}
             </div>
             <CardTitle>
-              <h3 className={'break-words text-xl leading-snug font-semibold'}>
+              <h3 className={'break-words text-xl leading-snug font-semibold transition-colors group-hover:text-link'}>
                 {course.title}
               </h3>
             </CardTitle>
@@ -81,13 +82,18 @@ export default function BundleCourseRow({
             ) : null}
           </CardHeader>
 
-          <CardContent className={'flex flex-1 flex-wrap content-start gap-x-4 gap-y-2 text-caption text-muted-foreground'}>
+          <CardContent className={'mt-3 flex flex-1 flex-wrap content-start gap-x-4 gap-y-2 text-caption text-muted-foreground tabular-nums'}>
             <span>{course.evidence.lessonCount} บทเรียน</span>
             {durationText ? <span>{durationText}</span> : null}
             {course.evidence.instructorName ? (
               <span>สอนโดย {course.evidence.instructorName}</span>
             ) : null}
-            {review ? <span>★ {review.average.toFixed(1)} · {review.count} รีวิว</span> : null}
+            {review ? (
+              <span className={'inline-flex items-center gap-1'}>
+                <Star className={'size-3.5 fill-current text-[var(--color-warning-strong)]'} aria-hidden="true" />
+                {`${review.average.toFixed(1)} · ${review.count} รีวิว`}
+              </span>
+            ) : null}
           </CardContent>
 
           <CardFooter className={'mt-5 flex-wrap justify-between gap-3 border-t py-5 text-sm'}>
@@ -98,7 +104,10 @@ export default function BundleCourseRow({
                 <s className={'text-muted-foreground'}>{course.price.regularFormatted}</s>
               ) : null}
             </span>
-            <strong className={'text-link'}>ดูรายละเอียด <span aria-hidden={true}>→</span></strong>
+            <strong className={'inline-flex items-center gap-1 text-link'}>
+              ดูรายละเอียด
+              <ArrowRight className={'size-4 transition-transform group-hover:translate-x-1 motion-reduce:transform-none'} aria-hidden="true" />
+            </strong>
           </CardFooter>
         </div>
       </Link>

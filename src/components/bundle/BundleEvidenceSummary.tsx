@@ -18,13 +18,13 @@ export default function BundleEvidenceSummary({ evidence }: BundleEvidenceSummar
 
   return (
     <dl
-      className={'grid gap-3 sm:grid-cols-2 lg:grid-cols-4'}
+      className={'grid grid-cols-2 gap-3 lg:grid-cols-4 max-sm:[&>div:last-child:nth-child(odd)]:col-span-2'}
       aria-label={'ข้อมูลชุดคอร์ส'}
     >
       {items.map((item) => (
-        <div key={item.label} className={'min-w-0 rounded-lg border bg-background p-4'}>
+        <div key={item.label} className={'min-w-0 rounded-xl border bg-background p-4'}>
           <dt className={'text-sm text-muted-foreground'}>{item.label}</dt>
-          <dd className={'mt-1 break-words text-lg font-semibold'}>{item.value}</dd>
+          <dd className={'mt-1 break-words text-lg font-semibold tabular-nums'}>{item.value}</dd>
         </div>
       ))}
     </dl>
