@@ -367,7 +367,7 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
                     ))}
                     {verifiedReview && (
                       <li className="bg-background">
-                        <a href="#course-reviews" className="flex h-full flex-col gap-0.5 px-4 py-4 hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:ring-inset sm:px-5">
+                        <a href="#course-reviews" className="flex h-full flex-col gap-0.5 px-4 py-4 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-5">
                           <span className="mb-1.5 flex gap-0.5 text-[var(--color-warning-strong)]" aria-hidden="true">
                             {[1, 2, 3, 4, 5].map((star) => <Star key={star} className="size-4 fill-current" />)}
                           </span>
@@ -379,7 +379,7 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
                   </ul>
                 )}
 
-                <a href="#course-instructor" className="inline-flex items-center gap-3.5 rounded-full pr-3 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
+                <a href="#course-instructor" className="inline-flex items-center gap-3.5 rounded-full pr-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
                   {teacher.founder ? (
                     <Image src={FOUNDER.photo} alt="" width={48} height={48} className="size-12 shrink-0 rounded-full object-cover object-[50%_30%]" />
                   ) : teacher.avatarUrl ? (
@@ -394,7 +394,8 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
                 </a>
               </header>
 
-              <aside aria-label="ตัวอย่างและการสมัครเรียน" className="contents lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:block lg:py-10">
+              {/* Keep display: contents on a plain layout wrapper so the <aside> landmark always retains its box. */}
+              <div className="contents lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:block lg:py-10">
                 <Card className="gap-0 py-0 max-lg:contents lg:sticky lg:top-24 lg:shadow-[var(--academy-shadow-card)]">
                   <div className="relative order-first mt-5 overflow-hidden rounded-2xl bg-muted sm:mt-8 lg:order-none lg:mt-0 lg:rounded-none">
                     <ViewTransition name={courseCoverTransitionName(course.slug)} share="morph" default="none">
@@ -417,20 +418,22 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
                     </ViewTransition>
                     {signedPreviewVideoUrl && <CoursePreviewVideo previewVideoUrl={signedPreviewVideoUrl} />}
                   </div>
-                  <CardContent id="course-action" className="scroll-mt-28 rounded-2xl bg-card p-6 max-lg:border lg:rounded-none">
-                    <CourseDetailClient
-                      courseId={course.id}
-                      courseSlug={course.slug}
-                      decisionFacts={decisionFacts}
-                      previewLessonHref={firstPreviewLesson ? `/courses/${course.slug}/learn/${firstPreviewLesson.id}` : null}
-                      renderMode="button"
-                    />
-                  </CardContent>
-                  {bundle ? (
-                    <CourseBundleUpsell bundle={bundle} covers={covers} coversEveryCourse={coversEveryCourse} className="max-lg:mt-3 max-lg:rounded-2xl max-lg:border lg:border-t" />
-                  ) : null}
+                  <aside aria-label="ตัวอย่างและการสมัครเรียน" className="max-lg:space-y-3">
+                    <CardContent id="course-action" className="scroll-mt-28 rounded-2xl bg-card p-6 max-lg:border lg:rounded-none">
+                      <CourseDetailClient
+                        courseId={course.id}
+                        courseSlug={course.slug}
+                        decisionFacts={decisionFacts}
+                        previewLessonHref={firstPreviewLesson ? `/courses/${course.slug}/learn/${firstPreviewLesson.id}` : null}
+                        renderMode="button"
+                      />
+                    </CardContent>
+                    {bundle ? (
+                      <CourseBundleUpsell bundle={bundle} covers={covers} coversEveryCourse={coversEveryCourse} className="max-lg:rounded-2xl max-lg:border lg:border-t" />
+                    ) : null}
+                  </aside>
                 </Card>
-              </aside>
+              </div>
 
               <div className="mt-10 min-w-0 lg:col-start-1 lg:row-start-2 lg:mt-0">
                 <CourseSectionNav items={courseSectionItems} />

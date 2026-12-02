@@ -89,7 +89,7 @@ export function AdminMetricCard({
   );
   if (!href) return card;
   return (
-    <Link href={href} className="group block rounded-xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
+    <Link href={href} className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
       {card}
     </Link>
   );
