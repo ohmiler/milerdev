@@ -4,7 +4,7 @@ import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
 import { certificates, users } from '@/lib/db/schema';
 import { eq, desc, sql } from 'drizzle-orm';
-import { issueCertificate } from '@/lib/certificates/issuance';
+import { CertificateNotFoundError, issueCertificate } from '@/lib/certificates/issuance';
 import { logAudit } from '@/lib/auditLog';
 
 // GET /api/admin/certificates - List all certificates
@@ -87,6 +87,12 @@ export async function POST(request: Request) {
       isNew,
     }, { status: isNew ? 201 : 200 });
   } catch (error) {
+    if (error instanceof CertificateNotFoundError) {
+      return NextResponse.json(
+        { error: error.entity === 'user' ? 'ไม่พบผู้ใช้' : 'ไม่พบคอร์ส' },
+        { status: 404 },
+      );
+    }
     logError(error instanceof Error ? error : new Error(String(error)), { action: 'admin.certificates.issue_failed' });
     return NextResponse.json({ error: 'เกิดข้อผิดพลาด' }, { status: 500 });
   }
