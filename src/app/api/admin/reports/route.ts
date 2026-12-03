@@ -22,37 +22,52 @@ export async function GET(request: Request) {
     const last30Days = new Date();
     last30Days.setDate(last30Days.getDate() - 30);
 
-    // Parallelize ALL independent queries using Promise.all() (async-parallel rule)
-    // This eliminates 12+ sequential awaits into a single parallel batch
+    // Consolidate redundant full-table scans into conditional aggregations per table
+    // and run in small parallel batches so reports never starve the 5-connection DB pool.
     const [
-      totalRevenueResult,
-      totalUsersResult,
-      totalEnrollmentsResult,
+      paymentSummaryResult,
+      userSummaryResult,
+      enrollmentSummaryResult,
       totalCoursesResult,
+    ] = await Promise.all([
+      // Payment Overview + Recent 30-day Revenue (single scan of payments)
+      db
+        .select({
+          total: sql<number>`COALESCE(SUM(CASE WHEN ${payments.status} = 'completed' THEN ${payments.amount} ELSE 0 END), 0)`,
+          count: sql<number>`COUNT(CASE WHEN ${payments.status} = 'completed' THEN 1 END)`,
+          recentRevenue: sql<number>`COALESCE(SUM(CASE WHEN ${payments.status} = 'completed' AND ${payments.createdAt} >= ${last30Days} THEN ${payments.amount} ELSE 0 END), 0)`,
+        })
+        .from(payments),
+      // User Overview + Role Breakdown + Recent 30-day Signups (single scan of users)
+      db
+        .select({
+          total: sql<number>`COUNT(*)`,
+          admins: sql<number>`COUNT(CASE WHEN ${users.role} = 'admin' THEN 1 END)`,
+          instructors: sql<number>`COUNT(CASE WHEN ${users.role} = 'instructor' THEN 1 END)`,
+          students: sql<number>`COUNT(CASE WHEN ${users.role} = 'student' THEN 1 END)`,
+          recentNewUsers: sql<number>`COUNT(CASE WHEN ${users.createdAt} >= ${last30Days} THEN 1 END)`,
+        })
+        .from(users),
+      // Enrollment Overview + Completion Breakdown + Recent 30-day Enrollments (single scan of enrollments)
+      db
+        .select({
+          total: sql<number>`COUNT(*)`,
+          completed: sql<number>`COUNT(CASE WHEN ${enrollments.completedAt} IS NOT NULL THEN 1 END)`,
+          inProgress: sql<number>`COUNT(CASE WHEN ${enrollments.completedAt} IS NULL AND ${enrollments.progressPercent} > 0 THEN 1 END)`,
+          notStarted: sql<number>`COUNT(CASE WHEN ${enrollments.progressPercent} = 0 OR ${enrollments.progressPercent} IS NULL THEN 1 END)`,
+          recentNewEnrollments: sql<number>`COUNT(CASE WHEN ${enrollments.enrolledAt} >= ${last30Days} THEN 1 END)`,
+        })
+        .from(enrollments),
+      db.select({ count: count() }).from(courses),
+    ]);
+
+    const [
       monthlyRevenue,
       monthlyEnrollments,
       monthlyUsers,
-      coursePerformance,
-      revenueByCourse,
-      revenueByBundle,
-      userStatsResult,
-      completionStatsResult,
       paymentMethods,
-      recentNewUsersResult,
-      recentNewEnrollmentsResult,
-      recentRevenueResult,
     ] = await Promise.all([
-      // Overview Stats
-      db
-        .select({
-          total: sql<number>`COALESCE(SUM(CASE WHEN status = 'completed' THEN amount ELSE 0 END), 0)`,
-          count: sql<number>`COUNT(CASE WHEN status = 'completed' THEN 1 END)`,
-        })
-        .from(payments),
-      db.select({ count: count() }).from(users),
-      db.select({ count: count() }).from(enrollments),
-      db.select({ count: count() }).from(courses),
-      // Monthly Revenue (last 12 months)
+      // Monthly Revenue (last N months)
       db
         .select({
           month: sql<string>`DATE_FORMAT(created_at, '%Y-%m')`,
@@ -83,6 +98,22 @@ export async function GET(request: Request) {
         .where(gte(users.createdAt, startDate))
         .groupBy(sql`DATE_FORMAT(created_at, '%Y-%m')`)
         .orderBy(sql`DATE_FORMAT(created_at, '%Y-%m')`),
+      // Payment Method Distribution
+      db
+        .select({
+          method: payments.method,
+          count: sql<number>`COUNT(*)`,
+          revenue: sql<number>`COALESCE(SUM(CASE WHEN status = 'completed' THEN amount ELSE 0 END), 0)`,
+        })
+        .from(payments)
+        .groupBy(payments.method),
+    ]);
+
+    const [
+      coursePerformance,
+      revenueByCourse,
+      revenueByBundle,
+    ] = await Promise.all([
       // Course Performance
       db
         .select({
@@ -124,73 +155,26 @@ export async function GET(request: Request) {
         .groupBy(bundles.id, bundles.title)
         .orderBy(desc(sql`COALESCE(SUM(CASE WHEN ${payments.status} = 'completed' THEN ${payments.amount} ELSE 0 END), 0)`))
         .limit(10),
-      // User Growth Stats
-      db
-        .select({
-          total: sql<number>`COUNT(*)`,
-          admins: sql<number>`COUNT(CASE WHEN role = 'admin' THEN 1 END)`,
-          instructors: sql<number>`COUNT(CASE WHEN role = 'instructor' THEN 1 END)`,
-          students: sql<number>`COUNT(CASE WHEN role = 'student' THEN 1 END)`,
-        })
-        .from(users),
-      // Completion Rate
-      db
-        .select({
-          total: sql<number>`COUNT(*)`,
-          completed: sql<number>`COUNT(CASE WHEN completed_at IS NOT NULL THEN 1 END)`,
-          inProgress: sql<number>`COUNT(CASE WHEN completed_at IS NULL AND progress_percent > 0 THEN 1 END)`,
-          notStarted: sql<number>`COUNT(CASE WHEN progress_percent = 0 OR progress_percent IS NULL THEN 1 END)`,
-        })
-        .from(enrollments),
-      // Payment Method Distribution
-      db
-        .select({
-          method: payments.method,
-          count: sql<number>`COUNT(*)`,
-          revenue: sql<number>`COALESCE(SUM(CASE WHEN status = 'completed' THEN amount ELSE 0 END), 0)`,
-        })
-        .from(payments)
-        .groupBy(payments.method),
-      // Recent Activity Summary (last 30 days)
-      db
-        .select({ count: sql<number>`COUNT(*)` })
-        .from(users)
-        .where(gte(users.createdAt, last30Days)),
-      db
-        .select({ count: sql<number>`COUNT(*)` })
-        .from(enrollments)
-        .where(gte(enrollments.enrolledAt, last30Days)),
-      db
-        .select({
-          total: sql<number>`COALESCE(SUM(CASE WHEN status = 'completed' THEN amount ELSE 0 END), 0)`,
-        })
-        .from(payments)
-        .where(gte(payments.createdAt, last30Days)),
     ]);
 
     // Extract results
-    const totalRevenue = totalRevenueResult[0];
-    const totalUsers = totalUsersResult[0];
-    const totalEnrollments = totalEnrollmentsResult[0];
+    const paymentSummary = paymentSummaryResult[0];
+    const userSummary = userSummaryResult[0];
+    const enrollmentSummary = enrollmentSummaryResult[0];
     const totalCourses = totalCoursesResult[0];
-    const userStats = userStatsResult[0];
-    const completionStats = completionStatsResult[0];
-    const recentNewUsers = recentNewUsersResult[0];
-    const recentNewEnrollments = recentNewEnrollmentsResult[0];
-    const recentRevenue = recentRevenueResult[0];
 
     return NextResponse.json({
       overview: {
-        totalRevenue: totalRevenue?.total || 0,
-        totalTransactions: totalRevenue?.count || 0,
-        totalUsers: totalUsers?.count || 0,
-        totalEnrollments: totalEnrollments?.count || 0,
+        totalRevenue: paymentSummary?.total || 0,
+        totalTransactions: paymentSummary?.count || 0,
+        totalUsers: userSummary?.total || 0,
+        totalEnrollments: enrollmentSummary?.total || 0,
         totalCourses: totalCourses?.count || 0,
       },
       recentStats: {
-        newUsers: recentNewUsers?.count || 0,
-        newEnrollments: recentNewEnrollments?.count || 0,
-        revenue: recentRevenue?.total || 0,
+        newUsers: userSummary?.recentNewUsers || 0,
+        newEnrollments: enrollmentSummary?.recentNewEnrollments || 0,
+        revenue: paymentSummary?.recentRevenue || 0,
       },
       monthlyRevenue,
       monthlyEnrollments,
@@ -198,8 +182,22 @@ export async function GET(request: Request) {
       coursePerformance,
       revenueByCourse,
       revenueByBundle,
-      userStats: userStats || { total: 0, admins: 0, instructors: 0, students: 0 },
-      completionStats: completionStats || { total: 0, completed: 0, inProgress: 0, notStarted: 0 },
+      userStats: userSummary
+        ? {
+            total: userSummary.total,
+            admins: userSummary.admins,
+            instructors: userSummary.instructors,
+            students: userSummary.students,
+          }
+        : { total: 0, admins: 0, instructors: 0, students: 0 },
+      completionStats: enrollmentSummary
+        ? {
+            total: enrollmentSummary.total,
+            completed: enrollmentSummary.completed,
+            inProgress: enrollmentSummary.inProgress,
+            notStarted: enrollmentSummary.notStarted,
+          }
+        : { total: 0, completed: 0, inProgress: 0, notStarted: 0 },
       paymentMethods,
     });
   } catch (error) {
