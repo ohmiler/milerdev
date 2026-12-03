@@ -45,7 +45,7 @@ const MANIFEST: Record<string, RouteClass> = {
     'stripe/checkout/route.ts': 'auth',
     'stripe/webhook/route.ts': 'signature',
     'tags/route.ts': 'public',
-    // Guards itself with an inline role check although it lives outside /admin.
+    // Guards itself with requireAdmin() although it lives outside /admin.
     'upload/route.ts': 'admin',
 };
 
@@ -73,7 +73,6 @@ const STUDENT_GETS_401 = new Set([
     'admin/reconciliation/[paymentId]/retry/route.ts',
     'admin/reconciliation/[paymentId]/route.ts',
     'admin/reconciliation/route.ts',
-    'upload/route.ts',
 ]);
 
 const routeModules = import.meta.glob('../../src/app/api/**/route.ts') as Record<
