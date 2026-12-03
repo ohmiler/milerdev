@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
+import { z } from 'zod';
+import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
 import { courseSections, lessons } from '@/lib/db/schema';
 import { asc, eq } from 'drizzle-orm';
@@ -12,13 +13,44 @@ interface RouteParams {
   params: Promise<{ lessonId: string }>;
 }
 
+const videoDurationSchema = z.preprocess(
+  (val) => {
+    if (val === undefined || val === null || val === '') return undefined;
+    if (typeof val === 'string') {
+      const trimmed = val.trim();
+      if (trimmed === '') return undefined;
+      if (!/^\d+$/.test(trimmed)) return Number.NaN;
+      return Number(trimmed);
+    }
+    return val;
+  },
+  z
+    .number({ message: 'ระยะเวลาวิดีโอต้องเป็นตัวเลขจำนวนเต็มไม่ติดลบ' })
+    .int('ระยะเวลาวิดีโอต้องเป็นตัวเลขจำนวนเต็มไม่ติดลบ')
+    .min(0, 'ระยะเวลาวิดีโอต้องเป็นตัวเลขจำนวนเต็มไม่ติดลบ')
+    .max(86400 * 7, 'ระยะเวลาวิดีโอไม่ถูกต้อง')
+    .optional(),
+);
+
+const updateLessonSchema = z.object({
+  title: z
+    .string({ message: 'กรุณาระบุชื่อบทเรียน' })
+    .trim()
+    .min(1, 'กรุณาระบุชื่อบทเรียน')
+    .max(255, 'ชื่อบทเรียนต้องไม่เกิน 255 ตัวอักษร')
+    .optional(),
+  content: z.string().nullish(),
+  videoUrl: z.string().trim().max(2048).nullish(),
+  videoDuration: videoDurationSchema,
+  orderIndex: z.number().int().min(0).optional(),
+  isFreePreview: z.boolean().optional(),
+});
+
 // GET /api/admin/lessons/[lessonId] - Get single lesson
 export async function GET(request: Request, { params }: RouteParams) {
   try {
-    const session = await auth();
-    if (!session?.user || session.user.role !== 'admin') {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const authResult = await requireAdmin();
+    if (authResult instanceof NextResponse) return authResult;
 
     const { lessonId } = await params;
 
@@ -68,14 +100,22 @@ export async function GET(request: Request, { params }: RouteParams) {
 // PUT /api/admin/lessons/[lessonId] - Update lesson
 export async function PUT(request: Request, { params }: RouteParams) {
   try {
-    const session = await auth();
-    if (!session?.user || session.user.role !== 'admin') {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const authResult = await requireAdmin();
+    if (authResult instanceof NextResponse) return authResult;
+    const { session } = authResult;
 
     const { lessonId } = await params;
-    const body = await request.json();
-    const { title, content, videoUrl, videoDuration, orderIndex, isFreePreview } = body;
+    const body = await request.json().catch(() => null);
+    const parsed = updateLessonSchema.safeParse(body);
+
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || 'ข้อมูลไม่ถูกต้อง' },
+        { status: 400 }
+      );
+    }
+
+    const { title, content, videoUrl, videoDuration, orderIndex, isFreePreview } = parsed.data;
 
     // Check if lesson exists
     const [existingLesson] = await db
@@ -98,8 +138,8 @@ export async function PUT(request: Request, { params }: RouteParams) {
       .set({
         title: title !== undefined ? title : existingLesson.title,
         content: safeContent,
-        videoUrl: videoUrl !== undefined ? videoUrl : existingLesson.videoUrl,
-        videoDuration: videoDuration !== undefined ? parseInt(videoDuration) : existingLesson.videoDuration,
+        videoUrl: videoUrl !== undefined ? (videoUrl || null) : existingLesson.videoUrl,
+        videoDuration: videoDuration !== undefined ? videoDuration : existingLesson.videoDuration,
         orderIndex: orderIndex !== undefined ? orderIndex : existingLesson.orderIndex,
         isFreePreview: isFreePreview !== undefined ? isFreePreview : existingLesson.isFreePreview,
       })
@@ -121,10 +161,9 @@ export async function PUT(request: Request, { params }: RouteParams) {
 // DELETE /api/admin/lessons/[lessonId] - Delete lesson
 export async function DELETE(request: Request, { params }: RouteParams) {
   try {
-    const session = await auth();
-    if (!session?.user || session.user.role !== 'admin') {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const authResult = await requireAdmin();
+    if (authResult instanceof NextResponse) return authResult;
+    const { session } = authResult;
 
     const { lessonId } = await params;
 

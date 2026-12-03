@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 import { logError } from '@/lib/error-handler';
 import { auth } from '@/lib/auth';
 import { db } from '@/lib/db';
@@ -10,6 +11,19 @@ import { stripHtml } from '@/lib/security/sanitize';
 import { getCourseReviewStats } from '@/lib/courses/review-stats';
 
 type RouteParams = { params: Promise<{ slug: string }> };
+
+const createReviewSchema = z.object({
+  rating: z
+    .number({ message: 'กรุณาให้คะแนน 1-5 ดาว' })
+    .int('กรุณาให้คะแนน 1-5 ดาว')
+    .min(1, 'กรุณาให้คะแนน 1-5 ดาว')
+    .max(5, 'กรุณาให้คะแนน 1-5 ดาว'),
+  comment: z
+    .string({ message: 'ความคิดเห็นต้องเป็นข้อความ' })
+    .trim()
+    .max(2000, 'ความคิดเห็นต้องไม่เกิน 2,000 ตัวอักษร')
+    .nullish(),
+});
 
 // GET /api/courses/[slug]/reviews - Get reviews for a course (public)
 export async function GET(request: Request, { params }: RouteParams) {
@@ -45,8 +59,12 @@ export async function GET(request: Request, { params }: RouteParams) {
       eq(reviews.isVerified, true),
     ];
 
-    if (filterRating) {
-      conditions.push(eq(reviews.rating, parseInt(filterRating)));
+    const parsedRating = filterRating && /^[1-5]$/.test(filterRating.trim())
+      ? Number(filterRating.trim())
+      : null;
+
+    if (parsedRating !== null) {
+      conditions.push(eq(reviews.rating, parsedRating));
     }
 
     const whereCondition = and(...conditions);
@@ -118,12 +136,17 @@ export async function POST(request: Request, { params }: RouteParams) {
     }
 
     const { slug } = await params;
-    const body = await request.json();
-    const { rating, comment } = body;
+    const body = await request.json().catch(() => null);
+    const parsed = createReviewSchema.safeParse(body);
 
-    if (!rating || rating < 1 || rating > 5) {
-      return NextResponse.json({ error: 'กรุณาให้คะแนน 1-5 ดาว' }, { status: 400 });
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || 'ข้อมูลไม่ถูกต้อง' },
+        { status: 400 }
+      );
     }
+
+    const { rating, comment } = parsed.data;
 
     // Find course
     const [course] = await db
@@ -173,13 +196,13 @@ export async function POST(request: Request, { params }: RouteParams) {
       .limit(1);
 
     // Sanitize comment: strip all HTML and limit length
-    const safeComment = comment ? stripHtml(comment).slice(0, 2000) : null;
+    const safeComment = comment ? stripHtml(comment).trim().slice(0, 2000) : null;
 
     const newReview = {
       id: createId(),
       userId: session.user.id!,
       courseId: course.id,
-      rating: Math.round(rating),
+      rating,
       comment: safeComment || null,
       displayName: user?.name || null,
       isVerified: true,
