@@ -19,6 +19,7 @@ describe('proxy', () => {
     });
 
     afterEach(() => {
+        vi.unstubAllEnvs();
         vi.useRealTimers();
     });
 
@@ -107,5 +108,87 @@ describe('proxy', () => {
 
         expect(response.status).toBe(200);
         expect(response.headers.get('x-milerdev-blocked')).toBeNull();
+    });
+
+    it('omits unsafe-eval and http: img-src from CSP in production', async () => {
+        vi.stubEnv('NODE_ENV', 'production');
+        const { proxy } = await loadProxy();
+
+        const response = proxy(
+            makeRequest('/courses', {
+                method: 'GET',
+                headers: {
+                    accept: 'text/html,application/xhtml+xml',
+                },
+            })
+        );
+
+        const csp = response.headers.get('content-security-policy');
+        expect(csp).toBeTruthy();
+
+        const directives = Object.fromEntries(
+            csp!.split('; ').map((directive) => {
+                const [name, ...sources] = directive.split(/\s+/);
+                return [name, sources];
+            })
+        );
+
+        expect(directives['script-src']).toContain("'self'");
+        expect(directives['script-src']).toContain("'unsafe-inline'");
+        expect(directives['script-src']).toContain('https://js.stripe.com');
+        expect(directives['script-src']).toContain('https://player.bunnycdn.com');
+        expect(directives['script-src']).not.toContain("'unsafe-eval'");
+
+        expect(directives['img-src']).toEqual(["'self'", 'data:', 'blob:', 'https:']);
+        expect(directives['img-src']).not.toContain('http:');
+
+        expect(response.headers.get('strict-transport-security')).toBe(
+            'max-age=31536000; includeSubDomains; preload'
+        );
+    });
+
+    it('allows unsafe-eval and http: img-src in non-production CSP for local development', async () => {
+        vi.stubEnv('NODE_ENV', 'development');
+        const { proxy } = await loadProxy();
+
+        const response = proxy(
+            makeRequest('/courses', {
+                method: 'GET',
+                headers: {
+                    accept: 'text/html,application/xhtml+xml',
+                },
+            })
+        );
+
+        const csp = response.headers.get('content-security-policy');
+        expect(csp).toBeTruthy();
+
+        const directives = Object.fromEntries(
+            csp!.split('; ').map((directive) => {
+                const [name, ...sources] = directive.split(/\s+/);
+                return [name, sources];
+            })
+        );
+
+        expect(directives['script-src']).toContain("'unsafe-eval'");
+        expect(directives['img-src']).toEqual(["'self'", 'data:', 'blob:', 'https:', 'http:']);
+        expect(response.headers.get('strict-transport-security')).toBeNull();
+    });
+
+    it('omits document CSP headers on non-HTML API requests', async () => {
+        vi.stubEnv('NODE_ENV', 'production');
+        const { proxy } = await loadProxy();
+
+        const response = proxy(
+            makeRequest('/api/health', {
+                method: 'GET',
+                headers: {
+                    accept: 'application/json',
+                },
+            })
+        );
+
+        expect(response.headers.get('content-security-policy')).toBeNull();
+        expect(response.headers.get('x-content-type-options')).toBe('nosniff');
     });
 });

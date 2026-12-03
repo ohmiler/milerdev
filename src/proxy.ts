@@ -9,6 +9,7 @@ type ProxyGlobal = typeof globalThis & {
 
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
+const RATE_LIMIT_MAX_ENTRIES = 10_000;
 const SERVER_ACTION_HEADER = 'next-action';
 const GENERIC_AUTH_SIGNIN_PATH = '/api/auth/signin';
 const proxyGlobal = globalThis as ProxyGlobal;
@@ -17,14 +18,24 @@ const baseSecurityHeaders: Record<string, string> = {
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
 };
-const documentSecurityHeaders: Record<string, string> = {
+const staticDocumentSecurityHeaders: Record<string, string> = {
     'X-Frame-Options': 'SAMEORIGIN',
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
-    'Content-Security-Policy': [
+};
+
+function buildContentSecurityPolicy(isProduction: boolean): string {
+    const scriptSrc = isProduction
+        ? "script-src 'self' 'unsafe-inline' https://js.stripe.com https://player.bunnycdn.com"
+        : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://player.bunnycdn.com";
+    const imgSrc = isProduction
+        ? "img-src 'self' data: blob: https:"
+        : "img-src 'self' data: blob: https: http:";
+
+    return [
         "default-src 'self'",
-        "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://player.bunnycdn.com",
+        scriptSrc,
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-        "img-src 'self' data: blob: https: http:",
+        imgSrc,
         "font-src 'self' https://fonts.gstatic.com",
         "connect-src 'self' https://api.stripe.com https://*.bunny.net https://*.bunnyinfra.net",
         "frame-src 'self' https://js.stripe.com https://*.bunny.net https://iframe.mediadelivery.net https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com",
@@ -32,16 +43,34 @@ const documentSecurityHeaders: Record<string, string> = {
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'self'",
-    ].join('; '),
-};
+    ].join('; ');
+}
 
 // Simple in-memory rate limiter for proxy
 const rateLimitStore = new Map<string, { count: number; resetTime: number }>();
+
+function pruneExpiredRateLimits(now: number): void {
+    for (const [key, entry] of rateLimitStore.entries()) {
+        if (entry.resetTime < now) rateLimitStore.delete(key);
+    }
+}
 
 function middlewareRateLimit(key: string, maxRequests: number, windowMs: number): boolean {
     const now = Date.now();
     const entry = rateLimitStore.get(key);
     if (!entry || entry.resetTime < now) {
+        if (entry) {
+            rateLimitStore.delete(key);
+        }
+        if (rateLimitStore.size >= RATE_LIMIT_MAX_ENTRIES) {
+            pruneExpiredRateLimits(now);
+            if (rateLimitStore.size >= RATE_LIMIT_MAX_ENTRIES) {
+                const oldestKey = rateLimitStore.keys().next().value;
+                if (oldestKey !== undefined) {
+                    rateLimitStore.delete(oldestKey);
+                }
+            }
+        }
         rateLimitStore.set(key, { count: 1, resetTime: now + windowMs });
         return true;
     }
@@ -51,13 +80,10 @@ function middlewareRateLimit(key: string, maxRequests: number, windowMs: number)
 
 // Cleanup stale entries every 5 minutes
 if (!proxyGlobal.__milerdevProxyCleanupStarted) {
-    const cleanup = () => {
-        const now = Date.now();
-        for (const [key, entry] of rateLimitStore.entries()) {
-            if (entry.resetTime < now) rateLimitStore.delete(key);
-        }
-    };
-    setInterval(cleanup, RATE_LIMIT_CLEANUP_INTERVAL_MS);
+    const cleanupTimer = setInterval(() => {
+        pruneExpiredRateLimits(Date.now());
+    }, RATE_LIMIT_CLEANUP_INTERVAL_MS);
+    cleanupTimer.unref?.();
     proxyGlobal.__milerdevProxyCleanupStarted = true;
 }
 
@@ -67,17 +93,20 @@ function isDocumentRequest(request: NextRequest): boolean {
 }
 
 function applySecurityHeaders(request: NextRequest, response: NextResponse): NextResponse {
+    const isProduction = process.env.NODE_ENV === 'production';
+
     Object.entries(baseSecurityHeaders).forEach(([key, value]) => {
         response.headers.set(key, value);
     });
 
     if (isDocumentRequest(request)) {
-        Object.entries(documentSecurityHeaders).forEach(([key, value]) => {
+        Object.entries(staticDocumentSecurityHeaders).forEach(([key, value]) => {
             response.headers.set(key, value);
         });
+        response.headers.set('Content-Security-Policy', buildContentSecurityPolicy(isProduction));
     }
 
-    if (process.env.NODE_ENV === 'production') {
+    if (isProduction) {
         response.headers.set(
             'Strict-Transport-Security',
             'max-age=31536000; includeSubDomains; preload'
