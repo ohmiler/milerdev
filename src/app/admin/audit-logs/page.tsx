@@ -6,6 +6,7 @@ import { ArrowLeft, ChevronDown, History, Search } from 'lucide-react';
 
 import {
   AdminEmptyState,
+  AdminErrorState,
   AdminLoadingState,
   AdminPageHeader,
   AdminSection,
@@ -15,7 +16,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { NativeSelect } from '@/components/ui/native-select';
-import { useLoad } from '@/lib/hooks/use-load';
+import { loadErrorMessage, useLoad } from '@/lib/hooks/use-load';
 import { cn } from '@/lib/utils';
 
 interface AuditLog {
@@ -95,17 +96,15 @@ export default function AdminAuditLogsPage() {
     action: actionFilter,
     ...(searchDebounce && { search: searchDebounce }),
   });
-  const { loading } = useLoad(logsUrl, async (signal) => {
-    try {
-      const res = await fetch(logsUrl, { signal });
-      const data = await res.json();
-      setLogs(data.logs || []);
-      setPagination(data.pagination || null);
-      setFilters(data.filters || null);
-    } catch (error) {
-      if (!signal.aborted) console.error('Error fetching logs:', error);
-    }
+  const { loading, error, reload: reloadLogs } = useLoad(logsUrl, async (signal) => {
+    const res = await fetch(logsUrl, { signal });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'ไม่สามารถโหลดบันทึกการใช้งานได้');
+    setLogs(data.logs || []);
+    setPagination(data.pagination || null);
+    setFilters(data.filters || null);
   });
+  const loadError = loadErrorMessage(error, 'ไม่สามารถโหลดบันทึกการใช้งานได้');
 
   const formatDate = (dateString: string) =>
     new Date(dateString).toLocaleString('th-TH', {
@@ -133,6 +132,13 @@ export default function AdminAuditLogsPage() {
         }
         meta={pagination ? pagination.total.toLocaleString('th-TH') + ' เหตุการณ์ตามตัวกรองปัจจุบัน' : undefined}
       />
+
+      {loadError ? (
+        <AdminErrorState
+          description={loadError}
+          action={<Button variant="outline" onClick={() => void reloadLogs()}>ลองใหม่</Button>}
+        />
+      ) : null}
 
       <AdminSection
         title="เหตุการณ์ในระบบ"

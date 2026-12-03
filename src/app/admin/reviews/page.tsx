@@ -7,6 +7,7 @@ import { ExternalLink, Eye, EyeOff, MessageSquareText, Search, ShieldCheck, Star
 import { AdminConfirmActionDialog } from '@/components/admin/ui/AdminConfirmActionDialog';
 import {
   AdminEmptyState,
+  AdminErrorState,
   AdminLoadingState,
   AdminMetricCard,
   AdminPageHeader,
@@ -18,7 +19,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/in
 import { NativeSelect } from '@/components/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { showToast } from '@/components/ui/Toast';
-import { useLoad } from '@/lib/hooks/use-load';
+import { loadErrorMessage, useLoad } from '@/lib/hooks/use-load';
 
 interface Review {
   id: string;
@@ -96,18 +97,16 @@ export default function AdminReviewsPage() {
     ...(ratingFilter !== 'all' && { rating: ratingFilter }),
     ...(searchDebounce && { search: searchDebounce }),
   });
-  const { loading, reload: reloadReviews } = useLoad(reviewsUrl, async (signal) => {
-    try {
-      const res = await fetch(reviewsUrl, { signal });
-      const data = await res.json();
-      setReviews(data.reviews || []);
-      setCourses(data.courses || []);
-      setStats(data.stats || null);
-      setPagination(data.pagination || null);
-    } catch (error) {
-      if (!signal.aborted) console.error('Error:', error);
-    }
+  const { loading, error, reload: reloadReviews } = useLoad(reviewsUrl, async (signal) => {
+    const res = await fetch(reviewsUrl, { signal });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'ไม่สามารถโหลดรีวิวได้');
+    setReviews(data.reviews || []);
+    setCourses(data.courses || []);
+    setStats(data.stats || null);
+    setPagination(data.pagination || null);
   });
+  const loadError = loadErrorMessage(error, 'ไม่สามารถโหลดรีวิวได้');
 
   const toggleHidden = async (id: string, isHidden: boolean) => {
     try {
@@ -119,6 +118,9 @@ export default function AdminReviewsPage() {
       if (res.ok) {
         showToast(isHidden ? 'แสดงรีวิวแล้ว' : 'ซ่อนรีวิวแล้ว', 'success');
         await reloadReviews();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        showToast(data.error || 'ไม่สามารถเปลี่ยนสถานะรีวิวได้', 'error');
       }
     } catch {
       showToast('เกิดข้อผิดพลาด', 'error');
@@ -136,7 +138,7 @@ export default function AdminReviewsPage() {
         showToast('ลบรีวิวสำเร็จ', 'success');
         await reloadReviews();
       } else {
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         showToast(data.error || 'เกิดข้อผิดพลาด', 'error');
       }
     } catch {
@@ -186,6 +188,13 @@ export default function AdminReviewsPage() {
             tone={stats.hidden > 0 ? 'warning' : 'neutral'}
           />
         </div>
+      ) : null}
+
+      {loadError ? (
+        <AdminErrorState
+          description={loadError}
+          action={<Button variant="outline" onClick={() => void reloadReviews()}>ลองใหม่</Button>}
+        />
       ) : null}
 
       <AdminSection
