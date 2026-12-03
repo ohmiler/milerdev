@@ -16,7 +16,7 @@ export async function GET(request: Request) {
     const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '50') || 50));
     const entityType = searchParams.get('entityType');
     const action = searchParams.get('action');
-    const search = searchParams.get('search');
+    const search = searchParams.get('search')?.trim() || null;
     const dateFrom = searchParams.get('dateFrom');
     const dateTo = searchParams.get('dateTo');
     const offset = (page - 1) * limit;
@@ -43,50 +43,63 @@ export async function GET(request: Request) {
     }
 
     if (dateFrom) {
-      conditions.push(gte(auditLogs.createdAt, new Date(dateFrom)));
+      const fromDate = new Date(dateFrom);
+      if (!Number.isNaN(fromDate.getTime())) {
+        conditions.push(gte(auditLogs.createdAt, fromDate));
+      }
     }
 
     if (dateTo) {
-      conditions.push(lte(auditLogs.createdAt, new Date(dateTo)));
+      const toDate = new Date(dateTo);
+      if (!Number.isNaN(toDate.getTime())) {
+        conditions.push(lte(auditLogs.createdAt, toDate));
+      }
     }
 
-    // Get logs with user info
-    const logs = await db
-      .select({
-        id: auditLogs.id,
-        userId: auditLogs.userId,
-        action: auditLogs.action,
-        entityType: auditLogs.entityType,
-        entityId: auditLogs.entityId,
-        oldValue: auditLogs.oldValue,
-        newValue: auditLogs.newValue,
-        ipAddress: auditLogs.ipAddress,
-        createdAt: auditLogs.createdAt,
-        userName: users.name,
-        userEmail: users.email,
-      })
-      .from(auditLogs)
-      .leftJoin(users, eq(auditLogs.userId, users.id))
-      .where(conditions.length > 0 ? and(...conditions) : undefined)
-      .orderBy(desc(auditLogs.createdAt))
-      .limit(limit)
-      .offset(offset);
+    const whereCondition = conditions.length > 0 ? and(...conditions) : undefined;
 
-    // Get total count
-    const [{ count: totalCount }] = await db
-      .select({ count: sql<number>`count(*)` })
-      .from(auditLogs)
-      .where(conditions.length > 0 ? and(...conditions) : undefined);
+    const [logs, totalCountResult, entityTypes, actions] = await Promise.all([
+      // Get logs with user info
+      db
+        .select({
+          id: auditLogs.id,
+          userId: auditLogs.userId,
+          action: auditLogs.action,
+          entityType: auditLogs.entityType,
+          entityId: auditLogs.entityId,
+          oldValue: auditLogs.oldValue,
+          newValue: auditLogs.newValue,
+          ipAddress: auditLogs.ipAddress,
+          createdAt: auditLogs.createdAt,
+          userName: users.name,
+          userEmail: users.email,
+        })
+        .from(auditLogs)
+        .leftJoin(users, eq(auditLogs.userId, users.id))
+        .where(whereCondition)
+        .orderBy(desc(auditLogs.createdAt))
+        .limit(limit)
+        .offset(offset),
 
-    // Get distinct entity types for filter
-    const entityTypes = await db
-      .selectDistinct({ entityType: auditLogs.entityType })
-      .from(auditLogs);
+      // Get total count (join users so search conditions on users.name / users.email work)
+      db
+        .select({ count: sql<number>`count(*)` })
+        .from(auditLogs)
+        .leftJoin(users, eq(auditLogs.userId, users.id))
+        .where(whereCondition),
 
-    // Get distinct actions for filter
-    const actions = await db
-      .selectDistinct({ action: auditLogs.action })
-      .from(auditLogs);
+      // Get distinct entity types for filter
+      db
+        .selectDistinct({ entityType: auditLogs.entityType })
+        .from(auditLogs),
+
+      // Get distinct actions for filter
+      db
+        .selectDistinct({ action: auditLogs.action })
+        .from(auditLogs),
+    ]);
+
+    const totalCount = Number(totalCountResult[0]?.count ?? 0);
 
     return NextResponse.json({
       logs,
