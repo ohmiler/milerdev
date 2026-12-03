@@ -211,6 +211,13 @@
       "when": 1796198797992,
       "tag": "0029_striped_imperial_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "5",
+      "when": 1796290789108,
+      "tag": "0030_organic_starfox",
+      "breakpoints": true
     }
   ]
 }
