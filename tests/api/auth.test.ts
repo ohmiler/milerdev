@@ -23,7 +23,6 @@ vi.mock('@/lib/auth', () => ({
 
 // Mock email
 vi.mock('@/lib/notifications/email', () => ({
-    sendWelcomeEmail: vi.fn().mockResolvedValue(undefined),
     sendPasswordResetEmail: vi.fn().mockResolvedValue(true),
 }));
 

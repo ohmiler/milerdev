@@ -42,7 +42,6 @@ vi.mock('@/lib/auditLog', () => ({
 vi.mock('@/lib/notifications/email', () => ({
     sendEnrollmentEmail: vi.fn().mockResolvedValue(undefined),
     sendPaymentConfirmation: vi.fn().mockResolvedValue(undefined),
-    sendWelcomeEmail: vi.fn().mockResolvedValue(undefined),
 }));
 
 const mockedAuth = vi.mocked(auth);
