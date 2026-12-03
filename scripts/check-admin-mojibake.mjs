@@ -3,8 +3,8 @@ import path from 'node:path';
 
 const root = process.cwd();
 const targets = [
-  path.join(root, 'src', 'app', 'admin'),
-  path.join(root, 'src', 'components', 'admin'),
+  path.join(root, 'src', 'app'),
+  path.join(root, 'src', 'components'),
 ];
 
 const allowedExtensions = new Set(['.ts', '.tsx', '.js', '.jsx', '.css']);
