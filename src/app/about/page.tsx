@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { resolveCoverImage } from '@/lib/courses/cover-image';
 import { FOUNDER, STUDIO_PHOTOS } from '@/lib/content/founder';
-import { DEFAULT_OG_IMAGE } from '@/lib/content/seo';
+import { buildFounderProfileJsonLd, DEFAULT_OG_IMAGE, serializeJsonLd } from '@/lib/content/seo';
 import { describePathStep, planHomeCourses } from '@/lib/home/course-plan';
 import { getLearningPathCourses } from '@/lib/learning/path-courses';
 import { readNavbarSession } from '@/lib/navbar-session';
@@ -83,6 +83,10 @@ export default async function AboutPage() {
 
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildFounderProfileJsonLd()) }}
+      />
       <Navbar promotion={promotion} initialSession={initialSession} />
       <MainContent className={'bg-background'}>
         <PublicPageHeader

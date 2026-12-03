@@ -33,6 +33,7 @@ import {
   type CourseCatalogQueryInput,
   type CourseCatalogSort,
 } from '@/lib/courses/catalog-query';
+import { buildCourseCatalogJsonLd, serializeJsonLd } from '@/lib/content/seo';
 import { formatPromotionEnd } from '@/lib/courses/promotion-display';
 import { displayTopicName } from '@/lib/courses/topic-name';
 import { pickHomeBundle } from '@/lib/home/bundle-offer';
@@ -407,8 +408,18 @@ export default async function CoursesPage({ searchParams }: Props) {
     'ดูบทเรียนทดลองฟรีได้ก่อนตัดสินใจ',
   ].filter(Boolean).join(' ');
 
+  const catalogJsonLd = !filtering && pagination.page === 1 && courseList.length > 0
+    ? buildCourseCatalogJsonLd(courseList.map((course) => ({ title: course.title, slug: course.slug })))
+    : null;
+
   return (
     <>
+      {catalogJsonLd ? (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(catalogJsonLd) }}
+        />
+      ) : null}
       <Navbar promotion={promotion} />
       <MainContent key={catalogHref} className="bg-background">
         <section className="border-b bg-background" aria-labelledby="courses-catalog-title">

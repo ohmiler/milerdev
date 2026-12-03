@@ -36,9 +36,9 @@ export default async function Image() {
   const regular = offer?.savingsRegularFormatted ? offer.separateRegularFormatted : null;
   const text = ['MilerDev', tag, label, bundleLine ?? '', packLine, offer?.priceFormatted ?? '', savings ?? '', 'ราคาปกติ', regular ?? '', 'milerdev.com/sale'].join(' ');
 
-  const [bold, extraBold, covers] = await Promise.all([
-    loadGoogleFont('Prompt', 600, text),
-    loadGoogleFont('Prompt', 800, text),
+  const [semibold, bold, covers] = await Promise.all([
+    loadGoogleFont('Anuphan', 600, text),
+    loadGoogleFont('Anuphan', 700, text),
     Promise.all(coverUrls.slice(0, 4).map((url) => toImageDataUri(url).catch((error) => {
       logError(error, { action: 'sale.share_image.cover_failed' });
       return null;
@@ -48,9 +48,9 @@ export default async function Image() {
 
   return new ImageResponse(
     (
-      <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', background: theme.background, color: theme.ink, fontFamily: 'Prompt', padding: '52px 56px 48px 64px', gap: 48 }}>
+      <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', background: theme.background, color: theme.ink, fontFamily: 'Anuphan', padding: '52px 56px 48px 64px', gap: 48 }}>
         <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: '100%', flex: 1.05 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 30, fontWeight: 800 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 30, fontWeight: 700 }}>
             <div style={{ width: 44, height: 44, borderRadius: 12, background: theme.navy, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={theme.linkOnNavy} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M9 10l2 2 4-4" /></svg>
             </div>
@@ -62,13 +62,13 @@ export default async function Image() {
             </div>
             {highlight ? (
               <div style={{ display: 'flex', flexDirection: 'column', marginTop: 16 }}>
-                <div style={{ display: 'flex', fontSize: 124, fontWeight: 800, lineHeight: 1.08, color: theme.discount }}>{`${lead}${highlight}`.trim()}</div>
-                <div style={{ display: 'flex', fontSize: 68, fontWeight: 800, lineHeight: 1.22 }}>{rest.trim()}</div>
+                <div style={{ display: 'flex', fontSize: 124, fontWeight: 700, lineHeight: 1.08, color: theme.discount }}>{`${lead}${highlight}`.trim()}</div>
+                <div style={{ display: 'flex', fontSize: 68, fontWeight: 700, lineHeight: 1.22 }}>{rest.trim()}</div>
               </div>
             ) : (
-              <div style={{ display: 'flex', fontSize: 72, fontWeight: 800, lineHeight: 1.2, marginTop: 16 }}>{label}</div>
+              <div style={{ display: 'flex', fontSize: 72, fontWeight: 700, lineHeight: 1.2, marginTop: 16 }}>{label}</div>
             )}
-            {bundleLine ? <div style={{ display: 'flex', fontSize: 38, fontWeight: 800, marginTop: 12 }}>{bundleLine}</div> : null}
+            {bundleLine ? <div style={{ display: 'flex', fontSize: 38, fontWeight: 700, marginTop: 12 }}>{bundleLine}</div> : null}
           </div>
           <div style={{ display: 'flex', fontSize: 26, fontWeight: 600, color: theme.muted }}>milerdev.com/sale</div>
         </div>
@@ -84,7 +84,7 @@ export default async function Image() {
                 <div style={{ display: 'flex', fontSize: 18, fontWeight: 600, color: MUTED_ON_NAVY }}>{packLine}</div>
                 {offer ? (
                   <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
-                    <div style={{ display: 'flex', flexShrink: 0, fontSize: 58, fontWeight: 800, lineHeight: 1.05 }}>{offer.priceFormatted}</div>
+                    <div style={{ display: 'flex', flexShrink: 0, fontSize: 58, fontWeight: 700, lineHeight: 1.05 }}>{offer.priceFormatted}</div>
                     {regular ? (
                       <div style={{ display: 'flex', flexShrink: 0, gap: 8, paddingBottom: 6, fontSize: 20, fontWeight: 600, color: MUTED_ON_NAVY }}>
                         ราคาปกติ <span style={{ textDecoration: 'line-through' }}>{regular}</span>
@@ -95,7 +95,7 @@ export default async function Image() {
               </div>
             </div>
             {savings ? (
-              <div style={{ position: 'absolute', top: 0, right: 24, display: 'flex', background: theme.discount, color: ON_COLOUR, borderRadius: 999, padding: '8px 20px', fontSize: 24, fontWeight: 800 }}>{savings}</div>
+              <div style={{ position: 'absolute', top: 0, right: 24, display: 'flex', background: theme.discount, color: ON_COLOUR, borderRadius: 999, padding: '8px 20px', fontSize: 24, fontWeight: 700 }}>{savings}</div>
             ) : null}
           </div>
         ) : null}
@@ -104,8 +104,8 @@ export default async function Image() {
     {
       ...size,
       fonts: [
-        { name: 'Prompt', data: bold, weight: 600, style: 'normal' },
-        { name: 'Prompt', data: extraBold, weight: 800, style: 'normal' },
+        { name: 'Anuphan', data: semibold, weight: 600, style: 'normal' },
+        { name: 'Anuphan', data: bold, weight: 700, style: 'normal' },
       ],
       headers: { 'Cache-Control': 'public, max-age=3600, s-maxage=3600' },
     },
