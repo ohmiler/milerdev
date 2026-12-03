@@ -64,8 +64,7 @@ export const HOME_INSTRUCTOR_PHOTOS = [
   },
 ] as const;
 
-// The organisations' own logos, named as the owner named them when the site first showed them. These
-// are /clients/*.png with the white margin trimmed, so a wordmark fills its tile like an emblem does.
+// The organisations' own logos, trimmed of outer margin so each wordmark fills its tile cleanly.
 export const PARTNER_LOGOS = [
   { src: '/partners/01.png', alt: 'สมาคมโปรแกรมเมอร์ไทย', width: 300, height: 76 },
   { src: '/partners/03.png', alt: 'FutureSkill', width: 300, height: 47 },
