@@ -45,7 +45,13 @@ test('public pages have no serious WCAG A/AA findings', async ({ page }, testInf
   await page.setViewportSize({ width: 390, height: 844 });
   await openForAudit(page, '/');
   await page.getByRole('button', { name: 'เปิดเมนูหลัก' }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  // Wait for open animations/transitions to settle so axe does not audit mid-fade contrast.
+  await expect.poll(async () => dialog.evaluate((el) => {
+    const settled = el.getAnimations({ subtree: true }).every((animation) => animation.playState === 'finished');
+    return settled && getComputedStyle(el).opacity === '1';
+  })).toBe(true);
   await expect(page.locator('[data-slot="spinner"], [data-slot="skeleton"], [aria-busy="true"]')).toHaveCount(0);
   await expectAccessible(page, '/ mobile navigation sheet at 390px');
 });
