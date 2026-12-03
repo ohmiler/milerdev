@@ -20,6 +20,34 @@ function getConfig() {
     return { storageApiKey, storageZone, regionHost, normalizedCdnUrl };
 }
 
+const MIME_TO_EXTENSION: Record<string, string> = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+    'image/gif': 'gif',
+};
+
+const SAFE_STORAGE_SEGMENT = /^[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*$/;
+
+function isSafeStoragePath(storagePath: string): boolean {
+    if (!storagePath || storagePath.length > 255) {
+        return false;
+    }
+    if (
+        storagePath.startsWith('/') ||
+        storagePath.endsWith('/') ||
+        storagePath.includes('\\') ||
+        storagePath.includes('\0') ||
+        storagePath.includes('..') ||
+        storagePath.includes('//')
+    ) {
+        return false;
+    }
+
+    const segments = storagePath.split('/');
+    return segments.every((segment) => SAFE_STORAGE_SEGMENT.test(segment));
+}
+
 /**
  * Upload a file to Bunny Storage and return the CDN URL + storage path
  */
@@ -27,12 +55,16 @@ export async function uploadToBunny(
     file: File,
     folder: string = 'media'
 ): Promise<{ url: string; filePath: string; fileName: string }> {
+    const ext = MIME_TO_EXTENSION[file.type];
+    if (!ext) {
+        throw new Error('Unsupported file type');
+    }
+
     const { storageApiKey, storageZone, regionHost, normalizedCdnUrl } = getConfig();
 
     // Defense-in-depth: sanitize folder to prevent path traversal
     const safeFolder = folder.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 50) || 'media';
 
-    const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
     const fileName = `${createId()}.${ext}`;
     const filePath = `${safeFolder}/${fileName}`;
 
@@ -66,12 +98,20 @@ export async function deleteFromBunny(urlOrPath: string): Promise<boolean> {
     const { storageApiKey, storageZone, regionHost, normalizedCdnUrl } = getConfig();
 
     // Extract the storage path from the full CDN URL
+    const cdnPrefix = `${normalizedCdnUrl.replace(/\/+$/, '')}/`;
     let storagePath = urlOrPath;
-    if (urlOrPath.startsWith('http')) {
-        storagePath = urlOrPath.replace(normalizedCdnUrl + '/', '');
+    if (/^https?:\/\//i.test(urlOrPath)) {
+        if (!urlOrPath.startsWith(cdnPrefix)) {
+            logEvent('bunny.delete.invalid_path', 'warn');
+            return false;
+        }
+        storagePath = urlOrPath.slice(cdnPrefix.length);
     }
-    // Remove leading slash if present
-    storagePath = storagePath.replace(/^\//, '');
+
+    if (!isSafeStoragePath(storagePath)) {
+        logEvent('bunny.delete.invalid_path', 'warn');
+        return false;
+    }
 
     try {
         const response = await fetch(
