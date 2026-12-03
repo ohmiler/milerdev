@@ -75,6 +75,11 @@ export async function DELETE(request: Request, { params }: RouteParams) {
     const { session } = authResult;
 
     const { id } = await params;
+    const [cert] = await db.select({ id: certificates.id }).from(certificates).where(eq(certificates.id, id)).limit(1);
+    if (!cert) {
+      return NextResponse.json({ error: 'ไม่พบใบรับรอง' }, { status: 404 });
+    }
+
     await db.delete(certificates).where(eq(certificates.id, id));
     await logAudit({ userId: session.user.id, action: 'delete', entityType: 'certificate', entityId: id });
     return NextResponse.json({ message: 'ลบใบรับรองสำเร็จ' });

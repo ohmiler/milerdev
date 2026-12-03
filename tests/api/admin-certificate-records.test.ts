@@ -80,16 +80,24 @@ describe('admin certificate records', () => {
         expect(mocks.logAudit).not.toHaveBeenCalled();
     });
 
-    it('hard-deletes and audits without checking the certificate exists (KNOWN BEHAVIOR)', async () => {
-        mocks.found = [];
-
+    it('deletes an existing certificate and audits who did it', async () => {
         const res = await DELETE(new Request('http://localhost/api/admin/certificates/cert-1', { method: 'DELETE' }), params);
 
         expect(res.status).toBe(200);
         expect(mocks.deletes).toBe(1);
         expect(mocks.logAudit).toHaveBeenCalledWith(expect.objectContaining({
-            action: 'delete', entityType: 'certificate', entityId: 'cert-1',
+            userId: 'admin-a', action: 'delete', entityType: 'certificate', entityId: 'cert-1',
         }));
+    });
+
+    it('returns 404 without deleting or auditing when the certificate does not exist', async () => {
+        mocks.found = [];
+
+        const res = await DELETE(new Request('http://localhost/api/admin/certificates/cert-1', { method: 'DELETE' }), params);
+
+        expect(res.status).toBe(404);
+        expect(mocks.deletes).toBe(0);
+        expect(mocks.logAudit).not.toHaveBeenCalled();
     });
 
     it('requires a learner and a course before issuing', async () => {
