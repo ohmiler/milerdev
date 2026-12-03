@@ -180,6 +180,26 @@ describe.each(['course', 'bundle'] as const)('%s order review and payment', (typ
     await act(async () => verification.resolve(response({ success: true })));
   });
 
+  it('localizes known English checkout API errors into Thai', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(response({ review: review(type) }))
+      .mockResolvedValueOnce(response({ error: type === 'bundle' ? 'BUNDLE_NOT_READY' : 'Unauthorized' }, 409));
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    mount(type);
+    await user.click(await screen.findByRole('button', { name: /Stripe/ }));
+    expect(
+      await screen.findByText(
+        type === 'bundle'
+          ? 'ชุดคอร์สนี้ยังไม่พร้อมเปิดรับสมัคร กรุณากลับมาตรวจสอบอีกครั้งภายหลัง'
+          : 'กรุณาเข้าสู่ระบบก่อนดำเนินการ',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText('BUNDLE_NOT_READY')).toBeNull();
+    expect(screen.queryByText('Unauthorized')).toBeNull();
+  });
+
   it('requires a fresh review after Stripe rejects the reviewed price', async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(response({ review: review(type) })).mockResolvedValueOnce(response({ error: 'ราคาเปลี่ยนแปลง' }, 409));
     vi.stubGlobal('fetch', fetchMock);

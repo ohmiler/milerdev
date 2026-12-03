@@ -8,6 +8,7 @@ import ImageUpload from '@/components/admin/ImageUpload';
 import { AdminConfirmActionDialog } from '@/components/admin/ui/AdminConfirmActionDialog';
 import {
   AdminEmptyState,
+  AdminErrorState,
   AdminLoadingState,
   AdminPageHeader,
   AdminPendingLabel,
@@ -30,7 +31,8 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
-import { useLoad } from '@/lib/hooks/use-load';
+import { showToast } from '@/components/ui/Toast';
+import { loadErrorMessage, useLoad } from '@/lib/hooks/use-load';
 import { cn } from '@/lib/utils';
 
 interface CourseOption {
@@ -88,15 +90,13 @@ export default function AdminBundlesPage() {
   const [deleting, setDeleting] = useState<string | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
 
-  const { loading, reload: reloadBundles } = useLoad('/api/admin/bundles', async (signal) => {
-    try {
-      const response = await fetch('/api/admin/bundles', { signal });
-      const data = await response.json();
-      setBundlesList(data.bundles || []);
-    } catch (error) {
-      if (!signal.aborted) console.error(error);
-    }
+  const { loading, error: bundlesLoadError, reload: reloadBundles } = useLoad('/api/admin/bundles', async (signal) => {
+    const response = await fetch('/api/admin/bundles', { signal });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'ไม่สามารถโหลดชุดคอร์สได้');
+    setBundlesList(data.bundles || []);
   });
+  const loadError = loadErrorMessage(bundlesLoadError, 'ไม่สามารถโหลดชุดคอร์สได้');
 
   useEffect(() => {
     fetch('/api/admin/courses')
@@ -143,10 +143,14 @@ export default function AdminBundlesPage() {
       const res = await fetch('/api/admin/bundles/' + id, { method: 'DELETE' });
       if (res.ok) {
         setDeleteConfirm(null);
+        showToast('ลบ Bundle สำเร็จ', 'success');
         void reloadBundles();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        showToast(data.error || 'ไม่สามารถลบ Bundle ได้', 'error');
       }
-    } catch (deleteError) {
-      console.error(deleteError);
+    } catch {
+      showToast('เกิดข้อผิดพลาด กรุณาลองใหม่', 'error');
     } finally {
       setDeleting(null);
     }
@@ -216,6 +220,13 @@ export default function AdminBundlesPage() {
           </Button>
         }
       />
+
+      {loadError ? (
+        <AdminErrorState
+          description={loadError}
+          action={<Button variant="outline" onClick={() => void reloadBundles()}>ลองใหม่</Button>}
+        />
+      ) : null}
 
       <AdminSection
         title="ชุดคอร์สทั้งหมด"

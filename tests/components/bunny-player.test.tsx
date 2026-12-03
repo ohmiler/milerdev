@@ -90,6 +90,40 @@ describe('BunnyPlayer trusted adapter lifecycle', () => {
     expect(screen.getByTitle('วิดีโอบทเรียน บทที่หนึ่ง')).not.toBe(firstFrame);
   });
 
+  it('does not lazy-load the primary lesson video iframe', () => {
+    vi.mocked(connectBunnyPlayer).mockReturnValue({ disconnect: vi.fn() });
+    render(
+      <BunnyPlayer
+        videoId="https://iframe.mediadelivery.net/embed/123/video-one"
+        lessonTitle="บทที่หนึ่ง"
+      />,
+    );
+
+    const frame = screen.getByTitle('วิดีโอบทเรียน บทที่หนึ่ง');
+    expect(frame.getAttribute('loading')).toBeNull();
+  });
+
+  it('offers reload and dismiss actions when the iframe stays slow without permanently covering non-Bunny embeds', async () => {
+    vi.useFakeTimers();
+    render(
+      <BunnyPlayer
+        videoId="https://www.youtube.com/watch?v=video-slow"
+        lessonTitle="บทที่หนึ่ง"
+      />,
+    );
+
+    await act(async () => {
+      vi.advanceTimersByTime(8_000);
+    });
+
+    expect(screen.getByRole('button', { name: 'ลองโหลดวิดีโออีกครั้ง' })).toBeTruthy();
+    const dismissButton = screen.getByRole('button', { name: 'ปิดข้อความนี้' });
+    fireEvent.click(dismissButton);
+
+    expect(screen.queryByText('วิดีโอกำลังโหลดช้าผิดปกติ')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'ปิดข้อความนี้' })).toBeNull();
+  });
+
   it('offers the same reload action when the iframe stays slow', async () => {
     vi.useFakeTimers();
     vi.mocked(connectBunnyPlayer).mockReturnValue({ disconnect: vi.fn() });
@@ -105,6 +139,7 @@ describe('BunnyPlayer trusted adapter lifecycle', () => {
     });
     expect(connectBunnyPlayer).toHaveBeenCalledOnce();
     expect(screen.getByRole('button', { name: 'ลองโหลดวิดีโออีกครั้ง' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'ปิดข้อความนี้' })).toBeTruthy();
   });
 });
 

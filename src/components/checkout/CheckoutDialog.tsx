@@ -12,6 +12,7 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
+import { formatCheckoutErrorMessage } from '@/lib/checkout-error-messages';
 import OrderReviewSummary, { formatOrderAmount } from './OrderReviewSummary';
 import type { OrderReview } from '@/lib/commerce/order-review';
 import type { PaymentPresentation } from '@/lib/commerce/payment-presentation';
@@ -78,10 +79,12 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
       signal: controller.signal,
     }).then(async (response) => {
       const data = await response.json();
-      if (!response.ok || !data.review) throw new Error(data.error || 'ยังตรวจสอบรายการไม่ได้');
+      if (!response.ok || !data.review) throw new Error(formatCheckoutErrorMessage(data.error, 'ยังตรวจสอบรายการไม่ได้'));
       if (!controller.signal.aborted && version === reviewRequest.current) setReview(data.review);
     }).catch((reason) => {
-      if (!controller.signal.aborted && version === reviewRequest.current) setError(reason instanceof Error ? reason.message : 'ยังตรวจสอบรายการไม่ได้');
+      if (!controller.signal.aborted && version === reviewRequest.current) {
+        setError(reason instanceof Error ? formatCheckoutErrorMessage(reason.message, 'ยังตรวจสอบรายการไม่ได้') : 'ยังตรวจสอบรายการไม่ได้');
+      }
     });
     return () => controller.abort();
   }, [open, intent, target.type, target.id, resumePaymentId]);
@@ -156,7 +159,7 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
       });
       const data = await response.json();
       if (!response.ok || !data.review) {
-        setError(data.error || 'ยังตรวจสอบรายการไม่ได้');
+        setError(formatCheckoutErrorMessage(data.error, 'ยังตรวจสอบรายการไม่ได้'));
         return;
       }
       setReview(data.review);
@@ -185,7 +188,7 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
       if (!response.ok) {
         if (response.status >= 500 && method !== 'free') setUncertain(true);
         setReview(null);
-        setError(data.error || 'ยังเริ่มรายการไม่ได้ กรุณาตรวจสอบรายการอีกครั้ง');
+        setError(formatCheckoutErrorMessage(data.error, 'ยังเริ่มรายการไม่ได้ กรุณาตรวจสอบรายการอีกครั้ง'));
         return;
       }
       if (method === 'free') {
@@ -266,7 +269,9 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
       } else {
         // Only a definite rejection permits resubmitting the same proof/attempt.
         setUncertain(response.status !== 400);
-        setError(response.status === 400 ? data.error || 'สลิปไม่ผ่านการตรวจสอบ กรุณาตรวจสอบสลิปเดิมและลองใหม่' : 'ผลการตรวจสอบยังไม่ยืนยัน อย่าชำระหรือส่งสลิปซ้ำ กรุณาตรวจสถานะอีกครั้ง');
+        setError(response.status === 400
+          ? formatCheckoutErrorMessage(data.error, 'สลิปไม่ผ่านการตรวจสอบ กรุณาตรวจสอบสลิปเดิมและลองใหม่')
+          : 'ผลการตรวจสอบยังไม่ยืนยัน อย่าชำระหรือส่งสลิปซ้ำ กรุณาตรวจสถานะอีกครั้ง');
       }
     } catch {
       setUncertain(true);
