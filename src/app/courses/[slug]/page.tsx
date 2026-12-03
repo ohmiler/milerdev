@@ -316,9 +316,21 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
       '@type': 'Offer',
       price: displayPrice,
       priceCurrency: 'THB',
+      ...(decisionFacts.promotion.isActive && decisionFacts.promotion.endsAt && {
+        priceValidUntil: decisionFacts.promotion.endsAt.slice(0, 10),
+      }),
       availability: courseReady ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
       url: absoluteUrl(`/courses/${slug}`),
     },
+    ...(verifiedReview && {
+      aggregateRating: {
+        '@type': 'AggregateRating',
+        ratingValue: Number(verifiedReview.average.toFixed(1)),
+        reviewCount: verifiedReview.count,
+        bestRating: 5,
+        worstRating: 1,
+      },
+    }),
     hasCourseInstance: {
       '@type': 'CourseInstance',
       courseMode: 'online',

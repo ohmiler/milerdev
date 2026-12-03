@@ -1,3 +1,6 @@
+import { CONTACT_EMAIL } from '@/lib/content/contact';
+import { FOUNDER } from '@/lib/content/founder';
+
 export const DEFAULT_SITE_URL = 'https://milerdev.com';
 
 export function getSiteUrl(rawUrl = process.env.NEXT_PUBLIC_APP_URL): string {
@@ -49,6 +52,13 @@ export function buildSiteJsonLd(baseUrl = SITE_URL) {
           '@type': 'ImageObject',
           url: `${siteUrl}/milerdev-logo-transparent.png`,
         },
+        sameAs: [FOUNDER.youtube, FOUNDER.facebook],
+        contactPoint: {
+          '@type': 'ContactPoint',
+          email: CONTACT_EMAIL,
+          contactType: 'customer support',
+          availableLanguage: ['th', 'en'],
+        },
       },
       {
         '@type': 'WebSite',
@@ -83,5 +93,52 @@ export function buildFaqPageJsonLd(items: ReadonlyArray<{ q: string; a: string }
         text: item.a,
       },
     })),
+  };
+}
+
+export function buildFounderProfileJsonLd(baseUrl = SITE_URL) {
+  const siteUrl = getSiteUrl(baseUrl);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ProfilePage',
+    url: absoluteUrl('/about', siteUrl),
+    inLanguage: 'th-TH',
+    mainEntity: {
+      '@type': 'Person',
+      name: FOUNDER.name,
+      jobTitle: FOUNDER.role,
+      description: FOUNDER.bio,
+      image: absoluteUrl(FOUNDER.photo, siteUrl),
+      worksFor: { '@id': `${siteUrl}/#organization` },
+      sameAs: [FOUNDER.youtube, FOUNDER.facebook],
+    },
+  };
+}
+
+export function buildCourseCatalogJsonLd(
+  items: ReadonlyArray<{ title: string; slug: string }>,
+  baseUrl = SITE_URL,
+) {
+  const siteUrl = getSiteUrl(baseUrl);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: 'คอร์สเขียนโปรแกรมออนไลน์ภาษาไทย | MilerDev',
+    url: absoluteUrl('/courses', siteUrl),
+    inLanguage: 'th-TH',
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: items.length,
+      itemListElement: items.map((item, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        item: {
+          '@type': 'Course',
+          name: item.title,
+          url: absoluteUrl(`/courses/${item.slug}`, siteUrl),
+          provider: { '@id': `${siteUrl}/#organization` },
+        },
+      })),
+    },
   };
 }

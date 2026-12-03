@@ -2,11 +2,15 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_SITE_URL,
   absoluteUrl,
+  buildCourseCatalogJsonLd,
   buildFaqPageJsonLd,
+  buildFounderProfileJsonLd,
   buildSiteJsonLd,
   getSiteUrl,
   serializeJsonLd,
 } from '@/lib/content/seo';
+import { CONTACT_EMAIL } from '@/lib/content/contact';
+import { FOUNDER } from '@/lib/content/founder';
 import robots from '@/app/robots';
 
 describe('SEO helpers', () => {
@@ -31,16 +35,78 @@ describe('SEO helpers', () => {
     expect(JSON.parse(serialized)).toEqual({ title: '</script><script>alert(1)</script>' });
   });
 
-  it('links the website schema to the canonical organization', () => {
+  it('links the website schema to the canonical organization with social profiles and contact point', () => {
     const schema = buildSiteJsonLd('https://milerdev.com/');
 
     expect(schema['@graph'][0]).toMatchObject({
       '@type': 'Organization',
       '@id': 'https://milerdev.com/#organization',
+      sameAs: [FOUNDER.youtube, FOUNDER.facebook],
+      contactPoint: {
+        '@type': 'ContactPoint',
+        email: CONTACT_EMAIL,
+        contactType: 'customer support',
+      },
     });
     expect(schema['@graph'][1]).toMatchObject({
       '@type': 'WebSite',
       publisher: { '@id': 'https://milerdev.com/#organization' },
+    });
+  });
+
+  it('builds a founder ProfilePage linked to the MilerDev organization', () => {
+    const schema = buildFounderProfileJsonLd('https://milerdev.com/');
+
+    expect(schema).toMatchObject({
+      '@type': 'ProfilePage',
+      url: 'https://milerdev.com/about',
+      mainEntity: {
+        '@type': 'Person',
+        name: FOUNDER.name,
+        worksFor: { '@id': 'https://milerdev.com/#organization' },
+        sameAs: [FOUNDER.youtube, FOUNDER.facebook],
+      },
+    });
+  });
+
+  it('builds an ordered CollectionPage ItemList for the public course catalog', () => {
+    const schema = buildCourseCatalogJsonLd(
+      [
+        { title: 'HTML & CSS', slug: 'html-css' },
+        { title: 'JavaScript', slug: 'javascript' },
+      ],
+      'https://milerdev.com/',
+    );
+
+    expect(schema).toMatchObject({
+      '@type': 'CollectionPage',
+      url: 'https://milerdev.com/courses',
+      mainEntity: {
+        '@type': 'ItemList',
+        numberOfItems: 2,
+        itemListElement: [
+          {
+            '@type': 'ListItem',
+            position: 1,
+            item: {
+              '@type': 'Course',
+              name: 'HTML & CSS',
+              url: 'https://milerdev.com/courses/html-css',
+              provider: { '@id': 'https://milerdev.com/#organization' },
+            },
+          },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            item: {
+              '@type': 'Course',
+              name: 'JavaScript',
+              url: 'https://milerdev.com/courses/javascript',
+              provider: { '@id': 'https://milerdev.com/#organization' },
+            },
+          },
+        ],
+      },
     });
   });
 
@@ -71,6 +137,7 @@ describe('robots policy', () => {
       '/admin',
       '/api',
       '/dashboard',
+      '/verify-email',
       '/courses/*/learn',
       '/courses/*/payment-success',
       '/bundles/*/payment-success',
