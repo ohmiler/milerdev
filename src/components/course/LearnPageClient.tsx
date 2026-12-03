@@ -4,7 +4,7 @@ import MainContent from '@/components/layout/MainContent';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowRight, Award, Check, CircleCheck, FileText, Lock } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Award, Check, CircleCheck, FileText, Lock, Star } from 'lucide-react';
 import BunnyPlayer from '@/components/video/BunnyPlayer';
 import LearningCurriculum from './LearningCurriculum';
 import LearningNavbar from './LearningNavbar';
@@ -138,7 +138,7 @@ export default function LearnPageClient({
         ? 'คุณกลับมาทบทวนบทนี้ได้เสมอ'
         : isEnrolled
           ? nextLesson ? 'เรียนเนื้อหาครบแล้ว กดปุ่มนี้เพื่อบันทึกและไปบทถัดไป' : 'เรียนเนื้อหาครบแล้ว กดปุ่มนี้เพื่อบันทึกว่าเรียนจบคอร์ส'
-          : 'ความคืบหน้าจะถูกบันทึกหลังจากลงทะเบียนเรียนและเข้าสู่ระบบ';
+          : `ปลดล็อกครบทั้ง ${totalCount} บทเรียน พร้อมบันทึกความคืบหน้าและรับใบรับรองหลังลงทะเบียน`;
 
   const syncWatchTime = useCallback(async () => {
     if (!canTrackProgress || watchSyncPendingRef.current) return false;
@@ -445,9 +445,14 @@ export default function LearnPageClient({
                 </Button>
               )}
               {isReviewMode && (
-                <Button asChild variant="outline" className="h-auto min-h-11 whitespace-normal">
-                  <Link href="/dashboard/certificates"><Award data-icon="inline-start" aria-hidden="true" />ดูใบรับรอง</Link>
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button asChild variant="outline" className="h-auto min-h-11 whitespace-normal">
+                    <Link href="/dashboard/certificates"><Award data-icon="inline-start" aria-hidden="true" />ดูใบรับรอง</Link>
+                  </Button>
+                  <Button asChild variant="ghost" className="h-auto min-h-11 whitespace-normal">
+                    <Link href={`/courses/${course.slug}#course-reviews`}><Star data-icon="inline-start" aria-hidden="true" />เขียนรีวิวคอร์สนี้</Link>
+                  </Button>
+                </div>
               )}
             </section>
 
@@ -526,7 +531,7 @@ export default function LearnPageClient({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>ไว้ก่อน</AlertDialogCancel>
-            <Button asChild><Link href={`/courses/${course.slug}`}>ดูหน้าคอร์ส</Link></Button>
+            <Button asChild><Link href={`/courses/${course.slug}#course-action`}>ดูราคาและสมัครเรียน</Link></Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

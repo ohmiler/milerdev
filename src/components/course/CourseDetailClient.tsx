@@ -226,9 +226,14 @@ export default function CourseDetailClient({
         )}
 
         <p className="text-center text-sm leading-6 text-muted-foreground text-balance">
-          {decisionFacts.price.isFree
-            ? 'เริ่มเรียนได้ทันทีหลังลงทะเบียน'
-            : 'จ่ายด้วยบัตรหรือ PromptPay · ได้เรียนทันทีหลังชำระสำเร็จ'}
+          {decisionFacts.price.isFree ? (
+            'เริ่มเรียนได้ทันทีหลังลงทะเบียน'
+          ) : (
+            <>
+              <span className="block">จ่ายด้วยบัตรหรือ PromptPay</span>
+              <span className="block">ได้เรียนทันทีหลังชำระสำเร็จ</span>
+            </>
+          )}
         </p>
         <ul aria-label="สิ่งที่ได้ในคอร์สนี้" className="grid gap-2.5 border-t pt-4 text-sm leading-6">
           {describeIncluded(decisionFacts).map(({ icon: Icon, text }) => (
