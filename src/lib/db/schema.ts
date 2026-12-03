@@ -27,6 +27,8 @@ export const users = mysqlTable('users', {
     updatedAt: datetime('updated_at').$defaultFn(() => new Date()),
 }, (table) => [
     index('idx_users_deactivated_at').on(table.deactivatedAt),
+    index('idx_users_reset_token').on(table.resetToken),
+    index('idx_users_created_at').on(table.createdAt),
 ]);
 
 export const usersRelations = relations(users, ({ many }) => ({
@@ -101,7 +103,9 @@ export const courses = mysqlTable('courses', {
         .references((): AnyMySqlColumn => courses.id, { onDelete: 'set null' }),
     createdAt: datetime('created_at').$defaultFn(() => new Date()),
     updatedAt: datetime('updated_at').$defaultFn(() => new Date()),
-});
+}, (table) => [
+    index('idx_courses_status').on(table.status),
+]);
 
 export const coursesRelations = relations(courses, ({ one, many }) => ({
     instructor: one(users, {
@@ -182,6 +186,7 @@ export const enrollments = mysqlTable('enrollments', {
     revokedAt: datetime('revoked_at'),
 }, (table) => [
     uniqueIndex('uq_enrollment_user_course').on(table.userId, table.courseId),
+    index('idx_enrollments_enrolled_at').on(table.enrolledAt),
 ]);
 
 export const enrollmentsRelations = relations(enrollments, ({ one }) => ({
@@ -325,7 +330,11 @@ export const auditLogs = mysqlTable('audit_logs', {
     ipAddress: varchar('ip_address', { length: 45 }),
     userAgent: text('user_agent'),
     createdAt: datetime('created_at').$defaultFn(() => new Date()),
-});
+}, (table) => [
+    index('idx_audit_logs_created_at').on(table.createdAt),
+    index('idx_audit_logs_action').on(table.action),
+    index('idx_audit_logs_entity').on(table.entityType, table.entityId),
+]);
 
 export const auditLogsRelations = relations(auditLogs, ({ one }) => ({
     user: one(users, {
