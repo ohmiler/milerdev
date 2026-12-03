@@ -4,6 +4,7 @@ import { db } from '@/lib/db';
 import { users } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
+import { logError } from '@/lib/error-handler';
 import { getProfileNameError } from '@/lib/users/profile-policy';
 import { checkRateLimit, rateLimits, rateLimitResponse } from '@/lib/security/rate-limit';
 
@@ -48,8 +49,8 @@ export async function PUT(request: Request) {
             .where(eq(users.id, session.user.id));
 
         return NextResponse.json({ message: 'อัปเดตโปรไฟล์สำเร็จ', user: { name } });
-    } catch {
-        console.error('Error updating profile');
+    } catch (error) {
+        logError(error, { action: 'profile.update_failed' });
         return NextResponse.json(
             { error: 'เกิดข้อผิดพลาด กรุณาลองใหม่' },
             { status: 500 }
@@ -83,8 +84,8 @@ export async function GET() {
         }
 
         return NextResponse.json({ user }, { headers: { 'Cache-Control': 'private, no-store' } });
-    } catch {
-        console.error('Error getting profile');
+    } catch (error) {
+        logError(error, { action: 'profile.fetch_failed' });
         return NextResponse.json(
             { error: 'เกิดข้อผิดพลาด' },
             { status: 500 }

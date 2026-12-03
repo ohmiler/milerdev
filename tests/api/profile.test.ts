@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MySqlDialect } from 'drizzle-orm/mysql-core';
-const mocks = vi.hoisted(() => ({ auth: vi.fn(), set: vi.fn(), where: vi.fn(), update: vi.fn(), limit: vi.fn(), select: vi.fn(), rate: vi.fn() }));
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), set: vi.fn(), where: vi.fn(), update: vi.fn(), limit: vi.fn(), select: vi.fn(), rate: vi.fn(), logError: vi.fn() }));
 vi.mock('@/lib/auth', () => ({ auth: mocks.auth }));
 vi.mock('@/lib/db', () => ({ db: { update: mocks.update, select: mocks.select } }));
+vi.mock('@/lib/error-handler', () => ({ logError: mocks.logError }));
 vi.mock('@/lib/security/rate-limit', () => ({ checkRateLimit: mocks.rate, rateLimits: { api: {} }, rateLimitResponse: () => new Response(null, { status: 429 }) }));
 import { GET, PUT } from '@/app/api/profile/route';
 const request = (body: unknown) => new Request('http://localhost/api/profile', { method: 'PUT', body: JSON.stringify(body) });
@@ -36,5 +37,16 @@ describe('profile ownership and validation', () => {
   it('does not select secret fields and prevents caching private responses', async () => {
     const response = await GET(); expect(response.headers.get('cache-control')).toBe('private, no-store');
     expect(Object.keys(mocks.select.mock.calls[0][0])).toEqual(['id', 'name', 'email', 'avatarUrl', 'role', 'createdAt']);
+  });
+  it('logs structured errors via logError when GET or PUT fails', async () => {
+    const fetchErr = new Error('db read down');
+    mocks.limit.mockRejectedValueOnce(fetchErr);
+    expect((await GET()).status).toBe(500);
+    expect(mocks.logError).toHaveBeenCalledWith(fetchErr, { action: 'profile.fetch_failed' });
+
+    const updateErr = new Error('db write down');
+    mocks.where.mockRejectedValueOnce(updateErr);
+    expect((await PUT(request({ name: 'Name' }))).status).toBe(500);
+    expect(mocks.logError).toHaveBeenCalledWith(updateErr, { action: 'profile.update_failed' });
   });
 });

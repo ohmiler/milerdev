@@ -10,6 +10,7 @@ import {
     consumeAuthRateLimit,
 } from '@/lib/auth/rate-limit';
 import { createHash } from 'crypto';
+import { logError } from '@/lib/error-handler';
 import { newPasswordSchema } from '@/lib/auth/password-validation';
 import { PasswordSecurityError } from '@/lib/auth/password-errors';
 
@@ -106,7 +107,7 @@ export async function POST(request: Request) {
         });
     } catch (error) {
         if (error instanceof PasswordSecurityError) return NextResponse.json({ error: error.message }, { status: error.status });
-        console.error('Password reset confirmation failed');
+        logError(error, { action: 'auth.reset_password.confirm_failed' });
         return NextResponse.json(
             { error: 'เกิดข้อผิดพลาด กรุณาลองใหม่' },
             { status: 500 }
