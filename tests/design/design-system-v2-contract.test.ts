@@ -25,16 +25,17 @@ describe('MilerDev Design System v2 guardrails (ADR 0024)', () => {
   const nonAdminFiles = [...tsxFiles('src/app'), ...tsxFiles('src/components')];
   const nonPrimitiveFiles = nonAdminFiles.filter((path) => !path.startsWith('src/components/ui/'));
 
-  it('loads Anuphan display typography alongside IBM Plex Sans Thai, Inter, and JetBrains Mono', () => {
+  it('loads Anuphan display typography alongside IBM Plex Sans Thai and JetBrains Mono without redundant font preloads', () => {
     const layout = readSource('src/app/layout.tsx');
     const globals = readSource('src/app/globals.css');
 
     expect(layout).toContain('Anuphan');
     expect(layout).toContain('IBM_Plex_Sans_Thai');
-    expect(layout).toContain('Inter');
     expect(layout).toContain('JetBrains_Mono');
     expect(layout).not.toContain('Prompt');
-    expect(globals).toContain('--font-display: var(--font-anuphan), var(--font-inter), sans-serif;');
+    expect(layout).not.toContain('Inter');
+    expect(globals).toContain('--font-display: var(--font-anuphan), sans-serif;');
+    expect(globals).toContain('--font-body: var(--font-plex-thai), sans-serif;');
   });
 
   it('locks the Crisp Precision radius scale and unified 80rem container rail in globals.css', () => {

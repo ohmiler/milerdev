@@ -6,7 +6,7 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: process.cwd(),
   },
-  // The blog was retired; send old article links and bookmarks to the home page.
+  // Retired public sections send old links and bookmarks to their active replacements.
   async redirects() {
     return [
       { source: '/blog', destination: '/', permanent: true },
@@ -14,9 +14,13 @@ const nextConfig: NextConfig = {
       // The handbook was removed (ADR 0019); old chapter links and bookmarks land on the home page.
       { source: '/handbook', destination: '/', permanent: true },
       { source: '/handbook/:path*', destination: '/', permanent: true },
+      // The /stack showcase page was retired in the Lean System Refactor; send old links to /about.
+      { source: '/stack', destination: '/about', permanent: true },
+      { source: '/stack/:path*', destination: '/about', permanent: true },
     ];
   },
   images: {
+    formats: ['image/avif', 'image/webp'],
     remotePatterns: [
       {
         protocol: 'https',

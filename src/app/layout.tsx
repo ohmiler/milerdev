@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Anuphan, IBM_Plex_Sans_Thai, Inter, JetBrains_Mono } from "next/font/google";
+import { Anuphan, IBM_Plex_Sans_Thai, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import SessionProvider from "@/components/providers/SessionProvider";
 import ThemeSurface from "@/components/theme/ThemeSurface";
@@ -7,13 +7,7 @@ import { Toaster } from "@/components/ui/sonner";
 
 import { buildSiteJsonLd, serializeJsonLd, SITE_URL } from "@/lib/content/seo";
 
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-  display: "swap",
-});
-
-// Display headings (ADR 0024): crisp Thai neo-grotesque pairing cleanly with IBM Plex Sans Thai.
+// Display headings (ADR 0024): crisp Thai + Latin neo-grotesque pairing cleanly with IBM Plex Sans Thai.
 const anuphan = Anuphan({
   variable: "--font-anuphan",
   subsets: ["thai", "latin"],
@@ -97,7 +91,7 @@ export default function RootLayout({
     <html
       lang="th"
       data-scroll-behavior="smooth"
-      className={`${inter.variable} ${anuphan.variable} ${plexThai.variable} ${jetbrainsMono.variable}`}
+      className={`${anuphan.variable} ${plexThai.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
       <body className="antialiased">

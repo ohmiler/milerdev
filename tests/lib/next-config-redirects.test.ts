@@ -20,4 +20,13 @@ describe('retired sections redirect home', () => {
       { source: '/blog/:path*', destination: '/', permanent: true },
     ]));
   });
+
+  it('sends the retired /stack showcase page to /about permanently', async () => {
+    const redirects = await nextConfig.redirects!();
+
+    expect(redirects).toEqual(expect.arrayContaining([
+      { source: '/stack', destination: '/about', permanent: true },
+      { source: '/stack/:path*', destination: '/about', permanent: true },
+    ]));
+  });
 });

@@ -62,8 +62,8 @@
   --warning: var(--color-warning-strong);
 
   /* Typography */
-  --font-display: var(--font-anuphan), var(--font-inter), sans-serif;
-  --font-body: var(--font-plex-thai), var(--font-inter), sans-serif;
+  --font-display: var(--font-anuphan), sans-serif;
+  --font-body: var(--font-plex-thai), sans-serif;
   --font-code: var(--font-jetbrains-mono), "Fira Code", "JetBrains Mono", "Cascadia Code", ui-monospace, monospace;
   /* Type scale, used through the text-display, text-h1, text-h2, text-h3, text-lead and text-caption
      utilities. text-caption (13px) is the smallest text people read on non-admin pages.
