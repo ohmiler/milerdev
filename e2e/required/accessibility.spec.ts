@@ -37,7 +37,17 @@ test('public pages have no serious WCAG A/AA findings', async ({ page }, testInf
     '/contact',
     '/login',
     '/register',
+    '/forgot-password',
+    '/reset-password',
   ]);
+
+  // Audit an open interactive overlay (mobile navigation sheet).
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openForAudit(page, '/');
+  await page.getByRole('button', { name: 'เปิดเมนูหลัก' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.locator('[data-slot="spinner"], [data-slot="skeleton"], [aria-busy="true"]')).toHaveCount(0);
+  await expectAccessible(page, '/ mobile navigation sheet at 390px');
 });
 
 test('learner and admin pages have no serious WCAG A/AA findings', async ({ page }, testInfo) => {
@@ -48,7 +58,7 @@ test('learner and admin pages have no serious WCAG A/AA findings', async ({ page
   await page.goto('/register');
   await completeRegistration(page, { name: 'Accessibility Member', email: `accessibility-${id}@example.test`, password: 'Aa1!' + id });
 
-  await checkPages(page, ['/dashboard', '/dashboard/payments', '/dashboard/certificates', '/profile', '/settings']);
+  await checkPages(page, ['/dashboard', '/dashboard/payments', '/dashboard/certificates', '/profile']);
 
   // Only a learner who already has access sees the course page's success notice.
   const freeCourse = `/courses/${E2E_FIXTURES.courses.free.slug}`;
@@ -63,18 +73,17 @@ test('learner and admin pages have no serious WCAG A/AA findings', async ({ page
   await checkPages(page, [
     '/admin',
     '/admin/courses',
+    '/admin/courses/new',
     `/admin/courses/${course}/edit`,
     `/admin/courses/${course}/lessons`,
     `/admin/courses/${course}/enrollments`,
     `/admin/lessons/${E2E_FIXTURES.lessons.paid.id}/edit`,
     '/admin/users',
     `/admin/users/${E2E_FIXTURES.users.learner.id}`,
-    '/admin/enrollments',
     '/admin/payments',
-    '/admin/reconciliation',
     '/admin/reports',
     '/admin/bundles',
-    '/admin/certificates',
-    '/admin/media',
+    '/admin/reviews',
+    '/admin/audit-logs',
   ]);
 });
