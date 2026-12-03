@@ -88,15 +88,14 @@ describe('email SMTP security boundary', () => {
     });
 
     it('escapes names and course titles in payment, enrollment and certificate emails', async () => {
-        const { sendPaymentConfirmation, sendEnrollmentEmail, sendCertificateEmail, sendWelcomeEmail } = await import('@/lib/notifications/email');
+        const { sendPaymentConfirmation, sendEnrollmentEmail, sendCertificateEmail } = await import('@/lib/notifications/email');
         const payload = '<a href="https://attacker.example">Claim your refund</a>';
 
         await sendPaymentConfirmation({ email: 'student@example.test', name: payload, courseName: payload, amount: 990, paymentId: 'pay-1' });
         await sendEnrollmentEmail({ email: 'student@example.test', name: payload, courseName: payload, courseSlug: '"><a href="https://attacker.example' });
         await sendCertificateEmail({ email: 'student@example.test', name: payload, courseName: payload, certificateCode: 'CERT-AAAA-BBBB' });
-        await sendWelcomeEmail({ email: 'student@example.test', name: payload });
 
-        expect(mocks.sendMail).toHaveBeenCalledTimes(4);
+        expect(mocks.sendMail).toHaveBeenCalledTimes(3);
         for (const [message] of mocks.sendMail.mock.calls) {
             expect(message.html).not.toContain('https://attacker.example"');
             expect(message.html).toContain('&lt;a href=&quot;https://attacker.example&quot;&gt;');
@@ -104,17 +103,20 @@ describe('email SMTP security boundary', () => {
     });
 
     it('preserves the ordinary SMTP fallback behavior', async () => {
-        const { sendWelcomeEmail } = await import('@/lib/notifications/email');
+        const { sendEnrollmentEmail } = await import('@/lib/notifications/email');
 
-        await expect(sendWelcomeEmail({
+        await expect(sendEnrollmentEmail({
             email: 'student@example.test',
             name: 'Student',
+            courseName: 'HTML & CSS',
+            courseSlug: 'html-css',
         })).resolves.toBe(true);
 
         expect(mocks.sendMail).toHaveBeenCalledWith(expect.objectContaining({
             to: 'student@example.test',
             subject: expect.any(String),
             html: expect.any(String),
+            text: expect.any(String),
         }));
         expect(mocks.logEvent).toHaveBeenCalledWith('email.smtp.sent');
     });
@@ -132,8 +134,13 @@ describe('email SMTP security boundary', () => {
     it('recognizes Resend resolved errors without logging provider payloads', async () => {
         process.env.RESEND_API_KEY = 'test-placeholder';
         mocks.resendSend.mockResolvedValue({ data: null, error: { message: 'private body' } });
-        const { sendWelcomeEmail } = await import('@/lib/notifications/email');
-        expect(await sendWelcomeEmail({ email: 'owner@example.test', name: 'Owner' })).toBe(false);
+        const { sendEnrollmentEmail } = await import('@/lib/notifications/email');
+        expect(await sendEnrollmentEmail({
+            email: 'owner@example.test',
+            name: 'Owner',
+            courseName: 'HTML & CSS',
+            courseSlug: 'html-css',
+        })).toBe(false);
         expect(mocks.logEvent).toHaveBeenCalledWith('email.provider.rejected', 'warn');
         expect(JSON.stringify(mocks.logEvent.mock.calls)).not.toContain('private body');
     });
