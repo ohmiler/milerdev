@@ -126,6 +126,17 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'กรุณาระบุผู้ใช้และคอร์ส' }, { status: 400 });
     }
 
+    const [[user], [course]] = await Promise.all([
+      db.select({ id: users.id }).from(users).where(eq(users.id, userId)).limit(1),
+      db.select({ id: courses.id }).from(courses).where(eq(courses.id, courseId)).limit(1),
+    ]);
+    if (!user) {
+      return NextResponse.json({ error: 'ไม่พบผู้ใช้' }, { status: 404 });
+    }
+    if (!course) {
+      return NextResponse.json({ error: 'ไม่พบคอร์ส' }, { status: 404 });
+    }
+
     // A grant on a revoked enrollment restores it, with the learner's progress.
     const grant = await grantCourseAccessByAdmin(userId, courseId);
     if (grant.status === 'already_active') {

@@ -120,7 +120,7 @@ describe('admin POST /api/admin/enrollments on real MySQL', () => {
         expect(await enrollmentRows(userId, courseId)).toHaveLength(1);
     });
 
-    it('keeps one row when two grants race; the loser gets a 500 (KNOWN BEHAVIOR: unique index, no duplicate mapping)', async () => {
+    it('keeps one row when two grants race and rejects the loser cleanly with 400', async () => {
         const { userId, courseId } = await seedLearnerAndCourse();
 
         const statuses = (await Promise.all([grant(userId, courseId), grant(userId, courseId)]))
@@ -128,18 +128,19 @@ describe('admin POST /api/admin/enrollments on real MySQL', () => {
             .sort();
 
         expect(await enrollmentRows(userId, courseId)).toHaveLength(1);
-        // If both requests pass the existence check, uq_enrollment_user_course rejects the second
-        // insert and the route reports it as a server error instead of "already enrolled".
-        expect([[201, 400], [201, 500]]).toContainEqual(statuses);
+        expect(statuses).toEqual([201, 400]);
+        expect(mocks.logError).not.toHaveBeenCalled();
     });
 
-    it('answers 500 for a learner that does not exist (KNOWN BEHAVIOR: the foreign key rejects it, not a 404)', async () => {
-        const { courseId } = await seedLearnerAndCourse();
+    it('answers 404 for a learner or course that does not exist', async () => {
+        const { userId, courseId } = await seedLearnerAndCourse();
 
-        const res = await grant(id('missing-user'), courseId);
+        const missingUser = await grant(id('missing-user'), courseId);
+        const missingCourse = await grant(userId, id('missing-course'));
 
-        expect(res.status).toBe(500);
-        expect(mocks.logError).toHaveBeenCalledWith(expect.any(Error), { action: 'admin.enrollments.create_failed' });
+        expect(missingUser.status).toBe(404);
+        expect(missingCourse.status).toBe(404);
+        expect(mocks.logError).not.toHaveBeenCalled();
     });
 });
 
@@ -220,12 +221,14 @@ describe('admin POST /api/admin/certificates on real MySQL', () => {
         expect(await certificateRows(userId, courseId)).toHaveLength(1);
     });
 
-    it('answers 500 for a learner that does not exist (KNOWN BEHAVIOR: not a 404)', async () => {
-        const { courseId } = await seedLearnerAndCourse();
+    it('answers 404 for a learner or course that does not exist', async () => {
+        const { userId, courseId } = await seedLearnerAndCourse();
 
-        const res = await issue(id('missing-user'), courseId);
+        const missingUser = await issue(id('missing-user'), courseId);
+        const missingCourse = await issue(userId, id('missing-course'));
 
-        expect(res.status).toBe(500);
-        expect(mocks.logError).toHaveBeenCalledWith(expect.any(Error), { action: 'admin.certificates.issue_failed' });
+        expect(missingUser.status).toBe(404);
+        expect(missingCourse.status).toBe(404);
+        expect(mocks.logError).not.toHaveBeenCalled();
     });
 });

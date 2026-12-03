@@ -11,6 +11,16 @@ import { isDuplicateKeyError } from '@/lib/db/safe-insert';
 import { sendCertificateEmail } from '@/lib/notifications/email';
 import { logError } from '@/lib/error-handler';
 
+export class CertificateNotFoundError extends Error {
+  readonly entity: 'user' | 'course';
+
+  constructor(entity: 'user' | 'course', message: string) {
+    super(message);
+    this.name = 'CertificateNotFoundError';
+    this.entity = entity;
+  }
+}
+
 type CertificateRecord = ActiveCertificate;
 type IssuanceAuthority = 'explicit_admin_intent' | 'verified_completion';
 
@@ -50,7 +60,7 @@ async function issueCertificateWithAuthority(
       .where(eq(users.id, userId))
       .limit(1)
       .for('update');
-    if (!user) throw new Error('Certificate subject not found');
+    if (!user) throw new CertificateNotFoundError('user', 'Certificate subject not found');
 
     const [existing] = await tx
       .select(activeCertificateColumns)
@@ -91,7 +101,7 @@ async function issueCertificateWithAuthority(
       .from(courses)
       .where(eq(courses.id, courseId))
       .limit(1);
-    if (!course) throw new Error('Certificate course not found');
+    if (!course) throw new CertificateNotFoundError('course', 'Certificate course not found');
 
     const id = createId();
     const issuedAt = new Date();

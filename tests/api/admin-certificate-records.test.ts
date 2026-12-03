@@ -18,7 +18,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/auth/helpers', () => ({ requireAdmin: mocks.requireAdmin }));
 vi.mock('@/lib/auditLog', () => ({ logAudit: mocks.logAudit }));
 vi.mock('@/lib/error-handler', () => ({ logError: vi.fn() }));
-vi.mock('@/lib/certificates/issuance', () => ({ issueCertificate: mocks.issueCertificate }));
+vi.mock('@/lib/certificates/issuance', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('@/lib/certificates/issuance')>();
+    return { ...actual, issueCertificate: mocks.issueCertificate };
+});
 vi.mock('@/lib/db', () => ({
     db: {
         select: () => ({ from: () => ({ where: () => ({ limit: async () => mocks.found }) }) }),
