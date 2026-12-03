@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
+import { z } from 'zod';
+import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
 import { courseSections, lessons } from '@/lib/db/schema';
 import { eq, asc } from 'drizzle-orm';
@@ -14,13 +15,44 @@ interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
+const videoDurationSchema = z.preprocess(
+  (val) => {
+    if (val === undefined || val === null || val === '') return undefined;
+    if (typeof val === 'string') {
+      const trimmed = val.trim();
+      if (trimmed === '') return undefined;
+      if (!/^\d+$/.test(trimmed)) return Number.NaN;
+      return Number(trimmed);
+    }
+    return val;
+  },
+  z
+    .number({ message: 'ระยะเวลาวิดีโอต้องเป็นตัวเลขจำนวนเต็มไม่ติดลบ' })
+    .int('ระยะเวลาวิดีโอต้องเป็นตัวเลขจำนวนเต็มไม่ติดลบ')
+    .min(0, 'ระยะเวลาวิดีโอต้องเป็นตัวเลขจำนวนเต็มไม่ติดลบ')
+    .max(86400 * 7, 'ระยะเวลาวิดีโอไม่ถูกต้อง')
+    .optional(),
+);
+
+const createLessonSchema = z.object({
+  title: z
+    .string({ message: 'กรุณาระบุชื่อบทเรียน' })
+    .trim()
+    .min(1, 'กรุณาระบุชื่อบทเรียน')
+    .max(255, 'ชื่อบทเรียนต้องไม่เกิน 255 ตัวอักษร'),
+  content: z.string().nullish(),
+  videoUrl: z.string().trim().max(2048).nullish(),
+  videoDuration: videoDurationSchema,
+  orderIndex: z.number().int().min(0).optional(),
+  isFreePreview: z.boolean().optional(),
+  sectionId: z.string().max(36, 'หมวดไม่ถูกต้อง').nullish(),
+});
+
 // GET /api/admin/courses/[id]/lessons - Get all lessons for a course
 export async function GET(request: Request, { params }: RouteParams) {
   try {
-    const session = await auth();
-    if (!session?.user || session.user.role !== 'admin') {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const authResult = await requireAdmin();
+    if (authResult instanceof NextResponse) return authResult;
 
     const { id: courseId } = await params;
 
@@ -50,24 +82,26 @@ export async function GET(request: Request, { params }: RouteParams) {
 // POST /api/admin/courses/[id]/lessons - Create new lesson
 export async function POST(request: Request, { params }: RouteParams) {
   try {
-    const session = await auth();
-    if (!session?.user || session.user.role !== 'admin') {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const authResult = await requireAdmin();
+    if (authResult instanceof NextResponse) return authResult;
+    const { session } = authResult;
 
     const { id: courseId } = await params;
-    const body = await request.json();
-    const { title, content, videoUrl, videoDuration, orderIndex, isFreePreview, sectionId } = body;
+    const body = await request.json().catch(() => null);
+    const parsed = createLessonSchema.safeParse(body);
 
-    if (!title) {
-      return NextResponse.json({ error: 'กรุณาระบุชื่อบทเรียน' }, { status: 400 });
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || 'ข้อมูลไม่ถูกต้อง' },
+        { status: 400 }
+      );
     }
-    if (sectionId !== undefined && sectionId !== null && (typeof sectionId !== 'string' || sectionId.length > 36)) {
-      return NextResponse.json({ error: 'หมวดไม่ถูกต้อง' }, { status: 400 });
-    }
+
+    const { title, content, videoUrl, videoDuration, orderIndex, isFreePreview, sectionId } = parsed.data;
 
     const lessonId = createId();
     const safeContent = typeof content === 'string' ? sanitizeRichContent(content) : null;
+    const safeDuration = videoDuration ?? 0;
 
     // The editor sends sectionId (an id or null) only for courses that already have sections.
     if (sectionId !== undefined) {
@@ -76,8 +110,8 @@ export async function POST(request: Request, { params }: RouteParams) {
         title,
         content: safeContent || null,
         videoUrl: videoUrl || null,
-        videoDuration: parseInt(videoDuration) || 0,
-        isFreePreview: isFreePreview || false,
+        videoDuration: safeDuration,
+        isFreePreview: isFreePreview ?? false,
         createdAt: new Date(),
       });
       if (!result.ok) {
@@ -105,9 +139,9 @@ export async function POST(request: Request, { params }: RouteParams) {
       title,
       content: safeContent || null,
       videoUrl: videoUrl || null,
-      videoDuration: parseInt(videoDuration) || 0,
+      videoDuration: safeDuration,
       orderIndex: orderIndex !== undefined ? orderIndex : maxOrder,
-      isFreePreview: isFreePreview || false,
+      isFreePreview: isFreePreview ?? false,
       createdAt: new Date(),
     });
 

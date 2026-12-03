@@ -70,9 +70,6 @@ for (const r of ADMIN_ROUTES) MANIFEST[`admin/${r}/route.ts`] = 'admin';
 const STUDENT_GETS_401 = new Set([
     'admin/bundles/[id]/route.ts',
     'admin/bundles/route.ts',
-
-    'admin/courses/[id]/lessons/route.ts',
-    'admin/lessons/[lessonId]/route.ts',
     'admin/reconciliation/[paymentId]/retry/route.ts',
     'admin/reconciliation/[paymentId]/route.ts',
     'admin/reconciliation/route.ts',
