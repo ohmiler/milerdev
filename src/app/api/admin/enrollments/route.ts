@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 import { logError } from '@/lib/error-handler';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
@@ -6,6 +7,11 @@ import { enrollments, users, courses } from '@/lib/db/schema';
 import { desc, eq, sql, and, like, or } from 'drizzle-orm';
 import { logAudit } from '@/lib/auditLog';
 import { grantCourseAccessByAdmin } from '@/lib/learning/enrollment-access';
+
+const createEnrollmentSchema = z.object({
+  userId: z.string().trim().min(1),
+  courseId: z.string().trim().min(1),
+}).strict();
 
 // GET /api/admin/enrollments - Get all enrollments
 export async function GET(request: Request) {
@@ -119,12 +125,19 @@ export async function POST(request: Request) {
     if (authResult instanceof NextResponse) return authResult;
     const { session } = authResult;
 
-    const body = await request.json();
-    const { userId, courseId } = body;
-
-    if (!userId || !courseId) {
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
       return NextResponse.json({ error: 'กรุณาระบุผู้ใช้และคอร์ส' }, { status: 400 });
     }
+
+    const parsed = createEnrollmentSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'กรุณาระบุผู้ใช้และคอร์ส' }, { status: 400 });
+    }
+
+    const { userId, courseId } = parsed.data;
 
     const [[user], [course]] = await Promise.all([
       db.select({ id: users.id }).from(users).where(eq(users.id, userId)).limit(1),

@@ -26,6 +26,10 @@ vi.mock('@/lib/notifications/email', () => ({
     sendPasswordResetEmail: vi.fn().mockResolvedValue(true),
 }));
 
+vi.mock('@/lib/error-handler', () => ({
+    logError: vi.fn(),
+}));
+
 // Mock cuid2
 vi.mock('@paralleldrive/cuid2', () => ({
     createId: vi.fn().mockReturnValue('mock-cuid-token'),
@@ -101,11 +105,13 @@ vi.mock('@/lib/db', () => ({
 
 import { auth } from '@/lib/auth';
 import { sendPasswordResetEmail } from '@/lib/notifications/email';
+import { logError } from '@/lib/error-handler';
 import * as passwordStorage from '@/lib/auth/password-storage';
 import { consumeAuthRateLimit } from '@/lib/auth/rate-limit';
 
 const mockedAuth = vi.mocked(auth);
 const mockedSendPasswordResetEmail = vi.mocked(sendPasswordResetEmail);
+const mockedLogError = vi.mocked(logError);
 const mockedBcrypt = vi.mocked(passwordStorage);
 const mockedRateLimit = vi.mocked(consumeAuthRateLimit);
 
@@ -386,6 +392,22 @@ describe('POST /api/auth/reset-password/confirm', () => {
         mockedRateLimit.mockResolvedValue({ success: false, remaining: 0, resetTime: Date.now() + 60000 });
         const res = await callResetConfirm({ token: 'valid-token', newPassword: 'NewPassphrase123!' });
         expect(res.status).toBe(429);
+    });
+
+    it('should log unexpected server errors via structured logError', async () => {
+        const failure = new Error('hashing backend unavailable');
+        mockDbState.selectResult = [{
+            id: 'user-1',
+            resetToken: 'valid-token',
+            resetExpires: new Date(Date.now() + 3600000),
+            deactivatedAt: null,
+        }];
+        mockedBcrypt.hashNewPassword.mockRejectedValueOnce(failure);
+
+        const res = await callResetConfirm({ token: 'valid-token', newPassword: 'NewPassphrase123!' });
+
+        expect(res.status).toBe(500);
+        expect(mockedLogError).toHaveBeenCalledWith(failure, { action: 'auth.reset_password.confirm_failed' });
     });
 });
 
