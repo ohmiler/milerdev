@@ -1,11 +1,21 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { checkRateLimit, rateLimits, getClientIP, getClientThrottleKey } from '@/lib/security/rate-limit';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import {
+    checkRateLimit,
+    InMemoryRateLimitStore,
+    rateLimitResponse,
+    rateLimits,
+    getClientIP,
+    getClientThrottleKey,
+} from '@/lib/security/rate-limit';
 import { throttleKeyForIP } from '@/lib/security/client-ip';
 
 describe('Rate Limiter', () => {
     beforeEach(() => {
-        // Clear rate limit store before each test
         vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
     });
 
     describe('checkRateLimit', () => {
@@ -134,6 +144,119 @@ describe('Rate Limiter', () => {
 
         it('should have correct sensitive limits', () => {
             expect(rateLimits.sensitive.maxRequests).toBe(10);
+        });
+    });
+
+    describe('InMemoryRateLimitStore bounds and cleanup', () => {
+        it('caps entry count under an IP flood by evicting the oldest active entries', () => {
+            const store = new InMemoryRateLimitStore(3);
+            const limit = { maxRequests: 2, windowMs: 60_000 };
+            const now = 1_000;
+
+            store.check('ip-1', limit, now);
+            store.check('ip-1', limit, now);
+            expect(store.check('ip-1', limit, now).success).toBe(false);
+
+            store.check('ip-2', limit, now);
+            store.check('ip-3', limit, now);
+            expect(store.size).toBe(3);
+
+            // Adding a 4th distinct key must stay within capacity and evict oldest (ip-1)
+            store.check('ip-4', limit, now);
+            expect(store.size).toBe(3);
+
+            // ip-2 and ip-3 are still tracked
+            expect(store.check('ip-2', limit, now).remaining).toBe(0);
+            expect(store.check('ip-3', limit, now).remaining).toBe(0);
+
+            // Flood with 50 distinct keys; size must never exceed capacity
+            for (let i = 5; i < 55; i++) {
+                store.check(`ip-${i}`, limit, now);
+                expect(store.size).toBeLessThanOrEqual(3);
+            }
+            expect(store.size).toBe(3);
+        });
+
+        it('evicts expired entries before evicting active entries when full', () => {
+            const store = new InMemoryRateLimitStore(3, 0);
+            const shortLimit = { maxRequests: 1, windowMs: 1_000 };
+            const longLimit = { maxRequests: 1, windowMs: 60_000 };
+
+            store.check('active-oldest', longLimit, 1_000);
+            store.check('expired-1', shortLimit, 1_000);
+            store.check('expired-2', shortLimit, 1_000);
+            expect(store.size).toBe(3);
+
+            // Advance past shortLimit window so expired-1 and expired-2 expire
+            store.check('new-key', longLimit, 2_500);
+
+            expect(store.size).toBe(2);
+            // active-oldest should still be blocked because expired keys were pruned first
+            expect(store.check('active-oldest', longLimit, 2_500).success).toBe(false);
+        });
+
+        it('refreshes insertion order when an expired key starts a new window', () => {
+            const store = new InMemoryRateLimitStore(2, 0);
+            const limit = { maxRequests: 1, windowMs: 1_000 };
+
+            store.check('key-a', limit, 1_000);
+            store.check('key-b', { maxRequests: 1, windowMs: 60_000 }, 1_000);
+
+            // key-a expires and is refreshed at t=2_500, making key-b the oldest entry
+            store.check('key-a', { maxRequests: 1, windowMs: 60_000 }, 2_500);
+
+            // Inserting key-c should evict key-b (oldest), keeping key-a active
+            store.check('key-c', { maxRequests: 1, windowMs: 60_000 }, 2_500);
+
+            expect(store.size).toBe(2);
+            expect(store.check('key-a', { maxRequests: 1, windowMs: 60_000 }, 2_500).success).toBe(false);
+        });
+
+        it('prunes only expired entries and returns the removed count', () => {
+            const store = new InMemoryRateLimitStore(10);
+
+            store.check('short', { maxRequests: 5, windowMs: 500 }, 1_000);
+            store.check('long', { maxRequests: 5, windowMs: 10_000 }, 1_000);
+
+            expect(store.pruneExpired(1_500)).toBe(1);
+            expect(store.size).toBe(1);
+            expect(store.check('long', { maxRequests: 5, windowMs: 10_000 }, 1_500).remaining).toBe(3);
+        });
+
+        it('rejects invalid constructor arguments', () => {
+            expect(() => new InMemoryRateLimitStore(0)).toThrow(RangeError);
+            expect(() => new InMemoryRateLimitStore(-1)).toThrow(RangeError);
+            expect(() => new InMemoryRateLimitStore(1.5)).toThrow(RangeError);
+            expect(() => new InMemoryRateLimitStore(10, -1)).toThrow(RangeError);
+        });
+    });
+
+    describe('cleanup timer and response', () => {
+        it('calls unref() on the periodic cleanup interval so it does not keep Node alive', async () => {
+            vi.useRealTimers();
+            vi.resetModules();
+
+            const unrefSpy = vi.fn();
+            const fakeTimer = { unref: unrefSpy } as unknown as ReturnType<typeof setInterval>;
+            const setIntervalSpy = vi.spyOn(globalThis, 'setInterval').mockReturnValue(fakeTimer);
+
+            try {
+                await import('@/lib/security/rate-limit');
+                expect(setIntervalSpy).toHaveBeenCalledTimes(1);
+                expect(unrefSpy).toHaveBeenCalledTimes(1);
+            } finally {
+                setIntervalSpy.mockRestore();
+            }
+        });
+
+        it('clamps Retry-After to at least 1 second in rateLimitResponse', async () => {
+            vi.setSystemTime(new Date('2026-01-01T00:00:10.000Z'));
+
+            const response = rateLimitResponse(Date.now() - 5_000);
+            expect(response.status).toBe(429);
+            expect(response.headers.get('Retry-After')).toBe('1');
+            const body = await response.json();
+            expect(body.retryAfter).toBe(1);
         });
     });
 });
