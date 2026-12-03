@@ -102,6 +102,7 @@ export default function BunnyPlayer({
   const callbacksRef = useRef<BunnyPlayerCallbacks>({});
   const [loadedUrl, setLoadedUrl] = useState('');
   const [slowUrl, setSlowUrl] = useState('');
+  const [dismissedSlowUrl, setDismissedSlowUrl] = useState('');
   const [failedUrl, setFailedUrl] = useState('');
   const [reloadNonce, setReloadNonce] = useState(0);
 
@@ -141,7 +142,7 @@ export default function BunnyPlayer({
 
   const iframeLoaded = loadedUrl === finalUrl;
   const playerFailed = failedUrl === finalUrl;
-  const playerSlow = slowUrl === finalUrl && !iframeLoaded;
+  const playerSlow = slowUrl === finalUrl && !iframeLoaded && dismissedSlowUrl !== finalUrl;
 
   useEffect(() => {
     if (!finalUrl || iframeLoaded || playerFailed) return;
@@ -152,8 +153,13 @@ export default function BunnyPlayer({
   const retry = () => {
     setLoadedUrl('');
     setSlowUrl('');
+    setDismissedSlowUrl('');
     setFailedUrl('');
     setReloadNonce((current) => current + 1);
+  };
+
+  const dismissSlowAlert = () => {
+    setDismissedSlowUrl(finalUrl);
   };
 
   if (!videoId) {
@@ -175,7 +181,6 @@ export default function BunnyPlayer({
         ref={iframeRef}
         src={finalUrl}
         title={lessonTitle ? 'วิดีโอบทเรียน ' + lessonTitle : 'วิดีโอตัวอย่างหลักสูตร'}
-        loading="lazy"
         onLoad={() => {
           setLoadedUrl(finalUrl);
           setSlowUrl('');
@@ -185,15 +190,28 @@ export default function BunnyPlayer({
         allowFullScreen
       />
       {(playerSlow || playerFailed) && (
-        <div className="absolute inset-0 flex items-center justify-center bg-background/90 p-6">
-          <Alert className="max-w-xl">
+        <div
+          className={cn(
+            playerFailed
+              ? 'absolute inset-0 flex items-center justify-center bg-background/90 p-6'
+              : 'pointer-events-none absolute inset-x-4 bottom-4 flex justify-center',
+          )}
+        >
+          <Alert className={cn('max-w-xl', !playerFailed && 'pointer-events-auto bg-background/95 shadow-lg')}>
             <TriangleAlert aria-hidden="true" />
             <AlertTitle>{playerFailed ? 'ยังเล่นวิดีโอนี้ไม่ได้' : 'วิดีโอกำลังโหลดช้าผิดปกติ'}</AlertTitle>
             <AlertDescription>
               <p>ลองโหลดวิดีโอใหม่ หากความคืบหน้ายังบันทึกไม่สำเร็จอาจต้องลองบันทึกอีกครั้ง</p>
-              <Button type="button" size="sm" variant="secondary" className="mt-3" onClick={retry}>
-                ลองโหลดวิดีโออีกครั้ง
-              </Button>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button type="button" size="sm" variant="secondary" onClick={retry}>
+                  ลองโหลดวิดีโออีกครั้ง
+                </Button>
+                {!playerFailed && (
+                  <Button type="button" size="sm" variant="outline" onClick={dismissSlowAlert}>
+                    ปิดข้อความนี้
+                  </Button>
+                )}
+              </div>
             </AlertDescription>
           </Alert>
         </div>
