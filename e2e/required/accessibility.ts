@@ -11,8 +11,15 @@ const LOADING = '[data-slot="spinner"], [data-slot="skeleton"], [aria-busy="true
 
 // Opens a page and waits for its content rather than for network idle, which
 // background link prefetching can keep from ever settling.
-export async function openForAudit(page: Page, path: string) {
-  await page.goto(path);
+export async function openForAudit(page: Page, targetPath: string) {
+  const response = await page.goto(targetPath);
+  expect(response, `Navigation response for ${targetPath}`).not.toBeNull();
+  expect(response!.ok(), `HTTP status for ${targetPath} (got ${response!.status()})`).toBe(true);
+
+  const expectedPathname = new URL(targetPath, 'http://localhost').pathname;
+  const actualPathname = new URL(page.url()).pathname;
+  expect(actualPathname, `Unexpected redirect from ${targetPath}`).toBe(expectedPathname);
+
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
   await expect(page.locator(LOADING)).toHaveCount(0);
 }
