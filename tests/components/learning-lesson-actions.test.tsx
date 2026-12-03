@@ -87,12 +87,39 @@ describe('end of a lesson', () => {
     expect(nextLink().getAttribute('data-variant')).toBe('default');
   });
 
-  it('leaves the price as the primary action in a free preview', () => {
+  it('leaves the price as the primary action in a free preview and links locked lessons to the purchase section', () => {
     renderLesson({ completed: false, enrolled: false });
 
-    expect(screen.getByRole('link', { name: 'ดูราคาและวิธีเข้าเรียน' }).getAttribute('data-variant')).toBe('default');
-    // A locked next lesson opens the sign-up dialog, and stays secondary.
-    expect(screen.getByRole('button', { name: /Justify Content/ }).getAttribute('data-variant')).toBe('secondary');
+    const cta = screen.getByRole('link', { name: 'ดูราคาและวิธีเข้าเรียน' });
+    expect(cta.getAttribute('data-variant')).toBe('default');
+    expect(cta.getAttribute('href')).toBe('/courses/html-css#course-action');
+    expect(screen.getByText(/ปลดล็อกครบทั้ง 2 บทเรียน/)).toBeTruthy();
+
+    // A locked next lesson opens the sign-up dialog, and links straight to the purchase card.
+    const lockedNext = screen.getByRole('button', { name: /Justify Content/ });
+    expect(lockedNext.getAttribute('data-variant')).toBe('secondary');
+    fireEvent.click(lockedNext);
+    expect(screen.getByRole('link', { name: 'ดูราคาและสมัครเรียน' }).getAttribute('href')).toBe('/courses/html-css#course-action');
+  });
+
+  it('offers both certificate access and a review link once every lesson in the course is completed', () => {
+    render(
+      <LearnPageClient
+        course={{ id: 'course-1', slug: 'html-css', title: 'HTML CSS Masterful' }}
+        currentLesson={{ ...one, content: null, videoUrl: null }}
+        allLessons={[one, two]}
+        prevLesson={null}
+        nextLesson={two}
+        currentIndex={0}
+        isEnrolled
+        canTrackProgress
+        completedLessonIds={['lesson-1', 'lesson-2']}
+        currentProgress={{ completed: true, watchTimeSeconds: 0 }}
+      />,
+    );
+
+    expect(screen.getByRole('link', { name: 'ดูใบรับรอง' }).getAttribute('href')).toBe('/dashboard/certificates');
+    expect(screen.getByRole('link', { name: 'เขียนรีวิวคอร์สนี้' }).getAttribute('href')).toBe('/courses/html-css#course-reviews');
   });
 
   it('omits the lesson notes card when stored rich text only contains empty paragraphs', () => {
