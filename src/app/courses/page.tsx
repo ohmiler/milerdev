@@ -38,7 +38,7 @@ import { formatPromotionEnd } from '@/lib/courses/promotion-display';
 import { displayTopicName } from '@/lib/courses/topic-name';
 import { pickHomeBundle } from '@/lib/home/bundle-offer';
 import { describePathStep, HOME_LEARNING_PATH_SLUGS, planHomeCourses } from '@/lib/home/course-plan';
-import { and, asc, avg, count, desc, eq, inArray, like, sql } from 'drizzle-orm';
+import { and, asc, avg, count, desc, eq, like, sql } from 'drizzle-orm';
 
 // A card shows at most two of the course's own learning outcomes, as on Home.
 const CARD_OUTCOMES = 2;
@@ -88,36 +88,81 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   };
 }
 
+interface PublishedCourseMeta {
+  id: string;
+  slug: string;
+  title: string;
+}
+
+interface PublishedCourseTagRow {
+  courseId: string;
+  tagId: string;
+  tagName: string;
+  tagSlug: string;
+}
+
 async function getAllTags(): Promise<Tag[]> {
   return db.select({ id: tags.id, name: tags.name, slug: tags.slug }).from(tags).orderBy(tags.name);
 }
 
-// Topics are the tags that published courses carry, most used first, so a new topic shows up by itself.
-async function getCatalogTopics(): Promise<{ topics: CatalogTopic[]; publishedCount: number }> {
-  const courseCount = count(courses.id);
-  const [topicRows, publishedRows] = await Promise.all([
-    db
-      .select({ slug: tags.slug, name: tags.name, count: courseCount })
-      .from(tags)
-      .innerJoin(courseTags, eq(courseTags.tagId, tags.id))
-      .innerJoin(courses, and(eq(courses.id, courseTags.courseId), eq(courses.status, 'published')))
-      .groupBy(tags.id, tags.slug, tags.name)
-      .orderBy(desc(courseCount), asc(tags.name)),
-    db.select({ total: count() }).from(courses).where(eq(courses.status, 'published')),
-  ]);
+async function getPublishedCoursesMeta(): Promise<PublishedCourseMeta[]> {
+  return db
+    .select({ id: courses.id, slug: courses.slug, title: courses.title })
+    .from(courses)
+    .where(eq(courses.status, 'published'));
+}
 
-  return {
-    topics: topicRows.map((row) => ({ slug: row.slug, name: displayTopicName(row.name), count: Number(row.count) })),
-    publishedCount: Number(publishedRows[0]?.total ?? 0),
-  };
+async function getPublishedCourseTags(): Promise<PublishedCourseTagRow[]> {
+  return db
+    .select({
+      courseId: courseTags.courseId,
+      tagId: tags.id,
+      tagName: tags.name,
+      tagSlug: tags.slug,
+    })
+    .from(courseTags)
+    .innerJoin(tags, eq(courseTags.tagId, tags.id))
+    .innerJoin(courses, and(eq(courses.id, courseTags.courseId), eq(courses.status, 'published')));
+}
+
+async function getPublishedFreePreviewLessons(): Promise<Array<{ courseId: string; id: string }>> {
+  return db
+    .select({ courseId: lessons.courseId, id: lessons.id })
+    .from(lessons)
+    .innerJoin(courses, and(eq(lessons.courseId, courses.id), eq(courses.status, 'published')))
+    .where(eq(lessons.isFreePreview, true))
+    .orderBy(asc(lessons.courseId), asc(lessons.orderIndex), asc(lessons.id));
+}
+
+// Topics are the tags that published courses carry, most used first, so a new topic shows up by itself.
+function buildCatalogTopics(tagRows: readonly PublishedCourseTagRow[]): CatalogTopic[] {
+  const counts = new Map<string, { slug: string; rawName: string; count: number }>();
+  for (const row of tagRows) {
+    const existing = counts.get(row.tagId);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      counts.set(row.tagId, { slug: row.tagSlug, rawName: row.tagName, count: 1 });
+    }
+  }
+  return [...counts.values()]
+    .sort((a, b) => (b.count - a.count) || a.rawName.localeCompare(b.rawName))
+    .map((entry) => ({ slug: entry.slug, name: displayTopicName(entry.rawName), count: entry.count }));
+}
+
+function buildTagsByCourse(tagRows: readonly PublishedCourseTagRow[]): Map<string, Tag[]> {
+  const tagsByCourse = new Map<string, Tag[]>();
+  for (const row of tagRows) {
+    const existing = tagsByCourse.get(row.courseId);
+    const tag = { id: row.tagId, name: displayTopicName(row.tagName), slug: row.tagSlug };
+    if (existing) existing.push(tag);
+    else tagsByCourse.set(row.courseId, [tag]);
+  }
+  return tagsByCourse;
 }
 
 // "ขั้นที่ 2 · ต่อจาก HTML CSS Masterful" for each published course on Home's learning path, else nothing.
-async function getPathLabels(): Promise<Map<string, string>> {
-  const published = await db
-    .select({ slug: courses.slug, title: courses.title })
-    .from(courses)
-    .where(eq(courses.status, 'published'));
+function buildPathLabels(published: readonly PublishedCourseMeta[]): Map<string, string> {
   const plan = planHomeCourses(published);
   if (plan.mode !== 'path') return new Map();
   return new Map(plan.steps.map((course, index) => [
@@ -135,7 +180,7 @@ function learningPathRank() {
   )} ELSE ${HOME_LEARNING_PATH_SLUGS.length} END`;
 }
 
-async function getCoursesData(input: {
+async function getCoursesPageRows(input: {
   page: number;
   limit: number;
   search: string;
@@ -144,8 +189,9 @@ async function getCoursesData(input: {
   previewFilter: CourseCatalogPreview;
   sort: CourseCatalogSort;
   now: Date;
+  includeCount: boolean;
 }) {
-  const { page, limit, search, priceFilter, tagSlug, previewFilter, sort, now } = input;
+  const { page, limit, search, priceFilter, tagSlug, previewFilter, sort, now, includeCount } = input;
   const offset = (page - 1) * limit;
   const conditions = [eq(courses.status, 'published')];
   const effectivePrice = sql<string>`CASE
@@ -220,72 +266,61 @@ async function getCoursesData(input: {
     .groupBy(reviews.courseId)
     .as('review_stats');
 
+  const courseRowsQuery = db
+    .select({
+      id: courses.id,
+      title: courses.title,
+      slug: courses.slug,
+      description: courses.description,
+      thumbnailUrl: courses.thumbnailUrl,
+      learningOutcomes: courses.learningOutcomes,
+      price: courses.price,
+      promoPrice: courses.promoPrice,
+      promoStartsAt: courses.promoStartsAt,
+      promoEndsAt: courses.promoEndsAt,
+      instructorId: courses.instructorId,
+      instructorName: users.name,
+      instructorAvatarUrl: users.avatarUrl,
+      lessonCount: sql<number>`COALESCE(${lessonStatsSubquery.lessonCount}, 0)`.as('lesson_count'),
+      totalDurationSeconds: sql<number>`COALESCE(${lessonStatsSubquery.totalDurationSeconds}, 0)`.as('total_duration_seconds'),
+      freePreviewCount: sql<number>`COALESCE(${lessonStatsSubquery.freePreviewCount}, 0)`.as('free_preview_count'),
+      averageRating: reviewStatsSubquery.averageRating,
+      reviewCount: sql<number>`COALESCE(${reviewStatsSubquery.reviewCount}, 0)`.as('review_count'),
+    })
+    .from(courses)
+    .leftJoin(users, eq(courses.instructorId, users.id))
+    .leftJoin(lessonStatsSubquery, eq(courses.id, lessonStatsSubquery.courseId))
+    .leftJoin(reviewStatsSubquery, eq(courses.id, reviewStatsSubquery.courseId))
+    .where(whereCondition)
+    .orderBy(...orderBy, asc(courses.id))
+    .limit(limit)
+    .offset(offset);
+
   const [courseRows, totalResult] = await Promise.all([
-    db
-      .select({
-        id: courses.id,
-        title: courses.title,
-        slug: courses.slug,
-        description: courses.description,
-        thumbnailUrl: courses.thumbnailUrl,
-        learningOutcomes: courses.learningOutcomes,
-        price: courses.price,
-        promoPrice: courses.promoPrice,
-        promoStartsAt: courses.promoStartsAt,
-        promoEndsAt: courses.promoEndsAt,
-        instructorId: courses.instructorId,
-        instructorName: users.name,
-        instructorAvatarUrl: users.avatarUrl,
-        lessonCount: sql<number>`COALESCE(${lessonStatsSubquery.lessonCount}, 0)`.as('lesson_count'),
-        totalDurationSeconds: sql<number>`COALESCE(${lessonStatsSubquery.totalDurationSeconds}, 0)`.as('total_duration_seconds'),
-        freePreviewCount: sql<number>`COALESCE(${lessonStatsSubquery.freePreviewCount}, 0)`.as('free_preview_count'),
-        averageRating: reviewStatsSubquery.averageRating,
-        reviewCount: sql<number>`COALESCE(${reviewStatsSubquery.reviewCount}, 0)`.as('review_count'),
-      })
-      .from(courses)
-      .leftJoin(users, eq(courses.instructorId, users.id))
-      .leftJoin(lessonStatsSubquery, eq(courses.id, lessonStatsSubquery.courseId))
-      .leftJoin(reviewStatsSubquery, eq(courses.id, reviewStatsSubquery.courseId))
-      .where(whereCondition)
-      .orderBy(...orderBy, asc(courses.id))
-      .limit(limit)
-      .offset(offset),
-    db.select({ total: count() }).from(courses).where(whereCondition),
+    courseRowsQuery,
+    includeCount
+      ? db.select({ total: count() }).from(courses).where(whereCondition)
+      : Promise.resolve(null),
   ]);
 
-  const courseIds = courseRows.map((course) => course.id);
-  const [allCourseTags, freeLessonRows] = courseIds.length > 0
-    ? await Promise.all([
-        db
-          .select({
-            courseId: courseTags.courseId,
-            tagId: tags.id,
-            tagName: tags.name,
-            tagSlug: tags.slug,
-          })
-          .from(courseTags)
-          .innerJoin(tags, eq(courseTags.tagId, tags.id))
-          .where(sql`${courseTags.courseId} IN (${sql.join(courseIds.map((id) => sql`${id}`), sql`, `)})`),
-        // Each course's free preview lessons in curriculum order; the card opens the first.
-        db
-          .select({ courseId: lessons.courseId, id: lessons.id })
-          .from(lessons)
-          .where(and(inArray(lessons.courseId, courseIds), eq(lessons.isFreePreview, true)))
-          .orderBy(asc(lessons.courseId), asc(lessons.orderIndex), asc(lessons.id)),
-      ])
-    : [[], []];
+  return {
+    courseRows,
+    total: totalResult ? (totalResult[0]?.total ?? 0) : null,
+  };
+}
 
-  const tagsByCourse = new Map<string, Tag[]>();
-  for (const row of allCourseTags) {
-    if (!tagsByCourse.has(row.courseId)) tagsByCourse.set(row.courseId, []);
-    tagsByCourse.get(row.courseId)!.push({ id: row.tagId, name: displayTopicName(row.tagName), slug: row.tagSlug });
-  }
+function formatCoursesList(
+  courseRows: Awaited<ReturnType<typeof getCoursesPageRows>>['courseRows'],
+  tagsByCourse: Map<string, Tag[]>,
+  freeLessonRows: ReadonlyArray<{ courseId: string; id: string }>,
+  now: Date,
+): CourseListItem[] {
   const firstFreeLesson = new Map<string, string>();
   for (const row of freeLessonRows) {
     if (!firstFreeLesson.has(row.courseId)) firstFreeLesson.set(row.courseId, row.id);
   }
 
-  const formattedCourses: CourseListItem[] = courseRows.map((row) => {
+  return courseRows.map((row) => {
     const lessonCount = Number(row.lessonCount) || 0;
     const totalDurationSeconds = Number(row.totalDurationSeconds) || 0;
     const freePreviewCount = Number(row.freePreviewCount) || 0;
@@ -328,58 +363,113 @@ async function getCoursesData(input: {
       freeLessonHref: freeLessonId ? `/courses/${row.slug}/learn/${freeLessonId}` : null,
     };
   });
-
-  return {
-    courses: formattedCourses,
-    pagination: {
-      page,
-      limit,
-      total: totalResult[0]?.total ?? 0,
-      totalPages: Math.ceil((totalResult[0]?.total ?? 0) / limit),
-    },
-  };
 }
 
 export default async function CoursesPage({ searchParams }: Props) {
   const resolved = searchParams ? await searchParams : {};
-  const allTagsPromise = getAllTags();
-  const allTags = await allTagsPromise;
-  const normalized = normalizeCourseCatalogQuery(
-    resolved,
-    allTags.map((tag) => tag.slug),
-  );
+  const rawTag = getSingleParam(resolved.tag);
+  const hasSpecificTag = rawTag !== '' && rawTag !== 'all';
+  const now = new Date();
+  const limit = 12;
 
-  if (!normalized.isCanonical) {
-    redirect(buildCourseCatalogHref(normalized.query));
+  let normalized: ReturnType<typeof normalizeCourseCatalogQuery>;
+  let allTags: Tag[] = [];
+  let publishedMeta: PublishedCourseMeta[];
+  let publishedTags: PublishedCourseTagRow[];
+  let freeLessonRows: Array<{ courseId: string; id: string }>;
+  let coursesResult: Awaited<ReturnType<typeof getCoursesPageRows>>;
+  let bundlesList: Awaited<ReturnType<typeof getPublishedBundles>>;
+  let promotion: Awaited<ReturnType<typeof getSitePromotion>>;
+
+  if (!hasSpecificTag) {
+    normalized = normalizeCourseCatalogQuery(resolved, []);
+    if (!normalized.isCanonical) {
+      redirect(buildCourseCatalogHref(normalized.query));
+    }
+
+    const catalogHref = buildCourseCatalogHref(normalized.query);
+    const showBundles = catalogHref === '/courses';
+    const isFiltering = Boolean(
+      normalized.query.search
+      || normalized.query.price !== 'all'
+      || normalized.query.preview !== 'all',
+    );
+
+    [publishedMeta, publishedTags, freeLessonRows, coursesResult, bundlesList, promotion] = await Promise.all([
+      getPublishedCoursesMeta(),
+      getPublishedCourseTags(),
+      getPublishedFreePreviewLessons(),
+      getCoursesPageRows({
+        page: normalized.query.page,
+        limit,
+        search: normalized.query.search,
+        priceFilter: normalized.query.price,
+        tagSlug: normalized.query.tag,
+        previewFilter: normalized.query.preview,
+        sort: normalized.query.sort,
+        now,
+        includeCount: isFiltering,
+      }),
+      showBundles ? getPublishedBundles(now) : Promise.resolve([]),
+      getSitePromotion(now),
+    ]);
+  } else {
+    const tentative = normalizeCourseCatalogQuery(resolved, [rawTag]);
+    [allTags, publishedMeta, publishedTags, freeLessonRows, coursesResult, promotion] = await Promise.all([
+      getAllTags(),
+      getPublishedCoursesMeta(),
+      getPublishedCourseTags(),
+      getPublishedFreePreviewLessons(),
+      getCoursesPageRows({
+        page: tentative.query.page,
+        limit,
+        search: tentative.query.search,
+        priceFilter: tentative.query.price,
+        tagSlug: tentative.query.tag,
+        previewFilter: tentative.query.preview,
+        sort: tentative.query.sort,
+        now,
+        includeCount: true,
+      }),
+      getSitePromotion(now),
+    ]);
+    bundlesList = [];
+
+    normalized = normalizeCourseCatalogQuery(
+      resolved,
+      allTags.map((tag) => tag.slug),
+    );
+    if (!normalized.isCanonical) {
+      redirect(buildCourseCatalogHref(normalized.query));
+    }
   }
 
-  const catalogHref = buildCourseCatalogHref(normalized.query);
-  const showBundles = catalogHref === '/courses';
-  const now = new Date();
-  const [coursesData, bundlesList, catalogTopics, promotion, pathLabels] = await Promise.all([
-    getCoursesData({
-      page: normalized.query.page,
-      limit: 12,
-      search: normalized.query.search,
-      priceFilter: normalized.query.price,
-      tagSlug: normalized.query.tag,
-      previewFilter: normalized.query.preview,
-      sort: normalized.query.sort,
-      now,
-    }),
-    showBundles ? getPublishedBundles(now) : Promise.resolve([]),
-    getCatalogTopics(),
-    getSitePromotion(now),
-    getPathLabels(),
-  ]);
+  const publishedCount = publishedMeta.length;
+  const total = coursesResult.total ?? publishedCount;
+  const pagination = {
+    page: normalized.query.page,
+    limit,
+    total,
+    totalPages: Math.ceil(total / limit),
+  };
   const canonicalPage = clampCourseCatalogPage(
     normalized.query.page,
-    coursesData.pagination.totalPages,
+    pagination.totalPages,
   );
 
   if (canonicalPage !== normalized.query.page) {
     redirect(buildCourseCatalogHref(normalized.query, { page: canonicalPage }));
   }
+
+  const catalogHref = buildCourseCatalogHref(normalized.query);
+  const showBundles = catalogHref === '/courses';
+  const catalogTopics = {
+    topics: buildCatalogTopics(publishedTags),
+    publishedCount,
+  };
+  const pathLabels = buildPathLabels(publishedMeta);
+  const tagsByCourse = buildTagsByCourse(publishedTags);
+  const courseList = formatCoursesList(coursesResult.courseRows, tagsByCourse, freeLessonRows, now);
 
   const {
     search,
@@ -388,7 +478,6 @@ export default async function CoursesPage({ searchParams }: Props) {
     preview: previewFilter,
   } = normalized.query;
   const filtering = Boolean(search || priceFilter !== 'all' || tagFilter !== 'all' || previewFilter !== 'all');
-  const { courses: courseList, pagination } = coursesData;
   // A valid topic with no published course yet still gets a chip, so the active filter stays visible.
   const activeTag = tagFilter === 'all' || catalogTopics.topics.some((topic) => topic.slug === tagFilter)
     ? null
