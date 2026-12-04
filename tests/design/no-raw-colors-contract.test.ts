@@ -5,10 +5,7 @@ import { describe, expect, it } from 'vitest';
 const root = process.cwd();
 const readSource = (path: string) => readFileSync(resolve(root, path), 'utf8');
 
-// Admin keeps its own operations UI (ADR 0007).
-const SKIPPED_DIRECTORIES = ['src/app/admin', 'src/components/admin'];
-
-// Files that need literal colours, and why. Everything else uses the semantic tokens in globals.css.
+// Files that need literal colours, and why. Everything else — including admin — uses semantic tokens.
 const ALLOWED_FILES: Record<string, string> = {
   'src/components/auth/AuthIcons.tsx': "Google's logo must keep Google's brand colours",
   'src/components/certificate/CertificateCard.tsx': 'html-to-image PNG export requires a literal backgroundColor',
@@ -17,7 +14,6 @@ const ALLOWED_FILES: Record<string, string> = {
 function tsxFiles(directory: string): string[] {
   return readdirSync(resolve(root, directory)).flatMap((name) => {
     const path = join(directory, name).replaceAll('\\', '/');
-    if (SKIPPED_DIRECTORIES.includes(path)) return [];
     if (statSync(resolve(root, path)).isDirectory()) return tsxFiles(path);
     return path.endsWith('.tsx') ? [path] : [];
   });
@@ -32,10 +28,13 @@ function rawColors(source: string): string[] {
   ].map((match) => match[0]);
 }
 
-describe('no raw colours on non-admin pages', () => {
+describe('no raw colours across public, learner, and admin TSX', () => {
   const files = [...tsxFiles('src/app'), ...tsxFiles('src/components')];
 
-  it('uses semantic colour tokens instead of hex values', () => {
+  it('uses semantic colour tokens instead of hex values (including admin)', () => {
+    expect(files.some((path) => path.startsWith('src/app/admin/'))).toBe(true);
+    expect(files.some((path) => path.startsWith('src/components/admin/'))).toBe(true);
+
     const offenders = files
       .filter((path) => !(path in ALLOWED_FILES))
       .map((path) => ({ path, colors: rawColors(readSource(path)) }))
