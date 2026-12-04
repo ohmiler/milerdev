@@ -20,6 +20,7 @@ import {
   AdminPendingLabel,
   AdminSection,
   AdminStatusBadge,
+  adminStackedTableClass,
 } from '@/components/admin/ui/AdminOperations';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -31,7 +32,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Field, FieldLabel } from '@/components/ui/field';
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { Progress } from '@/components/ui/progress';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -125,9 +126,13 @@ export default function AdminUserDetailPage() {
   const [deleteTarget, setDeleteTarget] = useState<Enrollment | null>(null);
   const [deleteError, setDeleteError] = useState('');
   const [deleting, setDeleting] = useState(false);
+  const [addCourseOpen, setAddCourseOpen] = useState(false);
+  const [grantTarget, setGrantTarget] = useState<AvailableCourse | null>(null);
+  const [grantError, setGrantError] = useState('');
+  const [restoreTarget, setRestoreTarget] = useState<Enrollment | null>(null);
+  const [restoreError, setRestoreError] = useState('');
   const [enrollingCourseId, setEnrollingCourseId] = useState<string | null>(null);
   const [searchAvailable, setSearchAvailable] = useState('');
-  const [searchEnrolled, setSearchEnrolled] = useState('');
   const [lifecycleConfirm, setLifecycleConfirm] = useState(false);
   const [updatingLifecycle, setUpdatingLifecycle] = useState(false);
   const [revokeCertTarget, setRevokeCertTarget] = useState<LearnerCertificate | null>(null);
@@ -188,6 +193,7 @@ export default function AdminUserDetailPage() {
   const handleRestore = async (enrollment: Enrollment) => {
     if (enrollingCourseId || !enrollment.courseId) return;
     setEnrollingCourseId(enrollment.courseId);
+    setRestoreError('');
     try {
       const response = await fetch(`/api/admin/users/${userId}/enrollments`, {
         method: 'POST',
@@ -196,10 +202,14 @@ export default function AdminUserDetailPage() {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'คืนสิทธิ์เรียนไม่สำเร็จ');
+      setRestoreTarget(null);
+      setRestoreError('');
       showToast(`คืนสิทธิ์ “${enrollment.courseTitle || 'คอร์ส'}” สำเร็จ`, 'success');
       await reloadUserData();
     } catch (caughtError) {
-      showToast(caughtError instanceof Error ? caughtError.message : 'คืนสิทธิ์เรียนไม่สำเร็จ', 'error');
+      const message = caughtError instanceof Error ? caughtError.message : 'คืนสิทธิ์เรียนไม่สำเร็จ';
+      setRestoreError(message);
+      showToast(message, 'error');
     } finally {
       setEnrollingCourseId(null);
     }
@@ -207,13 +217,18 @@ export default function AdminUserDetailPage() {
 
   const handleRevokeCertificate = async () => {
     if (!revokeCertTarget) return;
+    const normalizedReason = revokeCertReason.trim();
+    if (!normalizedReason) {
+      setRevokeCertError('กรุณาระบุเหตุผลการเพิกถอนใบรับรอง');
+      return;
+    }
     setRevokingCert(true);
     setRevokeCertError('');
     try {
       const response = await fetch(`/api/admin/certificates/${revokeCertTarget.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'revoke', reason: revokeCertReason }),
+        body: JSON.stringify({ action: 'revoke', reason: normalizedReason }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'ไม่สามารถเพิกถอนใบรับรองได้');
@@ -249,17 +264,36 @@ export default function AdminUserDetailPage() {
   };
 
   const enrollmentAction = (enrollment: Enrollment) => enrollment.revokedAt ? (
-    <Button variant="outline" size="sm" disabled={Boolean(enrollingCourseId) || !enrollment.courseId} onClick={() => void handleRestore(enrollment)} aria-label={`คืนสิทธิ์คอร์ส ${enrollment.courseTitle || ''}`}>
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={Boolean(enrollingCourseId) || !enrollment.courseId}
+      onClick={() => {
+        setRestoreError('');
+        setRestoreTarget(enrollment);
+      }}
+    >
       <RotateCcw data-icon="inline-start" aria-hidden />
       {enrollingCourseId && enrollingCourseId === enrollment.courseId ? 'กำลังคืนสิทธิ์' : 'คืนสิทธิ์'}
+      <span className="sr-only">คอร์ส {enrollment.courseTitle || ''}</span>
     </Button>
   ) : (
-    <Button variant="ghost" size="icon-sm" onClick={() => { setDeleteError(''); setDeleteTarget(enrollment); }} aria-label={`ถอนสิทธิ์คอร์ส ${enrollment.courseTitle || ''}`}><Ban aria-hidden /></Button>
+    <Button
+      variant="outline"
+      size="sm"
+      className="border-destructive/30 text-destructive hover:bg-destructive-muted hover:text-destructive"
+      onClick={() => { setDeleteError(''); setDeleteTarget(enrollment); }}
+    >
+      <Ban data-icon="inline-start" aria-hidden />
+      ถอนสิทธิ์
+      <span className="sr-only">คอร์ส {enrollment.courseTitle || ''}</span>
+    </Button>
   );
 
   const handleEnroll = async (course: AvailableCourse) => {
     if (enrollingCourseId) return;
     setEnrollingCourseId(course.id);
+    setGrantError('');
     try {
       const response = await fetch(`/api/admin/users/${userId}/enrollments`, {
         method: 'POST',
@@ -268,10 +302,14 @@ export default function AdminUserDetailPage() {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'เพิ่มสิทธิ์เข้าเรียนไม่สำเร็จ');
+      setGrantTarget(null);
+      setGrantError('');
       showToast(`เพิ่ม “${course.title}” สำเร็จ`, 'success');
       await reloadUserData();
     } catch (caughtError) {
-      showToast(caughtError instanceof Error ? caughtError.message : 'เพิ่มสิทธิ์เข้าเรียนไม่สำเร็จ', 'error');
+      const message = caughtError instanceof Error ? caughtError.message : 'เพิ่มสิทธิ์เข้าเรียนไม่สำเร็จ';
+      setGrantError(message);
+      showToast(message, 'error');
     } finally {
       setEnrollingCourseId(null);
     }
@@ -313,21 +351,22 @@ export default function AdminUserDetailPage() {
   const roleText = (role: UserInfo['role']) => role === 'admin' ? 'ผู้ดูแลระบบ' : role === 'instructor' ? 'ผู้สอน' : 'ผู้เรียน';
   const formatPrice = (price: string | null) => parseFloat(price || '0') === 0 ? 'ฟรี' : new Intl.NumberFormat('th-TH', { style: 'currency', currency: 'THB' }).format(parseFloat(price || '0'));
 
-  const completedCount = enrollments.filter((enrollment) => enrollment.completedAt).length;
+  const activeEnrollments = enrollments.filter((enrollment) => !enrollment.revokedAt);
+  const revokedEnrollmentsCount = enrollments.length - activeEnrollments.length;
+  const completedCount = activeEnrollments.filter((enrollment) => enrollment.completedAt).length;
   const certifiedCourseIds = new Set((learnerCertificates ?? []).filter((certificate) => !certificate.revokedAt).map((certificate) => certificate.courseId));
   // A finished course without an active certificate is worth a look; it is otherwise flagged nowhere.
-  const missingCertificate = (enrollment: Enrollment) => Boolean(learnerCertificates && enrollment.completedAt && enrollment.courseId && !certifiedCourseIds.has(enrollment.courseId));
+  const missingCertificate = (enrollment: Enrollment) => Boolean(learnerCertificates && !enrollment.revokedAt && enrollment.completedAt && enrollment.courseId && !certifiedCourseIds.has(enrollment.courseId));
   const formatAmount = (amount: string) => new Intl.NumberFormat('th-TH', { style: 'currency', currency: 'THB' }).format(Number(amount));
-  const inProgressCount = enrollments.filter((enrollment) => !enrollment.completedAt && (enrollment.progressPercent ?? 0) > 0).length;
+  const inProgressCount = activeEnrollments.filter((enrollment) => !enrollment.completedAt && (enrollment.progressPercent ?? 0) > 0).length;
   const filteredAvailable = availableCourses.filter((course) => course.title.toLowerCase().includes(searchAvailable.toLowerCase()));
-  const filteredEnrolled = enrollments.filter((enrollment) => (enrollment.courseTitle || '').toLowerCase().includes(searchEnrolled.toLowerCase()));
 
   if (loading && !user) return <AdminLoadingState title="กำลังโหลดข้อมูลผู้ใช้" />;
   if (loadError && !user) return <AdminErrorState description={loadError} action={<Button variant="outline" onClick={() => void reloadUserData()}>ลองใหม่</Button>} />;
   if (!user) return null;
 
   return (
-    <div className="mx-auto grid w-full max-w-7xl gap-6">
+    <div className="grid gap-6">
       <AdminPageHeader
         eyebrow="ข้อมูลผู้เรียน"
         title={user.name || 'ไม่ระบุชื่อ'}
@@ -347,31 +386,69 @@ export default function AdminUserDetailPage() {
       ) : null}
 
       <section className="grid gap-4 sm:grid-cols-3" aria-label="สรุปการเรียนของผู้ใช้">
-        <AdminMetricCard label="คอร์สที่ลงทะเบียน" value={enrollments.length.toLocaleString('th-TH')} detail="สิทธิ์เรียนที่ยังอยู่ในบัญชี" tone="info" />
-        <AdminMetricCard label="เรียนจบ" value={completedCount.toLocaleString('th-TH')} detail="คอร์สที่มีวันที่เรียนจบแล้ว" tone="success" />
-        <AdminMetricCard label="กำลังเรียน" value={inProgressCount.toLocaleString('th-TH')} detail="เริ่มเรียนแล้วแต่ยังไม่จบ" tone="warning" />
+        <AdminMetricCard
+          label="คอร์สที่ลงทะเบียน"
+          value={activeEnrollments.length.toLocaleString('th-TH')}
+          detail={revokedEnrollmentsCount > 0 ? `สิทธิ์เรียนที่ใช้งานอยู่ (ถอนสิทธิ์แล้ว ${revokedEnrollmentsCount.toLocaleString('th-TH')})` : 'สิทธิ์เรียนที่ยังอยู่ในบัญชี'}
+          tone="info"
+        />
+        <AdminMetricCard label="เรียนจบ" value={completedCount.toLocaleString('th-TH')} detail="คอร์สที่ยังมีสิทธิ์และเรียนจบแล้ว" tone="success" />
+        <AdminMetricCard label="กำลังเรียน" value={inProgressCount.toLocaleString('th-TH')} detail="มีสิทธิ์และเริ่มเรียนแล้วแต่ยังไม่จบ" tone="warning" />
       </section>
 
       {user.role === 'instructor' || user.role === 'admin' ? (
         <InstructorProfileForm key={user.id} userId={user.id} profile={{ headline: user.headline, bio: user.bio, profileLinks: user.profileLinks }} />
       ) : null}
 
-      <AdminSection title="คอร์สที่ลงทะเบียน" description={`${enrollments.length.toLocaleString('th-TH')} คอร์ส`}>
+      <AdminSection
+        title="คอร์สที่ลงทะเบียน"
+        description={revokedEnrollmentsCount > 0
+          ? `ใช้งานอยู่ ${activeEnrollments.length.toLocaleString('th-TH')} คอร์ส · ถอนสิทธิ์แล้ว ${revokedEnrollmentsCount.toLocaleString('th-TH')} คอร์ส`
+          : `${activeEnrollments.length.toLocaleString('th-TH')} คอร์ส`}
+        actions={
+          <Button
+            size="sm"
+            onClick={() => {
+              setSearchAvailable('');
+              setAddCourseOpen(true);
+            }}
+          >
+            <Plus data-icon="inline-start" aria-hidden />
+            เพิ่มคอร์ส
+          </Button>
+        }
+      >
         {enrollments.length === 0 ? (
-          <AdminEmptyState icon={<BookOpen aria-hidden />} title="ยังไม่มีคอร์สที่ลงทะเบียน" description="เพิ่มสิทธิ์เข้าเรียนจากส่วนจัดการคอร์สด้านล่าง" />
+          <AdminEmptyState
+            icon={<BookOpen aria-hidden />}
+            title="ยังไม่มีคอร์สที่ลงทะเบียน"
+            description="คลิกปุ่มเพิ่มคอร์สเพื่อมอบสิทธิ์เข้าเรียนให้ผู้เรียนคนนี้โดยตรง"
+            action={
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setSearchAvailable('');
+                  setAddCourseOpen(true);
+                }}
+              >
+                <Plus data-icon="inline-start" aria-hidden />
+                เพิ่มคอร์ส
+              </Button>
+            }
+          />
         ) : (
-          <Table>
+          <Table className={adminStackedTableClass}>
             <TableHeader><TableRow><TableHead>คอร์ส</TableHead><TableHead>ความคืบหน้า</TableHead><TableHead>วันที่ลงทะเบียน</TableHead><TableHead>สถานะ</TableHead><TableHead className="text-right">จัดการ</TableHead></TableRow></TableHeader>
             <TableBody>
               {enrollments.map((enrollment) => {
                 const progress = enrollment.progressPercent || 0;
                 return (
                   <TableRow key={enrollment.id}>
-                    <TableCell><div className="font-medium">{enrollment.courseTitle || 'คอร์สที่ถูกลบ'}</div>{enrollment.coursePrice ? <div className="mt-1 text-xs text-muted-foreground">{formatPrice(enrollment.coursePrice)}</div> : null}</TableCell>
-                    <TableCell><div className="flex min-w-32 items-center gap-3"><Progress value={progress} className="w-24" aria-label={`ความคืบหน้า ${progress}%`} /><span className="w-10 text-right text-xs tabular-nums text-muted-foreground">{progress}%</span></div></TableCell>
-                    <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(enrollment.enrolledAt)}</TableCell>
-                    <TableCell><div className="flex flex-wrap gap-1.5">{enrollment.revokedAt ? <AdminStatusBadge tone="danger">ถอนสิทธิ์แล้ว</AdminStatusBadge> : null}<AdminStatusBadge tone={enrollment.completedAt ? 'success' : progress > 0 ? 'warning' : 'neutral'}>{enrollment.completedAt ? 'เรียนจบ' : progress > 0 ? 'กำลังเรียน' : 'ยังไม่เริ่ม'}</AdminStatusBadge>{missingCertificate(enrollment) ? <AdminStatusBadge tone="danger">ยังไม่มีใบรับรอง</AdminStatusBadge> : null}</div></TableCell>
-                    <TableCell><div className="flex justify-end">{enrollmentAction(enrollment)}</div></TableCell>
+                    <TableCell className="max-md:col-span-2" data-label="คอร์ส"><div className="font-medium">{enrollment.courseTitle || 'คอร์สที่ถูกลบ'}</div>{enrollment.coursePrice ? <div className="mt-1 text-xs text-muted-foreground">{formatPrice(enrollment.coursePrice)}</div> : null}</TableCell>
+                    <TableCell className="max-md:col-span-2" data-label="ความคืบหน้า"><div className="flex min-w-0 items-center gap-3 md:min-w-32"><Progress value={progress} className="w-24 max-md:flex-1" aria-label={`ความคืบหน้า ${progress}%`} /><span className="w-10 text-right text-xs tabular-nums text-muted-foreground">{progress}%</span></div></TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground" data-label="วันที่ลงทะเบียน">{formatDate(enrollment.enrolledAt)}</TableCell>
+                    <TableCell data-label="สถานะ"><div className="flex flex-wrap gap-1.5">{enrollment.revokedAt ? <AdminStatusBadge tone="danger">ถอนสิทธิ์แล้ว</AdminStatusBadge> : null}<AdminStatusBadge tone={enrollment.completedAt ? 'success' : progress > 0 ? 'warning' : 'neutral'}>{enrollment.completedAt ? 'เรียนจบ' : progress > 0 ? 'กำลังเรียน' : 'ยังไม่เริ่ม'}</AdminStatusBadge>{missingCertificate(enrollment) ? <AdminStatusBadge tone="danger">ยังไม่มีใบรับรอง</AdminStatusBadge> : null}</div></TableCell>
+                    <TableCell className="max-md:col-span-2" data-label="จัดการ"><div className="flex justify-end max-md:justify-start">{enrollmentAction(enrollment)}</div></TableCell>
                   </TableRow>
                 );
               })}
@@ -388,17 +465,17 @@ export default function AdminUserDetailPage() {
         ) : learnerPayments.length === 0 ? (
           <AdminEmptyState icon={<WalletCards aria-hidden />} title="ยังไม่มีรายการชำระเงิน" description="คอร์สที่ได้จากผู้ดูแลหรือคอร์สฟรีไม่มีรายการชำระเงิน" />
         ) : (
-          <Table>
+          <Table className={adminStackedTableClass}>
             <TableHeader><TableRow><TableHead>รายการ</TableHead><TableHead className="text-right">จำนวน</TableHead><TableHead>ช่องทาง</TableHead><TableHead>สถานะ</TableHead><TableHead>เวลา</TableHead></TableRow></TableHeader>
             <TableBody>
               {learnerPayments.map((payment) => {
                 const reconciliationHref = getReconciliationHref(payment);
                 return (
                   <TableRow key={payment.id}>
-                    <TableCell><div className="font-medium">{payment.bundleTitle || payment.courseTitle || payment.itemTitle || '-'}</div><div className="mt-1 font-mono text-xs text-muted-foreground">{payment.id}</div></TableCell>
-                    <TableCell className="text-right font-semibold tabular-nums">{formatAmount(payment.amount)}</TableCell>
-                    <TableCell>{paymentMethodText[payment.method] ?? payment.method}</TableCell>
-                    <TableCell>
+                    <TableCell className="max-md:col-span-2" data-label="รายการ"><div className="font-medium">{payment.bundleTitle || payment.courseTitle || payment.itemTitle || '-'}</div><div className="mt-1 font-mono text-xs text-muted-foreground">{payment.id}</div></TableCell>
+                    <TableCell className="text-right font-semibold tabular-nums" data-label="จำนวน">{formatAmount(payment.amount)}</TableCell>
+                    <TableCell data-label="ช่องทาง">{paymentMethodText[payment.method] ?? payment.method}</TableCell>
+                    <TableCell data-label="สถานะ">
                       <div className="flex flex-col items-start gap-1">
                         <AdminStatusBadge tone={paymentStatusTone(payment.status)}>{paymentStatusText[payment.status] ?? payment.status}</AdminStatusBadge>
                         {reconciliationHref ? (
@@ -406,7 +483,7 @@ export default function AdminUserDetailPage() {
                         ) : null}
                       </div>
                     </TableCell>
-                    <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(payment.createdAt)}</TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground" data-label="เวลา">{formatDate(payment.createdAt)}</TableCell>
                   </TableRow>
                 );
               })}
@@ -416,29 +493,35 @@ export default function AdminUserDetailPage() {
       </AdminSection>
 
       <AdminSection title="ใบรับรอง" description={learnerCertificates ? `${learnerCertificates.length.toLocaleString('th-TH')} ใบ` : undefined}>
-        {historyError ? null : !learnerCertificates ? (
+        {historyError ? (
+          <AdminErrorState
+            title="โหลดรายการใบรับรองไม่สำเร็จ"
+            description="ไม่สามารถแสดงข้อมูลใบรับรองได้ในขณะนี้ กรุณาลองโหลดใหม่อีกครั้ง"
+            action={<Button variant="outline" onClick={() => void reloadHistory()}>ลองใหม่</Button>}
+          />
+        ) : !learnerCertificates ? (
           <AdminLoadingState title="กำลังโหลดใบรับรอง" />
         ) : learnerCertificates.length === 0 ? (
           <AdminEmptyState icon={<Award aria-hidden />} title="ยังไม่มีใบรับรอง" description="ใบรับรองจะออกให้อัตโนมัติเมื่อผู้เรียนเรียนจบคอร์สครบทุกบทเรียน" />
         ) : (
-          <Table>
+          <Table className={adminStackedTableClass}>
             <TableHeader><TableRow><TableHead>คอร์ส</TableHead><TableHead>รหัส</TableHead><TableHead>ออกเมื่อ</TableHead><TableHead>สถานะ</TableHead><TableHead className="text-right">จัดการ</TableHead></TableRow></TableHeader>
             <TableBody>
               {learnerCertificates.map((certificate) => (
                 <TableRow key={certificate.id}>
-                  <TableCell className="font-medium">{certificate.courseTitle}</TableCell>
-                  <TableCell className="font-mono text-xs">{certificate.certificateCode}</TableCell>
-                  <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(certificate.issuedAt)}</TableCell>
-                  <TableCell>
+                  <TableCell className="font-medium max-md:col-span-2" data-label="คอร์ส">{certificate.courseTitle}</TableCell>
+                  <TableCell className="font-mono text-xs" data-label="รหัส">{certificate.certificateCode}</TableCell>
+                  <TableCell className="whitespace-nowrap text-muted-foreground" data-label="ออกเมื่อ">{formatDate(certificate.issuedAt)}</TableCell>
+                  <TableCell data-label="สถานะ">
                     <div className="flex flex-col items-start gap-1">
                       <AdminStatusBadge tone={certificate.revokedAt ? 'danger' : 'success'}>{certificate.revokedAt ? 'ถูกเพิกถอน' : 'ใช้งานได้'}</AdminStatusBadge>
                       {certificate.revokedReason ? <span className="text-xs text-muted-foreground">{certificate.revokedReason}</span> : null}
                     </div>
                   </TableCell>
-                  <TableCell>
-                    <div className="flex items-center justify-end gap-1.5">
+                  <TableCell className="max-md:col-span-2" data-label="จัดการ">
+                    <div className="flex items-center justify-end gap-1.5 max-md:justify-start">
                       <Button asChild variant="ghost" size="icon-sm">
-                        <a href={`/certificate/${certificate.certificateCode}`} target="_blank" rel="noreferrer" aria-label={`เปิดหน้าใบรับรอง ${certificate.certificateCode}`}>
+                        <a href={`/certificate/${certificate.certificateCode}`} target="_blank" rel="noopener noreferrer" aria-label={`เปิดหน้าใบรับรอง ${certificate.certificateCode}`}>
                           <ExternalLink aria-hidden />
                         </a>
                       </Button>
@@ -477,28 +560,81 @@ export default function AdminUserDetailPage() {
         )}
       </AdminSection>
 
-      <AdminSection title="จัดการสิทธิ์คอร์ส" description="เพิ่มคอร์สโดยผู้ดูแล ถอนสิทธิ์ หรือคืนสิทธิ์ที่ถอนไว้ ความคืบหน้ายังเก็บไว้ทุกกรณี">
-        <div className="grid gap-5 lg:grid-cols-2">
-          <CoursePickerPanel title={`คอร์สที่เพิ่มได้ (${availableCourses.length})`} search={searchAvailable} onSearchChange={setSearchAvailable} placeholder="ค้นหาคอร์สที่เพิ่มได้">
-            {filteredAvailable.length ? filteredAvailable.map((course) => (
-              <div key={course.id} className="flex items-center justify-between gap-3 border-b px-3 py-3 last:border-0">
-                <div className="min-w-0"><div className="truncate font-medium">{course.title}</div><div className="mt-1 text-xs text-muted-foreground">{formatPrice(course.price)}</div></div>
-                <Button size="sm" disabled={Boolean(enrollingCourseId)} onClick={() => void handleEnroll(course)}><Plus data-icon="inline-start" aria-hidden />{enrollingCourseId === course.id ? 'กำลังเพิ่ม' : 'เพิ่ม'}</Button>
-              </div>
-            )) : <div className="p-6 text-center text-sm text-muted-foreground">ไม่มีคอร์สที่สามารถเพิ่มได้</div>}
-          </CoursePickerPanel>
+      <Dialog open={addCourseOpen} onOpenChange={setAddCourseOpen}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>เพิ่มคอร์สให้ผู้เรียน</DialogTitle>
+            <DialogDescription>
+              เลือกคอร์สที่ต้องการมอบสิทธิ์เข้าเรียนโดยผู้ดูแล ({availableCourses.length.toLocaleString('th-TH')} คอร์สที่เพิ่มได้)
+            </DialogDescription>
+          </DialogHeader>
+          <InputGroup>
+            <InputGroupAddon><Search aria-hidden /></InputGroupAddon>
+            <InputGroupInput
+              value={searchAvailable}
+              onChange={(event) => setSearchAvailable(event.target.value)}
+              placeholder="ค้นหาคอร์สที่เพิ่มได้"
+              aria-label="ค้นหาคอร์สที่เพิ่มได้"
+            />
+          </InputGroup>
+          <div className="max-h-80 overflow-y-auto rounded-xl border border-border">
+            {filteredAvailable.length > 0 ? (
+              filteredAvailable.map((course) => (
+                <div key={course.id} className="flex items-center justify-between gap-3 border-b border-border px-3 py-3 last:border-0">
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-medium text-foreground">{course.title}</div>
+                    <div className="mt-1 text-xs text-muted-foreground">{formatPrice(course.price)}</div>
+                  </div>
+                  <Button
+                    size="sm"
+                    disabled={Boolean(enrollingCourseId)}
+                    onClick={() => {
+                      setAddCourseOpen(false);
+                      setGrantError('');
+                      setGrantTarget(course);
+                    }}
+                  >
+                    <Plus data-icon="inline-start" aria-hidden />
+                    เพิ่มสิทธิ์
+                  </Button>
+                </div>
+              ))
+            ) : (
+              <div className="p-6 text-center text-sm text-muted-foreground">ไม่มีคอร์สที่สามารถเพิ่มได้</div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAddCourseOpen(false)}>ปิด</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-          <CoursePickerPanel title={`คอร์สที่ลงทะเบียน (${enrollments.length})`} search={searchEnrolled} onSearchChange={setSearchEnrolled} placeholder="ค้นหาคอร์สที่ลงทะเบียน">
-            {filteredEnrolled.length ? filteredEnrolled.map((enrollment) => (
-              <div key={enrollment.id} className="flex items-center justify-between gap-3 border-b px-3 py-3 last:border-0">
-                <div className="min-w-0"><div className="truncate font-medium">{enrollment.courseTitle || 'คอร์สที่ถูกลบ'}</div><div className="mt-1 text-xs text-muted-foreground">{enrollment.progressPercent || 0}% · {enrollment.revokedAt ? 'ถอนสิทธิ์แล้ว' : enrollment.completedAt ? 'เรียนจบ' : 'กำลังเรียน'}</div></div>
-                {enrollmentAction(enrollment)}
-              </div>
-            )) : <div className="p-6 text-center text-sm text-muted-foreground">ยังไม่มีคอร์สที่ลงทะเบียน</div>}
-          </CoursePickerPanel>
-        </div>
-      </AdminSection>
-
+      <AdminConfirmActionDialog
+        open={Boolean(grantTarget)}
+        destructive={false}
+        title="ยืนยันการเพิ่มสิทธิ์เข้าเรียน"
+        description="ผู้ดูแลระบบกำลังมอบสิทธิ์เข้าเรียนคอร์สนี้ให้ผู้เรียนโดยตรง (ไม่ต้องผ่านการชำระเงิน) ระบบจะบันทึกประวัติการมอบสิทธิ์ไว้"
+        target={grantTarget ? `${grantTarget.title} · ${formatPrice(grantTarget.price)}` : undefined}
+        confirmLabel="ยืนยันเพิ่มสิทธิ์"
+        pending={Boolean(enrollingCourseId && grantTarget && enrollingCourseId === grantTarget.id)}
+        pendingLabel="กำลังเพิ่มสิทธิ์"
+        error={grantError || undefined}
+        onConfirm={() => { if (grantTarget) void handleEnroll(grantTarget); }}
+        onOpenChange={(open) => { if (!open) { setGrantTarget(null); setGrantError(''); } }}
+      />
+      <AdminConfirmActionDialog
+        open={Boolean(restoreTarget)}
+        destructive={false}
+        title="ยืนยันการคืนสิทธิ์เรียน"
+        description="ผู้เรียนจะกลับมามีสิทธิ์เข้าเรียนคอร์สนี้ได้ทันที โดยยังคงความคืบหน้าและประวัติการเรียนเดิมไว้ทั้งหมด"
+        target={restoreTarget?.courseTitle || 'คอร์สที่ไม่ระบุชื่อ'}
+        confirmLabel="ยืนยันคืนสิทธิ์"
+        pending={Boolean(enrollingCourseId && restoreTarget?.courseId && enrollingCourseId === restoreTarget.courseId)}
+        pendingLabel="กำลังคืนสิทธิ์"
+        error={restoreError || undefined}
+        onConfirm={() => { if (restoreTarget) void handleRestore(restoreTarget); }}
+        onOpenChange={(open) => { if (!open) { setRestoreTarget(null); setRestoreError(''); } }}
+      />
       <AdminConfirmActionDialog
         open={Boolean(deleteTarget)}
         title="ถอนสิทธิ์เรียน"
@@ -540,48 +676,30 @@ export default function AdminUserDetailPage() {
             </DialogDescription>
           </DialogHeader>
           {revokeCertError ? <Alert variant="destructive"><AlertTitle>เพิกถอนไม่สำเร็จ</AlertTitle><AlertDescription>{revokeCertError}</AlertDescription></Alert> : null}
-          <Field>
+          <Field data-invalid={Boolean(revokeCertReason.length > 0 && !revokeCertReason.trim())}>
             <FieldLabel htmlFor="revoke-certificate-reason">เหตุผลการเพิกถอน</FieldLabel>
             <Textarea
               id="revoke-certificate-reason"
               value={revokeCertReason}
-              onChange={(event) => setRevokeCertReason(event.target.value)}
+              onChange={(event) => {
+                setRevokeCertReason(event.target.value);
+                if (revokeCertError) setRevokeCertError('');
+              }}
               rows={3}
+              required
               placeholder="เช่น ออกให้ผิดพลาด หรือมีการคืนเงินและยกเลิกสิทธิ์"
             />
+            <FieldDescription>จำเป็นต้องระบุเหตุผลก่อนยืนยัน เพื่อเก็บไว้ในบันทึกการตรวจสอบ</FieldDescription>
+            {revokeCertReason.length > 0 && !revokeCertReason.trim() ? <FieldError>เหตุผลต้องไม่เป็นช่องว่าง</FieldError> : null}
           </Field>
           <DialogFooter>
             <Button variant="outline" disabled={revokingCert} onClick={() => setRevokeCertTarget(null)}>ยกเลิก</Button>
-            <Button variant="destructive" disabled={revokingCert} onClick={() => void handleRevokeCertificate()}>
+            <Button variant="destructive" disabled={revokingCert || !revokeCertReason.trim()} onClick={() => void handleRevokeCertificate()}>
               {revokingCert ? <AdminPendingLabel>กำลังเพิกถอน</AdminPendingLabel> : 'ยืนยันการเพิกถอน'}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
-  );
-}
-
-function CoursePickerPanel({
-  title,
-  search,
-  onSearchChange,
-  placeholder,
-  children,
-}: {
-  title: string;
-  search: string;
-  onSearchChange: (value: string) => void;
-  placeholder: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="overflow-hidden rounded-xl border">
-      <div className="border-b bg-muted/40 p-3">
-        <div className="mb-2 text-sm font-semibold">{title}</div>
-        <InputGroup><InputGroupAddon><Search aria-hidden /></InputGroupAddon><InputGroupInput value={search} onChange={(event) => onSearchChange(event.target.value)} placeholder={placeholder} /></InputGroup>
-      </div>
-      <div className="max-h-80 overflow-y-auto">{children}</div>
     </div>
   );
 }

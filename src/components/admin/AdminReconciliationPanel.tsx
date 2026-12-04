@@ -1,6 +1,7 @@
 'use client';
 
 import { CheckCircle2, ChevronLeft, ChevronRight, RefreshCw, Search, ShieldAlert, XCircle } from 'lucide-react';
+import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 
@@ -12,6 +13,7 @@ import {
   AdminPendingLabel,
   AdminSection,
   AdminStatusBadge,
+  adminStackedTableClass,
 } from '@/components/admin/ui/AdminOperations';
 import ReconciliationCaseDetails, {
   describeCaseBlock,
@@ -261,8 +263,11 @@ export default function AdminReconciliationPanel({
   const formatDate = (date: string | null) => date
     ? new Date(date).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' })
     : '-';
-  const formatAmount = (amount: string) => new Intl.NumberFormat('th-TH', { style: 'currency', currency: 'THB' }).format(parseFloat(amount));
+  const formatAmount = (amount: string | number) => new Intl.NumberFormat('th-TH', { style: 'currency', currency: 'THB' }).format(Number(amount || 0));
   const statusTone = (status: string) => status === 'completed' ? 'success' : status === 'failed' ? 'danger' : status === 'verifying' ? 'warning' : 'info';
+
+  const selectedPayments = payments.filter((payment) => selected.has(payment.id));
+  const selectedTotalAmount = selectedPayments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
 
   const intentTitle = actionIntent?.type === 'bulk'
     ? `ทำเครื่องหมาย ${selected.size.toLocaleString('th-TH')} รายการว่าล้มเหลว`
@@ -354,7 +359,7 @@ export default function AdminReconciliationPanel({
         ) : payments.length === 0 && loadError ? null : payments.length === 0 ? (
           <AdminEmptyState icon={<ShieldAlert aria-hidden />} title={`ไม่พบรายการ${statusLabels[statusFilter]}`} description={searchTerm ? 'ไม่มีรายการที่ตรงกับคำค้นในช่วงเวลาที่เลือก ลองล้างการค้นหาหรือเปลี่ยนช่วงเวลา' : 'ไม่มีรายการในช่วงเวลาที่เลือก ลองเปลี่ยนสถานะหรือช่วงเวลา'} tone="success" />
         ) : (
-          <Table>
+          <Table className={adminStackedTableClass}>
             <TableHeader>
               <TableRow>
                 {statusFilter === 'verifying' ? (
@@ -367,28 +372,51 @@ export default function AdminReconciliationPanel({
                 <TableHead>รายการ</TableHead>
                 <TableHead className="text-right">จำนวน</TableHead>
                 <TableHead>สถานะ</TableHead>
-                <TableHead className="text-center">Retry</TableHead>
+                <TableHead className="text-center">ลองซ้ำ</TableHead>
                 <TableHead className="text-right">จัดการ</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {payments.map((payment) => (
                 <TableRow key={payment.id}>
-                  {statusFilter === 'verifying' ? <TableCell><Checkbox checked={selected.has(payment.id)} onCheckedChange={() => toggleSelect(payment.id)} disabled={showingStaleRows || (selectionAtLimit && !selected.has(payment.id))} aria-label={`เลือกธุรกรรม ${payment.id}`} /></TableCell> : null}
-                  <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(payment.createdAt)}</TableCell>
-                  <TableCell>
-                    <div className="font-medium">{payment.userName || '-'}</div>
+                  {statusFilter === 'verifying' ? (
+                    <TableCell className="max-md:absolute max-md:top-4 max-md:right-4">
+                      <Checkbox
+                        checked={selected.has(payment.id)}
+                        onCheckedChange={() => toggleSelect(payment.id)}
+                        disabled={showingStaleRows || (selectionAtLimit && !selected.has(payment.id))}
+                        aria-label={`เลือกธุรกรรม ${payment.id}`}
+                      />
+                    </TableCell>
+                  ) : null}
+                  <TableCell
+                    className={statusFilter === 'verifying' ? 'whitespace-nowrap text-muted-foreground max-md:pr-10' : 'whitespace-nowrap text-muted-foreground'}
+                    data-label="วันที่"
+                  >
+                    {formatDate(payment.createdAt)}
+                  </TableCell>
+                  <TableCell className="max-md:col-span-2" data-label="ผู้ชำระ">
+                    {payment.userId ? (
+                      <Link
+                        href={`/admin/users/${payment.userId}`}
+                        className="inline-block rounded-sm font-medium text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                      >
+                        {payment.userName || '-'}
+                      </Link>
+                    ) : (
+                      <div className="font-medium">{payment.userName || '-'}</div>
+                    )}
                     <div className="mt-1 text-xs text-muted-foreground">{payment.userEmail || '-'}</div>
                   </TableCell>
-                  <TableCell>
-                    <div className="max-w-64 truncate font-medium">{payment.itemTitle || payment.courseTitle || payment.bundleTitle || '-'}</div>
+                  <TableCell className="max-md:col-span-2" data-label="รายการ">
+                    <div className="max-w-64 truncate font-medium max-md:max-w-none max-md:whitespace-normal">{payment.itemTitle || payment.courseTitle || payment.bundleTitle || '-'}</div>
                     <div className="mt-1 font-mono text-xs text-muted-foreground">{payment.bundleId ? 'ชุดคอร์ส' : 'คอร์ส'} · {payment.id.slice(0, 8)}</div>
                   </TableCell>
-                  <TableCell className="text-right font-semibold tabular-nums">{formatAmount(payment.amount)}</TableCell>
-                  <TableCell><AdminStatusBadge tone={statusTone(payment.status)}>{statusLabels[payment.status as StatusFilter] || payment.status}</AdminStatusBadge></TableCell>
-                  <TableCell className="text-center tabular-nums text-muted-foreground">{payment.retryCount || 0}</TableCell>
-                  <TableCell>
-                    <div className="flex justify-end gap-2">
+                  <TableCell className="text-right font-semibold tabular-nums" data-label="จำนวน">{formatAmount(payment.amount)}</TableCell>
+                  <TableCell data-label="สถานะ"><AdminStatusBadge tone={statusTone(payment.status)}>{statusLabels[payment.status as StatusFilter] || payment.status}</AdminStatusBadge></TableCell>
+                  <TableCell className="text-center tabular-nums text-muted-foreground" data-label="ลองซ้ำ">{payment.retryCount || 0}</TableCell>
+                  <TableCell className="max-md:col-span-2" data-label="จัดการ">
+                    <div className="flex justify-end gap-2 max-md:justify-start max-md:pt-1">
                       {payment.status === 'verifying' || payment.status === 'failed' ? (
                         <>
                           <Button size="sm" variant="outline" disabled={showingStaleRows} onClick={() => openAction({ type: 'single', payment, action: 'approve' })}>อนุมัติ</Button>
@@ -441,6 +469,26 @@ export default function AdminReconciliationPanel({
               rowStatus={actionIntent.payment.status}
               onRetry={() => void caseLoad.reload()}
             />
+          ) : actionIntent?.type === 'bulk' ? (
+            <div className="rounded-lg border border-border bg-muted/40 p-3.5 text-sm">
+              <dl className="grid gap-2 sm:grid-cols-2">
+                <div>
+                  <dt className="text-xs text-muted-foreground">จำนวนรายการที่เลือก</dt>
+                  <dd className="mt-0.5 font-semibold tabular-nums text-foreground">
+                    {selectedPayments.length.toLocaleString('th-TH')} รายการ
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">ยอดรวมทั้งหมด</dt>
+                  <dd className="mt-0.5 font-semibold tabular-nums text-foreground">
+                    {formatAmount(selectedTotalAmount)}
+                  </dd>
+                </div>
+              </dl>
+              <p className="mt-2.5 border-t border-border pt-2.5 text-xs text-muted-foreground">
+                รายการที่เลือกทั้งหมดจะถูกเปลี่ยนสถานะเป็นล้มเหลวและไม่ได้รับสิทธิ์เข้าเรียน
+              </p>
+            </div>
           ) : null}
           {actionError ? <Alert variant="destructive"><AlertTitle>ดำเนินการไม่สำเร็จ</AlertTitle><AlertDescription>{actionError}</AlertDescription></Alert> : null}
           <Field data-invalid={Boolean(reason && reason.trim().length < 5)}>

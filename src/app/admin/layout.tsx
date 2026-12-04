@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { requireAdminPage } from '@/lib/auth/admin-page';
 import AdminHeader from '@/components/admin/AdminHeader';
 import AdminSidebar from '@/components/admin/AdminSidebar';
+import SkipToMainContent from '@/components/layout/SkipToMainContent';
+import { MAIN_CONTENT_ID } from '@/lib/navigation-model';
 import './admin-theme.css';
 
 export const metadata: Metadata = {
@@ -19,14 +21,19 @@ export default async function AdminLayout({
   const userName = user.name || user.email || 'Admin';
 
   return (
-    <div className="admin-theme min-h-screen overflow-x-clip bg-background">
+    <div className="admin-theme min-h-screen overflow-x-clip bg-muted">
+      <SkipToMainContent />
       <div className="relative flex min-h-screen items-stretch">
         <AdminSidebar userName={userName} />
 
         <div className="min-w-0 flex-1">
           <AdminHeader userName={userName} />
 
-          <main className="admin-content w-full p-4 sm:p-6 lg:p-7 xl:p-8">
+          <main
+            id={MAIN_CONTENT_ID}
+            tabIndex={-1}
+            className="admin-content w-full p-4 focus:outline-none sm:p-6 lg:p-7 xl:p-8"
+          >
             <div
               className="admin-route-surface"
               data-admin-route-surface

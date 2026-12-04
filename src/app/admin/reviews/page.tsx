@@ -13,6 +13,7 @@ import {
   AdminPageHeader,
   AdminSection,
   AdminStatusBadge,
+  adminStackedTableClass,
 } from '@/components/admin/ui/AdminOperations';
 import { Button } from '@/components/ui/button';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
@@ -64,7 +65,7 @@ function RatingStars({ rating }: { rating: number }) {
         <Star
           key={score}
           aria-hidden
-          className={score <= rating ? 'size-3.5 fill-amber-500 text-amber-500' : 'size-3.5 text-border'}
+          className={score <= rating ? 'size-3.5 fill-current text-[var(--color-warning-strong)]' : 'size-3.5 text-border'}
         />
       ))}
     </span>
@@ -268,7 +269,7 @@ export default function AdminReviewsPage() {
           />
         ) : (
           <>
-            <Table>
+            <Table className={adminStackedTableClass}>
               <TableHeader>
                 <TableRow>
                   <TableHead>ผู้รีวิว</TableHead>
@@ -283,31 +284,36 @@ export default function AdminReviewsPage() {
               <TableBody>
                 {reviews.map((review) => (
                   <TableRow key={review.id} className={review.isHidden ? 'bg-muted/30 opacity-70' : undefined}>
-                    <TableCell>
+                    <TableCell className="max-md:col-span-2" data-label="ผู้รีวิว">
                       <p className="font-medium text-foreground">
                         {review.displayName || review.userName || 'ไม่ระบุชื่อ'}
                       </p>
-                      <p className="mt-1 max-w-44 truncate text-xs text-muted-foreground">
+                      <p className="mt-1 max-w-44 truncate text-xs text-muted-foreground max-md:max-w-none">
                         {review.userEmail || (review.userId ? 'สมาชิกในระบบ' : 'นำเข้าจากระบบเดิม')}
                       </p>
                     </TableCell>
-                    <TableCell className="max-w-52">
+                    <TableCell className="max-w-52 max-md:col-span-2" data-label="คอร์ส">
                       <span className="line-clamp-2">{review.courseTitle || 'ไม่พบชื่อคอร์ส'}</span>
                       {review.courseSlug && review.courseStatus === 'published' ? (
-                        <Link href={`/courses/${review.courseSlug}`} target="_blank" className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-link hover:underline">
+                        <Link
+                          href={`/courses/${review.courseSlug}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-link hover:underline"
+                        >
                           ดูหน้าคอร์ส<ExternalLink className="size-3" aria-hidden />
                         </Link>
                       ) : null}
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label="คะแนน">
                       <RatingStars rating={review.rating} />
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="max-md:col-span-2" data-label="ความคิดเห็น">
                       <p className="line-clamp-3 text-sm leading-5 text-muted-foreground">
                         {review.comment || 'ไม่มีความคิดเห็น'}
                       </p>
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label="สถานะ">
                       <div className="flex flex-wrap gap-1.5">
                         {review.isVerified ? <AdminStatusBadge tone="success">ผู้เรียนจริง</AdminStatusBadge> : null}
                         {review.isHidden ? (
@@ -317,9 +323,9 @@ export default function AdminReviewsPage() {
                         )}
                       </div>
                     </TableCell>
-                    <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(review.createdAt)}</TableCell>
-                    <TableCell>
-                      <div className="flex justify-end gap-1">
+                    <TableCell className="whitespace-nowrap text-muted-foreground" data-label="วันที่">{formatDate(review.createdAt)}</TableCell>
+                    <TableCell className="max-md:col-span-2" data-label="การทำงาน">
+                      <div className="flex justify-end gap-1 max-md:justify-start">
                         <Button
                           variant="ghost"
                           size="icon-sm"

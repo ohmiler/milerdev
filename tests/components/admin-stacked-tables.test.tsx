@@ -21,12 +21,22 @@ describe('admin tables on phones', () => {
   });
 
   it.each([
-    ['src/app/admin/payments/page.tsx', ['รายการ', 'จำนวน', 'ช่องทาง', 'สถานะ', 'เวลา']],
-    ['src/app/admin/users/page.tsx', ['บทบาท', 'สถานะ', 'คอร์ส', 'วันที่สมัคร']],
-  ])('%s stacks its rows and names each narrow cell', (path, labels) => {
+    ['src/app/admin/payments/page.tsx', 1, ['รายการ', 'จำนวน', 'ช่องทาง', 'สถานะ', 'เวลา']],
+    ['src/app/admin/users/page.tsx', 1, ['บทบาท', 'สถานะ', 'คอร์ส', 'วันที่สมัคร']],
+    ['src/components/admin/AdminReconciliationPanel.tsx', 1, ['วันที่', 'ผู้ชำระ', 'รายการ', 'จำนวน', 'สถานะ', 'ลองซ้ำ', 'จัดการ']],
+    ['src/components/admin/CourseEnrollmentsView.tsx', 1, ['ผู้เรียน', 'ความคืบหน้า', 'บทเรียนที่จบ', 'สถานะ', 'วันที่ลงทะเบียน']],
+    ['src/app/admin/reviews/page.tsx', 1, ['ผู้รีวิว', 'คอร์ส', 'คะแนน', 'ความคิดเห็น', 'สถานะ', 'วันที่', 'การทำงาน']],
+    [
+      'src/app/admin/users/[id]/page.tsx',
+      3,
+      ['คอร์ส', 'ความคืบหน้า', 'วันที่ลงทะเบียน', 'สถานะ', 'จัดการ', 'รายการ', 'จำนวน', 'ช่องทาง', 'เวลา', 'รหัส', 'ออกเมื่อ'],
+    ],
+  ])('%s stacks its %i table(s) and names each narrow cell', (path, expectedTables, labels) => {
     const page = source(path);
 
-    expect(page).toContain('<Table className={adminStackedTableClass}>');
+    const stackedTables = page.match(/<Table className=\{adminStackedTableClass\}>/g) ?? [];
+    expect(stackedTables).toHaveLength(expectedTables);
+    expect(page).not.toContain('<Table>');
     for (const label of labels) expect(page).toContain(`data-label="${label}"`);
   });
 });

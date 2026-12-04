@@ -22,7 +22,7 @@ export default function AdminSidebar({ userName }: AdminSidebarProps) {
   );
 
   return (
-    <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-border bg-card lg:flex">
+    <aside aria-label="แถบนำทางผู้ดูแลระบบ" className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-border bg-card lg:flex">
       <div className="border-b border-border p-4">
         <Link href="/admin" className="flex items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
           <span className="grid size-10 place-items-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">MD</span>
@@ -47,8 +47,8 @@ export default function AdminSidebar({ userName }: AdminSidebarProps) {
         </div>
 
         {adminSecondaryLinkGroups.map((group) => (
-          <section key={group.title}>
-            <h2 className="mb-1.5 px-3 text-xs font-semibold text-muted-foreground">{group.title}</h2>
+          <div key={group.title}>
+            <p className="mb-1.5 px-3 text-xs font-semibold text-muted-foreground">{group.title}</p>
             <div className="flex flex-col gap-1">
               {group.items.map((link) => {
                 const active = isAdminNavActive(pathname, link);
@@ -60,7 +60,7 @@ export default function AdminSidebar({ userName }: AdminSidebarProps) {
                 );
               })}
             </div>
-          </section>
+          </div>
         ))}
       </nav>
 
