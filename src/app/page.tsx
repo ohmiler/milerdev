@@ -507,16 +507,15 @@ export default async function HomePage() {
             </div>
           </div>
         </section>
-
-        <Suspense fallback={null}>
-          <HomeMobileActionBar
-            promotionLine={promotionLine}
-            lowestPriceFormatted={catalog.lowestPriceFormatted}
-          />
-        </Suspense>
       </MainContent>
 
       <Footer />
+      <Suspense fallback={null}>
+        <HomeMobileActionBar
+          promotionLine={promotionLine}
+          lowestPriceFormatted={catalog.lowestPriceFormatted}
+        />
+      </Suspense>
     </>
   );
 }

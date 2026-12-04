@@ -34,7 +34,9 @@ describe('course curriculum', () => {
     await user.click(screen.getByRole('button', { name: /ดูเฉพาะ.*บทฟรี/ }));
     expect(screen.getAllByRole('listitem')).toHaveLength(10);
     await user.click(screen.getByRole('button', { name: /^บทที่ 01 หัวข้อ 1 .*ต้องสมัครเรียนก่อน$/ }));
-    expect(push).toHaveBeenLastCalledWith('/login?callbackUrl=/courses/react');
+    expect(push).toHaveBeenCalledTimes(1);
+    const modalAction = screen.getByRole('link', { name: 'ดูราคาและวิธีเข้าเรียน' });
+    expect(modalAction.getAttribute('href')).toBe('#course-action');
   });
 
   it('expands and collapses the curriculum and preserves enrolled lesson navigation', async () => {

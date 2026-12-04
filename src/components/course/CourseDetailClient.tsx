@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, useCallback } from 'react';
 import Link from 'next/link';
+import { useSession } from 'next-auth/react';
 import { Award, BookOpen, CircleCheck, CirclePlay, Clock, Infinity as InfinityIcon, MonitorSmartphone } from 'lucide-react';
 import EnrollButton from '@/components/course/EnrollButton';
 import MobileActionBar from '@/components/layout/MobileActionBar';
@@ -37,6 +38,16 @@ const EnrollmentContext = createContext<{
 
 export function useEnrollment() {
   return useContext(EnrollmentContext);
+}
+
+/** Hides the bundle upsell under the purchase card once the learner is enrolled (or while checking a signed-in session). */
+export function CoursePurchaseUpsellGate({ children }: { children: React.ReactNode }) {
+  const { status } = useEnrollment();
+  const sessionStatus = useSession()?.status ?? 'unauthenticated';
+  if (status === 'enrolled' || (status === 'checking' && sessionStatus === 'authenticated')) {
+    return null;
+  }
+  return <>{children}</>;
 }
 
 // Provider that wraps the course detail section
@@ -114,6 +125,8 @@ export default function CourseDetailClient({
   renderMode,
 }: CourseDetailClientProps) {
   const { status, isEnrolled, learning, setEnrollmentStatus, setLearning } = useEnrollment();
+  const sessionStatus = useSession()?.status ?? 'unauthenticated';
+  const isCheckingSignedIn = status === 'checking' && sessionStatus === 'authenticated';
   const price = decisionFacts.price.effective;
   const promoLabel = decisionFacts.promotion.label;
   const courseReady = decisionFacts.readiness === 'ready';
@@ -182,34 +195,41 @@ export default function CourseDetailClient({
 
     return (
       <div className="grid gap-4">
-        <div className="grid gap-2">
-          <p className="text-sm font-semibold text-muted-foreground">{onSale ? 'ราคาช่วงโปรโมชัน' : 'ค่าสมัครคอร์ส'}</p>
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 tabular-nums">
-            {decisionFacts.price.isFree ? (
-              <strong className="font-heading text-4xl font-bold text-link">ฟรี</strong>
-            ) : (
-              <>
-                <strong className="font-heading text-4xl font-bold sm:text-5xl">{decisionFacts.price.effectiveFormatted}</strong>
-                {onSale && (
-                  <del className="text-lg text-muted-foreground">{decisionFacts.price.regularFormatted}</del>
-                )}
-                {discountPercent ? <Badge variant="discount" className="self-center">ลด {discountPercent}%</Badge> : null}
-              </>
-            )}
+        {isCheckingSignedIn ? (
+          <div className="grid gap-2" role="status" aria-live="polite">
+            <p className="text-sm font-semibold text-muted-foreground">กำลังตรวจสอบสิทธิ์การเรียนของคุณ</p>
+            <p className="text-sm leading-6 text-muted-foreground">ระบบกำลังตรวจสอบสถานะคอร์สนี้สำหรับบัญชีของคุณ</p>
           </div>
-          {onSale && decisionFacts.promotion.endsAt ? (
-            <p className="mt-1 flex items-center gap-2.5 rounded-xl bg-discount/5 px-3.5 py-2.5 text-sm text-discount" aria-live="off">
-              <Clock className="size-4 shrink-0" aria-hidden="true" />
-              <span>
-                โปรจบ {formatPromotionEnd(decisionFacts.promotion.endsAt)}
-                {' · '}
-                <PromotionCountdown endsAt={decisionFacts.promotion.endsAt} precision="full" className="font-semibold" />
-              </span>
-            </p>
-          ) : promoLabel ? (
-            <p className="text-sm font-medium text-link">{promoLabel}</p>
-          ) : null}
-        </div>
+        ) : (
+          <div className="grid gap-2">
+            <p className="text-sm font-semibold text-muted-foreground">{onSale ? 'ราคาช่วงโปรโมชัน' : 'ค่าสมัครคอร์ส'}</p>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 tabular-nums">
+              {decisionFacts.price.isFree ? (
+                <strong className="font-heading text-4xl font-bold text-link">ฟรี</strong>
+              ) : (
+                <>
+                  <strong className="font-heading text-4xl font-bold sm:text-5xl">{decisionFacts.price.effectiveFormatted}</strong>
+                  {onSale && (
+                    <del className="text-lg text-muted-foreground">{decisionFacts.price.regularFormatted}</del>
+                  )}
+                  {discountPercent ? <Badge variant="discount" className="self-center">ลด {discountPercent}%</Badge> : null}
+                </>
+              )}
+            </div>
+            {onSale && decisionFacts.promotion.endsAt ? (
+              <p className="mt-1 flex items-center gap-2.5 rounded-xl bg-discount/5 px-3.5 py-2.5 text-sm text-discount" aria-live="off">
+                <Clock className="size-4 shrink-0" aria-hidden="true" />
+                <span>
+                  โปรจบ {formatPromotionEnd(decisionFacts.promotion.endsAt)}
+                  {' · '}
+                  <PromotionCountdown endsAt={decisionFacts.promotion.endsAt} precision="full" className="font-semibold" />
+                </span>
+              </p>
+            ) : promoLabel ? (
+              <p className="text-sm font-medium text-link">{promoLabel}</p>
+            ) : null}
+          </div>
+        )}
 
         <EnrollButton
           courseId={courseId}
@@ -219,27 +239,31 @@ export default function CourseDetailClient({
           onEnrollmentChange={handleEnrollmentChange}
         />
 
-        {previewLessonHref && (
+        {!isCheckingSignedIn && previewLessonHref && (
           <Button asChild variant="outline" size="lg" className="w-full">
             <Link href={previewLessonHref}><CirclePlay data-icon="inline-start" aria-hidden="true" />ดูบทเรียนแรกฟรี</Link>
           </Button>
         )}
 
-        <p className="text-center text-sm leading-6 text-muted-foreground text-balance">
-          {decisionFacts.price.isFree ? (
-            'เริ่มเรียนได้ทันทีหลังลงทะเบียน'
-          ) : (
-            <>
-              <span className="block">จ่ายด้วยบัตรหรือ PromptPay</span>
-              <span className="block">ได้เรียนทันทีหลังชำระสำเร็จ</span>
-            </>
-          )}
-        </p>
-        <ul aria-label="สิ่งที่ได้ในคอร์สนี้" className="grid gap-2.5 border-t pt-4 text-sm leading-6">
-          {describeIncluded(decisionFacts).map(({ icon: Icon, text }) => (
-            <li key={text} className="flex items-start gap-3"><Icon className="mt-0.5 size-4 shrink-0 text-link" aria-hidden="true" />{text}</li>
-          ))}
-        </ul>
+        {!isCheckingSignedIn && (
+          <>
+            <p className="text-center text-sm leading-6 text-muted-foreground text-balance">
+              {decisionFacts.price.isFree ? (
+                'เริ่มเรียนได้ทันทีหลังลงทะเบียน'
+              ) : (
+                <>
+                  <span className="block">จ่ายด้วยบัตรหรือ PromptPay</span>
+                  <span className="block">ได้เรียนทันทีหลังชำระสำเร็จ</span>
+                </>
+              )}
+            </p>
+            <ul aria-label="สิ่งที่ได้ในคอร์สนี้" className="grid gap-2.5 border-t pt-4 text-sm leading-6">
+              {describeIncluded(decisionFacts).map(({ icon: Icon, text }) => (
+                <li key={text} className="flex items-start gap-3"><Icon className="mt-0.5 size-4 shrink-0 text-link" aria-hidden="true" />{text}</li>
+              ))}
+            </ul>
+          </>
+        )}
       </div>
     );
   }

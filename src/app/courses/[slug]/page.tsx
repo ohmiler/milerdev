@@ -12,7 +12,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { getSitePromotion } from '@/lib/courses/site-promotion';
 import NavigationBreadcrumbs from '@/components/layout/NavigationBreadcrumbs';
 import Footer from '@/components/layout/Footer';
-import CourseDetailClient, { CourseDetailProvider } from '@/components/course/CourseDetailClient';
+import CourseDetailClient, { CourseDetailProvider, CoursePurchaseUpsellGate } from '@/components/course/CourseDetailClient';
 import CourseArtwork from '@/components/course/CourseArtwork';
 import CourseBundleUpsell from '@/components/course/CourseBundleUpsell';
 import CourseCoverImage from '@/components/course/CourseCoverImage';
@@ -22,7 +22,7 @@ import CourseProjects from '@/components/course/CourseProjects';
 import { resolveCoverImage } from '@/lib/courses/cover-image';
 import { courseCoverTransitionName } from '@/lib/courses/view-transition';
 import CourseSectionNav from '@/components/course/CourseSectionNav';
-import CourseReviewsWrapper from '@/components/course/CourseReviewsWrapper';
+import CourseReviews from '@/components/course/CourseReviews';
 import CoursePreviewVideo from '@/components/course/CoursePreviewVideo';
 import { COURSE_FAQ_ITEMS } from '@/app/faq/faq-data';
 import { db } from '@/lib/db';
@@ -406,8 +406,17 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
                     {verifiedReview && (
                       <li className="bg-background">
                         <a href="#course-reviews" className="flex h-full flex-col gap-0.5 px-4 py-4 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-5">
-                          <span className="mb-1.5 flex gap-0.5 text-[var(--color-warning-strong)]" aria-hidden="true">
-                            {[1, 2, 3, 4, 5].map((star) => <Star key={star} className="size-4 fill-current" />)}
+                          <span className="mb-1.5 flex gap-0.5" aria-hidden="true">
+                            {[1, 2, 3, 4, 5].map((star) => {
+                              const filled = star <= Math.round(verifiedReview.average);
+                              return (
+                                <Star
+                                  key={star}
+                                  className={cn('size-4', filled ? 'fill-current text-[var(--color-warning-strong)]' : 'text-muted-foreground/50')}
+                                  fill={filled ? 'currentColor' : 'none'}
+                                />
+                              );
+                            })}
                           </span>
                           <strong className="font-heading text-xl font-semibold tabular-nums">{verifiedReview.average.toFixed(1)}</strong>
                           <span className="text-sm text-muted-foreground">จาก {verifiedReview.count} รีวิวที่ยืนยันแล้ว</span>
@@ -434,8 +443,8 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
 
               {/* Keep display: contents on a plain layout wrapper so the <aside> landmark always retains its box. */}
               <div className="contents lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:block lg:py-10">
-                <Card className="gap-0 border-border/80 py-0 max-lg:contents lg:sticky lg:top-24 lg:shadow-[var(--academy-shadow-card)]">
-                  <div className="relative order-first mt-5 overflow-hidden rounded-2xl bg-muted sm:mt-8 lg:order-none lg:mt-0 lg:rounded-none">
+                <Card className="gap-0 border-border/80 py-0 max-lg:contents lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:overscroll-contain lg:shadow-[var(--academy-shadow-card)]">
+                  <div className="relative order-first mt-5 overflow-hidden rounded-2xl bg-muted sm:mt-8 lg:order-none lg:mt-0 lg:shrink-0 lg:rounded-none">
                     <ViewTransition name={courseCoverTransitionName(course.slug)} share="morph" default="none">
                       {cover ? (
                         <CourseCoverImage
@@ -456,7 +465,7 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
                     </ViewTransition>
                     {signedPreviewVideoUrl && <CoursePreviewVideo previewVideoUrl={signedPreviewVideoUrl} />}
                   </div>
-                  <aside aria-label="ตัวอย่างและการสมัครเรียน" className="max-lg:space-y-3">
+                  <aside aria-label="ตัวอย่างและการสมัครเรียน" className="max-lg:space-y-3 lg:shrink-0">
                     <CardContent id="course-action" className="scroll-mt-28 rounded-2xl bg-card p-6 max-lg:border lg:rounded-none">
                       <CourseDetailClient
                         courseId={course.id}
@@ -467,7 +476,9 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
                       />
                     </CardContent>
                     {bundle ? (
-                      <CourseBundleUpsell bundle={bundle} covers={covers} coversEveryCourse={coversEveryCourse} className="max-lg:rounded-2xl max-lg:border lg:border-t" />
+                      <CoursePurchaseUpsellGate>
+                        <CourseBundleUpsell bundle={bundle} covers={covers} coversEveryCourse={coversEveryCourse} className="max-lg:rounded-2xl max-lg:border lg:border-t" />
+                      </CoursePurchaseUpsellGate>
                     ) : null}
                   </aside>
                 </Card>
@@ -526,7 +537,7 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
             </CourseDetailSection>
             <CourseDetailSection id="course-reviews" title="ผู้เรียนพูดถึงคอร์สนี้" className="border-t">
               <Suspense fallback={<div role="status" aria-label="กำลังโหลดรีวิว"><Skeleton className="h-32 w-full" /></div>}>
-                <CourseReviewsWrapper courseSlug={course.slug} />
+                <CourseReviews courseSlug={course.slug} initialStats={course.reviewStats} />
               </Suspense>
             </CourseDetailSection>
             <CourseDetailSection id="course-faq" title="คำถามก่อนซื้อ" className="border-t">
@@ -535,11 +546,10 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
           </div>
 
           <CoursePathSection path={path} bundle={bundle} covers={covers} publishedCount={catalog.length} />
-          <CourseDetailClient courseId={course.id} courseSlug={course.slug} decisionFacts={decisionFacts} renderMode="mobile-bar" />
           </MainContent>
+        <Footer />
+        <CourseDetailClient courseId={course.id} courseSlug={course.slug} decisionFacts={decisionFacts} renderMode="mobile-bar" />
       </CourseDetailProvider>
-
-      <Footer />
     </>
   );
 }

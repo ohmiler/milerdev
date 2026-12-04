@@ -211,26 +211,26 @@ export default async function BundleDetailPage({ params, searchParams }: Props) 
             </aside>
           </div>
         </section>
-        {decisionFacts.ownership.status === 'complete' ? (
-          <MobileActionBar
-            targetId="bundle-action"
-            summary="คุณมีสิทธิ์เรียนชุดนี้แล้ว"
-            actionLabel={decisionFacts.actions.complete.label}
-            href={decisionFacts.actions.complete.href}
-            hiddenFrom="lg"
-          />
-        ) : decisionFacts.actions.acquisition.kind !== 'unavailable' ? (
-          <MobileActionBar
-            targetId="bundle-action"
-            summary={decisionFacts.price.isFree ? 'ฟรี' : decisionFacts.price.bundleFormatted}
-            hint={decisionFacts.price.comparison.label}
-            actionLabel={decisionFacts.actions.acquisition.label}
-            href="#bundle-action"
-            hiddenFrom="lg"
-          />
-        ) : null}
         </MainContent>
       <Footer />
+      {decisionFacts.ownership.status === 'complete' ? (
+        <MobileActionBar
+          targetId="bundle-action"
+          summary="คุณมีสิทธิ์เรียนชุดนี้แล้ว"
+          actionLabel={decisionFacts.actions.complete.label}
+          href={decisionFacts.actions.complete.href}
+          hiddenFrom="lg"
+        />
+      ) : decisionFacts.actions.acquisition.kind !== 'unavailable' ? (
+        <MobileActionBar
+          targetId="bundle-action"
+          summary={decisionFacts.price.isFree ? 'ฟรี' : decisionFacts.price.bundleFormatted}
+          hint={decisionFacts.price.comparison.label}
+          actionLabel={decisionFacts.actions.acquisition.label}
+          href="#bundle-action"
+          hiddenFrom="lg"
+        />
+      ) : null}
     </>
   );
 }

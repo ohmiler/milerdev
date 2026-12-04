@@ -1,8 +1,7 @@
 'use client';
 
-import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { BookOpen, Lock } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -36,18 +35,31 @@ const INITIAL_SHOW = 10;
 const CHAPTER_INITIAL_SHOW = 8;
 
 export default function CourseLessonList({ lessons, courseSlug, isEnrolled = false }: CourseLessonListProps) {
-  const session = useSession()?.data;
   const router = useRouter();
   const [showModal, setShowModal] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [openChapters, setOpenChapters] = useState<ReadonlySet<string>>(new Set());
+  const [expandedAccordions, setExpandedAccordions] = useState<string[] | null>(null);
   const [freeOnly, setFreeOnly] = useState(false);
   const listId = useId();
   const freePreviewCount = lessons.filter((lesson) => lesson.isFreePreview).length;
   const filterActive = freeOnly && freePreviewCount > 0;
   const indexedLessons = lessons.map((lesson, index) => ({ lesson, index }));
   // ADR 0022: sections become chapters; the free-lesson filter shows a plain list across them.
-  const chapters = !filterActive && hasSections(lessons) ? readCourseChapters(lessons) : null;
+  const chapters = useMemo(
+    () => (!filterActive && hasSections(lessons) ? readCourseChapters(lessons) : null),
+    [filterActive, lessons],
+  );
+  const activeAccordionValues = useMemo(() => {
+    if (!chapters || chapters.length === 0) return [];
+    if (expandedAccordions === null) return [chapters[0].key];
+    const validKeys = new Set(chapters.map((chapter) => chapter.key));
+    return expandedAccordions.filter((key) => validKeys.has(key));
+  }, [chapters, expandedAccordions]);
+  const showMultiChapterToggle = Boolean(chapters && chapters.length > 1);
+  const allChaptersOpen = Boolean(
+    chapters && chapters.length > 0 && chapters.every((chapter) => activeAccordionValues.includes(chapter.key)),
+  );
   const flatLessons = filterActive
     ? indexedLessons.filter(({ lesson }) => lesson.isFreePreview)
     : showAll ? indexedLessons : indexedLessons.slice(0, INITIAL_SHOW);
@@ -56,11 +68,14 @@ export default function CourseLessonList({ lessons, courseSlug, isEnrolled = fal
   const handleLessonClick = (lesson: Lesson) => {
     if (lesson.isFreePreview || isEnrolled) {
       router.push(`/courses/${courseSlug}/learn/${lesson.id}`);
-    } else if (!session) {
-      router.push(`/login?callbackUrl=/courses/${courseSlug}`);
     } else {
       setShowModal(true);
     }
+  };
+
+  const handleToggleAllChapters = () => {
+    if (!chapters) return;
+    setExpandedAccordions(allChaptersOpen ? [] : chapters.map((chapter) => chapter.key));
   };
 
   const toggleChapter = (key: string) => setOpenChapters((current) => {
@@ -110,16 +125,36 @@ export default function CourseLessonList({ lessons, courseSlug, isEnrolled = fal
 
   return (
     <div>
-      {freePreviewCount > 0 && (
-        <div className="mb-4 flex flex-wrap items-center gap-3">
-          <Toggle size="sm" variant="outline" pressed={filterActive} onPressedChange={setFreeOnly} aria-controls={listId}>
-            ดูเฉพาะ {freePreviewCount} บทฟรี
-          </Toggle>
-          <p className="text-caption text-muted-foreground" role="status">{filterActive ? 'แสดงบททดลองเรียนฟรีทั้งหมด' : 'เลือกดูบททดลองก่อนสมัครเรียนได้'}</p>
+      {(freePreviewCount > 0 || showMultiChapterToggle) && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            {freePreviewCount > 0 && (
+              <>
+                <Toggle size="sm" variant="outline" pressed={filterActive} onPressedChange={setFreeOnly} aria-controls={listId}>
+                  ดูเฉพาะ {freePreviewCount} บทฟรี
+                </Toggle>
+                <p className="text-caption text-muted-foreground" role="status">
+                  {filterActive ? 'แสดงบทเรียนทดลองฟรีทั้งหมด' : 'เลือกดูบทเรียนทดลองก่อนลงทะเบียนเรียนได้'}
+                </p>
+              </>
+            )}
+          </div>
+          {showMultiChapterToggle && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleToggleAllChapters}
+              aria-expanded={allChaptersOpen}
+              aria-controls={listId}
+            >
+              {allChaptersOpen ? 'ย่อทุกหมวด' : 'ขยายทุกหมวด'}
+            </Button>
+          )}
         </div>
       )}
       {chapters ? (
-        <Accordion id={listId} type="multiple" defaultValue={[chapters[0].key]} className="overflow-hidden rounded-2xl border bg-card">
+        <Accordion id={listId} type="multiple" value={activeAccordionValues} onValueChange={setExpandedAccordions} className="overflow-hidden rounded-2xl border bg-card">
           {chapters.map((chapter, chapterIndex) => {
             const expanded = openChapters.has(chapter.key);
             const hidden = chapter.items.length - CHAPTER_INITIAL_SHOW;
@@ -169,8 +204,8 @@ export default function CourseLessonList({ lessons, courseSlug, isEnrolled = fal
         </Button>
       )}
 
-      <Modal isOpen={showModal} onClose={() => setShowModal(false)} type="warning" title="สมัครเรียนเพื่อเปิดบทนี้" buttonText="ยังไม่ตอนนี้" action={<Button asChild><a href="#course-action" onClick={() => setShowModal(false)}>ดูราคาและวิธีเข้าเรียน</a></Button>}>
-        บทเรียนนี้เปิดสำหรับผู้ที่สมัครคอร์สแล้ว คุณสามารถดูหัวข้อที่เปิดให้ทดลองได้ก่อนตัดสินใจ
+      <Modal isOpen={showModal} onClose={() => setShowModal(false)} type="warning" title="ลงทะเบียนเรียนเพื่อเปิดบทนี้" buttonText="ยังไม่ตอนนี้" action={<Button asChild><a href="#course-action" onClick={() => setShowModal(false)}>ดูราคาและวิธีเข้าเรียน</a></Button>}>
+        บทเรียนนี้เปิดสำหรับผู้เรียนที่ลงทะเบียนคอร์สแล้ว คุณสามารถดูบทเรียนทดลองที่เปิดให้ดูก่อนตัดสินใจได้
       </Modal>
     </div>
   );

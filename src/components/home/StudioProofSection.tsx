@@ -6,6 +6,7 @@ import { YouTubeIcon } from '@/components/content/SocialIcons';
 import SectionHeader from '@/components/layout/SectionHeader';
 import { Button } from '@/components/ui/button';
 import { FOUNDER, HOME_INSTRUCTOR_PHOTOS } from '@/lib/content/founder';
+import { cn } from '@/lib/utils';
 
 const VIDEO_COUNT = FOUNDER.channelStats[1].value.replace('+', '');
 
@@ -51,9 +52,12 @@ export default function StudioProofSection({
             title="จารย์โอม สอนทั้งบนเวที ในห้องเรียน และในสตูดิโอของตัวเอง"
             description={`${FOUNDER.name} ผู้ก่อตั้ง MilerDev ทำคลิปสอนเขียนโปรแกรมเป็นภาษาไทยบน YouTube มาแล้วกว่า ${VIDEO_COUNT} คลิป แล้วนำความรู้นั้นมาจัดลำดับเป็นคอร์สที่เรียนต่อเนื่องได้`}
           />
-          <dl className={`grid w-full gap-4 border-y border-background/15 py-6 ${stats.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
-            {stats.map((stat) => (
-              <div key={stat.label} className="flex min-w-0 flex-col-reverse gap-1">
+          <dl className={cn('grid w-full gap-4 border-y border-background/15 py-6', stats.length === 3 ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2')}>
+            {stats.map((stat, index) => (
+              <div
+                key={stat.label}
+                className={cn('flex min-w-0 flex-col-reverse gap-1', stats.length === 3 && index === 2 && 'col-span-2 sm:col-span-1')}
+              >
                 <dt className="text-caption text-background/70">{stat.label}</dt>
                 <dd className="font-heading text-2xl font-bold leading-tight tabular-nums sm:text-3xl">{stat.value}</dd>
               </div>

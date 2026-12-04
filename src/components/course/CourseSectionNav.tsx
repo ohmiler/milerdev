@@ -16,8 +16,9 @@ interface CourseSectionNavProps {
 }
 
 /**
- * Sticky table of contents for the course page (ADR 0022). Plain in-page links keep working without
- * JavaScript; on the client, IntersectionObserver highlights the section currently in view.
+ * Table of contents for the course page (ADR 0022). It stays in normal document flow rather than
+ * sticking to the top; plain in-page links keep working without JavaScript, and on the client
+ * IntersectionObserver highlights the section currently in view.
  */
 export default function CourseSectionNav({ items }: CourseSectionNavProps) {
   const [activeId, setActiveId] = useState<string | null>(items[0]?.id ?? null);
@@ -49,7 +50,7 @@ export default function CourseSectionNav({ items }: CourseSectionNavProps) {
 
   return (
     <nav
-      className="sticky top-18 z-30 -mx-4 border-b bg-background/85 px-4 backdrop-blur-md supports-[backdrop-filter]:bg-background/80 sm:mx-0 sm:px-0"
+      className="-mx-4 border-b bg-background px-4 sm:mx-0 sm:px-0"
       aria-label="ส่วนต่าง ๆ ของคอร์ส"
     >
       <div className="no-scrollbar overflow-x-auto [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] sm:[mask-image:none]">
