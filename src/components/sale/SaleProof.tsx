@@ -26,15 +26,15 @@ export default function SaleProof({
               <p className="text-sm text-muted-foreground">{FOUNDER.role}</p>
             </div>
           </div>
-          <ul className={`grid gap-3 ${rating ? 'grid-cols-3' : 'grid-cols-2'}`}>
+          <ul className={`grid gap-3 ${rating ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2'}`}>
             {FOUNDER.channelStats.map((stat) => (
-              <li key={stat.label} className="rounded-2xl border bg-card p-4">
+              <li key={stat.label} className="min-w-0 rounded-2xl border bg-card p-4">
                 <strong className="block font-heading text-xl font-bold tabular-nums sm:text-2xl">{stat.value}</strong>
                 <span className="text-caption text-muted-foreground">{stat.label}</span>
               </li>
             ))}
             {rating ? (
-              <li className="rounded-2xl border bg-card p-4">
+              <li className="col-span-2 min-w-0 rounded-2xl border bg-card p-4 sm:col-span-1">
                 <strong className="flex items-center gap-1 font-heading text-xl font-bold tabular-nums sm:text-2xl">
                   {rating.averageRating.toFixed(1)}<Star className="size-4 fill-current text-[var(--color-warning-strong)]" aria-hidden="true" />
                 </strong>

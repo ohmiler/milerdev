@@ -17,6 +17,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { useEnrollment } from '@/components/course/CourseDetailClient';
 import {
   buildCourseReviewHref,
   normalizeCourseReviewQuery,
@@ -50,7 +51,8 @@ interface Pagination {
 
 interface CourseReviewsProps {
   courseSlug: string;
-  isEnrolled: boolean;
+  isEnrolled?: boolean;
+  initialStats?: Stats | null;
 }
 
 function StarRating({ rating, interactive = false, onChange }: {
@@ -101,7 +103,9 @@ function ReviewBar({ count, total }: { count: number; total: number }) {
   return <Progress value={pct} aria-label={`${count} จาก ${total} รีวิว`} />;
 }
 
-export default function CourseReviews({ courseSlug, isEnrolled }: CourseReviewsProps) {
+export default function CourseReviews({ courseSlug, isEnrolled, initialStats = null }: CourseReviewsProps) {
+  const enrollment = useEnrollment();
+  const enrolled = isEnrolled ?? enrollment.isEnrolled;
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -115,7 +119,7 @@ export default function CourseReviews({ courseSlug, isEnrolled }: CourseReviewsP
   }), [reviewPageParam, reviewRatingParam, reviewSortParam]);
   const { sort, rating: filterRating, page: currentPage } = normalized.query;
   const [reviews, setReviews] = useState<Review[]>([]);
-  const [stats, setStats] = useState<Stats | null>(null);
+  const [stats, setStats] = useState<Stats | null>(initialStats);
   const [pagination, setPagination] = useState<Pagination | null>(null);
 
   // Form
@@ -199,10 +203,15 @@ export default function CourseReviews({ courseSlug, isEnrolled }: CourseReviewsP
     });
   };
 
+  const hasStats = Boolean(stats && stats.totalReviews > 0);
+  const showSort = hasStats || Boolean(filterRating);
+  const showActionsBar = showSort || Boolean(filterRating) || (enrolled && !submitSuccess);
+  const showSkeleton = loading && reviews.length === 0 && !(stats && stats.totalReviews === 0 && !filterRating);
+
   return (
-    <div className="grid gap-10 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-12">
+    <div className={cn('grid gap-10', hasStats && 'lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-12')}>
       {/* Stats Summary: ADR 0022 puts it in its own column beside the reviews. */}
-      {stats && stats.totalReviews > 0 && (
+      {hasStats && stats && (
         <section aria-label="สรุปคะแนนรีวิว" className="grid content-start gap-2">
           <div className="font-heading text-6xl leading-none font-bold tracking-tight tabular-nums">{stats.avgRating.toFixed(1)}</div>
           <StarRating rating={Math.round(stats.avgRating)} />
@@ -234,20 +243,23 @@ export default function CourseReviews({ courseSlug, isEnrolled }: CourseReviewsP
 
       <div className="min-w-0">
       {/* Actions */}
+      {showActionsBar && (
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
-          <NativeSelect
-            value={sort}
-            onChange={(event) => updateReviewQuery({
-              sort: event.target.value as CourseReviewSort,
-              page: 1,
-            })}
-            aria-label="เรียงรีวิว"
-          >
-            <NativeSelectOption value="latest">ล่าสุด</NativeSelectOption>
-            <NativeSelectOption value="highest">คะแนนสูงสุด</NativeSelectOption>
-            <NativeSelectOption value="lowest">คะแนนต่ำสุด</NativeSelectOption>
-          </NativeSelect>
+          {showSort && (
+            <NativeSelect
+              value={sort}
+              onChange={(event) => updateReviewQuery({
+                sort: event.target.value as CourseReviewSort,
+                page: 1,
+              })}
+              aria-label="เรียงรีวิว"
+            >
+              <NativeSelectOption value="latest">ล่าสุด</NativeSelectOption>
+              <NativeSelectOption value="highest">คะแนนสูงสุด</NativeSelectOption>
+              <NativeSelectOption value="lowest">คะแนนต่ำสุด</NativeSelectOption>
+            </NativeSelect>
+          )}
           {filterRating && (
             <Button
               type="button"
@@ -260,7 +272,7 @@ export default function CourseReviews({ courseSlug, isEnrolled }: CourseReviewsP
           )}
         </div>
 
-        {isEnrolled && !submitSuccess && (
+        {enrolled && !submitSuccess && (
           <Button
             type="button"
             onClick={() => setShowForm(!showForm)}
@@ -269,6 +281,7 @@ export default function CourseReviews({ courseSlug, isEnrolled }: CourseReviewsP
           </Button>
         )}
       </div>
+      )}
 
       {/* Review Form */}
       {showForm && (
@@ -329,7 +342,7 @@ export default function CourseReviews({ courseSlug, isEnrolled }: CourseReviewsP
       )}
 
       {/* Reviews List */}
-      {loading && reviews.length === 0 ? (
+      {showSkeleton ? (
         <div className="divide-y" role="status" aria-label="กำลังโหลดรีวิว">
           {Array.from({ length: 2 }).map((_, index) => (
             <div key={index} className="grid gap-4 py-7 first:pt-2">
@@ -369,7 +382,7 @@ export default function CourseReviews({ courseSlug, isEnrolled }: CourseReviewsP
               {filterRating ? 'ลองล้างตัวกรองเพื่อดูรีวิวทั้งหมด' : 'รีวิวแรกจะช่วยให้ผู้เรียนคนอื่นตัดสินใจได้ง่ายขึ้น'}
             </EmptyDescription>
           </EmptyHeader>
-          {isEnrolled && !submitSuccess && (
+          {enrolled && !submitSuccess && (
             <EmptyContent>
               <Button type="button" onClick={() => setShowForm(true)}>เป็นคนแรกที่รีวิว</Button>
             </EmptyContent>

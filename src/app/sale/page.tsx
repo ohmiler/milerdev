@@ -212,20 +212,19 @@ export default async function SalePage() {
             </div>
           </div>
         </section>
-
-        {offer ? (
-          <MobileActionBar
-            targetId="sale-pack-action"
-            summary={offer.priceFormatted}
-            regular={offer.savingsRegularFormatted ? offer.separateRegularFormatted : null}
-            hint={`แพ็ก ${offer.courseCount} คอร์ส${promotion.endsAt ? ` · ถึง ${formatPromotionEnd(promotion.endsAt)}` : ''}`}
-            actionLabel="ซื้อแพ็ก"
-            href="#pack"
-            hiddenFrom="lg"
-          />
-        ) : null}
       </MainContent>
       <Footer />
+      {offer ? (
+        <MobileActionBar
+          targetId="sale-pack-action"
+          summary={offer.priceFormatted}
+          regular={offer.savingsRegularFormatted ? offer.separateRegularFormatted : null}
+          hint={`แพ็ก ${offer.courseCount} คอร์ส${promotion.endsAt ? ` · ถึง ${formatPromotionEnd(promotion.endsAt)}` : ''}`}
+          actionLabel="ซื้อแพ็ก"
+          href="#pack"
+          hiddenFrom="lg"
+        />
+      ) : null}
     </>
   );
 }

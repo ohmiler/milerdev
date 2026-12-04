@@ -88,12 +88,14 @@ export default function SalePack({
                 <li key={item} className="flex items-start gap-2.5"><Check className="mt-0.5 size-4 shrink-0 text-link-inverse" aria-hidden="true" />{item}</li>
               ))}
             </ul>
-            <BundleEnrollButton
-              bundleId={bundle.id}
-              bundleSlug={bundle.slug}
-              decisionFacts={{ price: decisionFacts.price, ownership: decisionFacts.ownership, actions: decisionFacts.actions }}
-              size="lg"
-            />
+            <div className="flex flex-col gap-4 [&_[data-slot=empty]]:border-border [&_[data-slot=empty]]:bg-card [&_[data-slot=empty]]:p-6 [&_[data-slot=empty]]:text-card-foreground">
+              <BundleEnrollButton
+                bundleId={bundle.id}
+                bundleSlug={bundle.slug}
+                decisionFacts={{ price: decisionFacts.price, ownership: decisionFacts.ownership, actions: decisionFacts.actions }}
+                size="lg"
+              />
+            </div>
             <p className="text-center text-sm text-background/70 text-balance">จ่ายด้วยบัตรหรือ PromptPay · ได้เรียนทันทีหลังชำระสำเร็จ</p>
           </div>
         </div>

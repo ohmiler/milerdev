@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { resolveCoverImage } from '@/lib/courses/cover-image';
 import { formatPromotionEnd } from '@/lib/courses/promotion-display';
 import { splitDiscountLabel, type SaleBundleOffer } from '@/lib/sale/sale-offer';
+import { cn } from '@/lib/utils';
 
 export type SaleCover = { slug: string; title: string; thumbnailUrl: string | null };
 
@@ -45,9 +46,9 @@ export default function SaleHero({
             <Clock className="size-4" aria-hidden="true" />
             {name}{endsAt ? ` · ถึง ${formatPromotionEnd(endsAt)}` : null}
           </p>
-          <h1 id="sale-title" className="font-heading text-5xl leading-[1.22] font-bold text-balance sm:text-6xl xl:text-7xl">
+          <h1 id="sale-title" className="font-heading text-display font-bold text-balance">
             {before}<span className="text-discount">{highlight}</span>{rest}
-            {bundleLine ? <span className="mt-2.5 block text-3xl font-semibold sm:text-4xl">{bundleLine}</span> : null}
+            {bundleLine ? <span className="mt-2.5 block text-h2 font-semibold">{bundleLine}</span> : null}
           </h1>
           <p className="max-w-xl text-lead leading-8 text-muted-foreground text-pretty">{lead}</p>
           {endsAt ? <SaleCountdown endsAt={endsAt} /> : null}
@@ -64,7 +65,18 @@ export default function SaleHero({
           <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
             {rating ? (
               <li className="inline-flex items-center gap-2">
-                <span className="flex gap-0.5 text-[var(--color-warning-strong)]" aria-hidden="true">{[1, 2, 3, 4, 5].map((star) => <Star key={star} className="size-4 fill-current" />)}</span>
+                <span className="flex gap-0.5" aria-hidden="true">
+                  {[1, 2, 3, 4, 5].map((star) => {
+                    const filled = star <= Math.round(rating.averageRating);
+                    return (
+                      <Star
+                        key={star}
+                        className={cn('size-4', filled ? 'fill-current text-[var(--color-warning-strong)]' : 'text-muted-foreground/50')}
+                        fill={filled ? 'currentColor' : 'none'}
+                      />
+                    );
+                  })}
+                </span>
                 {rating.averageRating.toFixed(1)} จาก {rating.reviewCount} รีวิวที่ยืนยันแล้ว
               </li>
             ) : null}
@@ -74,7 +86,7 @@ export default function SaleHero({
         </div>
 
         {shownCovers.length > 0 ? (
-          <div className="relative rounded-2xl bg-navy p-4 text-background shadow-[0_40px_80px_-48px_rgb(11_29_51/0.6)] [background-image:radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--color-accent)_18%,transparent),transparent_58%)] sm:p-6">
+          <div className="relative rounded-2xl bg-navy p-4 text-background shadow-[var(--academy-shadow-card)] [background-image:radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--color-accent)_18%,transparent),transparent_58%)] sm:p-6">
             {bundle?.savingsRegularFormatted ? (
               <p className="absolute -top-4 right-6 rounded-full bg-discount px-4.5 py-2 font-heading font-bold text-discount-foreground shadow-lg">
                 ประหยัด {bundle.savingsRegularFormatted}

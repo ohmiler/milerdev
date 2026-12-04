@@ -68,13 +68,13 @@ export default function MobileActionBar({
 
   return (
     <>
-      <div aria-hidden="true" className={cn('h-24', hideClass)} />
+      <div aria-hidden="true" className={cn('h-24 bg-muted', hideClass)} />
       <section
         aria-label="ทางลัดไปส่วนสมัครเรียน"
         aria-hidden={!visible}
         inert={!visible}
         className={cn(
-          'fixed inset-x-0 bottom-0 z-30 border-t border-border/80 bg-background/90 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_-12px_rgba(15,35,58,0.18)] backdrop-blur-md transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none',
+          'fixed inset-x-0 bottom-0 z-30 border-t border-border/80 bg-background/90 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_-12px_rgba(11,21,38,0.18)] backdrop-blur-md transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none',
           visible ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-full opacity-0',
           hideClass,
         )}
