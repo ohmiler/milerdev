@@ -60,7 +60,7 @@ export default function PublicNavigationBar({
         <>
             <SkipToMainContent />
             <header
-                className="sticky top-0 z-50 border-b border-border/70 bg-background/80 text-foreground shadow-sm backdrop-blur-md supports-[backdrop-filter]:bg-background/80"
+                className="sticky top-0 z-40 border-b border-border/70 bg-background/80 text-foreground shadow-sm backdrop-blur-md supports-[backdrop-filter]:bg-background/80"
                 data-surface="public"
             >
                 <nav
@@ -128,11 +128,7 @@ export default function PublicNavigationBar({
                                 <Button asChild variant="ghost">
                                     <Link href={LOGIN_NAVIGATION.href}>{LOGIN_NAVIGATION.label}</Link>
                                 </Button>
-                                <Button
-                                    asChild
-                                    variant="ghost"
-                                    className="bg-foreground text-background shadow-sm hover:bg-foreground/90 hover:text-background dark:hover:bg-foreground/90"
-                                >
+                                <Button asChild variant="ink">
                                     <Link href={REGISTER_NAVIGATION.href}>
                                         <UserRoundPlus data-icon="inline-start" aria-hidden="true" />
                                         {REGISTER_NAVIGATION.label}
@@ -163,7 +159,7 @@ export default function PublicNavigationBar({
                                 mobileMenuTriggerRef.current?.focus();
                             }}
                         >
-                            <SheetHeader className="border-b px-6 py-5">
+                            <SheetHeader className="border-b py-5 pr-14 pl-6">
                                 <SheetTitle className="flex items-center gap-2.5 text-left">
                                     <Image
                                         src="/milerdev-logo-transparent.png"
@@ -172,7 +168,7 @@ export default function PublicNavigationBar({
                                         height={32}
                                         className="size-8 object-contain"
                                     />
-                                    <span>MilerDev</span>
+                                    <span translate="no">MilerDev</span>
                                 </SheetTitle>
                                 <SheetDescription className="text-left">
                                     เลือกหน้าที่ต้องการ หรือเข้าสู่พื้นที่เรียนของคุณ
