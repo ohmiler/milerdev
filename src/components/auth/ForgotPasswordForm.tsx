@@ -109,8 +109,10 @@ export default function ForgotPasswordForm({
             type={'button'}
             variant={'outline'}
             disabled={loading || cooldownSeconds > 0}
+            aria-busy={loading}
             onClick={requestReset}
           >
+            {loading && <Spinner data-icon="inline-start" aria-hidden="true" />}
             {loading
               ? 'กำลังส่ง...'
               : cooldownSeconds > 0
@@ -134,23 +136,25 @@ export default function ForgotPasswordForm({
             htmlFor={'forgot-email'}
             label={'อีเมล'}
             invalid={Boolean(emailError)}
-            help={emailError ? <span id={'forgot-email-error'}>{emailError}</span> : null}
+            error={emailError ? { id: 'forgot-email-error', message: emailError } : undefined}
           >
             <Input
-            ref={emailInputRef}
-            id={'forgot-email'}
-            name={'email'}
-            type={'email'}
-            value={email}
-            onChange={(event) => {
-              setEmail(event.target.value);
-              if (emailError) setEmailError('');
-            }}
-            required
-            autoComplete={'email'}
-            placeholder={'your@email.com'}
-            aria-invalid={Boolean(emailError) || undefined}
-            aria-describedby={emailError ? 'forgot-email-error' : undefined}
+              ref={emailInputRef}
+              id={'forgot-email'}
+              name={'email'}
+              type={'email'}
+              inputMode="email"
+              spellCheck={false}
+              value={email}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                if (emailError) setEmailError('');
+              }}
+              required
+              autoComplete={'email'}
+              placeholder={'your@email.com'}
+              aria-invalid={Boolean(emailError) || undefined}
+              aria-describedby={emailError ? 'forgot-email-error' : undefined}
             />
           </AuthField>
         </FieldGroup>
@@ -159,7 +163,11 @@ export default function ForgotPasswordForm({
           {loading ? 'กำลังส่ง...' : 'ส่งลิงก์รีเซ็ตรหัสผ่าน'}
         </Button>
       </form>
-      <AuthFootnote><Link href={loginHref}>กลับไปหน้าเข้าสู่ระบบ</Link></AuthFootnote>
+      <AuthFootnote>
+        <Link href={loginHref} className="text-link! underline underline-offset-4">
+          กลับไปหน้าเข้าสู่ระบบ
+        </Link>
+      </AuthFootnote>
     </>
   );
 }

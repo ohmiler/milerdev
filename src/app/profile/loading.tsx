@@ -1,5 +1,5 @@
 import LearnerAccountShell from '@/components/account/LearnerAccountShell';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function ProfileLoading() {
@@ -11,26 +11,62 @@ export default function ProfileLoading() {
     >
       <div role="status" aria-busy="true" aria-label="กำลังโหลดโปรไฟล์">
         <p className="sr-only" role="status" aria-live="polite">กำลังโหลดโปรไฟล์</p>
-        <div aria-hidden="true">
-        <Card>
-          <CardHeader><CardTitle className="sr-only">กำลังโหลดข้อมูลโปรไฟล์</CardTitle></CardHeader>
-          <CardContent className="flex flex-col gap-5 sm:flex-row sm:items-center">
-            <Skeleton className="size-24 rounded-full" />
-            <div className="grid flex-1 gap-3">
-              <Skeleton className="h-7 w-52 max-w-full" />
-              <Skeleton className="h-4 w-36 max-w-full" />
-            </div>
-          </CardContent>
-        </Card>
+        {/* Matches the merged identity card, profile name form card, and sign-in settings card. */}
+        <div aria-hidden="true" className="flex flex-col gap-6">
+          <Card>
+            <CardHeader>
+              <div className="flex items-center gap-4">
+                <Skeleton className="size-10 shrink-0 rounded-full" />
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                  <Skeleton className="h-6 w-44 max-w-full" />
+                  <Skeleton className="h-4 w-56 max-w-full" />
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="grid gap-4 sm:grid-cols-3">
+                {[1, 2, 3].map((item) => (
+                  <div key={item} className="grid gap-2">
+                    <Skeleton className="h-4 w-28" />
+                    <Skeleton className="h-6 w-20" />
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
 
-        <div className="mt-5 grid gap-3 sm:grid-cols-3">
-          {[1, 2, 3].map((item) => (
-            <Card key={item} size="sm"><CardHeader><CardDescription><Skeleton className="h-4 w-20" /></CardDescription><CardTitle><Skeleton className="h-7 w-28" /></CardTitle></CardHeader></Card>
-          ))}
-        </div>
+          <Card>
+            <CardHeader className="gap-2">
+              <Skeleton className="h-6 w-32" />
+              <Skeleton className="h-4 w-72 max-w-full" />
+            </CardHeader>
+            <CardContent className="grid gap-5">
+              <div className="grid gap-2">
+                <Skeleton className="h-4 w-16" />
+                <Skeleton className="h-11 w-full" />
+                <Skeleton className="h-4 w-80 max-w-full" />
+              </div>
+              <div className="grid gap-2">
+                <Skeleton className="h-4 w-16" />
+                <Skeleton className="h-5 w-52 max-w-full" />
+                <Skeleton className="h-4 w-64 max-w-full" />
+              </div>
+              <div className="flex flex-wrap gap-3 pt-2">
+                <Skeleton className="h-11 w-40" />
+                <Skeleton className="h-11 w-32" />
+              </div>
+            </CardContent>
+          </Card>
 
-        <Card className="mt-6"><CardHeader><CardTitle><Skeleton className="h-7 w-48" /></CardTitle></CardHeader><CardContent className="grid gap-5"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></CardContent></Card>
-        <Card className="mt-6"><CardHeader><CardTitle><Skeleton className="h-7 w-40" /></CardTitle></CardHeader><CardContent><Skeleton className="h-12 w-full" /></CardContent></Card>
+          <Card>
+            <CardHeader className="gap-2">
+              <Skeleton className="h-6 w-32" />
+              <Skeleton className="h-4 w-56 max-w-full" />
+            </CardHeader>
+            <CardContent>
+              <Skeleton className="h-14 w-full" />
+            </CardContent>
+          </Card>
         </div>
       </div>
     </LearnerAccountShell>

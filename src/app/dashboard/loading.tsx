@@ -15,7 +15,7 @@ export default function DashboardLoading() {
         <div aria-hidden="true">
           <section data-dashboard-loading="continuation">
             <div className="grid gap-2"><Skeleton className="h-4 w-24" /><Skeleton className="h-8 w-56" /></div>
-            <Card className="mt-5 overflow-hidden py-0"><div className="grid lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]"><Skeleton className="order-last h-36 rounded-none sm:h-auto sm:min-h-64 lg:order-first" /><CardContent className="grid content-center gap-5 py-7"><Skeleton className="h-6 w-28" /><Skeleton className="h-8 w-72 max-w-full" /><Skeleton className="h-2 w-full" /><Skeleton className="h-9 w-48" /></CardContent></div></Card>
+            <Card className="mt-5 overflow-hidden py-0"><div className="grid lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]"><Skeleton className="order-last h-36 rounded-none sm:h-auto sm:min-h-64 lg:order-first" /><CardContent className="grid content-center gap-5 py-7"><Skeleton className="h-6 w-28" /><Skeleton className="h-8 w-72 max-w-full" /><Skeleton className="h-2 w-full" /><Skeleton className="h-11 w-44" /></CardContent></div></Card>
           </section>
           <section className="mt-12" data-dashboard-loading="course-index">
             <div className="mb-5 flex items-end justify-between"><Skeleton className="h-8 w-40" /><Skeleton className="h-9 w-32" /></div>

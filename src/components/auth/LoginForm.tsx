@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { signIn } from 'next-auth/react';
@@ -20,6 +20,8 @@ export const AUTH_ERROR_MESSAGES: Record<string, string> = {
   unauthorized: 'กรุณาเข้าสู่ระบบก่อนเข้าใช้งานหน้านี้',
 };
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export default function LoginForm({
   returnTo,
   registerHref,
@@ -31,11 +33,16 @@ export default function LoginForm({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [emailError, setEmailError] = useState('');
+  const [passwordError, setPasswordError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const arrivalReason = searchParams.get('reason');
   const arrivalMessage = arrivalReason === 'password-reset'
     ? 'ตั้งรหัสผ่านใหม่แล้ว กรุณาเข้าสู่ระบบอีกครั้ง'
@@ -51,14 +58,50 @@ export default function LoginForm({
     if (errorCode) setError(AUTH_ERROR_MESSAGES[errorCode] || 'เกิดข้อผิดพลาดในการเข้าสู่ระบบ กรุณาลองใหม่อีกครั้ง');
   }
 
+  const handleGoogleSignIn = async () => {
+    if (loading || googleLoading) return;
+    setError('');
+    setGoogleLoading(true);
+    try {
+      const result = (await signIn('google', { callbackUrl: returnTo })) as { error?: string } | undefined;
+      if (result?.error) {
+        setError(AUTH_ERROR_MESSAGES[result.error] || 'ไม่สามารถเข้าสู่ระบบด้วย Google ได้ กรุณาลองใหม่อีกครั้ง');
+        setGoogleLoading(false);
+      }
+    } catch {
+      setError('เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง');
+      setGoogleLoading(false);
+    }
+  };
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (loading) return;
     setError('');
+
+    const normalizedEmail = email.trim();
+    const nextEmailError = !normalizedEmail
+      ? 'กรุณากรอกอีเมล'
+      : !EMAIL_PATTERN.test(normalizedEmail)
+        ? 'กรุณากรอกอีเมลให้ถูกต้อง'
+        : '';
+    const nextPasswordError = !password ? 'กรุณากรอกรหัสผ่าน' : '';
+
+    if (nextEmailError || nextPasswordError) {
+      setEmailError(nextEmailError);
+      setPasswordError(nextPasswordError);
+      (nextEmailError ? emailRef : passwordRef).current?.focus();
+      return;
+    }
+
+    setEmail(normalizedEmail);
+    setEmailError('');
+    setPasswordError('');
     setLoading(true);
 
     try {
       const result = await signIn('credentials', {
-        email,
+        email: normalizedEmail,
         password,
         redirect: false,
       });
@@ -84,7 +127,9 @@ export default function LoginForm({
           {error}
           {searchParams.get('error') === 'OAuthAccountNotLinked' && (
             <div className="mt-3 space-y-2">
-              <Link href={forgotPasswordHref}>ตั้งรหัสผ่านใหม่ผ่านอีเมล</Link>
+              <Link href={forgotPasswordHref} className="font-semibold text-link underline underline-offset-4">
+                ตั้งรหัสผ่านใหม่ผ่านอีเมล
+              </Link>
               <p>หากกำลังใช้บัญชีอื่นอยู่ ให้ออกจากระบบก่อนลองเข้า Google อีกครั้ง</p>
             </div>
           )}
@@ -94,42 +139,73 @@ export default function LoginForm({
       {/* Google first: one tap for a new or returning buyer, with no email link to wait for. */}
       <Button
         type="button"
-        onClick={() => signIn('google', { callbackUrl: returnTo })}
+        onClick={() => void handleGoogleSignIn()}
         variant="outline"
         className="w-full"
+        disabled={loading || googleLoading}
+        aria-busy={googleLoading}
       >
-        <GoogleIcon />
-        เข้าสู่ระบบด้วย Google
+        {googleLoading ? <Spinner data-icon="inline-start" aria-hidden="true" /> : <GoogleIcon />}
+        {googleLoading ? 'กำลังเชื่อมต่อ Google...' : 'เข้าสู่ระบบด้วย Google'}
       </Button>
 
       <AuthDivider>หรือใช้อีเมล</AuthDivider>
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-5" aria-busy={loading}>
+      <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-5" aria-busy={loading}>
         <FieldGroup className="gap-5">
-          <AuthField htmlFor="login-email" label="อีเมล">
+          <AuthField
+            htmlFor="login-email"
+            label="อีเมล"
+            invalid={Boolean(emailError)}
+            error={emailError ? { id: 'login-email-error', message: emailError } : undefined}
+          >
             <Input
-            id={'login-email'}
-            name={'email'}
-            type={'email'}
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            required
-            autoComplete={'email'}
-            placeholder={'name@example.com'}
+              ref={emailRef}
+              id={'login-email'}
+              name={'email'}
+              type={'email'}
+              inputMode="email"
+              spellCheck={false}
+              value={email}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                if (emailError) setEmailError('');
+              }}
+              required
+              autoComplete={'email'}
+              placeholder={'name@example.com'}
+              aria-invalid={Boolean(emailError) || undefined}
+              aria-describedby={emailError ? 'login-email-error' : undefined}
             />
           </AuthField>
 
-          <AuthField htmlFor="login-password" label="รหัสผ่าน" trailing={<Link className="text-caption font-semibold text-link hover:underline" href={forgotPasswordHref}>ลืมรหัสผ่าน?</Link>}>
+          <AuthField
+            htmlFor="login-password"
+            label="รหัสผ่าน"
+            invalid={Boolean(passwordError)}
+            error={passwordError ? { id: 'login-password-error', message: passwordError } : undefined}
+            trailing={(
+              <Link className="text-caption font-semibold text-link underline underline-offset-4" href={forgotPasswordHref}>
+                ลืมรหัสผ่าน?
+              </Link>
+            )}
+          >
             <PasswordInput
+              ref={passwordRef}
               id={'login-password'}
               name={'password'}
               visible={showPassword}
               onVisibilityChange={() => setShowPassword((visible) => !visible)}
               value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                if (passwordError) setPasswordError('');
+              }}
               required
               autoComplete={'current-password'}
               placeholder={'••••••••'}
+              aria-invalid={Boolean(passwordError) || undefined}
+              aria-describedby={passwordError ? 'login-password-error' : undefined}
             />
           </AuthField>
         </FieldGroup>
@@ -140,8 +216,19 @@ export default function LoginForm({
         </Button>
       </form>
 
-      <AuthFootnote>ยังไม่มีบัญชี? <Link href={registerHref}>สมัครสมาชิกฟรี</Link></AuthFootnote>
-      <p className="mt-2 text-center text-caption leading-5 text-muted-foreground">การเข้าสู่ระบบจะใช้ข้อมูลบัญชีตามนโยบายความเป็นส่วนตัวของ MilerDev</p>
+      <AuthFootnote>
+        ยังไม่มีบัญชี?{' '}
+        <Link href={registerHref} className="text-link! underline underline-offset-4">
+          สมัครสมาชิกฟรี
+        </Link>
+      </AuthFootnote>
+      <p className="mt-2 text-center text-caption leading-5 text-muted-foreground">
+        การเข้าสู่ระบบจะใช้ข้อมูลบัญชีตาม{' '}
+        <Link href="/privacy" className="font-semibold text-link underline underline-offset-4">
+          นโยบายความเป็นส่วนตัว
+        </Link>{' '}
+        ของ MilerDev
+      </p>
     </>
   );
 }

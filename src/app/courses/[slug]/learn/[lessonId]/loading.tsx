@@ -31,14 +31,15 @@ export default function LearnLoading() {
               <Skeleton className="h-4 w-52" />
             </div>
             <Skeleton className="aspect-video w-full rounded-2xl bg-slate-900/15" />
-            <div className="mt-6 flex items-center gap-4 rounded-2xl border bg-background p-5">
-              <Skeleton className="size-10 shrink-0 rounded-full" />
-              <div className="grid flex-1 gap-2"><Skeleton className="h-5 w-44" /><Skeleton className="h-4 w-72 max-w-full" /></div>
-              <Skeleton className="hidden h-10 w-44 sm:block" />
-            </div>
-            <div className="mt-6 rounded-2xl border bg-background p-6">
+            {/* ADR 0006 Amendment: rich lesson content renders above the completion section. */}
+            <div className="mt-6 rounded-2xl border bg-background p-6" data-learning-loading="rich-content">
               <Skeleton className="h-6 w-40" />
               <div className="mt-6 grid gap-3"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-11/12" /><Skeleton className="h-4 w-4/5" /></div>
+            </div>
+            <div className="mt-8 flex items-center gap-4 rounded-2xl border bg-background p-5" data-learning-loading="completion">
+              <Skeleton className="size-10 shrink-0 rounded-full" />
+              <div className="grid flex-1 gap-2"><Skeleton className="h-5 w-44" /><Skeleton className="h-4 w-72 max-w-full" /></div>
+              <Skeleton className="hidden h-11 w-44 sm:block" />
             </div>
           </div>
         </section>

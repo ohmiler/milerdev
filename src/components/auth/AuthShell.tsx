@@ -66,7 +66,7 @@ export default function AuthShell({
           <Card className={cn('justify-center border-border/70 bg-card py-0 shadow-[var(--academy-shadow-card)]', showContextPanel && 'order-1 border-0 lg:order-2')} aria-labelledby={titleId}>
             <CardHeader className="p-7 pb-0 sm:p-10 sm:pb-0">
               {purchase ? <div className="mb-4"><PurchaseSummary purchase={purchase} /></div> : null}
-              <h1 id={titleId} className="font-heading text-3xl font-medium leading-snug sm:text-4xl">{panelTitle}</h1>
+              <h1 id={titleId} className="font-heading text-3xl font-medium leading-snug text-balance sm:text-4xl">{panelTitle}</h1>
               <CardDescription className="mt-2 text-base leading-7">{panelDescription}</CardDescription>
             </CardHeader>
             <CardContent className="px-7 pb-7 sm:px-10 sm:pb-10">{children}</CardContent>
