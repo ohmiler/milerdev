@@ -1,2 +1,5 @@
-import { CatalogRouteSkeleton } from '@/components/ui/RouteSkeletons';
-export default function BundleLoading() { return <CatalogRouteSkeleton label="กำลังโหลดชุดคอร์ส" />; }
+import { BundleDetailSkeleton } from '@/components/ui/RouteSkeletons';
+
+export default function BundleLoading() {
+  return <BundleDetailSkeleton label="กำลังโหลดชุดคอร์ส" />;
+}

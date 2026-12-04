@@ -7,7 +7,7 @@ import { CircleAlert, CircleCheck } from 'lucide-react';
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldTitle } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 
@@ -79,25 +79,28 @@ export default function ProfileForm({ user }: { user: User }) {
         <Field data-invalid={Boolean(validationError) || undefined}>
           <FieldLabel htmlFor="profile-name">ชื่อ</FieldLabel>
           <Input
-          ref={nameInput}
-          id="profile-name"
-          disabled={isSubmitting}
-          maxLength={PROFILE_NAME_MAX_LENGTH}
-          aria-invalid={Boolean(validationError) || undefined}
-          aria-describedby="profile-name-help profile-name-error"
-          type="text"
-          value={name}
-          onChange={(event) => { setName(event.target.value); setValidationError(''); setMessage(null); }}
-          placeholder="ชื่อของคุณ"
-          autoComplete="name"
+            ref={nameInput}
+            id="profile-name"
+            name="name"
+            disabled={isSubmitting}
+            maxLength={PROFILE_NAME_MAX_LENGTH}
+            aria-invalid={Boolean(validationError) || undefined}
+            aria-describedby="profile-name-help profile-name-error"
+            type="text"
+            value={name}
+            onChange={(event) => { setName(event.target.value); setValidationError(''); setMessage(null); }}
+            placeholder="ชื่อของคุณ"
+            autoComplete="name"
           />
           <FieldDescription id="profile-name-help">ชื่อนี้ใช้สำหรับใบรับรองที่ออกในอนาคต ใบรับรองที่ออกแล้วจะเก็บชื่อ ณ วันที่ออกและไม่เปลี่ยนตามโปรไฟล์</FieldDescription>
           <FieldError id="profile-name-error">{validationError}</FieldError>
         </Field>
 
-        <Field data-disabled="true">
-          <FieldLabel htmlFor="profile-email">อีเมล</FieldLabel>
-          <Input id="profile-email" type="email" value={user.email} disabled />
+        <Field>
+          <FieldTitle>อีเมล</FieldTitle>
+          <p id="profile-email" className="break-all text-sm font-medium text-foreground">
+            {user.email}
+          </p>
           <FieldDescription>อีเมลเป็นข้อมูลประจำบัญชีและไม่สามารถเปลี่ยนจากหน้านี้ได้</FieldDescription>
         </Field>
       </FieldGroup>

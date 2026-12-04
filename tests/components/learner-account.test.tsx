@@ -96,7 +96,8 @@ describe('learner account contracts', () => {
     expect(source).toContain("fetch('/api/auth/change-password'");
     expect(source).toContain("method: 'POST'");
     expect(source).toContain('currentPassword, newPassword');
-    expect(source).toContain('disabled={isDisabled}');
+    expect(source).toContain('disabled={loading}');
+    expect(source).toContain('aria-busy={loading}');
   });
 
   it('uses Thai-first task labels across learner account surfaces', () => {

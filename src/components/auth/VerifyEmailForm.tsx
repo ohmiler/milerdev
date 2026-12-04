@@ -5,7 +5,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signIn } from 'next-auth/react';
 import { Button } from '@/components/ui/button';
+import { FieldGroup } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Spinner } from '@/components/ui/spinner';
 import { getPasswordPolicyError } from '@/lib/auth/password-policy';
 import { AuthError, AuthField, PasswordInput, RecoveryState } from './AuthFormLayout';
 import PasswordPolicyFeedback from './PasswordPolicyFeedback';
@@ -16,14 +19,21 @@ const isSitePath = (value: unknown): value is string =>
 
 export default function VerifyEmailForm({ registerHref, loginHref }: { registerHref: string; loginHref: string }) {
   const router = useRouter();
+  const nameRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const confirmationRef = useRef<HTMLInputElement>(null);
   const [signingIn, setSigningIn] = useState(false);
   const [token, setToken] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [visible, setVisible] = useState(false);
+  const [confirmVisible, setConfirmVisible] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [nameError, setNameError] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [confirmationError, setConfirmationError] = useState('');
   const [completedHref, setCompletedHref] = useState('');
   const initialized = useRef(false);
   useEffect(() => {
@@ -38,10 +48,30 @@ export default function VerifyEmailForm({ registerHref, loginHref }: { registerH
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (loading || !token) return;
-    const validation = name.trim().length < 2 ? 'กรุณากรอกชื่ออย่างน้อย 2 ตัวอักษร'
-      : getPasswordPolicyError(password) || (password !== confirmation ? 'รหัสผ่านไม่ตรงกัน' : '');
-    if (validation) { setError(validation); return; }
-    setLoading(true); setError('');
+    setError('');
+
+    const nextNameError = name.trim().length < 2 ? 'กรุณากรอกชื่ออย่างน้อย 2 ตัวอักษร' : '';
+    const nextPasswordError = getPasswordPolicyError(password);
+    const nextConfirmationError = !confirmation
+      ? 'กรุณายืนยันรหัสผ่าน'
+      : password !== confirmation
+        ? 'รหัสผ่านไม่ตรงกัน'
+        : '';
+
+    if (nextNameError || nextPasswordError || nextConfirmationError) {
+      setNameError(nextNameError);
+      setPasswordError(nextPasswordError);
+      setConfirmationError(nextConfirmationError);
+      if (nextNameError) nameRef.current?.focus();
+      else if (nextPasswordError) passwordRef.current?.focus();
+      else confirmationRef.current?.focus();
+      return;
+    }
+
+    setNameError('');
+    setPasswordError('');
+    setConfirmationError('');
+    setLoading(true);
     try {
       const response = await fetch('/api/auth/register/confirm', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -73,20 +103,133 @@ export default function VerifyEmailForm({ registerHref, loginHref }: { registerH
     finally { setLoading(false); }
   }
 
-  if (signingIn) return <p role="status">สร้างบัญชีแล้ว กำลังเข้าสู่ระบบ...</p>;
+  if (signingIn) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        aria-busy="true"
+        className="flex items-center gap-3 rounded-xl border border-border/80 bg-muted p-4 text-sm font-medium text-foreground"
+      >
+        <Spinner className="size-5 shrink-0 text-link" aria-hidden="true" />
+        <span>สร้างบัญชีแล้ว กำลังเข้าสู่ระบบ...</span>
+      </div>
+    );
+  }
   if (completedHref) return <RecoveryState tone="success" title="ยืนยันอีเมลและสร้างบัญชีแล้ว" actions={<Button asChild><Link href={completedHref}>เข้าสู่ระบบ</Link></Button>}><p>ใช้รหัสผ่านที่คุณเพิ่งตั้งเพื่อเข้าสู่ระบบ</p></RecoveryState>;
-  if (token === null) return <p role="status">กำลังเตรียมแบบฟอร์ม...</p>;
+  if (token === null) {
+    return (
+      <div role="status" aria-live="polite" aria-busy="true" className="flex flex-col gap-5">
+        <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
+          <Spinner className="size-4 shrink-0" aria-hidden="true" />
+          <span>กำลังเตรียมแบบฟอร์ม...</span>
+        </div>
+        <div aria-hidden="true" className="flex flex-col gap-4">
+          <Skeleton className="h-11 w-full" />
+          <Skeleton className="h-11 w-full" />
+          <Skeleton className="h-11 w-full" />
+          <Skeleton className="h-11 w-full" />
+        </div>
+      </div>
+    );
+  }
   if (!token) return <RecoveryState tone="error" title="กรุณาเปิดลิงก์จากอีเมล" actions={<Button asChild><Link href={registerHref}>ขอลิงก์ยืนยันใหม่</Link></Button>}><p>หากรีเฟรชหน้านี้ ให้เปิดลิงก์จากอีเมลอีกครั้ง</p></RecoveryState>;
   return <>
     {error && <AuthError>{error}</AuthError>}
-    <form onSubmit={submit} className="flex flex-col gap-5" aria-busy={loading}>
-      <AuthField htmlFor="verify-name" label="ชื่อ-นามสกุล"><Input id="verify-name" name="name" autoComplete="name" required minLength={2} maxLength={100} value={name} onChange={(event) => setName(event.target.value)} /></AuthField>
-      <AuthField htmlFor="verify-password" label="รหัสผ่าน"><PasswordInput id="verify-password" name="password" autoComplete="new-password" required visible={visible} onVisibilityChange={() => setVisible((value) => !value)} value={password} onChange={(event) => setPassword(event.target.value)} /></AuthField>
-      <PasswordPolicyFeedback password={password} id="verify-password-policy" />
-      <AuthField htmlFor="verify-confirm" label="ยืนยันรหัสผ่าน"><Input id="verify-confirm" name="confirmPassword" type="password" autoComplete="new-password" required value={confirmation} onChange={(event) => setConfirmation(event.target.value)} /></AuthField>
-      <p className="text-sm">การสร้างบัญชีหมายถึงคุณยอมรับ <Link href="/terms">ข้อกำหนดการใช้งาน</Link> และ <Link href="/privacy">นโยบายความเป็นส่วนตัว</Link></p>
-      <Button type="submit" disabled={loading}>{loading ? 'กำลังสร้างบัญชี...' : 'สร้างบัญชีและเข้าสู่ระบบ'}</Button>
+    <form noValidate onSubmit={submit} className="flex flex-col gap-5" aria-busy={loading}>
+      <FieldGroup className="gap-5">
+        <AuthField
+          htmlFor="verify-name"
+          label="ชื่อ-นามสกุล"
+          invalid={Boolean(nameError)}
+          error={nameError ? { id: 'verify-name-error', message: nameError } : undefined}
+        >
+          <Input
+            ref={nameRef}
+            id="verify-name"
+            name="name"
+            autoComplete="name"
+            required
+            minLength={2}
+            maxLength={100}
+            value={name}
+            onChange={(event) => {
+              setName(event.target.value);
+              if (nameError) setNameError('');
+            }}
+            aria-invalid={Boolean(nameError) || undefined}
+            aria-describedby={nameError ? 'verify-name-error' : undefined}
+          />
+        </AuthField>
+
+        <AuthField
+          htmlFor="verify-password"
+          label="รหัสผ่าน"
+          invalid={Boolean(passwordError)}
+          error={passwordError ? { id: 'verify-password-error', message: passwordError } : undefined}
+        >
+          <PasswordInput
+            ref={passwordRef}
+            id="verify-password"
+            name="password"
+            autoComplete="new-password"
+            required
+            visible={visible}
+            onVisibilityChange={() => setVisible((value) => !value)}
+            value={password}
+            onChange={(event) => {
+              setPassword(event.target.value);
+              if (passwordError) setPasswordError('');
+            }}
+            aria-invalid={Boolean(passwordError) || undefined}
+            aria-describedby={passwordError ? 'verify-password-policy verify-password-error' : 'verify-password-policy'}
+          />
+        </AuthField>
+
+        <PasswordPolicyFeedback password={password} id="verify-password-policy" />
+
+        <AuthField
+          htmlFor="verify-confirm"
+          label="ยืนยันรหัสผ่าน"
+          invalid={Boolean(confirmationError)}
+          error={confirmationError ? { id: 'verify-confirm-error', message: confirmationError } : undefined}
+        >
+          <PasswordInput
+            ref={confirmationRef}
+            id="verify-confirm"
+            name="confirmPassword"
+            autoComplete="new-password"
+            required
+            visible={confirmVisible}
+            onVisibilityChange={() => setConfirmVisible((value) => !value)}
+            value={confirmation}
+            onChange={(event) => {
+              setConfirmation(event.target.value);
+              if (confirmationError) setConfirmationError('');
+            }}
+            aria-invalid={Boolean(confirmationError) || undefined}
+            aria-describedby={confirmationError ? 'verify-confirm-error' : undefined}
+            showLabel="แสดงรหัสผ่านยืนยัน"
+            hideLabel="ซ่อนรหัสผ่านยืนยัน"
+          />
+        </AuthField>
+      </FieldGroup>
+
+      <p className="text-sm leading-6 text-muted-foreground">
+        การสร้างบัญชีหมายถึงคุณยอมรับ{' '}
+        <Link href="/terms" className="font-semibold text-link underline underline-offset-4">ข้อกำหนดการใช้งาน</Link>
+        {' '}และ{' '}
+        <Link href="/privacy" className="font-semibold text-link underline underline-offset-4">นโยบายความเป็นส่วนตัว</Link>
+      </p>
+
+      <Button type="submit" className="w-full" disabled={loading} aria-busy={loading}>
+        {loading && <Spinner data-icon="inline-start" aria-hidden="true" />}
+        {loading ? 'กำลังสร้างบัญชี...' : 'สร้างบัญชีและเข้าสู่ระบบ'}
+      </Button>
     </form>
-    <div className="mt-4 flex gap-4"><Link href={registerHref}>ขอลิงก์ยืนยันใหม่</Link><Link href={loginHref}>เข้าสู่ระบบ</Link></div>
+    <div className="mt-5 flex flex-wrap justify-center gap-4 text-sm">
+      <Link href={registerHref} className="font-semibold text-link underline underline-offset-4">ขอลิงก์ยืนยันใหม่</Link>
+      <Link href={loginHref} className="font-semibold text-link underline underline-offset-4">เข้าสู่ระบบ</Link>
+    </div>
   </>;
 }

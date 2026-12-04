@@ -199,8 +199,11 @@ describe('DashboardPage member access', () => {
 
     const html = renderToStaticMarkup(await DashboardPage());
     const collect = html.match(/<a[^>]*href="\/dashboard\/certificates"[^>]*>รับใบรับรอง<\/a>/)?.[0] ?? '';
+    const review = html.match(/<a[^>]*href="\/courses\/css\/learn"[^>]*>ทบทวนบทเรียน<\/a>/)?.[0] ?? '';
 
-    expect(collect).toContain('data-variant="default"');
+    expect(collect).toContain('data-variant="secondary"');
+    expect(collect).toContain('min-h-10');
+    expect(review).toContain('data-variant="outline"');
     expect(html).not.toContain('ยังไม่พบใบรับรอง');
   });
 });

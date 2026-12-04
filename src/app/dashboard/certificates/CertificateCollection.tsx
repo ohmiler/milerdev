@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Award, Check, CircleAlert, Copy } from 'lucide-react';
+import { Award, Check, CircleAlert, Share2 } from 'lucide-react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import type { OwnerCertificateCollection } from '@/lib/certificates/credentials';
@@ -32,16 +32,40 @@ function formatDate(date: string) {
   return new Date(date).toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' });
 }
 
-export default function CertificateCollection() {
-  const [collection, setCollection] = useState<OwnerCertificateCollection | null>(null);
+function describeCertificateSummary(summary: OwnerCertificateCollection['summary']): string | null {
+  const parts = [
+    summary.activeCount > 0 ? `${summary.activeCount} ใช้งานได้` : null,
+    summary.revokedCount > 0 ? `${summary.revokedCount} เพิกถอน` : null,
+    summary.missingCount > 0 ? `${summary.missingCount} รอใบรับรอง` : null,
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+export default function CertificateCollection({
+  initialData,
+}: {
+  initialData?: OwnerCertificateCollection;
+} = {}) {
+  const hasInitialData = initialData !== undefined;
+  const [prevInitialData, setPrevInitialData] = useState(initialData);
+  const [collection, setCollection] = useState<OwnerCertificateCollection | null>(initialData ?? null);
   const [repairing, setRepairing] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const repairBusy = useRef(false);
   const [recoveryMessage, setRecoveryMessage] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!hasInitialData);
   const [error, setError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+
+  if (initialData !== prevInitialData) {
+    setPrevInitialData(initialData);
+    if (initialData !== undefined) {
+      setCollection(initialData);
+      setLoading(false);
+      setError(false);
+    }
+  }
 
   const retry = useCallback(() => setReloadKey((key) => key + 1), []);
 
@@ -50,6 +74,8 @@ export default function CertificateCollection() {
   }, []);
 
   useEffect(() => {
+    if (hasInitialData && reloadKey === 0) return;
+
     const controller = new AbortController();
 
     async function loadCertificates() {
@@ -72,11 +98,25 @@ export default function CertificateCollection() {
 
     void loadCertificates();
     return () => controller.abort();
-  }, [reloadKey]);
+  }, [hasInitialData, reloadKey]);
 
-  async function copyCertificateLink(code: string) {
+  async function shareOrCopyCertificateLink(code: string, courseTitle: string) {
+    const url = `${window.location.origin}/certificate/${code}`;
     try {
-      const url = `${window.location.origin}/certificate/${code}`;
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        try {
+          await navigator.share({
+            title: `ใบรับรอง ${courseTitle} — MilerDev`,
+            url,
+          });
+          toast.success('แชร์ลิงก์ใบรับรองแล้ว');
+          return;
+        } catch (shareError) {
+          if (shareError instanceof DOMException && shareError.name === 'AbortError') return;
+          // Fall back to clipboard when Web Share is unavailable or fails.
+        }
+      }
+
       await navigator.clipboard.writeText(url);
       setCopiedCode(code);
       if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
@@ -175,6 +215,8 @@ export default function CertificateCollection() {
     );
   }
 
+  const summaryText = describeCertificateSummary(collection.summary);
+
   return (
     <section className="flex flex-col gap-4" aria-labelledby="certificate-records-title">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -182,7 +224,9 @@ export default function CertificateCollection() {
           <Badge variant="outline">ใบรับรองที่ตรวจสอบได้</Badge>
           <h2 id="certificate-records-title" className="mt-1.5 font-heading text-xl font-semibold">ใบรับรองทั้งหมด</h2>
         </div>
-        <p className="text-sm text-muted-foreground tabular-nums">{collection.summary.activeCount} ใช้งานได้ · {collection.summary.revokedCount} เพิกถอน · {collection.summary.missingCount} รอใบรับรอง</p>
+        {summaryText ? (
+          <p className="text-sm text-muted-foreground tabular-nums">{summaryText}</p>
+        ) : null}
       </div>
 
       {recoveryMessage && <Alert role="status"><AlertDescription>{recoveryMessage}</AlertDescription></Alert>}
@@ -202,7 +246,14 @@ export default function CertificateCollection() {
               >
                 {certificate.kind === 'active' ? 'ใช้งานได้' : certificate.kind === 'revoked' ? 'เพิกถอนแล้ว' : 'เรียนจบแล้ว ยังไม่มีใบรับรอง'}
               </Badge>
-              {certificate.kind !== 'missing' && <p className="mt-2 break-all font-mono text-caption text-muted-foreground">{certificate.code}</p>}
+              {certificate.kind !== 'missing' && (
+                <div className="mt-2.5 flex flex-col gap-1">
+                  <p className="text-sm text-muted-foreground">
+                    ชื่อบนใบรับรอง: <span className="font-medium text-foreground">{certificate.recipientName}</span>
+                  </p>
+                  <p className="break-all font-mono text-caption text-muted-foreground">{certificate.code}</p>
+                </div>
+              )}
             </CardContent>
             <CardFooter className="flex-wrap gap-2">
               {certificate.kind === 'missing' ? (
@@ -213,13 +264,20 @@ export default function CertificateCollection() {
               ) : (
                 <>
                   <Button asChild><Link href={`/certificate/${certificate.code}`}>ตรวจสอบใบรับรอง</Link></Button>
-                  {certificate.kind === 'active' && <Button variant="outline" type="button" onClick={() => void copyCertificateLink(certificate.code)} aria-label={`คัดลอกลิงก์ใบรับรอง ${certificate.courseTitle}`}>
-                    {copiedCode === certificate.code ? (
-                      <><Check data-icon="inline-start" aria-hidden="true" />คัดลอกแล้ว</>
-                    ) : (
-                      <><Copy data-icon="inline-start" aria-hidden="true" />คัดลอกลิงก์</>
-                    )}
-                  </Button>}
+                  {certificate.kind === 'active' && (
+                    <Button
+                      variant="outline"
+                      type="button"
+                      onClick={() => void shareOrCopyCertificateLink(certificate.code, certificate.courseTitle)}
+                      aria-label={copiedCode === certificate.code ? undefined : `แชร์หรือคัดลอกลิงก์ใบรับรอง ${certificate.courseTitle}`}
+                    >
+                      {copiedCode === certificate.code ? (
+                        <><Check data-icon="inline-start" aria-hidden="true" />คัดลอกแล้ว</>
+                      ) : (
+                        <><Share2 data-icon="inline-start" aria-hidden="true" />แชร์หรือคัดลอกลิงก์</>
+                      )}
+                    </Button>
+                  )}
                 </>
               )}
               {certificate.kind === 'revoked' || certificate.kind === 'missing' ? <Button asChild variant="outline"><Link href="/contact">ติดต่อทีมงาน</Link></Button> : null}

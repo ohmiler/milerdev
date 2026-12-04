@@ -38,6 +38,23 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic';
 
 const reviewHref = (slug: string) => `/courses/${slug}/learn`;
+const RESUME_ACTION_PREFIX = 'เรียนต่อ: ';
+
+// Separate the next lesson title from the resume CTA so long titles live in the card body while buttons stay concise.
+function splitResumeAction(action: DashboardLearning['primary']['action']) {
+  if (action.kind === 'resume' && action.label.startsWith(RESUME_ACTION_PREFIX)) {
+    const lessonTitle = action.label.slice(RESUME_ACTION_PREFIX.length).trim();
+    if (lessonTitle) {
+      return { nextLessonTitle: lessonTitle, buttonLabel: 'เรียนต่อ' };
+    }
+  }
+  return { nextLessonTitle: null, buttonLabel: action.label };
+}
+
+function getStatusBadgeVariant(item: DashboardLearning['primary']) {
+  if (item.certificate === 'revoked') return 'destructive' as const;
+  return item.enrollment === 'completed' ? 'default' as const : 'secondary' as const;
+}
 
 // One quiet line under the greeting instead of a row of number boxes; a zero says nothing, so it is left out.
 function describeSummary(summary: DashboardLearning['summary']): string | null {
@@ -73,6 +90,7 @@ export default async function DashboardPage() {
   ]);
   const { primary, remaining, summary } = dashboard;
   const primaryCover = resolveCoverImage(primary.course?.thumbnailUrl);
+  const primaryAction = splitResumeAction(primary.action);
   const ownedSlugs = [primary, ...remaining].flatMap((item) => (item.course ? [item.course.slug] : []));
   // Suggested only to a member who already has a course; a newcomer's empty state points to the catalogue.
   const nextCourse = ownedSlugs.length > 0 ? chooseNextCourse(ownedSlugs, pathCourses) : null;
@@ -114,7 +132,7 @@ export default async function DashboardPage() {
                   <div className="flex flex-col py-5 sm:py-7">
                     <CardHeader>
                       <div>
-                        <Badge variant={primary.enrollment === 'completed' ? 'default' : 'secondary'}>
+                        <Badge variant={getStatusBadgeVariant(primary)}>
                           {primary.status.label}
                         </Badge>
                       </div>
@@ -122,7 +140,12 @@ export default async function DashboardPage() {
                       <CardDescription>{primary.status.description}</CardDescription>
                     </CardHeader>
                     {primary.enrollment === 'completed' ? null : (
-                      <CardContent className="mt-4 sm:mt-6">
+                      <CardContent className="mt-4 flex flex-col gap-3 sm:mt-6">
+                        {primaryAction.nextLessonTitle ? (
+                          <p className="text-sm font-medium text-foreground">
+                            {`${RESUME_ACTION_PREFIX}${primaryAction.nextLessonTitle}`}
+                          </p>
+                        ) : null}
                         <div className="flex items-center gap-3">
                           <Progress
                             className="flex-1"
@@ -134,13 +157,13 @@ export default async function DashboardPage() {
                       </CardContent>
                     )}
                     <CardFooter className="mt-4 flex flex-wrap gap-2 sm:mt-5">
-                      <Button asChild className="h-auto min-h-9 whitespace-normal text-left">
+                      <Button asChild className="h-auto min-h-11 whitespace-normal text-left">
                         <Link href={primary.action.href}>
-                          {primary.action.label} <span aria-hidden="true">→</span>
+                          {primaryAction.buttonLabel} <span aria-hidden="true">→</span>
                         </Link>
                       </Button>
                       {primary.enrollment === 'completed' ? (
-                        <Button asChild variant="outline">
+                        <Button asChild variant="outline" className="min-h-11">
                           <Link href={reviewHref(primary.course.slug)}>ทบทวนบทเรียน</Link>
                         </Button>
                       ) : null}
@@ -174,7 +197,7 @@ export default async function DashboardPage() {
             </section>
           )}
 
-          {primary.course && (
+          {primary.course && remaining.length > 0 ? (
             <section className="mt-10 sm:mt-12" aria-labelledby="dashboard-courses-title">
               <div className="mb-4 flex flex-wrap items-end justify-between gap-3 sm:mb-5">
                 <h2 className="text-xl font-semibold sm:text-2xl" id="dashboard-courses-title">คอร์สของฉัน</h2>
@@ -182,9 +205,11 @@ export default async function DashboardPage() {
                   <Link href="/courses">ดูคอร์สเพิ่มเติม</Link>
                 </Button>
               </div>
-              {remaining.length > 0 ? (
-                <ul className="grid gap-3">
-                  {remaining.map((item) => item.course && (
+              <ul className="grid gap-3">
+                {remaining.map((item) => {
+                  if (!item.course) return null;
+                  const itemAction = splitResumeAction(item.action);
+                  return (
                     <li key={item.course.slug}>
                       <Card size="sm" className="border-border/80 transition-[border-color,box-shadow] duration-200 hover:border-link/40 hover:shadow-[var(--shadow-sm)]">
                         <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
@@ -193,52 +218,68 @@ export default async function DashboardPage() {
                             <div className="min-w-0 flex-1">
                               <p className="font-semibold leading-snug">{item.course.title}</p>
                               {item.enrollment === 'completed' ? (
-                                <p className="mt-1 text-sm text-muted-foreground">{item.status.label}</p>
+                                item.certificate === 'revoked' ? (
+                                  <div className="mt-1.5">
+                                    <Badge variant="destructive">{item.status.label}</Badge>
+                                  </div>
+                                ) : (
+                                  <p className="mt-1 text-sm text-muted-foreground">{item.status.label}</p>
+                                )
                               ) : (
-                                // One progress reading per course: the bar and its percentage.
-                                <div className="mt-2 flex items-center gap-3">
-                                  <Progress
-                                    className="flex-1"
-                                    value={item.progress.percent}
-                                    aria-label={`ความคืบหน้า ${item.progress.percent}%`}
-                                  />
-                                  <span className="text-sm text-muted-foreground tabular-nums">{item.progress.percent}%</span>
-                                </div>
+                                <>
+                                  {itemAction.nextLessonTitle ? (
+                                    <p className="mt-1 truncate text-sm text-muted-foreground">
+                                      {`${RESUME_ACTION_PREFIX}${itemAction.nextLessonTitle}`}
+                                    </p>
+                                  ) : null}
+                                  {/* One progress reading per course: the bar and its percentage. */}
+                                  <div className="mt-2 flex items-center gap-3">
+                                    <Progress
+                                      className="flex-1"
+                                      value={item.progress.percent}
+                                      aria-label={`ความคืบหน้า ${item.progress.percent}%`}
+                                    />
+                                    <span className="text-sm text-muted-foreground tabular-nums">{item.progress.percent}%</span>
+                                  </div>
+                                </>
                               )}
                             </div>
                           </div>
                           <div className="flex flex-wrap gap-2">
                             {item.enrollment === 'completed' ? (
-                              <Button asChild variant="outline" size="sm">
+                              <Button asChild variant="outline" size="sm" className="min-h-10">
                                 <Link href={reviewHref(item.course.slug)}>ทบทวนบทเรียน</Link>
                               </Button>
                             ) : null}
-                            {/* A finished course's certificate link stays quiet, unless the certificate is still to be collected. */}
+                            {/* Secondary rows avoid solid primary CTAs so the hero card remains the single focal action. */}
                             <Button
                               asChild
-                              variant={item.enrollment === 'completed' && item.certificate !== 'missing' ? 'outline' : 'default'}
+                              variant={item.enrollment === 'completed' && item.certificate !== 'missing' ? 'outline' : 'secondary'}
                               size="sm"
-                              className="h-auto min-h-8 whitespace-normal text-left"
+                              className="h-auto min-h-10 whitespace-normal text-left"
                             >
-                              <Link href={item.action.href}>{item.action.label}</Link>
+                              <Link href={item.action.href}>{itemAction.buttonLabel}</Link>
                             </Button>
                           </div>
                         </CardContent>
                       </Card>
                     </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="rounded-xl border border-dashed p-6 text-muted-foreground">
-                  คอร์สที่ลงทะเบียนทั้งหมดแสดงอยู่ด้านบนแล้ว
-                </p>
-              )}
+                  );
+                })}
+              </ul>
             </section>
-          )}
+          ) : null}
 
           {nextCourse ? (
             <section className="mt-10 sm:mt-12" aria-labelledby="dashboard-next-course-title">
-              <h2 className="mb-4 text-xl font-semibold sm:mb-5 sm:text-2xl" id="dashboard-next-course-title">แนะนำต่อจากนี้</h2>
+              <div className="mb-4 flex flex-wrap items-end justify-between gap-3 sm:mb-5">
+                <h2 className="text-xl font-semibold sm:text-2xl" id="dashboard-next-course-title">แนะนำต่อจากนี้</h2>
+                {remaining.length === 0 ? (
+                  <Button asChild variant="outline" size="sm" className="min-h-10">
+                    <Link href="/courses">ดูคอร์สเพิ่มเติม</Link>
+                  </Button>
+                ) : null}
+              </div>
               <Card size="sm" className="border-border/80 transition-[border-color,box-shadow] duration-200 hover:border-link/40 hover:shadow-[var(--shadow-sm)]">
                 <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
                   <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
@@ -251,7 +292,7 @@ export default async function DashboardPage() {
                       ) : null}
                     </div>
                   </div>
-                  <Button asChild variant="outline" size="sm">
+                  <Button asChild variant="outline" size="sm" className="min-h-10">
                     <Link href={`/courses/${nextCourse.slug}`}>ดูรายละเอียดคอร์ส</Link>
                   </Button>
                 </CardContent>

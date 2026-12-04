@@ -48,15 +48,44 @@ function formatThbSatang(value: bigint) {
   return `${isNegative ? '-' : ''}${formattedBaht}.${satang}`;
 }
 
-export default function PaymentHistory() {
-  const [payments, setPayments] = useState<PaymentRecord[]>([]);
-  const [loading, setLoading] = useState(true);
+type PaymentStatusFilter = 'all' | 'completed' | 'pending' | 'other';
+
+function matchesStatusFilter(record: PaymentRecord, filter: PaymentStatusFilter) {
+  if (filter === 'all') return true;
+  if (filter === 'completed') return record.presentation.payment.isConfirmed;
+  const state = record.presentation.payment.state;
+  const isPending = state === 'pending' || state === 'verifying';
+  if (filter === 'pending') return isPending;
+  return !record.presentation.payment.isConfirmed && !isPending;
+}
+
+export default function PaymentHistory({
+  initialData,
+}: {
+  initialData?: PaymentRecord[];
+} = {}) {
+  const hasInitialData = initialData !== undefined;
+  const [prevInitialData, setPrevInitialData] = useState(initialData);
+  const [payments, setPayments] = useState<PaymentRecord[]>(initialData ?? []);
+  const [statusFilter, setStatusFilter] = useState<PaymentStatusFilter>('all');
+  const [loading, setLoading] = useState(!hasInitialData);
   const [error, setError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+
+  if (initialData !== prevInitialData) {
+    setPrevInitialData(initialData);
+    if (initialData !== undefined) {
+      setPayments(initialData);
+      setLoading(false);
+      setError(false);
+    }
+  }
 
   const retry = useCallback(() => setReloadKey((key) => key + 1), []);
 
   useEffect(() => {
+    if (hasInitialData && reloadKey === 0) return;
+
     const controller = new AbortController();
 
     async function loadPayments() {
@@ -78,9 +107,22 @@ export default function PaymentHistory() {
 
     void loadPayments();
     return () => controller.abort();
-  }, [reloadKey]);
+  }, [hasInitialData, reloadKey]);
 
   const completed = payments.filter((payment) => payment.presentation.payment.isConfirmed);
+  const pendingCount = payments.filter((payment) => matchesStatusFilter(payment, 'pending')).length;
+  const otherCount = payments.filter((payment) => matchesStatusFilter(payment, 'other')).length;
+  const showFilters = payments.length > 3;
+  const activeFilter: PaymentStatusFilter = showFilters ? statusFilter : 'all';
+  const filteredPayments = activeFilter === 'all'
+    ? payments
+    : payments.filter((record) => matchesStatusFilter(record, activeFilter));
+  const filterOptions: Array<{ key: PaymentStatusFilter; label: string; count: number }> = [
+    { key: 'all', label: 'ทั้งหมด', count: payments.length },
+    { key: 'completed', label: 'ชำระสำเร็จ', count: completed.length },
+    { key: 'pending', label: 'รอดำเนินการ', count: pendingCount },
+    { key: 'other', label: 'ไม่สำเร็จ / คืนเงิน', count: otherCount },
+  ];
   const totalSpentSatang = completed.reduce((sum, payment) => {
     if (!payment.presentation.quote) return sum;
     return sum + (parseThbSatang(payment.presentation.quote.amountDue) ?? ZERO_SATANG);
@@ -167,12 +209,48 @@ export default function PaymentHistory() {
             <Badge variant="outline">ประวัติการชำระเงิน</Badge>
             <h2 id="payment-records-title" className="mt-1.5 font-heading text-xl font-semibold">รายการล่าสุด</h2>
           </div>
-          <p className="text-sm text-muted-foreground tabular-nums">{payments.length} รายการ</p>
+          <p className="text-sm text-muted-foreground tabular-nums">
+            {activeFilter === 'all'
+              ? `${payments.length} รายการ`
+              : `แสดง ${filteredPayments.length} จาก ${payments.length} รายการ`}
+          </p>
         </div>
 
-        <div className="grid gap-3">
-          {payments.map((record) => <PaymentRecordDetails key={record.id} record={record} onRefresh={retry} showDetailsLink />)}
-        </div>
+        {showFilters ? (
+          <div role="group" aria-label="กรองตามสถานะการชำระเงิน" className="flex flex-wrap gap-2">
+            {filterOptions.map((option) => {
+              const isActive = activeFilter === option.key;
+              return (
+                <Button
+                  key={option.key}
+                  type="button"
+                  size="sm"
+                  variant={isActive ? 'default' : 'outline'}
+                  aria-pressed={isActive}
+                  className="min-h-10 rounded-full tabular-nums"
+                  onClick={() => setStatusFilter(option.key)}
+                >
+                  {option.label} ({option.count})
+                </Button>
+              );
+            })}
+          </div>
+        ) : null}
+
+        {filteredPayments.length > 0 ? (
+          <div className="grid gap-3">
+            {filteredPayments.map((record) => <PaymentRecordDetails key={record.id} record={record} onRefresh={retry} showDetailsLink />)}
+          </div>
+        ) : (
+          <Card size="sm" className="border-dashed">
+            <CardContent className="flex flex-wrap items-center justify-between gap-3 py-2">
+              <p className="text-sm text-muted-foreground">ไม่มีรายการชำระเงินในสถานะที่เลือก</p>
+              <Button type="button" variant="outline" size="sm" onClick={() => setStatusFilter('all')}>
+                แสดงทั้งหมด
+              </Button>
+            </CardContent>
+          </Card>
+        )}
       </section>
     </div>
   );

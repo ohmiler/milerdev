@@ -23,7 +23,6 @@ import {
   FieldGroup,
   FieldLabel,
 } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { PasswordInput } from '@/components/auth/AuthFormLayout';
 
@@ -37,40 +36,67 @@ export default function PasswordSettingsForm({
 }) {
   const router = useRouter();
   const busy = useRef(false);
+  const currentPasswordRef = useRef<HTMLInputElement>(null);
+  const newPasswordRef = useRef<HTMLInputElement>(null);
+  const confirmPasswordRef = useRef<HTMLInputElement>(null);
   const [openItem, setOpenItem] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [currentPasswordError, setCurrentPasswordError] = useState('');
+  const [newPasswordError, setNewPasswordError] = useState('');
+  const [confirmPasswordError, setConfirmPasswordError] = useState('');
   const [success, setSuccess] = useState(false);
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const policyError = getPasswordPolicyError(newPassword);
   const passwordsMatch = newPassword === confirmPassword;
-  const isDisabled = loading || !currentPassword || !newPassword || !confirmPassword || !passwordsMatch || Boolean(policyError);
+  const visibleConfirmError = confirmPasswordError || (confirmPassword && !passwordsMatch ? 'รหัสผ่านใหม่ไม่ตรงกัน' : '');
 
   function resetForm() {
     setCurrentPassword('');
     setNewPassword('');
     setConfirmPassword('');
     setError('');
+    setCurrentPasswordError('');
+    setNewPasswordError('');
+    setConfirmPasswordError('');
     setSuccess(false);
     setShowCurrentPassword(false);
     setShowNewPassword(false);
+    setShowConfirmPassword(false);
   }
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (busy.current || success) return;
     setError('');
-    if (policyError) { setError(policyError); return; }
 
-    if (!passwordsMatch) {
-      setError('รหัสผ่านใหม่ไม่ตรงกัน');
+    const nextCurrentError = !currentPassword ? 'กรุณากรอกรหัสผ่านปัจจุบัน' : '';
+    const nextNewError = !newPassword ? 'กรุณากรอกรหัสผ่านใหม่' : policyError;
+    const nextConfirmError = !confirmPassword
+      ? 'กรุณายืนยันรหัสผ่านใหม่'
+      : !passwordsMatch
+        ? 'รหัสผ่านใหม่ไม่ตรงกัน'
+        : '';
+
+    if (nextCurrentError || nextNewError || nextConfirmError) {
+      setCurrentPasswordError(nextCurrentError);
+      setNewPasswordError(nextNewError);
+      setConfirmPasswordError(nextConfirmError);
+      if (nextCurrentError) currentPasswordRef.current?.focus();
+      else if (nextNewError) newPasswordRef.current?.focus();
+      else confirmPasswordRef.current?.focus();
       return;
     }
+
+    setCurrentPasswordError('');
+    setNewPasswordError('');
+    setConfirmPasswordError('');
 
     busy.current = true;
     setLoading(true);
@@ -159,7 +185,7 @@ export default function PasswordSettingsForm({
               </AlertDescription>
             </Alert>
           ) : (
-            <form className="flex flex-col gap-5" onSubmit={handleSubmit} aria-busy={loading}>
+            <form noValidate className="flex flex-col gap-5" onSubmit={handleSubmit} aria-busy={loading}>
               {error && (
                 <Alert variant="destructive" role="alert">
                   <CircleAlert aria-hidden="true" />
@@ -169,58 +195,93 @@ export default function PasswordSettingsForm({
               )}
 
               <FieldGroup className="gap-5">
-                <Field>
+                <Field data-invalid={Boolean(currentPasswordError) || undefined}>
                   <FieldLabel htmlFor="current-password">รหัสผ่านปัจจุบัน</FieldLabel>
                   <PasswordInput
+                    ref={currentPasswordRef}
                     id="current-password"
+                    name="currentPassword"
                     visible={showCurrentPassword}
                     onVisibilityChange={() => setShowCurrentPassword((show) => !show)}
                     value={currentPassword}
-                    onChange={(event) => setCurrentPassword(event.target.value)}
+                    onChange={(event) => {
+                      setCurrentPassword(event.target.value);
+                      if (currentPasswordError) setCurrentPasswordError('');
+                    }}
                     disabled={loading}
                     required
                     autoComplete="current-password"
+                    aria-invalid={Boolean(currentPasswordError) || undefined}
+                    aria-describedby={currentPasswordError ? 'current-password-error' : undefined}
                     showLabel="แสดงรหัสผ่านปัจจุบัน"
                     hideLabel="ซ่อนรหัสผ่านปัจจุบัน"
                   />
+                  {currentPasswordError && (
+                    <FieldError id="current-password-error">{currentPasswordError}</FieldError>
+                  )}
                 </Field>
 
-                <Field>
+                <Field data-invalid={Boolean(newPasswordError) || undefined}>
                   <FieldLabel htmlFor="new-password">รหัสผ่านใหม่</FieldLabel>
                   <PasswordInput
+                    ref={newPasswordRef}
                     id="new-password"
+                    name="newPassword"
                     visible={showNewPassword}
                     onVisibilityChange={() => setShowNewPassword((show) => !show)}
                     value={newPassword}
-                    onChange={(event) => setNewPassword(event.target.value)}
+                    onChange={(event) => {
+                      setNewPassword(event.target.value);
+                      if (newPasswordError) setNewPasswordError('');
+                    }}
                     disabled={loading}
                     required
                     autoComplete="new-password"
-                    aria-describedby="password-strength"
+                    aria-invalid={Boolean(newPasswordError) || undefined}
+                    aria-describedby={newPasswordError ? 'password-strength new-password-error' : 'password-strength'}
                     showLabel="แสดงรหัสผ่านใหม่"
                     hideLabel="ซ่อนรหัสผ่านใหม่"
                   />
+                  {newPasswordError && (
+                    <FieldError id="new-password-error">{newPasswordError}</FieldError>
+                  )}
                   <PasswordPolicyFeedback id="password-strength" password={newPassword} />
                 </Field>
 
-                <Field data-invalid={Boolean(confirmPassword && !passwordsMatch) || undefined}>
+                <Field data-invalid={Boolean(visibleConfirmError) || undefined}>
                   <FieldLabel htmlFor="confirm-password">ยืนยันรหัสผ่านใหม่</FieldLabel>
-                  <Input
+                  <PasswordInput
+                    ref={confirmPasswordRef}
                     id="confirm-password"
-                    type="password"
+                    name="confirmPassword"
+                    visible={showConfirmPassword}
+                    onVisibilityChange={() => setShowConfirmPassword((show) => !show)}
                     value={confirmPassword}
-                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    onChange={(event) => {
+                      setConfirmPassword(event.target.value);
+                      if (confirmPasswordError) setConfirmPasswordError('');
+                    }}
                     disabled={loading}
                     required
                     autoComplete="new-password"
-                    aria-invalid={Boolean(confirmPassword && !passwordsMatch) || undefined}
-                    aria-describedby={confirmPassword && !passwordsMatch ? 'password-match-error' : undefined}
+                    aria-invalid={Boolean(visibleConfirmError) || undefined}
+                    aria-describedby={visibleConfirmError ? 'password-match-error' : undefined}
+                    showLabel="แสดงรหัสผ่านยืนยัน"
+                    hideLabel="ซ่อนรหัสผ่านยืนยัน"
                   />
-                  {confirmPassword && !passwordsMatch && (
-                    <FieldError id="password-match-error">รหัสผ่านไม่ตรงกัน</FieldError>
+                  {visibleConfirmError && (
+                    <FieldError id="password-match-error">{visibleConfirmError}</FieldError>
                   )}
                 </Field>
               </FieldGroup>
+
+              <Alert>
+                <Info aria-hidden="true" />
+                <AlertTitle>หลังเปลี่ยนรหัสผ่าน ระบบจะออกจากระบบทุกอุปกรณ์</AlertTitle>
+                <AlertDescription>
+                  เซสชันที่เข้าสู่ระบบอยู่ทั้งหมดจะถูกยกเลิกทันที และคุณจะต้องเข้าสู่ระบบใหม่ด้วยรหัสผ่านใหม่
+                </AlertDescription>
+              </Alert>
 
               <div className="flex flex-wrap justify-end gap-3">
                 <Button
@@ -234,7 +295,7 @@ export default function PasswordSettingsForm({
                 >
                   ยกเลิก
                 </Button>
-                <Button type="submit" disabled={isDisabled} aria-busy={loading}>
+                <Button type="submit" disabled={loading} aria-busy={loading}>
                   {loading && <Spinner data-icon="inline-start" aria-hidden="true" />}
                   {loading ? 'กำลังบันทึก...' : 'เปลี่ยนรหัสผ่าน'}
                 </Button>

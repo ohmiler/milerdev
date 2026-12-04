@@ -102,7 +102,12 @@ export default function ResetPasswordForm({
       {error && <AuthError live={'polite'}>{error}</AuthError>}
       <form onSubmit={handleSubmit} className="flex flex-col gap-5" aria-busy={loading} noValidate>
         <FieldGroup className="gap-5">
-          <AuthField htmlFor="reset-password" label="รหัสผ่านใหม่" invalid={Boolean(passwordError)} help={passwordError ? <span id={'reset-password-error'}>{passwordError}</span> : null}>
+          <AuthField
+            htmlFor="reset-password"
+            label="รหัสผ่านใหม่"
+            invalid={Boolean(passwordError)}
+            error={passwordError ? { id: 'reset-password-error', message: passwordError } : undefined}
+          >
             <PasswordInput
               ref={passwordRef}
               id={'reset-password'}
@@ -127,27 +132,27 @@ export default function ResetPasswordForm({
             htmlFor="reset-confirm-password"
             label="ยืนยันรหัสผ่านใหม่"
             invalid={Boolean(confirmPasswordError)}
-            help={confirmPasswordError ? <span id={'reset-confirm-password-error'}>{confirmPasswordError}</span> : null}
+            error={confirmPasswordError ? { id: 'reset-confirm-password-error', message: confirmPasswordError } : undefined}
           >
             <PasswordInput
-            ref={confirmPasswordRef}
-            id={'reset-confirm-password'}
-            name={'confirmPassword'}
-            visible={showConfirmPassword}
-            onVisibilityChange={() => setShowConfirmPassword((visible) => !visible)}
-            value={confirmPassword}
-            onChange={(event) => {
-              setConfirmPassword(event.target.value);
-              if (confirmPasswordError) setConfirmPasswordError('');
-            }}
-            required
-            minLength={15}
-            autoComplete={'new-password'}
-            placeholder={'••••••••'}
-            aria-invalid={Boolean(confirmPasswordError) || undefined}
-            aria-describedby={confirmPasswordError ? 'reset-confirm-password-error' : undefined}
-            showLabel="แสดงรหัสผ่านยืนยัน"
-            hideLabel="ซ่อนรหัสผ่านยืนยัน"
+              ref={confirmPasswordRef}
+              id={'reset-confirm-password'}
+              name={'confirmPassword'}
+              visible={showConfirmPassword}
+              onVisibilityChange={() => setShowConfirmPassword((visible) => !visible)}
+              value={confirmPassword}
+              onChange={(event) => {
+                setConfirmPassword(event.target.value);
+                if (confirmPasswordError) setConfirmPasswordError('');
+              }}
+              required
+              minLength={15}
+              autoComplete={'new-password'}
+              placeholder={'••••••••'}
+              aria-invalid={Boolean(confirmPasswordError) || undefined}
+              aria-describedby={confirmPasswordError ? 'reset-confirm-password-error' : undefined}
+              showLabel="แสดงรหัสผ่านยืนยัน"
+              hideLabel="ซ่อนรหัสผ่านยืนยัน"
             />
           </AuthField>
         </FieldGroup>
@@ -159,7 +164,11 @@ export default function ResetPasswordForm({
           {loading ? 'กำลังบันทึก...' : 'ตั้งรหัสผ่านใหม่'}
         </Button>
       </form>
-      <AuthFootnote><Link href={loginHref}>กลับไปหน้าเข้าสู่ระบบ</Link></AuthFootnote>
+      <AuthFootnote>
+        <Link href={loginHref} className="text-link! underline underline-offset-4">
+          กลับไปหน้าเข้าสู่ระบบ
+        </Link>
+      </AuthFootnote>
     </>
   );
 }

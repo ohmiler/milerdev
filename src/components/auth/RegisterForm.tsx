@@ -7,6 +7,7 @@ import { MailCheck } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Spinner } from '@/components/ui/spinner';
 import { getAuthPublicError } from '@/lib/auth/public-error';
 import type { SafeAuthReturnPath } from '@/lib/auth/safe-auth-return';
 import { GoogleIcon } from './AuthIcons';
@@ -24,6 +25,7 @@ export default function RegisterForm({ returnTo, loginHref, forgotPasswordHref }
   const emailRef = useRef<HTMLInputElement>(null);
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [error, setError] = useState('');
@@ -34,20 +36,38 @@ export default function RegisterForm({ returnTo, loginHref, forgotPasswordHref }
     return () => window.clearTimeout(timer);
   }, [cooldown]);
 
+  async function handleGoogleSignIn() {
+    if (loading || googleLoading) return;
+    setError('');
+    setGoogleLoading(true);
+    try {
+      const result = (await signIn('google', { callbackUrl: returnTo })) as { error?: string } | undefined;
+      if (result?.error) {
+        setError('ไม่สามารถสมัครสมาชิกด้วย Google ได้ กรุณาลองใหม่อีกครั้ง');
+        setGoogleLoading(false);
+      }
+    } catch {
+      setError('เกิดข้อผิดพลาด กรุณาลองใหม่');
+      setGoogleLoading(false);
+    }
+  }
+
   async function requestVerification() {
     if (loading || cooldown > 0) return;
     setError('');
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    const normalizedEmail = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       setEmailError('กรุณากรอกอีเมลให้ถูกต้อง');
       emailRef.current?.focus();
       return;
     }
+    setEmail(normalizedEmail);
     setEmailError('');
     setLoading(true);
     try {
       const response = await fetch('/api/auth/register', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim(), callbackUrl: returnTo }),
+        body: JSON.stringify({ email: normalizedEmail, callbackUrl: returnTo }),
       });
       const data = await response.json();
       if (!response.ok) { setError(getAuthPublicError(response.status, data)); return; }
@@ -74,13 +94,19 @@ export default function RegisterForm({ returnTo, loginHref, forgotPasswordHref }
     </ol>
     {error && <AuthError live="polite">{error}</AuthError>}
     <div className="flex flex-wrap gap-3">
-      <Button variant="outline" className="flex-1 basis-56" onClick={requestVerification} disabled={loading || cooldown > 0}>
-        {cooldown > 0 ? `ส่งอีกครั้งได้ใน ${cooldown} วินาที` : 'ส่งอีเมลอีกครั้ง'}
+      <Button type="button" variant="outline" className="flex-1 basis-56" onClick={() => void requestVerification()} disabled={loading || cooldown > 0} aria-busy={loading}>
+        {loading && <Spinner data-icon="inline-start" aria-hidden="true" />}
+        {loading ? 'กำลังส่งคำขอ...' : cooldown > 0 ? `ส่งอีกครั้งได้ใน ${cooldown} วินาที` : 'ส่งอีเมลอีกครั้ง'}
       </Button>
-      <Button variant="outline" className="flex-1 basis-40" onClick={() => { setSent(false); setEmail(''); setError(''); setCooldown(0); }}>ใช้อีเมลอื่น</Button>
+      <Button type="button" variant="outline" className="flex-1 basis-40" onClick={() => { setSent(false); setEmail(''); setError(''); setEmailError(''); setCooldown(0); }}>ใช้อีเมลอื่น</Button>
     </div>
-    <div className="text-sm text-muted-foreground [&_a]:font-semibold [&_a]:text-link [&_a]:underline-offset-4 [&_a]:hover:underline">
-      <p>มีบัญชีอยู่แล้ว? <Link href={loginHref}>เข้าสู่ระบบ</Link> · ลืมรหัสผ่าน? <Link href={forgotPasswordHref}>ตั้งรหัสผ่านใหม่</Link></p>
+    <div className="text-sm text-muted-foreground">
+      <p>
+        มีบัญชีอยู่แล้ว?{' '}
+        <Link href={loginHref} className="font-semibold text-link underline underline-offset-4">เข้าสู่ระบบ</Link>
+        {' · '}ลืมรหัสผ่าน?{' '}
+        <Link href={forgotPasswordHref} className="font-semibold text-link underline underline-offset-4">ตั้งรหัสผ่านใหม่</Link>
+      </p>
       <p className="mt-1 text-caption">ส่งอีเมลยืนยันได้ไม่เกิน 3 ครั้งต่อชั่วโมง</p>
     </div>
   </div>;
@@ -88,15 +114,52 @@ export default function RegisterForm({ returnTo, loginHref, forgotPasswordHref }
   return <>
     {error && <AuthError live="polite">{error}</AuthError>}
     {/* Google first: the account is ready at once, with no email link to wait for. */}
-    <Button variant="outline" className="w-full" onClick={() => signIn('google', { callbackUrl: returnTo })}><GoogleIcon />สมัครสมาชิกด้วย Google</Button>
+    <Button
+      type="button"
+      variant="outline"
+      className="w-full"
+      disabled={loading || googleLoading}
+      aria-busy={googleLoading}
+      onClick={() => void handleGoogleSignIn()}
+    >
+      {googleLoading ? <Spinner data-icon="inline-start" aria-hidden="true" /> : <GoogleIcon />}
+      {googleLoading ? 'กำลังเชื่อมต่อ Google...' : 'สมัครสมาชิกด้วย Google'}
+    </Button>
     <AuthDivider>หรือสมัครด้วยอีเมล</AuthDivider>
     <form noValidate aria-busy={loading} className="flex flex-col gap-5" onSubmit={(event) => { event.preventDefault(); void requestVerification(); }}>
       <AuthField htmlFor="register-email" label="อีเมล" invalid={!!emailError} error={emailError ? { id: 'register-email-error', message: emailError } : undefined}>
-        <Input ref={emailRef} id="register-email" name="email" type="email" required maxLength={255} autoComplete="email" value={email} onChange={(event) => { setEmail(event.target.value); setEmailError(''); }} aria-invalid={!!emailError || undefined} aria-describedby={emailError ? 'register-email-error' : undefined} />
+        <Input
+          ref={emailRef}
+          id="register-email"
+          name="email"
+          type="email"
+          inputMode="email"
+          spellCheck={false}
+          placeholder="name@example.com"
+          required
+          maxLength={255}
+          autoComplete="email"
+          value={email}
+          onChange={(event) => { setEmail(event.target.value); setEmailError(''); }}
+          aria-invalid={!!emailError || undefined}
+          aria-describedby={emailError ? 'register-email-error' : undefined}
+        />
       </AuthField>
-      <Button type="submit" disabled={loading}>{loading ? 'กำลังส่งคำขอ...' : 'ส่งลิงก์ยืนยันอีเมล'}</Button>
+      <Button type="submit" className="w-full" disabled={loading} aria-busy={loading}>
+        {loading && <Spinner data-icon="inline-start" aria-hidden="true" />}
+        {loading ? 'กำลังส่งคำขอ...' : 'ส่งลิงก์ยืนยันอีเมล'}
+      </Button>
     </form>
-    <AuthFootnote>มีบัญชีอยู่แล้ว? <Link href={loginHref}>เข้าสู่ระบบ</Link></AuthFootnote>
-    <p className="mt-2 text-center text-caption text-muted-foreground">อ่าน <Link href="/terms">ข้อกำหนดการใช้งาน</Link> และ <Link href="/privacy">นโยบายความเป็นส่วนตัว</Link> ก่อนสมัครสมาชิก</p>
+    <AuthFootnote>
+      มีบัญชีอยู่แล้ว?{' '}
+      <Link href={loginHref} className="text-link! underline underline-offset-4">เข้าสู่ระบบ</Link>
+    </AuthFootnote>
+    <p className="mt-2 text-center text-caption leading-5 text-muted-foreground">
+      อ่าน{' '}
+      <Link href="/terms" className="font-semibold text-link underline underline-offset-4">ข้อกำหนดการใช้งาน</Link>
+      {' '}และ{' '}
+      <Link href="/privacy" className="font-semibold text-link underline underline-offset-4">นโยบายความเป็นส่วนตัว</Link>
+      {' '}ก่อนสมัครสมาชิก
+    </p>
   </>;
 }
