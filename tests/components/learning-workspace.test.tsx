@@ -34,7 +34,8 @@ describe('adaptive learning workspace contracts', () => {
     expect(curriculum).toContain("import { Progress } from '@/components/ui/progress';");
     expect(curriculum.match(/<Progress/g)).toHaveLength(1);
     expect(curriculum).toContain("from '@/components/ui/input-group';");
-    expect(curriculum.match(/<InputGroup/g)).toHaveLength(3);
+    expect(curriculum.match(/<InputGroup/g)).toHaveLength(5);
+    expect(curriculum).toContain('<InputGroupButton');
     expect(curriculum).not.toContain("from '@/components/ui/input';");
   });
 

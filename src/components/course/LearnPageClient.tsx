@@ -8,7 +8,6 @@ import { ArrowLeft, ArrowRight, Award, Check, CircleCheck, FileText, Lock, Star 
 import BunnyPlayer from '@/components/video/BunnyPlayer';
 import LearningCurriculum from './LearningCurriculum';
 import LearningNavbar from './LearningNavbar';
-import { prepareLessonContent } from '@/lib/learning/lesson-content';
 import { showToast } from '@/components/ui/Toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
@@ -74,6 +73,54 @@ const formatResumeTime = (seconds: number) => {
   return String(minutes).padStart(2, '0') + ':' + String(remainingSeconds).padStart(2, '0');
 };
 
+const NON_TEXT_LESSON_MEDIA = /<(?:img|hr)\b/i;
+
+function hasVisibleLessonContent(html: string | null): boolean {
+  if (!html || !html.trim()) return false;
+  if (NON_TEXT_LESSON_MEDIA.test(html)) return true;
+  const plain = html
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\u00a0/g, ' ')
+    .trim();
+  return plain.length > 0;
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function createCodeCopyIcon(copied: boolean): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', '14');
+  svg.setAttribute('height', '14');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+
+  if (copied) {
+    const check = document.createElementNS(SVG_NS, 'path');
+    check.setAttribute('d', 'M20 6 9 17l-5-5');
+    svg.appendChild(check);
+    return svg;
+  }
+
+  const rect = document.createElementNS(SVG_NS, 'rect');
+  rect.setAttribute('width', '14');
+  rect.setAttribute('height', '14');
+  rect.setAttribute('x', '8');
+  rect.setAttribute('y', '8');
+  rect.setAttribute('rx', '2');
+  rect.setAttribute('ry', '2');
+  const frame = document.createElementNS(SVG_NS, 'path');
+  frame.setAttribute('d', 'M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2');
+  svg.appendChild(rect);
+  svg.appendChild(frame);
+  return svg;
+}
+
 export default function LearnPageClient({
   course,
   currentLesson,
@@ -97,6 +144,7 @@ export default function LearnPageClient({
   );
   const [watchSyncFailed, setWatchSyncFailed] = useState(false);
   const [resumedAtSeconds, setResumedAtSeconds] = useState<number | null>(null);
+  const [codeCopyAnnouncement, setCodeCopyAnnouncement] = useState('');
   const completionRequestedRef = useRef(currentProgress.completed);
   const watchSyncPendingRef = useRef(false);
   const watchTimeRef = useRef(currentProgress.watchTimeSeconds);
@@ -104,14 +152,16 @@ export default function LearnPageClient({
   const isPlayingRef = useRef(false);
   const mobileCurriculumTriggerRef = useRef<HTMLElement | null>(null);
   const lockedLessonTriggerRef = useRef<HTMLElement | null>(null);
+  const lessonContentRef = useRef<HTMLDivElement | null>(null);
 
   const completedCount = completedIds.size;
   const totalCount = allLessons.length;
   const progressPercent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
   const isCurrentCompleted = completedIds.has(currentLesson.id);
   const isReviewMode = isEnrolled && totalCount > 0 && completedCount === totalCount;
-  const sanitizedContent = prepareLessonContent(currentLesson.content);
-  const hasContent = sanitizedContent !== null;
+  // Lesson HTML is sanitized and syntax-highlighted server-side in getLearningWorkspaceProjection.
+  const hasContent = hasVisibleLessonContent(currentLesson.content);
+  const renderedContent = hasContent ? currentLesson.content : null;
   const hideVideoForOverlay = mobileCurriculumOpen || Boolean(lockedLesson);
   const duration = formatDuration(currentLesson.videoDuration);
   const currentSectionTitle = allLessons[currentIndex]?.sectionTitle ?? null;
@@ -277,7 +327,7 @@ export default function LearnPageClient({
     setMobileCurriculumOpen(true);
   }, []);
 
-  // Modifier shortcut (Ctrl+B / Cmd+B) toggles the desktop curriculum rail without violating WCAG 2.1.4.
+  // Modifier shortcut (Ctrl+B / Cmd+B) toggles the desktop rail at lg+ or the mobile sheet below lg without violating WCAG 2.1.4.
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
@@ -287,11 +337,115 @@ export default function LearnPageClient({
         return;
       }
       event.preventDefault();
+      const isBelowLg = typeof window.matchMedia === 'function'
+        ? window.matchMedia('(max-width: 1023.98px)').matches
+        : window.innerWidth < 1024;
+      if (isBelowLg) {
+        setMobileCurriculumOpen((current) => {
+          if (!current && document.activeElement instanceof HTMLElement) {
+            mobileCurriculumTriggerRef.current = document.activeElement;
+          }
+          return !current;
+        });
+        return;
+      }
       setCurriculumCollapsed((current) => !current);
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
+
+  // Enhance server-highlighted <pre> code blocks with an accessible copy-code button toolbar.
+  useEffect(() => {
+    const container = lessonContentRef.current;
+    if (!container || !renderedContent) return;
+
+    const cleanups: Array<() => void> = [];
+    const codeBlocks = Array.from(container.querySelectorAll('pre'));
+
+    for (const pre of codeBlocks) {
+      if (pre.parentElement?.classList.contains('lesson-code-block')) continue;
+
+      const wrapper = document.createElement('div');
+      wrapper.className = 'lesson-code-block';
+
+      const toolbar = document.createElement('div');
+      toolbar.className = 'lesson-code-toolbar';
+
+      const language = pre.getAttribute('data-language')?.trim();
+      if (language) {
+        const langBadge = document.createElement('span');
+        langBadge.className = 'lesson-code-lang';
+        langBadge.textContent = language;
+        toolbar.appendChild(langBadge);
+      }
+
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'lesson-code-copy';
+      button.dataset.copyCode = '';
+
+      let iconEl = createCodeCopyIcon(false);
+      const labelEl = document.createElement('span');
+      labelEl.textContent = 'คัดลอกโค้ด';
+      button.appendChild(iconEl);
+      button.appendChild(labelEl);
+      toolbar.appendChild(button);
+
+      let resetTimer: number | null = null;
+      const setCopiedState = (copied: boolean) => {
+        const nextIcon = createCodeCopyIcon(copied);
+        iconEl.replaceWith(nextIcon);
+        iconEl = nextIcon;
+        labelEl.textContent = copied ? 'คัดลอกแล้ว' : 'คัดลอกโค้ด';
+        if (copied) {
+          button.setAttribute('data-copied', 'true');
+        } else {
+          button.removeAttribute('data-copied');
+        }
+      };
+
+      const handleCopy = async () => {
+        const codeText = pre.querySelector('code')?.textContent ?? pre.textContent ?? '';
+        try {
+          if (!navigator.clipboard?.writeText) {
+            throw new Error('Clipboard API unavailable');
+          }
+          await navigator.clipboard.writeText(codeText);
+          setCopiedState(true);
+          setCodeCopyAnnouncement('คัดลอกโค้ดแล้ว');
+          if (resetTimer !== null) window.clearTimeout(resetTimer);
+          resetTimer = window.setTimeout(() => {
+            setCopiedState(false);
+            setCodeCopyAnnouncement('');
+            resetTimer = null;
+          }, 2000);
+        } catch {
+          showToast('คัดลอกโค้ดไม่สำเร็จ กรุณาลองอีกครั้ง', 'error');
+        }
+      };
+
+      button.addEventListener('click', handleCopy);
+      pre.setAttribute('data-code-enhanced', 'true');
+      pre.parentNode?.insertBefore(wrapper, pre);
+      wrapper.appendChild(toolbar);
+      wrapper.appendChild(pre);
+
+      cleanups.push(() => {
+        if (resetTimer !== null) window.clearTimeout(resetTimer);
+        button.removeEventListener('click', handleCopy);
+        if (wrapper.parentNode) {
+          pre.removeAttribute('data-code-enhanced');
+          wrapper.parentNode.insertBefore(pre, wrapper);
+          wrapper.remove();
+        }
+      });
+    }
+
+    return () => {
+      for (const cleanup of cleanups) cleanup();
+    };
+  }, [renderedContent]);
 
   const curriculum = (
     <LearningCurriculum
@@ -381,13 +535,14 @@ export default function LearnPageClient({
               </Alert>
             )}
 
-            {sanitizedContent && (
+            {renderedContent && (
               <Card className="mt-6 border-border/80 shadow-[var(--shadow-sm)]" aria-labelledby="lesson-content-title">
                 <CardHeader className="border-b border-border/60 pb-4">
                   <CardTitle id="lesson-content-title" className="text-lg font-semibold">เนื้อหาบทเรียน</CardTitle>
                 </CardHeader>
                 <CardContent className="pt-5">
-                  <div className="lesson-content" dangerouslySetInnerHTML={{ __html: sanitizedContent }} />
+                  <span className="sr-only" role="status" aria-live="polite">{codeCopyAnnouncement}</span>
+                  <div ref={lessonContentRef} className="lesson-content" dangerouslySetInnerHTML={{ __html: renderedContent }} />
                 </CardContent>
               </Card>
             )}
@@ -524,7 +679,7 @@ export default function LearnPageClient({
           }}
         >
           <AlertDialogHeader>
-            <AlertDialogMedia><Lock className="size-7 text-primary" /></AlertDialogMedia>
+            <AlertDialogMedia><Lock className="size-7 text-primary" aria-hidden="true" /></AlertDialogMedia>
             <AlertDialogTitle>ลงทะเบียนเรียนเพื่อเปิดบทนี้</AlertDialogTitle>
             <AlertDialogDescription>
               บทเรียน “{lockedLesson?.title}” เป็นเนื้อหาสำหรับผู้เรียนในคอร์ส ดูรายละเอียดและลงทะเบียนเรียนได้จากหน้าคอร์ส

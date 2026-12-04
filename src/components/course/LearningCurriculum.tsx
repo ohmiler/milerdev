@@ -1,9 +1,8 @@
 'use client';
 
-import { BookOpen, Check, Lock, Search } from 'lucide-react';
+import { BookOpen, Check, Lock, Search, X } from 'lucide-react';
 import LessonList from './LessonList';
-import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
-import { Button } from '@/components/ui/button';
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 import { Progress } from '@/components/ui/progress';
 
 interface Lesson {
@@ -81,13 +80,27 @@ export default function LearningCurriculum({
           </InputGroupAddon>
           <InputGroupInput
             type="search"
+            name="lesson-search"
+            autoComplete="off"
             aria-label="ค้นหาบทเรียน"
+            className="[&::-webkit-search-cancel-button]:hidden"
             value={searchQuery}
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder="ค้นหาบทเรียน..."
           />
+          {searchQuery ? (
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton
+                type="button"
+                size="icon-sm"
+                onClick={() => onSearchChange('')}
+                aria-label="ล้างคำค้น"
+              >
+                <X aria-hidden="true" />
+              </InputGroupButton>
+            </InputGroupAddon>
+          ) : null}
         </InputGroup>
-        {searchQuery && <Button type="button" variant="ghost" className="mt-2 min-h-11" onClick={() => onSearchChange('')}>ล้างคำค้น</Button>}
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4">
@@ -98,6 +111,7 @@ export default function LearningCurriculum({
           isEnrolled={isEnrolled}
           completedLessonIds={completedLessonIds}
           searchQuery={searchQuery}
+          onClearSearch={() => onSearchChange('')}
           onLockedClick={onLockedClick}
         />
       </div>

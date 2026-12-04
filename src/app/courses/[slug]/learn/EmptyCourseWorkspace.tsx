@@ -1,4 +1,5 @@
 import MainContent from '@/components/layout/MainContent';
+import Image from 'next/image';
 import Link from 'next/link';
 import { BookOpen, CircleCheck } from 'lucide-react';
 
@@ -41,9 +42,18 @@ export default function EmptyCourseWorkspace({
 
       <header className="border-b">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
-          <Link className="flex items-center gap-3 font-semibold" href="/dashboard">
-            <span className="flex size-9 items-center justify-center rounded-md bg-primary text-caption text-primary-foreground">MD</span>
-            MilerDev Learning
+          <Link
+            className="flex items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            href="/dashboard"
+          >
+            <Image
+              src="/milerdev-logo-transparent.png"
+              alt=""
+              width={32}
+              height={32}
+              className="size-8 object-contain"
+            />
+            <span className="font-heading text-sm font-semibold" translate="no">MilerDev</span>
           </Link>
           <strong className="hidden max-w-md truncate text-sm md:block">{courseTitle}</strong>
           <Button asChild variant="secondary">
@@ -71,7 +81,7 @@ export default function EmptyCourseWorkspace({
         </Card>
 
         <section aria-labelledby="empty-course-title">
-          <h1 className="mb-6 text-3xl font-bold" id="empty-course-title">
+          <h1 className="mb-6 font-heading text-h2 font-semibold text-balance" id="empty-course-title">
             คอร์สนี้ยังไม่มีบทเรียนที่เปิดให้เรียน
           </h1>
           <Empty className="border">

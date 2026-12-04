@@ -1,11 +1,11 @@
 import 'server-only';
 
 import { and, asc, eq, isNull } from 'drizzle-orm';
-import sanitizeHtml from 'sanitize-html';
 
 import { extractBunnyVideoInfo, generateSignedVideoUrl, isBunnyVideo } from '@/lib/bunny/stream';
 import { db } from '@/lib/db';
 import { courseSections, courses, enrollments, lessonProgress, lessons } from '@/lib/db/schema';
+import { prepareLessonContent } from '@/lib/learning/lesson-content';
 
 type CourseFact = { id: string; slug: string; title: string };
 type CourseRecord = CourseFact & { status: string | null };
@@ -161,20 +161,6 @@ const databaseStore: LearningWorkspaceStore = {
   },
 };
 
-function sanitizeLessonContent(content: string | null) {
-  if (!content) return null;
-  return sanitizeHtml(content, {
-    allowedTags: sanitizeHtml.defaults.allowedTags.concat(['h1', 'h2', 'h3', 'pre', 'code', 'span', 'del']),
-    allowedAttributes: {
-      ...sanitizeHtml.defaults.allowedAttributes,
-      a: ['href', 'target', 'rel'],
-      code: ['class'],
-      span: ['class', 'style'],
-      pre: ['class'],
-    },
-  });
-}
-
 function preparePlaybackUrl(videoUrl: string | null) {
   if (!videoUrl || !isBunnyVideo(videoUrl)) return videoUrl;
   const bunnyVideo = extractBunnyVideoInfo(videoUrl);
@@ -229,7 +215,7 @@ export async function getLearningWorkspaceProjection(
     currentLesson: {
       id: lesson.id,
       title: lesson.title,
-      content: sanitizeLessonContent(lesson.content),
+      content: prepareLessonContent(lesson.content),
       playbackUrl: preparePlaybackUrl(lesson.videoUrl),
       videoDuration: lesson.videoDuration,
       isFreePreview: Boolean(lesson.isFreePreview),
