@@ -578,7 +578,7 @@ export default async function CoursesPage({ searchParams }: Props) {
             ) : (
               <>
                 <ul className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                  {courseList.map((course) => (
+                  {courseList.map((course, index) => (
                     <li key={course.id} className="min-w-0">
                       <CourseCard
                         id={course.id}
@@ -591,6 +591,7 @@ export default async function CoursesPage({ searchParams }: Props) {
                         outcomes={course.outcomes}
                         eyebrow={pathLabels.get(course.slug)}
                         freeLessonHref={course.freeLessonHref}
+                        eager={index < 3}
                       />
                     </li>
                   ))}

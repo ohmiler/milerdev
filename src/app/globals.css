@@ -49,10 +49,8 @@
   /* Primary Blue Palette */
   --primary-800: #004088;
 
-  /* Neutral Colors */
-  --gray-100: #f6f8fb;
+  /* Neutral Colors (legacy aliases still referenced by admin RichTextEditor) */
   --gray-200: #e2e8f0;
-  --gray-300: #cbd5e1;
   --gray-400: #94a3b8;
 
   /* Semantic Colors */
@@ -83,15 +81,12 @@
   --leading-heading: 1.3;
   --leading-thai: 1.75;
 
-  /* Elevation & legacy compatibility aliases */
-  --academy-canvas: var(--color-background);
-  --academy-navy: var(--navy);
+  /* Elevation & semantic aliases */
   --academy-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -8px rgba(15, 23, 42, 0.08);
   --academy-shadow-card-hover: 0 4px 10px -2px rgba(15, 23, 42, 0.06), 0 18px 36px -12px rgba(15, 23, 42, 0.12);
   --home-hero-cta-shadow: 0 1px 2px rgba(0, 64, 136, 0.22), 0 10px 24px -6px rgba(0, 98, 204, 0.34);
   --home-hero-media-shadow: 0 24px 64px -20px rgba(11, 21, 38, 0.18);
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 1px rgba(15, 23, 42, 0.02);
-  --shadow-md: 0 4px 12px -2px rgba(15, 23, 42, 0.06), 0 2px 4px -2px rgba(15, 23, 42, 0.04);
   --canvas: var(--color-background);
   --ink: var(--color-text-primary);
   --accent: var(--color-accent);
@@ -111,6 +106,10 @@
   /* Deep obsidian navy for dark editorial sections and course artwork base. */
   --navy: #0b1526;
   --navy-raised: #13223b;
+  /* Crisp ink and hairline borders on --navy / --navy-raised (>= 10:1 foregrounds). */
+  --navy-foreground: #ffffff;
+  --navy-muted-foreground: #cbd5e1;
+  --navy-border: rgba(255, 255, 255, 0.12);
   /* Topic hues for tags and categories: soft fill + dark text, each pair >= 4.5:1. */
   --hue-orange-bg: #fff1e3; --hue-orange-fg: #9a4a00;
   --hue-violet-bg: #efeaff; --hue-violet-fg: #5b3fd0;
@@ -123,8 +122,9 @@
   --secondary-foreground: var(--color-accent-pressed);
   --muted: var(--color-surface-hover);
   --muted-foreground: var(--color-text-secondary);
-  /* Destructive buttons carry white text and badges use a 10% tint, so this needs the strong red (6.15:1 / 5.3:1). */
+  /* Destructive buttons carry white text (6.29:1) and badges use a 10% tint, so this needs the strong red. */
   --destructive: var(--color-error-strong);
+  --destructive-foreground: #ffffff;
   --destructive-muted: var(--color-error-soft);
   --info: var(--color-info-strong);
   --info-muted: var(--color-info-soft);
@@ -145,6 +145,7 @@
   --accent-strong: var(--color-accent-pressed);
 }
 
+.dark,
 [data-theme="dark"] {
   color-scheme: dark;
   --color-primary: #38bdf8;
@@ -176,7 +177,7 @@
   --ink: var(--color-text-primary);
   --accent: var(--color-accent);
   --accent-strong: var(--color-accent-hover);
-  /* Re-bind semantic aliases so nested [data-theme="dark"] surfaces cascade to shadcn primitives. */
+  /* Re-bind semantic aliases so nested .dark / [data-theme="dark"] surfaces cascade to shadcn primitives. */
   --background: #080b0f;
   --foreground: #f5f8fa;
   --card: #10151c;
@@ -191,7 +192,9 @@
   --muted: #17202a;
   --muted-foreground: #9aa8b5;
   --accent-foreground: #061923;
+  /* Dark rose fill (#fb7185) needs deep rose-950 ink (#2a0610 = 6.89:1) instead of white (2.69:1). */
   --destructive: #fb7185;
+  --destructive-foreground: #2a0610;
   --destructive-muted: #45101c;
   --info: #7dd3fc;
   --info-muted: #0c3045;
@@ -204,82 +207,12 @@
   --ring: #38bdf8;
 }
 
-.theme-surface {
-  min-height: 100%;
-  background: var(--canvas);
-  color: var(--ink);
-}
-
-* {
-  box-sizing: border-box;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  html:not(:has(.no-smooth-scroll)) {
-    scroll-behavior: smooth;
-  }
-}
-
-html {
-  overflow-x: clip;
-}
-
-body {
-  font-family: var(--font-body);
-  line-height: var(--leading-thai);
-  font-size: var(--type-body);
-  letter-spacing: 0;
-  font-kerning: normal;
-  font-optical-sizing: auto;
-  -webkit-font-smoothing: antialiased;
-  overflow-x: clip;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-display);
-  letter-spacing: 0;
-  text-wrap: balance;
-}
-
-/* Custom Scrollbar */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
-}
-
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-/* NativeSelect renders its own chevron icon; suppress browser dropdown indicators across engines. */
-[data-slot="native-select"] {
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  appearance: none;
-  background-image: none;
-}
-
-[data-slot="native-select"]::picker-icon,
-[data-slot="native-select"]::-ms-expand {
-  display: none;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--muted-foreground);
-}
-
 @layer components {
+  .theme-surface {
+    min-height: 100%;
+    background: var(--canvas);
+    color: var(--ink);
+  }
   /* Container */
   .container {
     /* Aligns with max-w-7xl + px-4 sm:px-6 lg:px-8 (1280px outer, 1216px inner rail from lg up). */
@@ -762,6 +695,8 @@ h1, h2, h3, h4, h5, h6 {
   --text-h3--line-height: var(--leading-heading);
   --text-lead: var(--type-lead);
   --text-lead--line-height: var(--leading-thai);
+  --text-body: var(--type-body);
+  --text-body--line-height: var(--leading-thai);
   --text-caption: var(--type-caption);
   --text-caption--line-height: 1.5;
   --font-heading: var(--font-display);
@@ -771,6 +706,7 @@ h1, h2, h3, h4, h5, h6 {
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-destructive-muted: var(--destructive-muted);
   --color-info: var(--info);
   --color-info-muted: var(--info-muted);
@@ -793,6 +729,9 @@ h1, h2, h3, h4, h5, h6 {
   --color-discount-foreground: var(--discount-foreground);
   --color-navy: var(--navy);
   --color-navy-raised: var(--navy-raised);
+  --color-navy-foreground: var(--navy-foreground);
+  --color-navy-muted-foreground: var(--navy-muted-foreground);
+  --color-navy-border: var(--navy-border);
   --color-hue-orange-bg: var(--hue-orange-bg);
   --color-hue-orange-fg: var(--hue-orange-fg);
   --color-hue-violet-bg: var(--hue-violet-bg);
@@ -820,35 +759,6 @@ h1, h2, h3, h4, h5, h6 {
   --radius-4xl: 1.5rem;
 }
 
-.dark {
-  --background: #080b0f;
-  --foreground: #f5f8fa;
-  --card: #10151c;
-  --card-foreground: #f5f8fa;
-  --popover: #10151c;
-  --popover-foreground: #f5f8fa;
-  --primary: #38bdf8;
-  --primary-pressed: #0ea5e9;
-  --primary-foreground: #061923;
-  --secondary: #17202a;
-  --secondary-foreground: #f5f8fa;
-  --muted: #17202a;
-  --muted-foreground: #9aa8b5;
-  --accent: #38bdf8;
-  --accent-foreground: #061923;
-  --destructive: #fb7185;
-  --destructive-muted: #45101c;
-  --info: #7dd3fc;
-  --info-muted: #0c3045;
-  --success: #86efac;
-  --success-muted: #123a25;
-  --warning: #fde047;
-  --warning-muted: #49340d;
-  --border: #26313d;
-  --input: #394857;
-  --ring: #38bdf8;
-}
-
 @utility no-scrollbar {
   scrollbar-width: none;
   &::-webkit-scrollbar {
@@ -858,15 +768,74 @@ h1, h2, h3, h4, h5, h6 {
 
 @layer base {
   * {
+    box-sizing: border-box;
     @apply border-border outline-ring/50;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
   }
-  body {
-    @apply bg-background text-foreground;
+
+  @media (prefers-reduced-motion: no-preference) {
+    html:not(:has(.no-smooth-scroll)) {
+      scroll-behavior: smooth;
+    }
   }
-  button:not(:disabled), [role="button"]:not(:disabled) {
-    cursor: pointer;
-  }
+
   html {
     @apply font-sans;
+    overflow-x: clip;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-body);
+    line-height: var(--leading-thai);
+    font-size: var(--type-body);
+    letter-spacing: 0;
+    font-kerning: normal;
+    font-optical-sizing: auto;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+    letter-spacing: 0;
+    text-wrap: balance;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--muted-foreground);
+  }
+
+  /* NativeSelect renders its own chevron icon; suppress browser dropdown indicators across engines. */
+  [data-slot="native-select"] {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    background-image: none;
+  }
+
+  [data-slot="native-select"]::picker-icon,
+  [data-slot="native-select"]::-ms-expand {
+    display: none;
   }
 }

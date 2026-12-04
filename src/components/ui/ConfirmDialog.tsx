@@ -40,9 +40,9 @@ export default function ConfirmDialog({
 }: ConfirmDialogProps) {
   const titleId = useId();
   const descriptionId = useId();
-  if (!isOpen) return null;
 
   if (typeof document === 'undefined') {
+    if (!isOpen) return null;
     return <div role="alertdialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={descriptionId} data-tone="error" data-variant="destructive"><h3 id={titleId}>{title}</h3><p id={descriptionId}>{message}</p><Button type="button" variant="outline" onClick={onCancel}>{cancelText}</Button><Button type="button" variant="destructive" onClick={onConfirm} disabled={confirmDisabled}>{confirmText}</Button></div>;
   }
 
@@ -58,13 +58,24 @@ export default function ConfirmDialog({
         }}
       >
         <AlertDialogHeader>
-          <AlertDialogMedia><AlertTriangle /></AlertDialogMedia>
-          <AlertDialogTitle id={titleId}>{title}</AlertDialogTitle>
-          <AlertDialogDescription id={descriptionId}>{message}</AlertDialogDescription>
+          <AlertDialogMedia className="bg-destructive-muted text-destructive">
+            <AlertTriangle aria-hidden="true" />
+          </AlertDialogMedia>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{message}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel onClick={onCancel}>{cancelText}</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" onClick={onConfirm} disabled={confirmDisabled}>{confirmText}</AlertDialogAction>
+          <AlertDialogCancel>{cancelText}</AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            onClick={(event) => {
+              event.preventDefault();
+              onConfirm();
+            }}
+            disabled={confirmDisabled}
+          >
+            {confirmText}
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

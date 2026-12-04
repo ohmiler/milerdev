@@ -26,6 +26,8 @@ interface CourseCardProps {
   eyebrow?: string;
   // The course's first free preview lesson. With it the card offers the lesson as its own link.
   freeLessonHref?: string | null;
+  // Marks above-the-fold catalog covers as eager high-priority LCP candidates.
+  eager?: boolean;
 }
 
 export default function CourseCard({
@@ -38,6 +40,7 @@ export default function CourseCard({
   outcomes,
   eyebrow,
   freeLessonHref = null,
+  eager = false,
 }: CourseCardProps) {
   const { evidence, price: pricing } = decisionFacts;
   const displayPrice = pricing.effective;
@@ -62,7 +65,18 @@ export default function CourseCard({
           {/* Morphs into the cover on the course page when the card is opened. */}
           <ViewTransition name={courseCoverTransitionName(slug)} share="morph" default="none">
             {cover
-              ? <CourseCoverImage cover={cover} alt={title} width={640} height={360} sizes="(min-width: 1280px) 33vw, (min-width: 768px) 50vw, 100vw" className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transform-none" />
+              ? (
+                <CourseCoverImage
+                  cover={cover}
+                  alt={title}
+                  width={640}
+                  height={360}
+                  sizes="(min-width: 1280px) 33vw, (min-width: 768px) 50vw, 100vw"
+                  loading={eager ? 'eager' : undefined}
+                  fetchPriority={eager ? 'high' : undefined}
+                  className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transform-none"
+                />
+              )
               : <CourseArtwork title={title} slug={slug} tags={tags} />}
           </ViewTransition>
           <div className="absolute top-4 left-4 flex flex-col items-start gap-2">

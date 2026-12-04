@@ -158,7 +158,15 @@ function CourseCover({ course }: { course: Course }) {
     <div className="grid h-14 w-24 shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-secondary text-sm font-bold text-secondary-foreground">
       {thumbnail ? (
         // Course image hosts are configured by admins and may not be known at build time.
-        <img className="h-full w-full object-cover" src={thumbnail} alt="" />
+        <img
+          className="h-full w-full object-cover"
+          src={thumbnail}
+          alt=""
+          width={96}
+          height={56}
+          loading="lazy"
+          decoding="async"
+        />
       ) : (
         <span aria-hidden="true">MD</span>
       )}
