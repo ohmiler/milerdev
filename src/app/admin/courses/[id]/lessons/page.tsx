@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, ExternalLink, FolderPlus, ListVideo, Plus } from 'lucide-react';
+import { ArrowLeft, ExternalLink, FolderPlus, ListVideo, Pencil, Plus, Users } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -16,7 +16,6 @@ import {
   AdminPageHeader,
   AdminPendingLabel,
   AdminSection,
-  AdminStatusBadge,
 } from '@/components/admin/ui/AdminOperations';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -31,12 +30,24 @@ import {
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
-import { Progress } from '@/components/ui/progress';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { showToast } from '@/components/ui/Toast';
 import { loadErrorMessage, useLoad } from '@/lib/hooks/use-load';
 
-const RichTextEditor = dynamic(() => import('@/components/admin/RichTextEditor'), { ssr: false });
+const RichTextEditor = dynamic(() => import('@/components/admin/RichTextEditor'), {
+  ssr: false,
+  loading: () => (
+    <div className="overflow-hidden rounded-xl border border-border bg-card">
+      <Skeleton className="h-14 w-full rounded-none" />
+      <div className="grid min-h-[200px] content-start gap-3 p-4">
+        <Skeleton className="h-4 w-2/3" />
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-24 w-full" />
+      </div>
+    </div>
+  ),
+});
 
 function toDurationSeconds(value: string) {
   if (value.includes(':')) {
@@ -44,6 +55,10 @@ function toDurationSeconds(value: string) {
     return (parseInt(minutes, 10) || 0) * 60 + (parseInt(seconds, 10) || 0);
   }
   return Math.round(parseFloat(value) * 60) || 0;
+}
+
+function hasRichText(html: string): boolean {
+  return html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim().length > 0;
 }
 
 const emptyForm = { title: '', content: '', videoUrl: '', videoDuration: '0:00', isFreePreview: false, sectionId: '' };
@@ -56,13 +71,14 @@ export default function ManageLessonsPage() {
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [sections, setSections] = useState<LessonSection[]>([]);
   const [showForm, setShowForm] = useState(false);
+  const [confirmDiscardLessonOpen, setConfirmDiscardLessonOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<Lesson | null>(null);
   const [deleteError, setDeleteError] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [formData, setFormData] = useState(emptyForm);
-  const [publicCourse, setPublicCourse] = useState<{ slug: string; status: string } | null>(null);
+  const [courseMeta, setCourseMeta] = useState<{ title?: string; slug?: string; status?: string } | null>(null);
   const [sectionDialog, setSectionDialog] = useState<SectionDialogState | null>(null);
   const [sectionTitle, setSectionTitle] = useState('');
   const [sectionError, setSectionError] = useState('');
@@ -84,28 +100,63 @@ export default function ManageLessonsPage() {
   );
   const loadError = loadErrorMessage(loadFailure, 'โหลดบทเรียนไม่สำเร็จ');
 
-  // Only needed for the "view on site" link; a failure just hides the link.
+  // Provides course title and "view on site" link; a failure simply falls back to generic title.
   useEffect(() => {
     const controller = new AbortController();
     fetch(`/api/admin/courses/${courseId}`, { signal: controller.signal })
       .then((response) => (response.ok ? response.json() : null))
       .then((data) => {
-        if (data?.course?.slug) setPublicCourse({ slug: data.course.slug, status: data.course.status });
+        if (data?.course) {
+          setCourseMeta({
+            title: typeof data.course.title === 'string' ? data.course.title : undefined,
+            slug: typeof data.course.slug === 'string' ? data.course.slug : undefined,
+            status: typeof data.course.status === 'string' ? data.course.status : undefined,
+          });
+        }
       })
       .catch(() => undefined);
     return () => controller.abort();
   }, [courseId]);
 
+  const isAddLessonDirty = showForm && Boolean(
+    formData.title.trim()
+    || hasRichText(formData.content)
+    || formData.videoUrl.trim()
+    || (formData.videoDuration.trim() !== '' && formData.videoDuration.trim() !== '0:00')
+    || formData.isFreePreview,
+  );
+
+  useEffect(() => {
+    if (!isAddLessonDirty) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isAddLessonDirty]);
+
   const resetForm = () => {
     setFormData(emptyForm);
     setFormError('');
+    setConfirmDiscardLessonOpen(false);
     setShowForm(false);
+  };
+
+  const requestCloseLessonForm = () => {
+    if (saving) return;
+    if (isAddLessonDirty) {
+      setConfirmDiscardLessonOpen(true);
+      return;
+    }
+    resetForm();
   };
 
   const openLessonForm = () => {
     // New lessons default to the last section, which matches appending to the course.
     setFormData({ ...emptyForm, sectionId: sections.at(-1)?.id ?? '' });
     setFormError('');
+    setConfirmDiscardLessonOpen(false);
     setShowForm(true);
   };
 
@@ -216,7 +267,6 @@ export default function ManageLessonsPage() {
   const lessonsWithVideo = lessons.filter((lesson) => Boolean(lesson.videoUrl)).length;
   const lessonsWithContent = lessons.filter((lesson) => Boolean(lesson.content?.trim())).length;
   const freePreviewCount = lessons.filter((lesson) => Boolean(lesson.isFreePreview)).length;
-  const readinessPercent = totalLessons > 0 ? Math.round(((lessonsWithVideo + lessonsWithContent) / (totalLessons * 2)) * 100) : 0;
   const sectionDeleteIndex = sectionDeleteTarget ? sections.findIndex((section) => section.id === sectionDeleteTarget.id) : -1;
   const sectionDeleteDestination = sectionDeleteIndex > 0 ? `หมวด “${sections[sectionDeleteIndex - 1].title}”` : 'กลุ่มที่ยังไม่อยู่ในหมวด';
 
@@ -228,14 +278,16 @@ export default function ManageLessonsPage() {
   return (
     <div className="mx-auto grid w-full max-w-7xl gap-6">
       <AdminPageHeader
-        eyebrow="บทเรียนในคอร์ส"
-        title="จัดการบทเรียน"
-        description="จัดหมวดและลำดับ เติมวิดีโอ ตรวจเนื้อหา และกำหนดบทเรียนตัวอย่างจาก workspace เดียว"
+        eyebrow={courseMeta?.title ? 'จัดการบทเรียน' : 'บทเรียนในคอร์ส'}
+        title={courseMeta?.title || 'จัดการบทเรียน'}
+        description="จัดหมวดและลำดับ เติมแหล่งวิดีโอ ตรวจเนื้อหา และกำหนดบทเรียนทดลองได้จากหน้านี้"
         actions={
           <>
             <Button asChild variant="outline"><Link href="/admin/courses"><ArrowLeft data-icon="inline-start" aria-hidden />คอร์สทั้งหมด</Link></Button>
-            {publicCourse?.status === 'published' ? (
-              <Button asChild variant="outline"><Link href={`/courses/${publicCourse.slug}`} target="_blank">ดูหน้าเว็บ<ExternalLink data-icon="inline-end" aria-hidden /></Link></Button>
+            <Button asChild variant="outline"><Link href={`/admin/courses/${courseId}/edit`}><Pencil data-icon="inline-start" aria-hidden />แก้ไขคอร์ส</Link></Button>
+            <Button asChild variant="outline"><Link href={`/admin/courses/${courseId}/enrollments`}><Users data-icon="inline-start" aria-hidden />ผู้ลงทะเบียนเรียน</Link></Button>
+            {courseMeta?.status === 'published' && courseMeta.slug ? (
+              <Button asChild variant="outline"><Link href={`/courses/${courseMeta.slug}`} target="_blank">ดูหน้าเว็บ<ExternalLink data-icon="inline-end" aria-hidden /></Link></Button>
             ) : null}
             {!isInitialError ? (
               <>
@@ -256,17 +308,10 @@ export default function ManageLessonsPage() {
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <AdminMetricCard label="บทเรียนทั้งหมด" value={totalLessons.toLocaleString('th-TH')} detail={sections.length > 0 ? `${sections.length.toLocaleString('th-TH')} หมวด` : 'โครงสร้างในคอร์สนี้'} />
-            <AdminMetricCard label="มีวิดีโอแล้ว" value={lessonsWithVideo.toLocaleString('th-TH')} tone="info" detail="พร้อมสำหรับ player" />
+            <AdminMetricCard label="มีวิดีโอแล้ว" value={lessonsWithVideo.toLocaleString('th-TH')} tone="info" detail="พร้อมสำหรับตัวเล่นวิดีโอ" />
             <AdminMetricCard label="มีเนื้อหาแล้ว" value={lessonsWithContent.toLocaleString('th-TH')} tone="success" detail="มีรายละเอียดประกอบ" />
-            <AdminMetricCard label="Preview ฟรี" value={freePreviewCount.toLocaleString('th-TH')} tone="warning" detail="เปิดให้ทดลองเรียน" />
+            <AdminMetricCard label="บทเรียนทดลอง" value={freePreviewCount.toLocaleString('th-TH')} tone="warning" detail="เปิดให้ดูได้ก่อนลงทะเบียนเรียน" />
           </div>
-
-          <AdminSection title="ความพร้อมของบทเรียน" description="คำนวณจากบทเรียนที่มีทั้งวิดีโอและเนื้อหาประกอบ">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-              <div className="flex-1"><div className="mb-2 flex justify-between text-sm"><span className="text-muted-foreground">ความพร้อมรวม</span><strong>{readinessPercent}%</strong></div><Progress value={readinessPercent} aria-label={`ความพร้อมรวม ${readinessPercent}%`} /></div>
-              <AdminStatusBadge tone={readinessPercent === 100 ? 'success' : readinessPercent >= 50 ? 'warning' : 'neutral'}>{readinessPercent === 100 ? 'พร้อม' : 'ต้องตรวจเพิ่ม'}</AdminStatusBadge>
-            </div>
-          </AdminSection>
 
           {loadError ? (
             <AdminErrorState
@@ -275,7 +320,7 @@ export default function ManageLessonsPage() {
             />
           ) : null}
 
-          <AdminSection title="โครงสร้างบทเรียน" description="ลากเพื่อจัดลำดับภายในหมวด เลือกหมวดจากเมนูของแต่ละบทเพื่อย้ายข้ามหมวด และแก้วิดีโอแบบ inline">
+          <AdminSection title="โครงสร้างบทเรียน" description="ลากหรือกดลูกศรเพื่อจัดลำดับภายในหมวด เลือกหมวดจากเมนูของแต่ละบทเพื่อย้ายข้ามหมวด และแก้แหล่งวิดีโอได้ทันที">
             {!hasOutlineData ? (
               <AdminEmptyState icon={<ListVideo aria-hidden />} title="ยังไม่มีบทเรียน" description="เพิ่มบทเรียนแรกเพื่อเริ่มสร้างโครงสร้างคอร์ส" action={<Button onClick={openLessonForm}>เพิ่มบทเรียน</Button>} />
             ) : (
@@ -294,9 +339,9 @@ export default function ManageLessonsPage() {
         </>
       )}
 
-      <Dialog open={showForm} onOpenChange={(open) => { if (!saving) { if (!open) resetForm(); else setShowForm(true); } }}>
+      <Dialog open={showForm} onOpenChange={(open) => { if (open) setShowForm(true); else requestCloseLessonForm(); }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
-          <DialogHeader><DialogTitle>เพิ่มบทเรียนใหม่</DialogTitle><DialogDescription>เริ่มจากชื่อบทเรียน แล้วเติมเนื้อหา วิดีโอ ระยะเวลา และสิทธิ์ Preview</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>เพิ่มบทเรียนใหม่</DialogTitle><DialogDescription>เริ่มจากชื่อบทเรียน แล้วเติมเนื้อหา แหล่งวิดีโอ ความยาว และสิทธิ์บทเรียนทดลอง</DialogDescription></DialogHeader>
           {formError ? <Alert variant="destructive"><AlertTitle>เพิ่มบทเรียนไม่สำเร็จ</AlertTitle><AlertDescription>{formError}</AlertDescription></Alert> : null}
           <form id="new-lesson-form" onSubmit={handleSubmit}>
             <FieldGroup>
@@ -313,15 +358,25 @@ export default function ManageLessonsPage() {
               ) : null}
               <Field><FieldLabel id="new-lesson-content-label">เนื้อหาบทเรียน</FieldLabel><RichTextEditor labelledBy="new-lesson-content-label" content={formData.content} onChange={(content) => setFormData((previous) => ({ ...previous, content }))} /></Field>
               <div className="grid gap-5 sm:grid-cols-2">
-                <Field><FieldLabel htmlFor="lesson-video">URL วิดีโอ</FieldLabel><Input id="lesson-video" value={formData.videoUrl} onChange={(event) => setFormData((previous) => ({ ...previous, videoUrl: event.target.value }))} placeholder="Bunny Video GUID หรือ Embed URL" /></Field>
-                <Field><FieldLabel htmlFor="lesson-duration">ระยะเวลา</FieldLabel><Input id="lesson-duration" value={formData.videoDuration} onChange={(event) => { if (/^[0-9:]*$/.test(event.target.value)) setFormData((previous) => ({ ...previous, videoDuration: event.target.value })); }} placeholder="10:30" /><FieldDescription>รูปแบบ นาที:วินาที</FieldDescription></Field>
+                <Field><FieldLabel htmlFor="lesson-video">แหล่งวิดีโอ</FieldLabel><Input id="lesson-video" value={formData.videoUrl} onChange={(event) => setFormData((previous) => ({ ...previous, videoUrl: event.target.value }))} placeholder="Bunny Video GUID หรือ Embed URL" /></Field>
+                <Field><FieldLabel htmlFor="lesson-duration">ความยาว (นาที)</FieldLabel><Input id="lesson-duration" value={formData.videoDuration} onChange={(event) => { if (/^[0-9:]*$/.test(event.target.value)) setFormData((previous) => ({ ...previous, videoDuration: event.target.value })); }} placeholder="10:30" /><FieldDescription>รูปแบบ นาที:วินาที เช่น 10:30</FieldDescription></Field>
               </div>
-              <Field orientation="horizontal" className="rounded-xl border p-4"><div className="flex-1"><FieldLabel htmlFor="lesson-preview">เปิดให้ดูฟรี</FieldLabel><FieldDescription>ใช้เป็น sample lesson ก่อนซื้อคอร์ส</FieldDescription></div><Switch id="lesson-preview" checked={formData.isFreePreview} onCheckedChange={(checked) => setFormData((previous) => ({ ...previous, isFreePreview: checked }))} /></Field>
+              <Field orientation="horizontal" className="rounded-xl border p-4"><div className="flex-1"><FieldLabel htmlFor="lesson-preview">บทเรียนทดลอง</FieldLabel><FieldDescription>เปิดให้ดูได้ก่อนลงทะเบียนเรียน</FieldDescription></div><Switch id="lesson-preview" checked={formData.isFreePreview} onCheckedChange={(checked) => setFormData((previous) => ({ ...previous, isFreePreview: checked }))} /></Field>
             </FieldGroup>
           </form>
-          <DialogFooter><Button variant="outline" disabled={saving} onClick={resetForm}>ยกเลิก</Button><Button type="submit" form="new-lesson-form" disabled={saving || !formData.title.trim()}>{saving ? <AdminPendingLabel>กำลังบันทึก</AdminPendingLabel> : 'เพิ่มบทเรียน'}</Button></DialogFooter>
+          <DialogFooter><Button variant="outline" disabled={saving} onClick={requestCloseLessonForm}>ยกเลิก</Button><Button type="submit" form="new-lesson-form" disabled={saving || !formData.title.trim()}>{saving ? <AdminPendingLabel>กำลังบันทึก</AdminPendingLabel> : 'เพิ่มบทเรียน'}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AdminConfirmActionDialog
+        open={confirmDiscardLessonOpen}
+        title="ปิดหน้าต่างโดยไม่บันทึกบทเรียน"
+        description="ข้อมูลบทเรียนที่พิมพ์ไว้ยังไม่ได้บันทึกและจะหายไปหากปิดหน้าต่างนี้"
+        confirmLabel="ปิดและทิ้งข้อมูล"
+        cancelLabel="กลับไปแก้ไขต่อ"
+        onConfirm={resetForm}
+        onOpenChange={(open) => { if (!open) setConfirmDiscardLessonOpen(false); }}
+      />
 
       <Dialog open={Boolean(sectionDialog)} onOpenChange={(open) => { if (!open && !sectionSaving) setSectionDialog(null); }}>
         <DialogContent className="sm:max-w-lg">

@@ -101,7 +101,7 @@ describe('DraggableLessonList', () => {
     expect(screen.queryByText('บทพร้อมใช้งาน')).toBeNull();
     expect(screen.getByText('บทที่ยังไม่มีวิดีโอ')).toBeTruthy();
     expect(
-      (screen.getByRole('button', { name: 'ลากเพื่อจัดลำดับบทเรียน' }) as HTMLButtonElement)
+      (screen.getByRole('button', { name: 'ย้ายลำดับบทเรียน บทที่ยังไม่มีวิดีโอ' }) as HTMLButtonElement)
         .disabled,
     ).toBe(true);
   });
