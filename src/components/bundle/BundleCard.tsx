@@ -22,7 +22,7 @@ export default function BundleCard({ title, description, decisionFacts }: Bundle
       <Card className="h-full transition-[transform,box-shadow,border-color] duration-200 group-hover:-translate-y-0.5 group-hover:border-link/40 group-hover:shadow-[var(--academy-shadow-card-hover)] motion-reduce:transform-none">
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <Badge>ชุดคอร์ส · {decisionFacts.evidence.courseCount} คอร์ส</Badge>
+            <Badge variant="secondary">ชุดคอร์ส · {decisionFacts.evidence.courseCount} คอร์ส</Badge>
             {decisionFacts.readiness === 'preparing' ? (
               <Badge variant="secondary">กำลังเตรียมเนื้อหา</Badge>
             ) : (

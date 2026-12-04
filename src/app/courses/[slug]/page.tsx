@@ -2,6 +2,7 @@ import PaymentCancellationNotice from '@/components/checkout/PaymentCancellation
 import CourseAccessDeniedNotice from '@/components/course/CourseAccessDeniedNotice';
 import MainContent from '@/components/layout/MainContent';
 import { Suspense, ViewTransition } from 'react';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Image from 'next/image';
 // Covers and avatars from admin are external URLs; those use a native img.
@@ -34,6 +35,7 @@ import { extractBunnyVideoInfo, generateSignedVideoUrl, isBunnyVideo } from '@/l
 import { getExcerpt, getSanitizedRichContentCached, htmlToPlainText } from '@/lib/security/sanitize';
 import { absoluteUrl, DEFAULT_OG_IMAGE, serializeJsonLd, SITE_URL } from '@/lib/content/seo';
 import { FOUNDER } from '@/lib/content/founder';
+import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import CourseDetailSection from '@/components/course/CourseDetailSection';
@@ -47,6 +49,7 @@ import { freePreviewsLeadTheCourse, readCourseChapters } from '@/lib/courses/cou
 import { getCoursePageCatalog } from '@/lib/courses/course-page-catalog';
 import { pickCourseBundle, planCoursePath } from '@/lib/courses/course-path';
 import { formatCourseDuration } from '@/lib/courses/duration';
+import { displayTopicName } from '@/lib/courses/topic-name';
 import { logError } from '@/lib/error-handler';
 import { cn } from '@/lib/utils';
 
@@ -390,6 +393,22 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
                 {lead && (
                   <p className="-mt-2 max-w-2xl text-lead text-muted-foreground text-pretty">{lead}</p>
                 )}
+                {course.tags.length > 0 ? (
+                  <ul aria-label="หัวข้อของคอร์ส" className="-mt-2 flex flex-wrap gap-2">
+                    {course.tags.map((tag) => (
+                      <li key={tag.id}>
+                        <Badge asChild variant="secondary" className="h-auto min-h-11 px-3.5 text-sm font-medium sm:min-h-9 sm:px-3 sm:text-caption">
+                          <Link
+                            href={`/courses?tag=${encodeURIComponent(tag.slug)}`}
+                            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                          >
+                            {displayTopicName(tag.name)}
+                          </Link>
+                        </Badge>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
 
                 {factCount > 0 && (
                   <ul

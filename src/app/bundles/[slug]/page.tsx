@@ -2,6 +2,7 @@ import PaymentCancellationNotice from '@/components/checkout/PaymentCancellation
 import MainContent from '@/components/layout/MainContent';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { CircleCheck } from 'lucide-react';
 import BundleCourseRow from '@/components/bundle/BundleCourseRow';
 import BundleEvidenceSummary from '@/components/bundle/BundleEvidenceSummary';
 import BundleEnrollButton from '@/components/bundle/BundleEnrollButton';
@@ -17,6 +18,7 @@ import { toNavbarSession } from '@/lib/navigation-model';
 import { deriveBundleDetailFacts, getPublishedBundleDetail, readOwnedBundleCourseIds } from '@/lib/bundles/bundle-detail';
 import { getExcerpt } from '@/lib/security/sanitize';
 import { absoluteUrl, DEFAULT_OG_IMAGE, serializeJsonLd, SITE_URL } from '@/lib/content/seo';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 
@@ -77,6 +79,7 @@ export default async function BundleDetailPage({ params, searchParams }: Props) 
     ? await readOwnedBundleCourseIds(session.user.id, bundle.courses.map((course) => course.courseId))
     : new Set<string>();
   const decisionFacts = deriveBundleDetailFacts(bundle, { now: new Date(), ownedCourseIds });
+  const isComplete = decisionFacts.ownership.status === 'complete';
   const courseContentById = new Map(bundle.courses.map((course) => [course.courseId, course]));
   const bundleDescription = bundle.description
     ? getExcerpt(bundle.description, 160)
@@ -180,14 +183,30 @@ export default async function BundleDetailPage({ params, searchParams }: Props) 
               </ol>
             </div>
 
-            <aside id="bundle-action" className="scroll-mt-24 lg:sticky lg:top-24 lg:self-start" aria-label={'สรุปและสมัครชุดคอร์ส'}>
+            <aside
+              id="bundle-action"
+              className="scroll-mt-24 lg:sticky lg:top-24 lg:self-start"
+              aria-label={isComplete ? 'สถานะสิทธิ์เรียนชุดคอร์ส' : 'สรุปและสมัครชุดคอร์ส'}
+            >
               <Card className="border-border/80 shadow-[var(--academy-shadow-card)]">
                 <CardHeader className="border-b border-border/60 pb-4">
-                  <CardTitle className="text-xl font-semibold">เริ่มเส้นทางนี้</CardTitle>
+                  <CardTitle className="text-xl font-semibold">
+                    {isComplete ? 'สิทธิ์เรียนชุดคอร์สนี้' : 'เริ่มเส้นทางนี้'}
+                  </CardTitle>
                 </CardHeader>
 
                 <CardContent className="flex flex-col gap-5 pt-5">
-                  <BundlePriceSummary price={decisionFacts.price} />
+                  {isComplete ? (
+                    <Alert variant="success">
+                      <CircleCheck aria-hidden="true" />
+                      <AlertTitle>คุณมีสิทธิ์เรียนชุดนี้ครบแล้ว</AlertTitle>
+                      <AlertDescription>
+                        เข้าเรียนได้ทั้ง {decisionFacts.evidence.courseCount} คอร์สในบัญชีของคุณ และรับใบรับรองเมื่อเรียนจบแต่ละคอร์ส
+                      </AlertDescription>
+                    </Alert>
+                  ) : (
+                    <BundlePriceSummary price={decisionFacts.price} />
+                  )}
 
                   <dl className="divide-y divide-border/60 text-sm tabular-nums [&_div]:flex [&_div]:justify-between [&_div]:gap-4 [&_div]:py-2.5 [&_div:first-child]:pt-0 [&_div:last-child]:pb-0 [&_dt]:text-muted-foreground [&_dd]:font-medium">
                     <div><dt>คอร์สทั้งหมด</dt><dd>{decisionFacts.evidence.courseCount} คอร์ส</dd></div>
@@ -206,7 +225,13 @@ export default async function BundleDetailPage({ params, searchParams }: Props) 
                     }}
                   />
                 </CardContent>
-                <CardFooter className="border-t border-border/60 pt-4"><p className="text-center text-caption leading-5 text-muted-foreground text-balance">ตรวจสอบคอร์สและยอดชำระก่อนยืนยัน ระบบจะเปิดสิทธิ์หลังการชำระเงินได้รับการตรวจสอบแล้ว</p></CardFooter>
+                {!isComplete ? (
+                  <CardFooter className="border-t border-border/60 pt-4">
+                    <p className="text-center text-caption leading-5 text-muted-foreground text-balance">
+                      ตรวจสอบคอร์สและยอดชำระก่อนยืนยัน ระบบจะเปิดสิทธิ์หลังการชำระเงินได้รับการตรวจสอบแล้ว
+                    </p>
+                  </CardFooter>
+                ) : null}
               </Card>
             </aside>
           </div>

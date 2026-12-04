@@ -29,23 +29,25 @@ export default function HomeCourseRow({ title, slug, thumbnailUrl: rawThumbnailU
       href={`/courses/${slug}`}
       className="group block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
-      <Card size="sm" className="flex-row items-center gap-4 p-3 pr-5 transition-[box-shadow,border-color] group-hover:border-link/40 group-hover:shadow-[var(--academy-shadow-card-hover)]">
-      <div className="relative aspect-[16/9] w-28 shrink-0 overflow-hidden rounded-xl bg-navy">
-        {cover
-          ? <CourseCoverImage cover={cover} alt="" width={224} height={126} sizes="7rem" className="size-full object-cover" />
-          : <CourseArtwork title={title} slug={slug} compact />}
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="font-semibold leading-snug transition-colors group-hover:text-link">{title}</span>
-        <span className="text-sm text-muted-foreground tabular-nums">{meta}</span>
-      </div>
-      <span className="hidden shrink-0 items-baseline gap-2 font-semibold tabular-nums sm:flex">
-        {readiness === 'preparing' ? 'ยังไม่เปิด' : price.effective === 0 ? 'ฟรี' : price.effectiveFormatted}
-        {readiness === 'ready' && price.discountPercent !== null
-          ? <s className="text-sm font-normal text-muted-foreground">{price.regularFormatted}</s>
-          : null}
-      </span>
-      <ArrowRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1" aria-hidden="true" />
+      <Card size="sm" className="flex-row items-center gap-3 p-3 pr-4 transition-[box-shadow,border-color] group-hover:border-link/40 group-hover:shadow-[var(--academy-shadow-card-hover)] sm:gap-4 sm:pr-5">
+        <div className="relative aspect-[16/9] w-24 shrink-0 overflow-hidden rounded-xl bg-navy sm:w-28">
+          {cover
+            ? <CourseCoverImage cover={cover} alt="" width={224} height={126} sizes="(min-width: 640px) 7rem, 6rem" className="size-full object-cover" />
+            : <CourseArtwork title={title} slug={slug} compact />}
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="font-semibold leading-snug transition-colors group-hover:text-link">{title}</span>
+            <span className="text-sm text-muted-foreground tabular-nums">{meta}</span>
+          </div>
+          <span className="flex shrink-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm font-semibold tabular-nums sm:text-base">
+            {readiness === 'preparing' ? 'ยังไม่เปิด' : price.effective === 0 ? 'ฟรี' : price.effectiveFormatted}
+            {readiness === 'ready' && price.discountPercent !== null
+              ? <s className="text-caption font-normal text-muted-foreground sm:text-sm">{price.regularFormatted}</s>
+              : null}
+          </span>
+        </div>
+        <ArrowRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1 motion-reduce:transform-none" aria-hidden="true" />
       </Card>
     </Link>
   );

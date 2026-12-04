@@ -5,7 +5,7 @@ import { cache, Suspense } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, Check, PlayCircle } from 'lucide-react';
-import { desc, eq, sql } from 'drizzle-orm';
+import { and, avg, count, desc, eq, sql } from 'drizzle-orm';
 
 import { HOME_FAQ_ITEMS } from '@/app/faq/faq-data';
 import { YouTubeIcon } from '@/components/content/SocialIcons';
@@ -35,7 +35,7 @@ import {
 } from '@/components/ui/empty';
 import { HOME_HERO_PHOTO } from '@/lib/content/founder';
 import { db } from '@/lib/db';
-import { courses, courseTags, lessons, tags, users } from '@/lib/db/schema';
+import { courses, courseTags, lessons, reviews, tags, users } from '@/lib/db/schema';
 import { deriveCourseDecisionFacts } from '@/lib/commerce/course-decision-facts';
 import { getHomeContinueLearning } from '@/lib/home/continue-learning';
 import { describePathStep, planHomeCourses } from '@/lib/home/course-plan';
@@ -45,6 +45,7 @@ import { describeHomeCatalog } from '@/lib/home/catalog-facts';
 import { getPublishedBundles } from '@/lib/bundles/published-bundles';
 import { formatPromotionEnd, type SitePromotion } from '@/lib/courses/promotion-display';
 import { getSitePromotion } from '@/lib/courses/site-promotion';
+import { displayTopicName } from '@/lib/courses/topic-name';
 import { getHomeReviewCarousel, getHomeReviewSummary } from '@/lib/home/proof';
 import { readNavbarSession } from '@/lib/navbar-session';
 import { cn } from '@/lib/utils';
@@ -146,6 +147,16 @@ async function getPublishedCourses() {
     .from(lessons)
     .groupBy(lessons.courseId)
     .as('lesson_stats');
+  const reviewStatsSq = db
+    .select({
+      courseId: reviews.courseId,
+      averageRating: avg(reviews.rating).as('average_rating'),
+      reviewCount: count().as('review_count'),
+    })
+    .from(reviews)
+    .where(and(eq(reviews.isHidden, false), eq(reviews.isVerified, true)))
+    .groupBy(reviews.courseId)
+    .as('review_stats');
 
   const [rows, courseTagRows] = await Promise.all([
     db
@@ -153,6 +164,7 @@ async function getPublishedCourses() {
         id: courses.id,
         title: courses.title,
         slug: courses.slug,
+        summary: courses.summary,
         description: courses.description,
         thumbnailUrl: courses.thumbnailUrl,
         learningOutcomes: courses.learningOutcomes,
@@ -167,10 +179,13 @@ async function getPublishedCourses() {
         lessonCount: sql<number>`COALESCE(${lessonStatsSq.lessonCount}, 0)`.as('lesson_count'),
         totalDurationSeconds: sql<number>`COALESCE(${lessonStatsSq.totalDurationSeconds}, 0)`.as('total_duration_seconds'),
         freePreviewCount: sql<number>`COALESCE(${lessonStatsSq.freePreviewCount}, 0)`.as('free_preview_count'),
+        averageRating: reviewStatsSq.averageRating,
+        reviewCount: sql<number>`COALESCE(${reviewStatsSq.reviewCount}, 0)`.as('review_count'),
       })
       .from(courses)
       .leftJoin(users, eq(courses.instructorId, users.id))
       .leftJoin(lessonStatsSq, eq(courses.id, lessonStatsSq.courseId))
+      .leftJoin(reviewStatsSq, eq(courses.id, reviewStatsSq.courseId))
       .where(eq(courses.status, 'published'))
       .orderBy(desc(courses.createdAt))
       .limit(PUBLISHED_COURSE_LIMIT),
@@ -190,7 +205,7 @@ async function getPublishedCourses() {
   const tagsByCourse = new Map<string, Array<{ id: string; name: string; slug: string }>>();
   for (const tag of courseTagRows) {
     const existingTags = tagsByCourse.get(tag.courseId) ?? [];
-    existingTags.push({ id: tag.id, name: tag.name, slug: tag.slug });
+    existingTags.push({ id: tag.id, name: displayTopicName(tag.name), slug: tag.slug });
     tagsByCourse.set(tag.courseId, existingTags);
   }
 
@@ -199,12 +214,14 @@ async function getPublishedCourses() {
     const lessonCount = Number(row.lessonCount) || 0;
     const totalDurationSeconds = Number(row.totalDurationSeconds) || 0;
     const freePreviewCount = Number(row.freePreviewCount) || 0;
+    const reviewCount = Number(row.reviewCount) || 0;
     const outcomes = Array.isArray(row.learningOutcomes)
       ? row.learningOutcomes.filter((outcome): outcome is string => typeof outcome === 'string' && outcome.trim() !== '').slice(0, CARD_OUTCOMES)
       : [];
 
     return {
       ...row,
+      description: row.summary ?? row.description,
       freePreviewCount,
       outcomes,
       decisionFacts: deriveCourseDecisionFacts({
@@ -221,6 +238,9 @@ async function getPublishedCourses() {
         knownDurationSeconds: totalDurationSeconds,
         freePreviewCount,
         instructor: row.instructorName ? { name: row.instructorName } : null,
+        verifiedReview: reviewCount > 0
+          ? { average: Number(row.averageRating) || 0, count: reviewCount }
+          : null,
       }, { now }),
       tags: tagsByCourse.get(row.id) ?? [],
     };
@@ -252,6 +272,12 @@ export default async function HomePage() {
     freePreviewLessons,
   );
   const firstFreeLessonHref = lessonPreview?.lessons[0]?.href ?? null;
+  const firstFreeLessonByCourse = new Map<string, string>();
+  for (const row of freePreviewLessons) {
+    if (!firstFreeLessonByCourse.has(row.courseId)) {
+      firstFreeLessonByCourse.set(row.courseId, row.id);
+    }
+  }
   // Courses outside the path that the bundle on offer already holds are shown there instead.
   const bundledSlugs = new Set(bundleOffer?.decisionFacts.courses.map((course) => course.slug) ?? []);
   const extras = coursePlan.mode === 'path' ? coursePlan.extras.filter((course) => !bundledSlugs.has(course.slug)) : [];
@@ -354,41 +380,49 @@ export default async function HomePage() {
                 data-count={coursePlan.steps.length}
                 className={cn('mt-10 grid gap-5 sm:grid-cols-2', PATH_GRID_COLUMNS[Math.min(coursePlan.steps.length, 4)])}
               >
-                {coursePlan.steps.map((course, index) => (
-                  <li key={course.id}>
-                    <CourseCard
-                      id={course.id}
-                      title={course.title}
-                      slug={course.slug}
-                      description={course.description}
-                      thumbnailUrl={course.thumbnailUrl}
-                      decisionFacts={course.decisionFacts}
-                      tags={course.tags}
-                      outcomes={course.outcomes}
-                      eyebrow={describePathStep(index, index > 0 ? coursePlan.steps[index - 1].title : null)}
-                    />
-                  </li>
-                ))}
+                {coursePlan.steps.map((course, index) => {
+                  const freeLessonId = firstFreeLessonByCourse.get(course.id);
+                  return (
+                    <li key={course.id}>
+                      <CourseCard
+                        id={course.id}
+                        title={course.title}
+                        slug={course.slug}
+                        description={course.description}
+                        thumbnailUrl={course.thumbnailUrl}
+                        decisionFacts={course.decisionFacts}
+                        tags={course.tags}
+                        outcomes={course.outcomes}
+                        eyebrow={describePathStep(index, index > 0 ? coursePlan.steps[index - 1].title : null)}
+                        freeLessonHref={freeLessonId ? `/courses/${course.slug}/learn/${freeLessonId}` : null}
+                      />
+                    </li>
+                  );
+                })}
               </ol>
             ) : coursePlan.courses.length > 0 ? (
               <ul
                 data-count={coursePlan.courses.length}
                 className={cn('mt-10 grid gap-5 sm:grid-cols-2', PATH_GRID_COLUMNS[Math.max(2, coursePlan.courses.length)])}
               >
-                {coursePlan.courses.map((course) => (
-                  <li key={course.id}>
-                    <CourseCard
-                      id={course.id}
-                      title={course.title}
-                      slug={course.slug}
-                      description={course.description}
-                      thumbnailUrl={course.thumbnailUrl}
-                      decisionFacts={course.decisionFacts}
-                      tags={course.tags}
-                      outcomes={course.outcomes}
-                    />
-                  </li>
-                ))}
+                {coursePlan.courses.map((course) => {
+                  const freeLessonId = firstFreeLessonByCourse.get(course.id);
+                  return (
+                    <li key={course.id}>
+                      <CourseCard
+                        id={course.id}
+                        title={course.title}
+                        slug={course.slug}
+                        description={course.description}
+                        thumbnailUrl={course.thumbnailUrl}
+                        decisionFacts={course.decisionFacts}
+                        tags={course.tags}
+                        outcomes={course.outcomes}
+                        freeLessonHref={freeLessonId ? `/courses/${course.slug}/learn/${freeLessonId}` : null}
+                      />
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <Empty className="mt-10 border">

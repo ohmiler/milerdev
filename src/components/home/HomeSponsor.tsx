@@ -40,7 +40,7 @@ export default function HomeSponsor({ flushTop = false }: { flushTop?: boolean }
               description="Hostinger เป็นสปอนเซอร์ของ MilerDev มีที่วางเว็บตั้งแต่เว็บแรกจากคอร์ส HTML CSS ไปจนถึงแอป React, Next.js และ VPS ของตัวเอง"
             />
             <CouponCode />
-            <Button asChild size="lg" variant="hero" className="w-full sm:w-auto">
+            <Button asChild size="lg" variant="outline" className="w-full sm:w-auto">
               <Link href={HOSTINGER_PATH}>
                 ดูบริการที่แนะนำ
                 <ArrowRight data-icon="inline-end" aria-hidden="true" />

@@ -134,7 +134,8 @@ export default async function SalePage() {
   return (
     <>
       {productJsonLd ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(productJsonLd) }} /> : null}
-      <Navbar promotion={promotion} initialSession={toNavbarSession(session)} />
+      {/* Already on /sale, so omit the top PromotionBar that links back to /sale. */}
+      <Navbar promotion={null} initialSession={toNavbarSession(session)} />
       <MainContent className="bg-background text-foreground">
         <SaleHero
           name={name}
@@ -160,7 +161,7 @@ export default async function SalePage() {
               />
               <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                 {onSale.map((course) => (
-                  <li key={course.id} className="flex">
+                  <li key={course.id} className="min-w-0">
                     <CourseCard
                       id={course.id}
                       title={course.title}
@@ -168,7 +169,10 @@ export default async function SalePage() {
                       description={course.description}
                       thumbnailUrl={course.thumbnailUrl}
                       decisionFacts={course.decisionFacts}
+                      tags={course.tags}
+                      outcomes={course.outcomes}
                       eyebrow={course.step}
+                      freeLessonHref={course.freeLessonHref}
                     />
                   </li>
                 ))}
