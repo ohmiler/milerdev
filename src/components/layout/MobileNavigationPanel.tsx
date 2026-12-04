@@ -54,8 +54,14 @@ export default function MobileNavigationPanel({
                 <div className="flex min-w-0 items-center gap-3 px-3 py-4">
                     <UserAvatar image={session.user?.image} name={session.user?.name} size="lg" />
                     <span className="min-w-0">
-                        <strong className="block truncate">{session.user?.name || 'ผู้ใช้'}</strong>
-                        <span className="block truncate text-sm">{session.user?.email}</span>
+                        <strong className="block truncate text-sm font-semibold text-popover-foreground">
+                            {session.user?.name || 'ผู้ใช้'}
+                        </strong>
+                        {session.user?.email && (
+                            <span className="block truncate text-caption font-normal text-muted-foreground">
+                                {session.user.email}
+                            </span>
+                        )}
                     </span>
                 </div>
             ) : null}
@@ -126,7 +132,7 @@ export default function MobileNavigationPanel({
                             {LOGIN_NAVIGATION.label}
                         </Link>
                     </Button>
-                    <Button asChild>
+                    <Button asChild variant="ink">
                         <Link href={REGISTER_NAVIGATION.href} onClick={onClose}>
                             <UserRoundPlus data-icon="inline-start" aria-hidden="true" />
                             {REGISTER_NAVIGATION.label}

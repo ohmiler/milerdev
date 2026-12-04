@@ -103,6 +103,7 @@
   --popover: var(--color-surface);
   --popover-foreground: var(--color-text-primary);
   --primary: var(--color-primary);
+  --primary-pressed: var(--color-primary-pressed);
   /* Text and link color: harmonized with #0062cc primary (6.39:1 on white, 6.00:1 on #f6f8fb). */
   --link: #005cc5;
   /* Links and accent text on deep obsidian navy panels (9.45:1 on #0b1526). */
@@ -183,6 +184,7 @@
   --popover: #10151c;
   --popover-foreground: #f5f8fa;
   --primary: #38bdf8;
+  --primary-pressed: var(--color-primary-pressed);
   --primary-foreground: #061923;
   --secondary: #17202a;
   --secondary-foreground: #f5f8fa;
@@ -642,6 +644,7 @@ h1, h2, h3, h4, h5, h6 {
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-primary-pressed: var(--primary-pressed);
   --color-link: var(--link);
   --color-link-inverse: var(--link-inverse);
   --color-discount: var(--discount);
@@ -672,7 +675,7 @@ h1, h2, h3, h4, h5, h6 {
   --radius-xl: 0.75rem;
   --radius-2xl: 1rem;
   --radius-3xl: 1.25rem;
-  --radius-4xl: 9999px;
+  --radius-4xl: 1.5rem;
 }
 
 .dark {
@@ -683,6 +686,7 @@ h1, h2, h3, h4, h5, h6 {
   --popover: #10151c;
   --popover-foreground: #f5f8fa;
   --primary: #38bdf8;
+  --primary-pressed: #0ea5e9;
   --primary-foreground: #061923;
   --secondary: #17202a;
   --secondary-foreground: #f5f8fa;

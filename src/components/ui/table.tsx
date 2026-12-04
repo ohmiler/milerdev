@@ -27,7 +27,7 @@ function TableRow({ className, children }: TableElementProps) {
 }
 
 function TableHead({ className, children }: TableElementProps) {
-  return <th data-slot="table-head" className={cn('h-10 px-3 text-left align-middle text-xs font-semibold text-muted-foreground', className)}>{children}</th>;
+  return <th data-slot="table-head" className={cn('h-10 px-3 text-left align-middle text-caption font-semibold text-muted-foreground', className)}>{children}</th>;
 }
 
 function TableCell({ className, children, ...props }: React.ComponentProps<'td'>) {
