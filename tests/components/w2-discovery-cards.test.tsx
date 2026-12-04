@@ -319,6 +319,10 @@ describe('W2.3a unified CourseCard facts, mobile HomeCourseRow pricing, and link
     expect(homeSource).toContain('verifiedReview:');
     expect(homeSource).toContain('freeLessonHref={');
     expect(homeSource).toContain('displayTopicName(tag.name)');
+    // Keep Navbar outside Suspense so mobile menu clicks on `/` never race a Suspense swap.
+    expect(homeSource).toContain('<Navbar promotion={promotion} initialSession={initialSession} />');
+    expect(homeSource).not.toContain('HomeNavbar');
+    expect(homeSource).toContain('loadHomeContinueLearning');
 
     expect(salePageSource).toContain('<Navbar promotion={null}');
     expect(salePageSource).toContain('tags={course.tags}');
