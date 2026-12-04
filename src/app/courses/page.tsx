@@ -12,6 +12,7 @@ import CatalogBundleStrip from '@/components/course/CatalogBundleStrip';
 import CourseCard from '@/components/course/CourseCard';
 import {
   CourseCatalogActiveFilters,
+  CourseCatalogQuickFilters,
   CourseCatalogSearch,
   CourseCatalogTopics,
   type CatalogTopic,
@@ -38,7 +39,7 @@ import { formatPromotionEnd } from '@/lib/courses/promotion-display';
 import { displayTopicName } from '@/lib/courses/topic-name';
 import { pickHomeBundle } from '@/lib/home/bundle-offer';
 import { describePathStep, HOME_LEARNING_PATH_SLUGS, planHomeCourses } from '@/lib/home/course-plan';
-import { and, asc, avg, count, desc, eq, like, sql } from 'drizzle-orm';
+import { and, asc, avg, count, desc, eq, like, or, sql } from 'drizzle-orm';
 
 // A card shows at most two of the course's own learning outcomes, as on Home.
 const CARD_OUTCOMES = 2;
@@ -202,7 +203,19 @@ async function getCoursesPageRows(input: {
     ELSE ${courses.price}
   END`;
 
-  if (search) conditions.push(like(courses.title, `%${search}%`));
+  if (search) {
+    const pattern = `%${search}%`;
+    const searchCondition = or(
+      like(courses.title, pattern),
+      like(courses.summary, pattern),
+      sql`EXISTS (
+        SELECT 1 FROM course_tags ct
+        INNER JOIN tags t ON ct.tag_id = t.id
+        WHERE ct.course_id = ${courses.id} AND t.name LIKE ${pattern}
+      )`,
+    );
+    if (searchCondition) conditions.push(searchCondition);
+  }
   if (priceFilter === 'free') conditions.push(sql`${effectivePrice} = 0`);
   else if (priceFilter === 'paid') conditions.push(sql`${effectivePrice} > 0`);
 
@@ -271,6 +284,7 @@ async function getCoursesPageRows(input: {
       id: courses.id,
       title: courses.title,
       slug: courses.slug,
+      summary: courses.summary,
       description: courses.description,
       thumbnailUrl: courses.thumbnailUrl,
       learningOutcomes: courses.learningOutcomes,
@@ -338,7 +352,7 @@ function formatCoursesList(
       id: row.id,
       title: row.title,
       slug: row.slug,
-      description: row.description,
+      description: row.summary ?? row.description,
       thumbnailUrl: row.thumbnailUrl,
       decisionFacts: deriveCourseDecisionFacts({
         slug: row.slug,
@@ -510,7 +524,7 @@ export default async function CoursesPage({ searchParams }: Props) {
         />
       ) : null}
       <Navbar promotion={promotion} />
-      <MainContent key={catalogHref} className="bg-background">
+      <MainContent className="bg-background">
         <section className="border-b bg-background" aria-labelledby="courses-catalog-title">
           <div className="container flex flex-col gap-4 py-6 sm:gap-5 sm:py-8 lg:py-10">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
@@ -518,15 +532,18 @@ export default async function CoursesPage({ searchParams }: Props) {
                 <h1 id="courses-catalog-title" className="text-h1 font-semibold text-balance">คอร์สทั้งหมด</h1>
                 <p className="mt-2 text-lead text-pretty text-muted-foreground">{lead}</p>
               </div>
-              <div className="w-full lg:max-w-sm">
+              <div className="w-full lg:max-w-md">
                 <CourseCatalogSearch query={normalized.query} />
               </div>
             </div>
-            <CourseCatalogTopics query={normalized.query} topics={topics} total={catalogTopics.publishedCount} />
+            <div className="flex flex-col gap-3">
+              <CourseCatalogTopics query={normalized.query} topics={topics} total={catalogTopics.publishedCount} />
+              <CourseCatalogQuickFilters query={normalized.query} />
+            </div>
           </div>
         </section>
 
-        <section id="course-catalog" className="py-6 sm:py-8" aria-labelledby="courses-list-title">
+        <section id="course-catalog" className="bg-muted py-6 sm:py-8" aria-labelledby="courses-list-title">
           <div className="container">
             {bundleOffer ? (
               <div className="mb-6">
@@ -546,7 +563,7 @@ export default async function CoursesPage({ searchParams }: Props) {
                   </Link>
                 ) : null}
               </div>
-              <CatalogSortSelect query={normalized.query} />
+              <CatalogSortSelect key={normalized.query.sort} query={normalized.query} />
             </div>
             <CourseCatalogActiveFilters query={normalized.query} className="mb-6" />
 
@@ -611,7 +628,10 @@ export default async function CoursesPage({ searchParams }: Props) {
           </section>
         ) : null}
 
-        <section className="py-10 sm:py-14" aria-labelledby="courses-help-title">
+        <section
+          className={showBundles && bundlesList.length > 0 ? 'border-t bg-muted py-10 sm:py-14' : 'border-t bg-background py-10 sm:py-14'}
+          aria-labelledby="courses-help-title"
+        >
           <div className="container">
             <div className="grid gap-8 rounded-2xl bg-navy px-6 py-10 text-background sm:px-10 sm:py-12 lg:grid-cols-[1fr_auto] lg:items-center lg:px-14">
               <SectionHeader
@@ -624,7 +644,7 @@ export default async function CoursesPage({ searchParams }: Props) {
                 <Button asChild size="lg">
                   <Link href="/contact">ถามทีมงาน</Link>
                 </Button>
-                <Button asChild size="lg" variant="secondary">
+                <Button asChild size="lg" variant="inverseOutline">
                   <Link href="/faq">คำถามที่พบบ่อย</Link>
                 </Button>
               </div>

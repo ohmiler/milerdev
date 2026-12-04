@@ -1,4 +1,5 @@
-import { Check } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowRight, Check } from 'lucide-react';
 
 import BundleEnrollButton from '@/components/bundle/BundleEnrollButton';
 import CourseArtwork from '@/components/course/CourseArtwork';
@@ -48,18 +49,24 @@ export default function SalePack({
                 const cover = resolveCoverImage(thumbnails.get(course.id) ?? null);
                 const courseDuration = formatCourseDuration(course.evidence.knownDurationSeconds);
                 return (
-                  <li key={course.id} className="flex items-center gap-4 border-b border-background/15 py-3.5">
-                    <span className="relative block aspect-video w-16 shrink-0 overflow-hidden rounded-lg bg-navy-raised ring-1 ring-white/10 sm:w-20" aria-hidden="true">
-                      {cover ? <CourseCoverImage cover={cover} alt="" width={160} height={90} sizes="5rem" className="size-full object-cover" /> : <CourseArtwork title={course.title} slug={course.slug} compact />}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <strong className="block font-heading font-semibold">{course.title}</strong>
-                      <span className="text-sm text-background/70">{course.lessonCount} บทเรียน{courseDuration ? ` · ${courseDuration}` : ''}</span>
-                    </span>
-                    <span className="shrink-0 text-right text-sm text-background/70">
-                      {course.price.hasActiveDiscount ? <s className="block">{course.price.regularFormatted}</s> : null}
-                      {course.price.effectiveFormatted}
-                    </span>
+                  <li key={course.id} className="border-b border-background/15">
+                    <Link
+                      href={`/courses/${course.slug}`}
+                      className="group -mx-2 flex items-center gap-3.5 rounded-xl px-2 py-3.5 transition-colors hover:bg-background/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link-inverse focus-visible:ring-offset-2 focus-visible:ring-offset-navy sm:gap-4"
+                    >
+                      <span className="relative block aspect-video w-16 shrink-0 overflow-hidden rounded-lg bg-navy-raised ring-1 ring-white/10 sm:w-20" aria-hidden="true">
+                        {cover ? <CourseCoverImage cover={cover} alt="" width={160} height={90} sizes="5rem" className="size-full object-cover transition-transform duration-200 group-hover:scale-[1.03] motion-reduce:transform-none" /> : <CourseArtwork title={course.title} slug={course.slug} compact />}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <strong className="block font-heading font-semibold transition-colors group-hover:text-link-inverse">{course.title}</strong>
+                        <span className="text-sm text-background/70">{course.lessonCount} บทเรียน{courseDuration ? ` · ${courseDuration}` : ''}</span>
+                      </span>
+                      <span className="shrink-0 text-right text-sm text-background/70 tabular-nums">
+                        {course.price.hasActiveDiscount ? <s className="block">{course.price.regularFormatted}</s> : null}
+                        {course.price.effectiveFormatted}
+                      </span>
+                      <ArrowRight className="size-4 shrink-0 text-background/60 transition-transform group-hover:translate-x-1 group-hover:text-link-inverse motion-reduce:transform-none" aria-hidden="true" />
+                    </Link>
                   </li>
                 );
               })}

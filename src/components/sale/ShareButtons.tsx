@@ -42,7 +42,7 @@ export default function ShareButtons({ url, text }: { url: string; text: string 
       <ul className="flex flex-wrap justify-center gap-3" aria-label="แชร์หน้านี้">
         {canShare ? (
           <li>
-            <Button type="button" size="lg" onClick={() => void share()}><Share2 data-icon="inline-start" aria-hidden="true" />แชร์</Button>
+            <Button type="button" variant="secondary" size="lg" onClick={() => void share()}><Share2 data-icon="inline-start" aria-hidden="true" />แชร์</Button>
           </li>
         ) : null}
         <li>

@@ -54,7 +54,7 @@ export default function BundleCourseRow({
           ) : (
             <CourseArtwork compact title={course.title} slug={course.slug} />
           )}
-          <Badge variant={'outline'} className={'absolute top-3.5 left-3.5 border-white/20 bg-slate-950/75 font-mono text-white backdrop-blur-sm'}>
+          <Badge variant={'outline'} className={'absolute top-3.5 left-3.5 border-background/20 bg-navy/85 font-mono text-background backdrop-blur-sm'}>
             {String(position).padStart(2, '0')}
           </Badge>
         </div>

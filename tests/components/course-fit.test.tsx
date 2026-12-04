@@ -20,10 +20,13 @@ describe('CourseFit', () => {
       />,
     );
 
-    const tiles = [...screen.getAllByRole('list')[0].children];
-    expect(tiles.map((tile) => tile.textContent)).toEqual([
+    const outcomeTiles = [...screen.getByRole('list', { name: 'สิ่งที่คุณจะได้เรียนรู้' }).children];
+    expect(outcomeTiles.map((tile) => tile.textContent)).toEqual([
       'Responsive Designทำเว็บให้แสดงผลได้ดีทุกจอ',
       'สร้างเว็บแอปที่ใส่พอร์ตได้',
+    ]);
+    const fitTiles = [...screen.getByRole('list', { name: 'ความเหมาะสมและพื้นฐานก่อนเรียน' }).children];
+    expect(fitTiles.map((tile) => tile.textContent)).toEqual([
       expect.stringContaining('เหมาะกับคนที่อยากเริ่มสาย Front-end'),
       expect.stringContaining('ควรรู้ก่อนเรียนเขียน JavaScript พื้นฐานได้'),
     ]);
