@@ -65,10 +65,10 @@ export default async function CertificatePage({ params }: Props) {
 
   return (
     <>
-      <Navbar initialSession={initialSession} />
-      <MainContent className="min-h-screen bg-muted py-10 [background-image:radial-gradient(ellipse_at_80%_0%,color-mix(in_srgb,var(--color-accent-soft)_55%,transparent),transparent_50%)] sm:py-14">
-        <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-          <header className="mb-10 grid gap-6 border-b border-border/80 pb-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-end">
+      <div className="print:hidden"><Navbar initialSession={initialSession} /></div>
+      <MainContent className="min-h-screen bg-muted py-10 [background-image:radial-gradient(ellipse_at_80%_0%,color-mix(in_srgb,var(--color-accent-soft)_55%,transparent),transparent_50%)] sm:py-14 print:min-h-0 print:bg-background print:bg-none print:py-0">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 print:max-w-none print:px-0">
+          <header className="mb-10 grid gap-6 border-b border-border/80 pb-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-end print:hidden">
             <div>
               <h1 className="text-h1 font-semibold">ตรวจสอบใบรับรอง</h1>
               <p className="mt-4 max-w-2xl leading-7 text-muted-foreground">เอกสารสาธารณะสำหรับยืนยันผู้เรียน หลักสูตร วันที่สำเร็จ และสถานะใบรับรองจาก MilerDev</p>
@@ -85,7 +85,7 @@ export default async function CertificatePage({ params }: Props) {
           <CertificateCard cert={{ ...certificateData, certificateCode }} />
         </div>
       </MainContent>
-      <Footer />
+      <div className="print:hidden"><Footer /></div>
     </>
   );
 }
