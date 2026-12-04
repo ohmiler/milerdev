@@ -73,7 +73,7 @@ describe('Admin operations UI', () => {
     expect(coursesLink).toBeDefined();
     expect(isAdminNavActive('/admin/courses/course-1/edit', coursesLink!)).toBe(true);
     expect(getAdminNavTitle('/admin/courses/course-1/edit')).toBe('คอร์ส');
-    expect(getAdminNavTitle('/admin/audit-logs')).toBe('บันทึกกิจกรรม');
+    expect(getAdminNavTitle('/admin/audit-logs')).toBe('บันทึกกิจกรรมระบบ');
     expect(getAdminNavTitle('/admin')).toBe('ภาพรวม');
   });
 
@@ -178,7 +178,7 @@ describe('Admin operations UI', () => {
     expect(themeSource).toContain('.admin-theme {');
     expect(themeSource).toContain('color: var(--foreground)');
     expect(themeSource).toContain('.admin-route-surface {');
-    expect(themeSource).toContain('max-width: 96rem');
+    expect(themeSource).toContain('max-width: 80rem');
     expect(themeSource).toContain('margin-inline: auto');
     expect(themeSource).not.toContain('!important');
     expect(themeSource).not.toContain(':has(');
@@ -236,7 +236,7 @@ describe('Admin operations UI', () => {
     const enrollmentsViewSource = source('src/components/admin/CourseEnrollmentsView.tsx');
     expect(enrollmentsSource).toContain('normalizeCourseEnrollmentPage');
     expect(enrollmentsSource).not.toContain('admin-course-enrollments-');
-    expect(enrollmentsViewSource).toContain('<Table>');
+    expect(enrollmentsViewSource).toContain('<Table className={adminStackedTableClass}>');
     expect(enrollmentsViewSource).toContain('<AvatarFallback>');
     expect(enrollmentsViewSource).toContain('<Progress');
     expect(enrollmentsViewSource).toContain('<Pagination');

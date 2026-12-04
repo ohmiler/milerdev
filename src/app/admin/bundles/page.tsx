@@ -303,7 +303,7 @@ export default function AdminBundlesPage() {
                     <div className="flex shrink-0 flex-wrap gap-2">
                       {bundle.status === 'published' ? (
                         <Button variant="outline" size="sm" asChild>
-                          <Link href={'/bundles/' + bundle.slug} target="_blank">
+                          <Link href={'/bundles/' + bundle.slug} target="_blank" rel="noopener noreferrer">
                             <ExternalLink aria-hidden />
                             ดูหน้าขาย
                           </Link>

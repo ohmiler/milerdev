@@ -15,6 +15,7 @@ import {
   AdminPageHeader,
   AdminSection,
   AdminStatusBadge,
+  adminStackedTableClass,
 } from '@/components/admin/ui/AdminOperations';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -98,24 +99,26 @@ export function CourseEnrollmentsView({ data }: { data: CourseEnrollmentsData })
     page,
     totalPages,
   } = data;
-  const completedCount = enrolledUsers.filter((user) => user.completedAt).length;
-  const inProgressCount = enrolledUsers.filter(
+  const activeEnrollments = enrolledUsers.filter((user) => !user.revokedAt);
+  const revokedCount = enrolledUsers.length - activeEnrollments.length;
+  const completedCount = activeEnrollments.filter((user) => user.completedAt).length;
+  const inProgressCount = activeEnrollments.filter(
     (user) => !user.completedAt && Number(user.progressPercent || 0) > 0,
   ).length;
-  const notStartedCount = enrolledUsers.filter(
+  const notStartedCount = activeEnrollments.filter(
     (user) => !user.completedAt && Number(user.progressPercent || 0) === 0,
   ).length;
-  const averageProgress = enrolledUsers.length > 0
+  const averageProgress = activeEnrollments.length > 0
     ? Math.round(
-      enrolledUsers.reduce((sum, user) => sum + Number(user.progressPercent || 0), 0)
-        / enrolledUsers.length,
+      activeEnrollments.reduce((sum, user) => sum + Number(user.progressPercent || 0), 0)
+        / activeEnrollments.length,
     )
     : 0;
   const pageHref = (targetPage: number) =>
     `/admin/courses/${course.id}/enrollments?page=${targetPage}`;
 
   return (
-    <div className="mx-auto grid w-full max-w-7xl gap-6">
+    <div className="grid gap-6">
       <AdminPageHeader
         eyebrow="ติดตามการเรียน"
         title="ผู้เรียนในคอร์ส"
@@ -162,28 +165,28 @@ export function CourseEnrollmentsView({ data }: { data: CourseEnrollmentsData })
         <AdminMetricCard
           label="เรียนจบแล้ว"
           value={completedCount.toLocaleString('th-TH')}
-          detail="นับจากหน้าปัจจุบัน"
+          detail="ผู้เรียนที่ยังมีสิทธิ์ในหน้านี้"
           icon={<CircleCheck aria-hidden />}
           tone="success"
         />
         <AdminMetricCard
           label="กำลังเรียน"
           value={inProgressCount.toLocaleString('th-TH')}
-          detail="มีความคืบหน้ามากกว่า 0%"
+          detail="มีสิทธิ์และมีความคืบหน้ามากกว่า 0%"
           icon={<Activity aria-hidden />}
           tone="warning"
         />
         <AdminMetricCard
           label="ความคืบหน้าเฉลี่ย"
           value={`${averageProgress}%`}
-          detail="ค่าเฉลี่ยของรายการที่แสดง"
+          detail="ค่าเฉลี่ยผู้เรียนที่ยังมีสิทธิ์"
           icon={<BookOpen aria-hidden />}
         />
       </div>
 
       <AdminSection
         title="รายการผู้เรียน"
-        description={`${totalLessons.toLocaleString('th-TH')} บทเรียนในคอร์สนี้ · ${notStartedCount.toLocaleString('th-TH')} คนยังไม่เริ่มจากรายการที่แสดง`}
+        description={`${totalLessons.toLocaleString('th-TH')} บทเรียนในคอร์สนี้ · ${notStartedCount.toLocaleString('th-TH')} คนยังไม่เริ่ม${revokedCount > 0 ? ` · ถอนสิทธิ์แล้ว ${revokedCount.toLocaleString('th-TH')} คน` : ''}จากรายการที่แสดง`}
         actions={
           <AdminStatusBadge tone="neutral">
             {enrolledUsers.length.toLocaleString('th-TH')} รายการ
@@ -197,7 +200,7 @@ export function CourseEnrollmentsView({ data }: { data: CourseEnrollmentsData })
             description="เมื่อมีผู้เรียนสมัครหรือได้รับสิทธิ์คอร์ส รายการจะแสดงที่นี่พร้อมความคืบหน้าล่าสุด"
           />
         ) : (
-          <Table>
+          <Table className={adminStackedTableClass}>
             <TableHeader>
               <TableRow>
                 <TableHead>ผู้เรียน</TableHead>
@@ -215,8 +218,8 @@ export function CourseEnrollmentsView({ data }: { data: CourseEnrollmentsData })
 
                 return (
                   <TableRow key={user.enrollmentId}>
-                    <TableCell>
-                      <div className="flex min-w-52 items-center gap-3">
+                    <TableCell className="max-md:col-span-2" data-label="ผู้เรียน">
+                      <div className="flex min-w-0 items-center gap-3 md:min-w-52">
                         <Avatar size="lg">
                           {avatarUrl ? <AvatarImage src={avatarUrl} alt={displayName} /> : null}
                           <AvatarFallback>{getInitial(user.userName, user.userEmail)}</AvatarFallback>
@@ -227,8 +230,8 @@ export function CourseEnrollmentsView({ data }: { data: CourseEnrollmentsData })
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell>
-                      <div className="flex min-w-44 items-center gap-3">
+                    <TableCell className="max-md:col-span-2" data-label="ความคืบหน้า">
+                      <div className="flex min-w-0 items-center gap-3 md:min-w-44">
                         <Progress
                           value={state.progress}
                           aria-label={`ความคืบหน้า ${state.progress}%`}
@@ -238,14 +241,14 @@ export function CourseEnrollmentsView({ data }: { data: CourseEnrollmentsData })
                         </span>
                       </div>
                     </TableCell>
-                    <TableCell className="tabular-nums">
+                    <TableCell className="tabular-nums" data-label="บทเรียนที่จบ">
                       {Number(user.completedLessons).toLocaleString('th-TH')}/
                       {totalLessons.toLocaleString('th-TH')}
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label="สถานะ">
                       <AdminStatusBadge tone={state.tone}>{state.label}</AdminStatusBadge>
                     </TableCell>
-                    <TableCell className="whitespace-nowrap text-muted-foreground">
+                    <TableCell className="whitespace-nowrap text-muted-foreground" data-label="วันที่ลงทะเบียน">
                       {formatDate(user.enrolledAt)}
                     </TableCell>
                   </TableRow>

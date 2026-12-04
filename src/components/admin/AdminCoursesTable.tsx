@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, ExternalLink, ImageOff, ListOrdered, MoreHorizontal, Pencil, Search, Sparkles, Users } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 
 import {
   AdminCourseLifecycleBadge,
@@ -116,10 +116,25 @@ export function getCoursePrimaryAction(course: Course) {
   return { href: `/admin/courses/${course.id}/lessons`, label: 'จัดบทเรียน' };
 }
 
+export type CourseHealthFilter = 'all' | 'needs-attention' | 'no-lessons' | 'no-thumbnail';
+
+export function parseCourseStatusFilter(value: string | null): 'all' | CourseStatus {
+  if (value === 'published' || value === 'draft' || value === 'archived') return value;
+  return 'all';
+}
+
+export function parseCourseHealthFilter(value: string | null): CourseHealthFilter {
+  if (value === 'no-lessons' || value === 'without-lessons') return 'no-lessons';
+  if (value === 'no-thumbnail' || value === 'without-thumbnail') return 'no-thumbnail';
+  if (value === 'needs-attention') return 'needs-attention';
+  return 'all';
+}
+
 export function filterAdminCourses(
   courses: Course[],
   search: string,
   statusFilter: 'all' | CourseStatus,
+  healthFilter: CourseHealthFilter = 'all',
 ) {
   const normalizedSearch = search.trim().toLowerCase();
   return courses.filter((course) => {
@@ -127,7 +142,13 @@ export function filterAdminCourses(
       || course.title.toLowerCase().includes(normalizedSearch)
       || course.slug.toLowerCase().includes(normalizedSearch);
     const matchesStatus = statusFilter === 'all' || course.status === statusFilter;
-    return matchesSearch && matchesStatus;
+    const lessonCount = Number(course.lessonCount || 0);
+    const hasThumbnail = Boolean(normalizeCourseUrl(course.thumbnailUrl));
+    const matchesHealth = healthFilter === 'all'
+      || (healthFilter === 'no-lessons' && lessonCount === 0)
+      || (healthFilter === 'no-thumbnail' && !hasThumbnail)
+      || (healthFilter === 'needs-attention' && (lessonCount === 0 || (course.status === 'published' && !hasThumbnail)));
+    return matchesSearch && matchesStatus && matchesHealth;
   });
 }
 
@@ -197,7 +218,7 @@ function CourseActions({
           ))}
           {course.status === 'published' ? (
             <DropdownMenuItem asChild>
-              <a href={`/courses/${course.slug}`} target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" />ดูหน้าเว็บ</a>
+              <a href={`/courses/${course.slug}`} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />ดูหน้าเว็บ</a>
             </DropdownMenuItem>
           ) : null}
           <DropdownMenuSeparator />
@@ -219,9 +240,17 @@ function CourseActions({
 
 export default function AdminCoursesTable({ courses }: AdminCoursesTableProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const requestedStatus = parseCourseStatusFilter(searchParams.get('status'));
+  const requestedHealth = parseCourseHealthFilter(searchParams.get('health'));
+  const nextUrlSyncKey = `${requestedStatus}::${requestedHealth}`;
+
+  const [prevCourses, setPrevCourses] = useState(courses);
   const [courseRows, setCourseRows] = useState(courses);
+  const [urlSyncKey, setUrlSyncKey] = useState(nextUrlSyncKey);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | CourseStatus>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | CourseStatus>(requestedStatus);
+  const [healthFilter, setHealthFilter] = useState<CourseHealthFilter>(requestedHealth);
   const [currentPage, setCurrentPage] = useState(1);
   const [perPage, setPerPage] = useState(10);
   const [lifecycleRequest, setLifecycleRequest] = useState<{
@@ -231,6 +260,18 @@ export default function AdminCoursesTable({ courses }: AdminCoursesTableProps) {
   const [pendingCourseId, setPendingCourseId] = useState<string | null>(null);
   const [lifecycleError, setLifecycleError] = useState('');
 
+  if (courses !== prevCourses) {
+    setPrevCourses(courses);
+    setCourseRows(courses);
+  }
+
+  if (nextUrlSyncKey !== urlSyncKey) {
+    setUrlSyncKey(nextUrlSyncKey);
+    setStatusFilter(requestedStatus);
+    setHealthFilter(requestedHealth);
+    setCurrentPage(1);
+  }
+
   const statusCounts = useMemo(() => ({
     all: courseRows.length,
     published: courseRows.filter((course) => course.status === 'published').length,
@@ -238,8 +279,8 @@ export default function AdminCoursesTable({ courses }: AdminCoursesTableProps) {
     archived: courseRows.filter((course) => course.status === 'archived').length,
   }), [courseRows]);
   const filtered = useMemo(
-    () => filterAdminCourses(courseRows, search, statusFilter),
-    [courseRows, search, statusFilter],
+    () => filterAdminCourses(courseRows, search, statusFilter, healthFilter),
+    [courseRows, search, statusFilter, healthFilter],
   );
   const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
   const safeCurrentPage = Math.min(currentPage, totalPages);
@@ -247,7 +288,7 @@ export default function AdminCoursesTable({ courses }: AdminCoursesTableProps) {
     (safeCurrentPage - 1) * perPage,
     safeCurrentPage * perPage,
   );
-  const isFiltered = Boolean(search.trim()) || statusFilter !== 'all';
+  const isFiltered = Boolean(search.trim()) || statusFilter !== 'all' || healthFilter !== 'all';
   const activePromoCount = filtered.filter((course) => isCoursePromoActive(course)).length;
   const missingCoverCount = filtered.filter((course) => !normalizeCourseUrl(course.thumbnailUrl)).length;
   const needsAttentionCount = filtered.filter((course) => (
@@ -265,6 +306,7 @@ export default function AdminCoursesTable({ courses }: AdminCoursesTableProps) {
   const clearFilters = () => {
     setSearch('');
     setStatusFilter('all');
+    setHealthFilter('all');
     setCurrentPage(1);
   };
 
@@ -316,7 +358,7 @@ export default function AdminCoursesTable({ courses }: AdminCoursesTableProps) {
       actions={<AdminStatusBadge tone="info">{filtered.length} คอร์ส</AdminStatusBadge>}
     >
       <div className="flex flex-col gap-5">
-        <div className="grid gap-3 xl:grid-cols-[minmax(16rem,1fr)_auto_auto] xl:items-end">
+        <div className="grid gap-3 xl:grid-cols-[minmax(16rem,1fr)_auto_auto_auto] xl:items-end">
           <label className="grid gap-1.5">
             <span className="text-xs font-medium text-muted-foreground">ค้นหาคอร์ส</span>
             <InputGroup>
@@ -350,6 +392,23 @@ export default function AdminCoursesTable({ courses }: AdminCoursesTableProps) {
               </Button>
             ))}
           </div>
+
+          <label className="grid gap-1.5">
+            <span className="text-xs font-medium text-muted-foreground">ความพร้อม</span>
+            <NativeSelect
+              aria-label="กรองความพร้อมคอร์ส"
+              value={healthFilter}
+              onChange={(event) => {
+                setHealthFilter(parseCourseHealthFilter(event.target.value));
+                setCurrentPage(1);
+              }}
+            >
+              <NativeSelectOption value="all">ทุกความพร้อม</NativeSelectOption>
+              <NativeSelectOption value="needs-attention">ต้องตรวจ</NativeSelectOption>
+              <NativeSelectOption value="no-lessons">ยังไม่มีบทเรียน</NativeSelectOption>
+              <NativeSelectOption value="no-thumbnail">ไม่มีภาพปก</NativeSelectOption>
+            </NativeSelect>
+          </label>
 
           {isFiltered ? (
             <Button type="button" size="sm" variant="ghost" onClick={clearFilters}>ล้างตัวกรอง</Button>
@@ -427,7 +486,6 @@ export default function AdminCoursesTable({ courses }: AdminCoursesTableProps) {
 
             <div className="grid gap-3 md:hidden">
               {paginatedCourses.map((course) => {
-                const health = getCourseHealth(course);
                 const promoActive = isCoursePromoActive(course);
                 return (
                   <Card key={course.id} size="sm" className="gap-4 rounded-xl shadow-none">
@@ -437,7 +495,6 @@ export default function AdminCoursesTable({ courses }: AdminCoursesTableProps) {
                     <CardContent className="flex flex-col gap-4">
                       <div className="flex flex-wrap gap-2">
                         <AdminCourseLifecycleBadge status={course.status} />
-                        <AdminStatusBadge tone={health.tone}>{health.label}</AdminStatusBadge>
                         <AdminStatusBadge>{formatCoursePrice(promoActive ? course.promoPrice : course.price)}</AdminStatusBadge>
                         <AdminStatusBadge>{Number(course.lessonCount || 0)} บทเรียน</AdminStatusBadge>
                         <AdminStatusBadge>{Number(course.enrollmentCount || 0)} ผู้เรียน</AdminStatusBadge>

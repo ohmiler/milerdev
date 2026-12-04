@@ -1,4 +1,4 @@
-import { ArrowRight, Banknote, BookOpen, CircleAlert, CreditCard, GraduationCap, Users } from 'lucide-react';
+import { ArrowRight, Banknote, BookOpen, ChevronRight, CircleAlert, CreditCard, GraduationCap, Users } from 'lucide-react';
 import Link from 'next/link';
 
 import {
@@ -43,6 +43,8 @@ export type AdminDashboardData = {
   recentEnrollments: Array<{
     id: string;
     enrolledAt: Date | null;
+    userId?: string | null;
+    courseId?: string | null;
     userName: string | null;
     userEmail: string | null;
     courseTitle: string | null;
@@ -53,6 +55,7 @@ export type AdminDashboardData = {
     status: string;
     method: string | null;
     createdAt: Date | null;
+    userId?: string | null;
     userName: string | null;
     userEmail: string | null;
   }>;
@@ -113,7 +116,7 @@ export default function AdminDashboardView({ data }: { data: AdminDashboardData 
       label: 'เติมบทเรียนให้คอร์ส',
       detail: 'คอร์สที่ยังไม่มีบทเรียนและยังไม่พร้อมเปิดเรียน',
       count: data.courseAttention.withoutLessons,
-      href: '/admin/courses',
+      href: '/admin/courses?health=no-lessons',
       tone: 'danger' as const,
     },
     {
@@ -121,7 +124,7 @@ export default function AdminDashboardView({ data }: { data: AdminDashboardData 
       label: 'เติมภาพปกคอร์ส',
       detail: 'ทำให้รายการคอร์สพร้อมสำหรับการนำเสนอ',
       count: data.courseAttention.withoutThumbnail,
-      href: '/admin/courses',
+      href: '/admin/courses?health=no-thumbnail',
       tone: 'warning' as const,
     },
     {
@@ -129,7 +132,7 @@ export default function AdminDashboardView({ data }: { data: AdminDashboardData 
       label: 'ทบทวนคอร์สแบบร่าง',
       detail: 'ตรวจรายละเอียดและความพร้อมก่อนเผยแพร่',
       count: data.courseAttention.draft,
-      href: '/admin/courses',
+      href: '/admin/courses?status=draft',
       tone: 'info' as const,
     },
   ].filter((item) => item.count > 0);
@@ -142,9 +145,16 @@ export default function AdminDashboardView({ data }: { data: AdminDashboardData 
       date: item.enrolledAt,
       kind: 'การลงทะเบียน',
       tone: 'info' as AdminTone,
+      href: item.userId
+        ? `/admin/users/${item.userId}`
+        : item.courseId
+          ? `/admin/courses/${item.courseId}/enrollments`
+          : '/admin/users',
     })),
     ...data.recentPayments.map((item) => {
       const status = paymentStatus(item.status);
+      const isReconciliationCase = item.method === 'promptpay'
+        && ['pending', 'verifying', 'failed'].includes(item.status);
       return {
         key: `payment-${item.id}`,
         title: item.userName || item.userEmail || 'ไม่ทราบผู้ใช้',
@@ -152,6 +162,11 @@ export default function AdminDashboardView({ data }: { data: AdminDashboardData 
         date: item.createdAt,
         kind: 'การชำระเงิน',
         tone: status.tone,
+        href: isReconciliationCase
+          ? `/admin/payments?tab=reconciliation&status=${item.status}&q=${encodeURIComponent(item.id)}`
+          : item.userId
+            ? `/admin/users/${item.userId}`
+            : '/admin/payments',
       };
     }),
   ]
@@ -194,7 +209,7 @@ export default function AdminDashboardView({ data }: { data: AdminDashboardData 
           detail={`จากทั้งหมด ${formatNumber(data.stats.courses)} คอร์ส`}
           icon={<BookOpen />}
           tone="neutral"
-          href="/admin/courses"
+          href="/admin/courses?status=published"
         />
         <AdminMetricCard
           label="การชำระเงินที่ต้องตรวจ"
@@ -264,14 +279,19 @@ export default function AdminDashboardView({ data }: { data: AdminDashboardData 
         ) : (
           <div className="divide-y divide-border">
             {recentActivity.map((item) => (
-              <div key={item.key} className="grid gap-2 py-3 first:pt-0 last:pb-0 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center">
+              <Link
+                key={item.key}
+                href={item.href}
+                className="group -mx-2 grid gap-2 rounded-lg px-2 py-3 transition-colors first:pt-2 last:pb-2 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:items-center"
+              >
                 <AdminStatusBadge tone={item.tone}>{item.kind}</AdminStatusBadge>
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-foreground">{item.title}</p>
+                  <p className="truncate text-sm font-medium text-foreground group-hover:text-link">{item.title}</p>
                   <p className="truncate text-sm text-muted-foreground">{item.detail}</p>
                 </div>
                 <time className="text-xs text-muted-foreground">{formatDateTime(item.date)}</time>
-              </div>
+                <ChevronRight className="hidden size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground sm:block" aria-hidden="true" />
+              </Link>
             ))}
           </div>
         )}
