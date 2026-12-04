@@ -1,6 +1,6 @@
 'use client';
 
-import { ExternalLink, Search, WalletCards } from 'lucide-react';
+import { CircleAlert, ExternalLink, RefreshCw, Search, WalletCards } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -107,6 +107,13 @@ const methodText: Record<Payment['method'], string> = {
   bank_transfer: 'โอนเงิน',
 };
 
+const RECONCILIATION_SUMMARY_URL = '/api/admin/reconciliation?status=verifying&days=all&page=1';
+
+async function readJsonSafe(response: Response) {
+  const readable = typeof response.clone === 'function' ? response.clone() : response;
+  return readable.json();
+}
+
 export default function AdminPaymentsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -148,14 +155,32 @@ export default function AdminPaymentsPage() {
     activeTab === 'all' ? paymentsUrl : null,
     async (signal) => {
       const response = await fetch(paymentsUrl, { signal });
-      const data = await response.json();
+      const data = await readJsonSafe(response).catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'ไม่สามารถโหลดรายการชำระเงินได้');
       setPayments(data.payments || []);
       setStats(data.stats || null);
       setPagination(data.pagination || null);
     },
   );
+  const { reload: reloadReconciliationSummary } = useLoad(
+    activeTab === 'all' ? RECONCILIATION_SUMMARY_URL : null,
+    async (signal) => {
+      const response = await fetch(RECONCILIATION_SUMMARY_URL, { signal });
+      if (!response.ok) return;
+      const data = await readJsonSafe(response).catch(() => null);
+      if (
+        data?.summary &&
+        typeof data.summary.verifying === 'number' &&
+        typeof data.summary.failed === 'number' &&
+        typeof data.summary.pending === 'number'
+      ) {
+        setReconciliationSummary(data.summary as ReconciliationSummary);
+      }
+    },
+  );
   const loadError = loadErrorMessage(error, 'ไม่สามารถโหลดรายการชำระเงินได้');
+  // After a failed refresh the rows on screen may be out of date, so status changes stay locked until reload succeeds.
+  const showingStaleRows = Boolean(loadError) && payments.length > 0;
 
   const handleTabChange = (value: string) => {
     const nextTab: PaymentTab = value === 'reconciliation' ? 'reconciliation' : 'all';
@@ -165,7 +190,7 @@ export default function AdminPaymentsPage() {
   };
 
   const openStatusDialog = (payment: Payment, newStatus: Payment['status']) => {
-    if (newStatus === payment.status) return;
+    if (showingStaleRows || newStatus === payment.status) return;
     setStatusReason('');
     setStatusError('');
     setStatusIntent({ payment, newStatus });
@@ -187,12 +212,12 @@ export default function AdminPaymentsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: statusIntent.newStatus, reason }),
       });
-      const data = await response.json();
+      const data = await readJsonSafe(response).catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'เปลี่ยนสถานะไม่สำเร็จ');
       showToast(`เปลี่ยนสถานะเป็น “${statusText[statusIntent.newStatus]}” สำเร็จ`, 'success');
       setStatusIntent(null);
       setStatusReason('');
-      await reloadPayments();
+      await Promise.all([reloadPayments(), reloadReconciliationSummary()]);
     } catch (caughtError) {
       setStatusError(caughtError instanceof Error ? caughtError.message : 'เปลี่ยนสถานะไม่สำเร็จ กรุณาลองใหม่');
     } finally {
@@ -256,12 +281,27 @@ export default function AdminPaymentsPage() {
             </div>
           </AdminSection>
 
-          {loadError ? <AdminErrorState description={loadError} action={<Button variant="outline" onClick={() => void reloadPayments()}>ลองใหม่</Button>} /> : null}
+          {loadError ? (
+            <AdminErrorState
+              title={showingStaleRows ? 'รีเฟรชไม่สำเร็จ ข้อมูลด้านล่างอาจไม่เป็นปัจจุบัน' : undefined}
+              description={showingStaleRows ? `${loadError} · การเปลี่ยนสถานะถูกปิดไว้จนกว่าจะโหลดข้อมูลสำเร็จ` : loadError}
+              action={<Button variant="outline" onClick={() => void reloadPayments()}>ลองใหม่</Button>}
+            />
+          ) : null}
 
-          <AdminSection title="สมุดรายการชำระเงิน" description={`${(pagination?.total ?? payments.length).toLocaleString('th-TH')} รายการ`}>
+          <AdminSection
+            title="สมุดรายการชำระเงิน"
+            description={`${(pagination?.total ?? payments.length).toLocaleString('th-TH')} รายการ`}
+            actions={
+              <Button variant="outline" size="sm" disabled={loading} onClick={() => void reloadPayments()}>
+                <RefreshCw data-icon="inline-start" className={loading ? 'animate-spin' : undefined} aria-hidden />
+                รีเฟรช
+              </Button>
+            }
+          >
             {loading && payments.length === 0 ? (
               <AdminLoadingState title="กำลังโหลดรายการชำระเงิน" />
-            ) : payments.length === 0 ? (
+            ) : payments.length === 0 && loadError ? null : payments.length === 0 ? (
               <AdminEmptyState icon={<WalletCards aria-hidden />} title="ไม่พบรายการชำระเงิน" description="ลองเปลี่ยนคำค้นหา สถานะ หรือช่องทางชำระเงิน" />
             ) : (
               <>
@@ -303,7 +343,7 @@ export default function AdminPaymentsPage() {
                                   size="sm"
                                   className="min-w-36"
                                   value={payment.status}
-                                  disabled={updatingStatus === payment.id}
+                                  disabled={showingStaleRows || updatingStatus === payment.id}
                                   onChange={(event) => openStatusDialog(payment, event.target.value as Payment['status'])}
                                   aria-label={`เปลี่ยนสถานะธุรกรรม ${payment.id}`}
                                 >
@@ -353,20 +393,65 @@ export default function AdminPaymentsPage() {
           }
         }}
       >
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>ยืนยันการเปลี่ยนสถานะ</DialogTitle>
+            <DialogTitle>
+              {statusIntent?.newStatus === 'refunded' ? 'ยืนยันการเปลี่ยนสถานะเป็น “คืนเงิน”' : 'ยืนยันการเปลี่ยนสถานะ'}
+            </DialogTitle>
             <DialogDescription>
               {statusIntent ? `เปลี่ยนจาก “${statusText[statusIntent.payment.status]}” เป็น “${statusText[statusIntent.newStatus]}” พร้อมบันทึกเหตุผล` : 'ระบุเหตุผลการเปลี่ยนสถานะ'}
             </DialogDescription>
           </DialogHeader>
           {statusIntent ? (
-            <div className="rounded-lg border bg-muted/40 px-3 py-2 text-sm">
-              <div className="font-medium">{statusIntent.payment.bundleTitle || statusIntent.payment.courseTitle || statusIntent.payment.itemTitle || 'ไม่ระบุรายการ'}</div>
-              <div className="mt-1 flex justify-between gap-3 text-xs text-muted-foreground"><span className="font-mono">{statusIntent.payment.id}</span><span>{formatCurrency(statusIntent.payment.amount)}</span></div>
+            <div className="grid gap-2.5 rounded-lg border bg-muted/40 p-3.5 text-sm">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-xs text-muted-foreground">
+                    {statusIntent.payment.bundleId ? 'ชุดคอร์ส' : statusIntent.payment.courseId ? 'คอร์ส' : 'รายการ'}
+                  </div>
+                  <div className="font-medium [overflow-wrap:anywhere]">
+                    {statusIntent.payment.bundleTitle || statusIntent.payment.courseTitle || statusIntent.payment.itemTitle || 'ไม่ระบุรายการ'}
+                  </div>
+                </div>
+                <div className="shrink-0 text-right font-semibold tabular-nums">
+                  {formatCurrency(statusIntent.payment.amount)}
+                </div>
+              </div>
+              <dl className="grid gap-1.5 border-t border-border pt-2.5 text-xs">
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted-foreground">ผู้ชำระเงิน</dt>
+                  <dd className="text-right font-medium text-foreground [overflow-wrap:anywhere]">
+                    {statusIntent.payment.userName || 'ไม่ระบุชื่อ'}
+                    {statusIntent.payment.userEmail ? (
+                      <span className="block font-normal text-muted-foreground">{statusIntent.payment.userEmail}</span>
+                    ) : null}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted-foreground">ช่องทางชำระเงิน</dt>
+                  <dd className="font-medium text-foreground">{methodText[statusIntent.payment.method]}</dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted-foreground">รหัสธุรกรรม</dt>
+                  <dd className="font-mono text-muted-foreground">{statusIntent.payment.id}</dd>
+                </div>
+              </dl>
             </div>
           ) : null}
-          {statusError ? <Alert variant="destructive"><AlertTitle>เปลี่ยนสถานะไม่สำเร็จ</AlertTitle><AlertDescription>{statusError}</AlertDescription></Alert> : null}
+          {statusIntent?.newStatus === 'refunded' ? (
+            <Alert variant="destructive">
+              <CircleAlert aria-hidden />
+              <AlertTitle>ผลกระทบของการเปลี่ยนสถานะเป็น “คืนเงิน”</AlertTitle>
+              <AlertDescription>
+                <ul className="mt-1 flex list-disc flex-col gap-1 pl-4">
+                  <li>การเปลี่ยนสถานะเป็น “คืนเงิน” เป็นสถานะสิ้นสุด ไม่สามารถย้อนกลับหรือเปิดใช้งานรายการนี้ใหม่ได้</li>
+                  <li>ระบบจะถอนสิทธิ์เข้าถึงคอร์สหรือชุดคอร์สที่ได้รับจากรายการชำระเงินนี้ (หากไม่มีรายการชำระเงินสำเร็จอื่นที่ให้สิทธิ์คอร์สเดียวกัน)</li>
+                  <li>การเปลี่ยนสถานะนี้ไม่ได้คืนเงินอัตโนมัติใน Stripe หรือช่องทางรับเงินอื่น ผู้ดูแลระบบต้องดำเนินการคืนเงินด้วยตนเองใน Stripe หรือช่องทางที่เกี่ยวข้องแยกต่างหาก</li>
+                </ul>
+              </AlertDescription>
+            </Alert>
+          ) : null}
+          {statusError ? <Alert variant="destructive"><CircleAlert aria-hidden /><AlertTitle>เปลี่ยนสถานะไม่สำเร็จ</AlertTitle><AlertDescription>{statusError}</AlertDescription></Alert> : null}
           <Field data-invalid={Boolean(statusReason && statusReason.trim().length < 5)}>
             <FieldLabel htmlFor="payment-status-reason">เหตุผล</FieldLabel>
             <Textarea id="payment-status-reason" value={statusReason} onChange={(event) => setStatusReason(event.target.value)} rows={4} placeholder="ระบุสิ่งที่ตรวจสอบและเหตุผลของการเปลี่ยนสถานะ" />
@@ -376,7 +461,7 @@ export default function AdminPaymentsPage() {
           <DialogFooter>
             <Button variant="outline" disabled={Boolean(updatingStatus)} onClick={() => setStatusIntent(null)}>ยกเลิก</Button>
             <Button variant={statusIntent?.newStatus === 'failed' || statusIntent?.newStatus === 'refunded' ? 'destructive' : 'default'} disabled={Boolean(updatingStatus) || statusReason.trim().length < 5} onClick={() => void handleStatusChange()}>
-              {updatingStatus ? <AdminPendingLabel>กำลังเปลี่ยนสถานะ</AdminPendingLabel> : 'ยืนยันการเปลี่ยนสถานะ'}
+              {updatingStatus ? <AdminPendingLabel>กำลังเปลี่ยนสถานะ</AdminPendingLabel> : statusIntent?.newStatus === 'refunded' ? 'ยืนยันการคืนเงิน' : 'ยืนยันการเปลี่ยนสถานะ'}
             </Button>
           </DialogFooter>
         </DialogContent>

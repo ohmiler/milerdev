@@ -1,9 +1,8 @@
-import Link from 'next/link';
 import { count, desc, eq, gte, sql } from 'drizzle-orm';
 
 import AdminDashboardView, { type AdminDashboardData } from '@/app/admin/AdminDashboardView';
+import { AdminRetryButton } from '@/components/admin/AdminRetryButton';
 import { AdminEmptyState, AdminPageHeader } from '@/components/admin/ui/AdminOperations';
-import { Button } from '@/components/ui/button';
 import { requireAdminPage } from '@/lib/auth/admin-page';
 import { db } from '@/lib/db';
 import { courses, enrollments, lessons, payments, users } from '@/lib/db/schema';
@@ -198,11 +197,7 @@ export default async function AdminDashboardPage() {
           title="ยังแสดงข้อมูลไม่ได้"
           description="กรุณาลองโหลดหน้านี้ใหม่ หากยังพบปัญหาให้ตรวจการเชื่อมต่อฐานข้อมูล"
           tone="danger"
-          action={(
-            <Button asChild variant="outline">
-              <Link href="/admin">ลองอีกครั้ง</Link>
-            </Button>
-          )}
+          action={<AdminRetryButton />}
         />
       </div>
     );

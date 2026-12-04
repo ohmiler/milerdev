@@ -84,6 +84,7 @@ export default function AdminReviewsPage() {
   const [currentPage, setCurrentPage] = useState(1);
 
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState('');
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
@@ -131,18 +132,24 @@ export default function AdminReviewsPage() {
     if (!deleteConfirm) return;
     const id = deleteConfirm;
     setDeleting(true);
+    setDeleteError('');
     try {
       const res = await fetch('/api/admin/reviews/' + id, { method: 'DELETE' });
       if (res.ok) {
         setDeleteConfirm(null);
+        setDeleteError('');
         showToast('ลบรีวิวสำเร็จ', 'success');
         await reloadReviews();
       } else {
         const data = await res.json().catch(() => ({}));
-        showToast(data.error || 'เกิดข้อผิดพลาด', 'error');
+        const message = data.error || 'เกิดข้อผิดพลาด';
+        setDeleteError(message);
+        showToast(message, 'error');
       }
     } catch {
-      showToast('เกิดข้อผิดพลาด', 'error');
+      const message = 'เกิดข้อผิดพลาด';
+      setDeleteError(message);
+      showToast(message, 'error');
     } finally {
       setDeleting(false);
     }
@@ -253,7 +260,7 @@ export default function AdminReviewsPage() {
 
         {loading && reviews.length === 0 ? (
           <AdminLoadingState title="กำลังโหลดรีวิว" />
-        ) : reviews.length === 0 ? (
+        ) : reviews.length === 0 && loadError ? null : reviews.length === 0 ? (
           <AdminEmptyState
             title="ไม่พบรีวิว"
             description="ลองเปลี่ยนคำค้นหา คอร์ส หรือคะแนนที่ใช้กรอง"
@@ -327,7 +334,10 @@ export default function AdminReviewsPage() {
                           size="icon-sm"
                           className="text-destructive hover:text-destructive"
                           title="ลบรีวิว"
-                          onClick={() => setDeleteConfirm(review.id)}
+                          onClick={() => {
+                            setDeleteError('');
+                            setDeleteConfirm(review.id);
+                          }}
                         >
                           <Trash2 aria-hidden />
                           <span className="sr-only">ลบรีวิว</span>
@@ -383,9 +393,13 @@ export default function AdminReviewsPage() {
         confirmLabel="ลบรีวิว"
         pendingLabel="กำลังลบ"
         pending={deleting}
+        error={deleteError || undefined}
         onConfirm={handleDelete}
         onOpenChange={(open) => {
-          if (!open) setDeleteConfirm(null);
+          if (!open) {
+            setDeleteConfirm(null);
+            setDeleteError('');
+          }
         }}
       />
     </div>
