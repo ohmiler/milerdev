@@ -196,7 +196,7 @@ export default function AdminAuditLogsPage() {
 
         {loading && logs.length === 0 ? (
           <AdminLoadingState title="กำลังโหลดบันทึกการใช้งาน" />
-        ) : logs.length === 0 ? (
+        ) : logs.length === 0 && loadError ? null : logs.length === 0 ? (
           <AdminEmptyState
             title="ไม่พบบันทึกการใช้งาน"
             description="ลองเปลี่ยนคำค้นหา ประเภทข้อมูล หรือการกระทำ"

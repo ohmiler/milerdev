@@ -55,7 +55,9 @@ export function AdminConfirmActionDialog({
     >
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogMedia>
+          <AlertDialogMedia
+            className={destructive ? 'bg-destructive-muted text-destructive' : undefined}
+          >
             <CircleAlert aria-hidden />
           </AlertDialogMedia>
           <AlertDialogTitle>{title}</AlertDialogTitle>

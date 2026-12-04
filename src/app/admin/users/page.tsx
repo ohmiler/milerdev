@@ -2,7 +2,7 @@
 
 import { getPasswordPolicyError } from '@/lib/auth/password-policy';
 
-import { Eye, EyeOff, FileDown, Search, Users } from 'lucide-react';
+import { CircleAlert, Eye, EyeOff, FileDown, Search, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
@@ -21,6 +21,7 @@ import {
   AdminStatusBadge,
   type AdminTone,
 } from '@/components/admin/ui/AdminOperations';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -87,6 +88,7 @@ export default function AdminUsersPage() {
   const [updating, setUpdating] = useState<string | null>(null);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [editForm, setEditForm] = useState({ name: '', role: 'student' });
+  const [editError, setEditError] = useState('');
   const [search, setSearch] = useState('');
   const [searchDebounce, setSearchDebounce] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
@@ -98,7 +100,9 @@ export default function AdminUsersPage() {
   const [bulkRole, setBulkRole] = useState('student');
   const [processingBulk, setProcessingBulk] = useState(false);
   const [bulkConfirm, setBulkConfirm] = useState(false);
+  const [bulkError, setBulkError] = useState('');
   const [lifecycleConfirm, setLifecycleConfirm] = useState<User | null>(null);
+  const [lifecycleError, setLifecycleError] = useState('');
   const [passwordResetUser, setPasswordResetUser] = useState<User | null>(null);
   const [newPassword, setNewPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -119,7 +123,7 @@ export default function AdminUsersPage() {
   })}`;
   const { loading, error, reload: reloadUsers } = useLoad(usersUrl, async (signal) => {
     const response = await fetch(usersUrl, { signal });
-    const data = await response.json();
+    const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || 'ไม่สามารถโหลดรายชื่อผู้ใช้ได้');
     const nextUsers = (data.users || []) as User[];
     setUsers(nextUsers);
@@ -132,11 +136,13 @@ export default function AdminUsersPage() {
   const handleEdit = (user: User) => {
     setEditingUser(user);
     setEditForm({ name: user.name || '', role: user.role });
+    setEditError('');
   };
 
   const handleSave = async () => {
     if (!editingUser) return;
     setUpdating(editingUser.id);
+    setEditError('');
     try {
       const response = await fetch(`/api/admin/users/${editingUser.id}`, {
         method: 'PUT',
@@ -147,9 +153,11 @@ export default function AdminUsersPage() {
       if (!response.ok) throw new Error(data.error || 'บันทึกผู้ใช้ไม่สำเร็จ');
       await reloadUsers();
       setEditingUser(null);
+      setEditError('');
       showToast('บันทึกผู้ใช้สำเร็จ', 'success');
     } catch (caughtError) {
-      showToast(caughtError instanceof Error ? caughtError.message : 'บันทึกผู้ใช้ไม่สำเร็จ กรุณาลองใหม่', 'error');
+      const message = caughtError instanceof Error ? caughtError.message : 'บันทึกผู้ใช้ไม่สำเร็จ กรุณาลองใหม่';
+      setEditError(message);
     } finally {
       setUpdating(null);
     }
@@ -157,29 +165,39 @@ export default function AdminUsersPage() {
 
   const executeLifecycleAction = async (user: User, action: AdminUserLifecycleActionName) => {
     setUpdating(user.id);
+    if (action === 'deactivate') setLifecycleError('');
     try {
       const response = await fetch(`/api/admin/users/${user.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action }),
       });
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'ไม่สามารถเปลี่ยนสถานะบัญชีได้');
       setUsers((current) => applyAuthoritativeLifecycleState(current, (data.users || []) as AuthoritativeLifecycleUser[]) as User[]);
       showToast(lifecycleMutationFeedback(action, data.changedCount ?? 0, data.skippedCount ?? 0), 'success');
+      if (action === 'deactivate') {
+        setLifecycleConfirm(null);
+        setLifecycleError('');
+      }
       await reloadUsers();
     } catch (caughtError) {
-      showToast(caughtError instanceof Error ? caughtError.message : 'เปลี่ยนสถานะบัญชีไม่สำเร็จ กรุณาลองใหม่', 'error');
+      const message = caughtError instanceof Error ? caughtError.message : 'เปลี่ยนสถานะบัญชีไม่สำเร็จ กรุณาลองใหม่';
+      if (action === 'deactivate') setLifecycleError(message);
+      else showToast(message, 'error');
     } finally {
       setUpdating(null);
-      if (action === 'deactivate') setLifecycleConfirm(null);
     }
   };
 
   const handleLifecycleRequest = (user: User) => {
     const { action } = getLifecyclePresentation(user.lifecycleStatus);
-    if (action === 'deactivate') setLifecycleConfirm(user);
-    else void executeLifecycleAction(user, action);
+    if (action === 'deactivate') {
+      setLifecycleError('');
+      setLifecycleConfirm(user);
+    } else {
+      void executeLifecycleAction(user, action);
+    }
   };
 
   const handleResetPassword = async () => {
@@ -217,20 +235,18 @@ export default function AdminUsersPage() {
     setSelectedUsers((previous) => previous.length === users.length ? [] : users.map((user) => user.id));
   };
 
-  const handleBulkAction = async () => {
+  const handleBulkAction = () => {
     if (!bulkAction || selectedUsers.length === 0) {
       showToast('กรุณาเลือกผู้ใช้และการดำเนินการ', 'error');
       return;
     }
-    if (bulkAction === 'delete' || bulkAction === 'deactivate') {
-      setBulkConfirm(true);
-      return;
-    }
-    await executeBulkAction();
+    setBulkError('');
+    setBulkConfirm(true);
   };
 
   const executeBulkAction = async () => {
     setProcessingBulk(true);
+    setBulkError('');
     try {
       const response = await fetch('/api/admin/users/bulk', {
         method: 'POST',
@@ -241,7 +257,7 @@ export default function AdminUsersPage() {
           data: bulkAction === 'updateRole' ? { role: bulkRole } : undefined,
         }),
       });
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'ดำเนินการแบบกลุ่มไม่สำเร็จ');
       if (bulkAction !== 'updateRole') {
         const lifecycleAction = bulkAction === 'reactivate' ? 'reactivate' : 'deactivate';
@@ -250,14 +266,16 @@ export default function AdminUsersPage() {
       } else {
         showToast(`เปลี่ยนบทบาทสำเร็จ ${data.changedCount ?? 0} บัญชี`, 'success');
       }
+      setBulkConfirm(false);
+      setBulkError('');
       setSelectedUsers([]);
       setBulkAction('');
       await reloadUsers();
     } catch (caughtError) {
-      showToast(caughtError instanceof Error ? caughtError.message : 'ดำเนินการแบบกลุ่มไม่สำเร็จ', 'error');
+      const message = caughtError instanceof Error ? caughtError.message : 'ดำเนินการแบบกลุ่มไม่สำเร็จ';
+      setBulkError(message);
     } finally {
       setProcessingBulk(false);
-      setBulkConfirm(false);
     }
   };
 
@@ -266,6 +284,56 @@ export default function AdminUsersPage() {
     : '-';
   const roleText = (role: User['role']) => role === 'admin' ? 'ผู้ดูแล' : role === 'instructor' ? 'ผู้สอน' : 'ผู้เรียน';
   const roleTone = (role: User['role']): AdminTone => role === 'admin' ? 'danger' : role === 'instructor' ? 'warning' : 'success';
+  const selectedUserRecords = users.filter((user) => selectedUsers.includes(user.id));
+  const selectedCountLabel = `${selectedUsers.length.toLocaleString('th-TH')} บัญชี`;
+  const bulkTargetSummary = (
+    <div className="grid gap-1">
+      <div>
+        {bulkAction === 'updateRole'
+          ? `${selectedCountLabel} · เปลี่ยนบทบาทเป็น “${roleText(bulkRole as User['role'])}”`
+          : selectedCountLabel}
+      </div>
+      {selectedUserRecords.length > 0 ? (
+        <div className="text-xs font-normal text-muted-foreground">
+          {selectedUserRecords.slice(0, 3).map((user) => user.name || user.email).join(', ')}
+          {selectedUserRecords.length > 3
+            ? ` และอีก ${(selectedUserRecords.length - 3).toLocaleString('th-TH')} บัญชี`
+            : ''}
+        </div>
+      ) : null}
+    </div>
+  );
+  const bulkDialog = bulkAction === 'updateRole' && bulkRole === 'admin'
+    ? {
+        title: 'ยืนยันการมอบสิทธิ์ผู้ดูแลระบบแบบกลุ่ม',
+        description: 'บัญชีที่เลือกจะได้รับสิทธิ์ระดับผู้ดูแลระบบ (admin) ซึ่งสามารถจัดการบัญชีผู้ใช้ การชำระเงิน คอร์ส และข้อมูลสำคัญทั้งหมดของระบบได้ โปรดตรวจสอบรายชื่อให้แน่ใจก่อนยืนยัน',
+        confirmLabel: 'ยืนยันมอบสิทธิ์ผู้ดูแล',
+        pendingLabel: 'กำลังเปลี่ยนบทบาท',
+        destructive: true,
+      }
+    : bulkAction === 'updateRole'
+      ? {
+          title: 'ยืนยันการเปลี่ยนบทบาทแบบกลุ่ม',
+          description: `เปลี่ยนบทบาทของบัญชีที่เลือกเป็น “${roleText(bulkRole as User['role'])}” สิทธิ์การใช้งานจะมีผลทันทีตามบทบาทใหม่`,
+          confirmLabel: 'ยืนยันเปลี่ยนบทบาท',
+          pendingLabel: 'กำลังเปลี่ยนบทบาท',
+          destructive: false,
+        }
+      : bulkAction === 'reactivate'
+        ? {
+            title: 'เปิดใช้งานบัญชีที่เลือก',
+            description: 'บัญชีที่เลือกจะกลับมาเข้าสู่ระบบได้อีกครั้งด้วยสิทธิ์และประวัติการเรียนเดิมที่มีอยู่',
+            confirmLabel: 'ยืนยันเปิดใช้งาน',
+            pendingLabel: 'กำลังเปิดใช้งาน',
+            destructive: false,
+          }
+        : {
+            title: 'ปิดใช้งานบัญชีที่เลือก',
+            description: 'บัญชีที่เลือกจะเข้าสู่ระบบไม่ได้และเซสชันเดิมจะสิ้นสุด แต่ข้อมูลที่เชื่อมกับบัญชียังคงอยู่',
+            confirmLabel: 'ยืนยันปิดใช้งาน',
+            pendingLabel: 'กำลังปิดใช้งาน',
+            destructive: true,
+          };
 
   return (
     <div className="mx-auto grid w-full max-w-7xl gap-6" aria-busy={loading}>
@@ -338,7 +406,7 @@ export default function AdminUsersPage() {
                 <NativeSelectOption value="admin">ผู้ดูแล</NativeSelectOption>
               </NativeSelect>
             ) : null}
-            <Button size="sm" variant={bulkAction === 'deactivate' ? 'destructive' : 'default'} disabled={processingBulk || !bulkAction} onClick={() => void handleBulkAction()}>
+            <Button size="sm" variant={bulkAction === 'deactivate' || (bulkAction === 'updateRole' && bulkRole === 'admin') ? 'destructive' : 'default'} disabled={processingBulk || !bulkAction} onClick={handleBulkAction}>
               {processingBulk ? <AdminPendingLabel>กำลังดำเนินการ</AdminPendingLabel> : 'ดำเนินการ'}
             </Button>
           </div>
@@ -407,14 +475,27 @@ export default function AdminUsersPage() {
         ) : null}
       </AdminSection>
 
-      <Dialog open={Boolean(editingUser)} onOpenChange={(open) => { if (!open && !updating) setEditingUser(null); }}>
+      <Dialog open={Boolean(editingUser)} onOpenChange={(open) => { if (!open && !updating) { setEditingUser(null); setEditError(''); } }}>
         <DialogContent>
           <DialogHeader><DialogTitle>แก้ไขบัญชีผู้ใช้</DialogTitle><DialogDescription>ปรับชื่อที่แสดงและบทบาทของบัญชี</DialogDescription></DialogHeader>
+          {editError ? (
+            <Alert variant="destructive">
+              <CircleAlert aria-hidden />
+              <AlertTitle>บันทึกผู้ใช้ไม่สำเร็จ</AlertTitle>
+              <AlertDescription>{editError}</AlertDescription>
+            </Alert>
+          ) : null}
           <div className="grid gap-5">
             <Field><FieldLabel htmlFor="edit-user-name">ชื่อ</FieldLabel><Input id="edit-user-name" value={editForm.name} onChange={(event) => setEditForm((previous) => ({ ...previous, name: event.target.value }))} /></Field>
-            <Field><FieldLabel htmlFor="edit-user-role">บทบาท</FieldLabel><NativeSelect id="edit-user-role" className="w-full" value={editForm.role} onChange={(event) => setEditForm((previous) => ({ ...previous, role: event.target.value }))}><NativeSelectOption value="student">ผู้เรียน</NativeSelectOption><NativeSelectOption value="instructor">ผู้สอน</NativeSelectOption><NativeSelectOption value="admin">ผู้ดูแล</NativeSelectOption></NativeSelect></Field>
+            <Field>
+              <FieldLabel htmlFor="edit-user-role">บทบาท</FieldLabel>
+              <NativeSelect id="edit-user-role" className="w-full" value={editForm.role} onChange={(event) => setEditForm((previous) => ({ ...previous, role: event.target.value }))}><NativeSelectOption value="student">ผู้เรียน</NativeSelectOption><NativeSelectOption value="instructor">ผู้สอน</NativeSelectOption><NativeSelectOption value="admin">ผู้ดูแล</NativeSelectOption></NativeSelect>
+              {editingUser && editForm.role === 'admin' && editingUser.role !== 'admin' ? (
+                <FieldDescription>การมอบสิทธิ์ผู้ดูแลจะทำให้บัญชีนี้จัดการข้อมูลและระบบหลังบ้านทั้งหมดได้</FieldDescription>
+              ) : null}
+            </Field>
           </div>
-          <DialogFooter><Button variant="outline" disabled={Boolean(updating)} onClick={() => setEditingUser(null)}>ยกเลิก</Button><Button disabled={Boolean(updating)} onClick={() => void handleSave()}>{updating ? <AdminPendingLabel>กำลังบันทึก</AdminPendingLabel> : 'บันทึก'}</Button></DialogFooter>
+          <DialogFooter><Button variant="outline" disabled={Boolean(updating)} onClick={() => { setEditingUser(null); setEditError(''); }}>ยกเลิก</Button><Button disabled={Boolean(updating)} onClick={() => void handleSave()}>{updating ? <AdminPendingLabel>กำลังบันทึก</AdminPendingLabel> : 'บันทึก'}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -439,19 +520,22 @@ export default function AdminUsersPage() {
         confirmLabel={lifecycleDeactivationDialog.confirmText}
         pending={Boolean(lifecycleConfirm && updating === lifecycleConfirm.id)}
         pendingLabel="กำลังปิดใช้งาน"
+        error={lifecycleError || undefined}
         onConfirm={() => { if (lifecycleConfirm) void executeLifecycleAction(lifecycleConfirm, 'deactivate'); }}
-        onOpenChange={(open) => { if (!open) setLifecycleConfirm(null); }}
+        onOpenChange={(open) => { if (!open) { setLifecycleConfirm(null); setLifecycleError(''); } }}
       />
       <AdminConfirmActionDialog
         open={bulkConfirm}
-        title="ปิดใช้งานบัญชีที่เลือก"
-        description="บัญชีที่เลือกจะเข้าสู่ระบบไม่ได้และเซสชันเดิมจะสิ้นสุด แต่ข้อมูลที่เชื่อมกับบัญชียังคงอยู่"
-        target={`${selectedUsers.length.toLocaleString('th-TH')} บัญชี`}
-        confirmLabel="ยืนยันปิดใช้งาน"
+        title={bulkDialog.title}
+        description={bulkDialog.description}
+        target={bulkTargetSummary}
+        confirmLabel={bulkDialog.confirmLabel}
         pending={processingBulk}
-        pendingLabel="กำลังปิดใช้งาน"
+        pendingLabel={bulkDialog.pendingLabel}
+        error={bulkError || undefined}
+        destructive={bulkDialog.destructive}
         onConfirm={() => void executeBulkAction()}
-        onOpenChange={(open) => { if (!open) setBulkConfirm(false); }}
+        onOpenChange={(open) => { if (!open) { setBulkConfirm(false); setBulkError(''); } }}
       />
     </div>
   );

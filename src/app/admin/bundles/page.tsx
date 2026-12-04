@@ -89,6 +89,7 @@ export default function AdminBundlesPage() {
   const [courseOptions, setCourseOptions] = useState<CourseOption[]>([]);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState('');
 
   const { loading, error: bundlesLoadError, reload: reloadBundles } = useLoad('/api/admin/bundles', async (signal) => {
     const response = await fetch('/api/admin/bundles', { signal });
@@ -99,10 +100,14 @@ export default function AdminBundlesPage() {
   const loadError = loadErrorMessage(bundlesLoadError, 'ไม่สามารถโหลดชุดคอร์สได้');
 
   useEffect(() => {
-    fetch('/api/admin/courses')
-      .then((response) => response.json())
-      .then((data) => setCourseOptions(data.courses || []))
-      .catch(console.error);
+    const controller = new AbortController();
+    fetch('/api/admin/courses', { signal: controller.signal })
+      .then((response) => (response.ok ? response.json().catch(() => null) : null))
+      .then((data) => {
+        if (data?.courses) setCourseOptions(data.courses);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
   }, []);
 
   const handleEdit = (bundle: Bundle) => {
@@ -139,18 +144,24 @@ export default function AdminBundlesPage() {
     if (!deleteConfirm) return;
     const id = deleteConfirm;
     setDeleting(id);
+    setDeleteError('');
     try {
       const res = await fetch('/api/admin/bundles/' + id, { method: 'DELETE' });
       if (res.ok) {
         setDeleteConfirm(null);
+        setDeleteError('');
         showToast('ลบ Bundle สำเร็จ', 'success');
         void reloadBundles();
       } else {
         const data = await res.json().catch(() => ({}));
-        showToast(data.error || 'ไม่สามารถลบ Bundle ได้', 'error');
+        const message = data.error || 'ไม่สามารถลบ Bundle ได้';
+        setDeleteError(message);
+        showToast(message, 'error');
       }
     } catch {
-      showToast('เกิดข้อผิดพลาด กรุณาลองใหม่', 'error');
+      const message = 'เกิดข้อผิดพลาด กรุณาลองใหม่';
+      setDeleteError(message);
+      showToast(message, 'error');
     } finally {
       setDeleting(null);
     }
@@ -187,7 +198,7 @@ export default function AdminBundlesPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
         setError(data.error || 'เกิดข้อผิดพลาด');
@@ -233,9 +244,9 @@ export default function AdminBundlesPage() {
         description="ตรวจคอร์สที่รวมอยู่ ราคาเต็ม ราคาขาย และสถานะเผยแพร่จากรายการเดียว"
         actions={<AdminStatusBadge tone="info">{bundlesList.length.toLocaleString('th-TH')} Bundle</AdminStatusBadge>}
       >
-        {loading ? (
+        {loading && bundlesList.length === 0 ? (
           <AdminLoadingState title="กำลังโหลด Bundle" />
-        ) : bundlesList.length === 0 ? (
+        ) : bundlesList.length === 0 && loadError ? null : bundlesList.length === 0 ? (
           <AdminEmptyState
             title="ยังไม่มี Bundle"
             description="สร้าง Bundle แรกเพื่อขายหลายคอร์สในราคาพิเศษ"
@@ -305,7 +316,10 @@ export default function AdminBundlesPage() {
                         variant="destructive"
                         size="sm"
                         disabled={deleting === bundle.id}
-                        onClick={() => setDeleteConfirm(bundle.id)}
+                        onClick={() => {
+                          setDeleteError('');
+                          setDeleteConfirm(bundle.id);
+                        }}
                       >
                         <Trash2 aria-hidden />
                         ลบ
@@ -437,7 +451,7 @@ export default function AdminBundlesPage() {
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-medium text-foreground">{course.title}</span>
                           <span className="mt-0.5 block text-xs text-muted-foreground">
-                            {course.status === 'published' ? 'เผยแพร่' : 'แบบร่าง'}
+                            {course.status === 'published' ? 'เผยแพร่' : course.status === 'archived' ? 'เก็บเข้าคลัง' : 'แบบร่าง'}
                           </span>
                         </span>
                         <span className="shrink-0 text-sm font-medium tabular-nums text-foreground">
@@ -484,9 +498,13 @@ export default function AdminBundlesPage() {
         confirmLabel="ลบ Bundle"
         pendingLabel="กำลังลบ"
         pending={Boolean(deleting)}
+        error={deleteError || undefined}
         onConfirm={handleDelete}
         onOpenChange={(open) => {
-          if (!open) setDeleteConfirm(null);
+          if (!open) {
+            setDeleteConfirm(null);
+            setDeleteError('');
+          }
         }}
       />
     </div>

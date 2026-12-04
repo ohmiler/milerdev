@@ -75,9 +75,9 @@ export default function EditCoursePage() {
   const [prerequisiteOptions, setPrerequisiteOptions] = useState<Array<{ id: string; title: string; status: CourseStatus }>>([]);
 
   const courseUrl = `/api/admin/courses/${courseId}`;
-  const { loading, error: loadFailure } = useLoad(courseUrl, async (signal) => {
+  const { loading, error: loadFailure, reload } = useLoad(courseUrl, async (signal) => {
     const response = await fetch(courseUrl, { signal });
-    const data = await response.json();
+    const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || 'โหลดข้อมูลคอร์สไม่สำเร็จ');
     if (data.course) {
       setFormData({
@@ -135,7 +135,7 @@ export default function EditCoursePage() {
           tagIds: selectedTagIds,
         }),
       });
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'บันทึกคอร์สไม่สำเร็จ');
       showToast('บันทึกคอร์สสำเร็จ', 'success');
       router.push('/admin/courses');
@@ -155,7 +155,10 @@ export default function EditCoursePage() {
     if (!result.ok) {
       setError(result.message);
       showToast(result.message, 'error');
-      if (result.code === 'STATE_CONFLICT' || result.code === 'INVALID_RESPONSE') router.refresh();
+      if (result.code === 'STATE_CONFLICT' || result.code === 'INVALID_RESPONSE') {
+        void reload();
+        router.refresh();
+      }
       setLifecyclePending(false);
       return;
     }
@@ -193,7 +196,24 @@ export default function EditCoursePage() {
   ].filter(Boolean).length;
 
   if (loading) return <AdminLoadingState title="กำลังโหลดคอร์ส" />;
-  if (pageError && !formData.title) return <AdminErrorState description={pageError} action={<Button variant="outline" onClick={() => router.refresh()}>ลองใหม่</Button>} />;
+  if (pageError && !formData.title) {
+    return (
+      <AdminErrorState
+        description={pageError}
+        action={
+          <Button
+            variant="outline"
+            onClick={() => {
+              setError('');
+              void reload();
+            }}
+          >
+            ลองใหม่
+          </Button>
+        }
+      />
+    );
+  }
 
   return (
     <div className="mx-auto grid w-full max-w-7xl gap-6">

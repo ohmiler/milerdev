@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { BookOpen, Download, History, ReceiptText, TrendingUp } from 'lucide-react';
+import { BookOpen, CircleAlert, Download, History, ReceiptText, TrendingUp } from 'lucide-react';
 
 import {
   AdminEmptyState,
@@ -13,6 +13,7 @@ import {
   AdminPendingLabel,
   AdminSection,
 } from '@/components/admin/ui/AdminOperations';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
@@ -158,6 +159,7 @@ export default function AdminReportsPage() {
   const [period, setPeriod] = useState('12');
   const [activeTab, setActiveTab] = useState<ReportTab>('sales');
   const [exporting, setExporting] = useState<string | null>(null);
+  const [exportError, setExportError] = useState('');
 
   const reportsUrl = '/api/admin/reports?period=' + period;
   const { loading, error: loadFailure, reload } = useLoad(reportsUrl, async (signal) => {
@@ -165,7 +167,7 @@ export default function AdminReportsPage() {
     let json: ReportData & { error?: string };
     try {
       res = await fetch(reportsUrl, { signal });
-      json = await res.json();
+      json = await res.json().catch(() => ({} as ReportData & { error?: string }));
     } catch (fetchError) {
       if (!signal.aborted) console.error('Error fetching reports:', fetchError);
       throw new Error('เกิดข้อผิดพลาดในการเชื่อมต่อ');
@@ -177,8 +179,19 @@ export default function AdminReportsPage() {
 
   const handleExport = async (type: string) => {
     setExporting(type);
+    setExportError('');
     try {
       const res = await fetch('/api/admin/reports/export?type=' + type + '&period=' + period);
+      if (!res.ok) {
+        const errorBody = await res.json().catch(() => null) as { error?: unknown } | null;
+        const serverMessage = typeof errorBody?.error === 'string' ? errorBody.error.trim() : '';
+        const message = res.status === 401 || res.status === 403
+          ? 'ไม่มีสิทธิ์ส่งออกข้อมูล กรุณาเข้าสู่ระบบผู้ดูแลใหม่'
+          : serverMessage === 'Invalid export type'
+            ? 'ประเภทรายงานที่เลือกไม่ถูกต้อง'
+            : serverMessage || 'ไม่สามารถส่งออกไฟล์ CSV ได้ กรุณาลองใหม่';
+        throw new Error(message);
+      }
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
       const anchor = document.createElement('a');
@@ -188,9 +201,13 @@ export default function AdminReportsPage() {
       anchor.click();
       document.body.removeChild(anchor);
       window.URL.revokeObjectURL(url);
-    } catch (exportError) {
-      console.error('Export error:', exportError);
-      showToast('เกิดข้อผิดพลาดในการส่งออกข้อมูล', 'error');
+    } catch (caughtError) {
+      console.error('Export error:', caughtError);
+      const message = caughtError instanceof Error && caughtError.message
+        ? caughtError.message
+        : 'เกิดข้อผิดพลาดในการส่งออกข้อมูล กรุณาลองใหม่';
+      setExportError(message);
+      showToast(message, 'error');
     } finally {
       setExporting(null);
     }
@@ -375,6 +392,13 @@ export default function AdminReportsPage() {
             title="ส่งออกข้อมูลเป็น CSV"
             description={'ดาวน์โหลดข้อมูลสำหรับ Excel หรือทำบัญชี โดยใช้ช่วง ' + period + ' เดือนล่าสุด'}
           >
+            {exportError ? (
+              <Alert variant="destructive" className="mb-4">
+                <CircleAlert aria-hidden />
+                <AlertTitle>ส่งออกไฟล์ CSV ไม่สำเร็จ</AlertTitle>
+                <AlertDescription>{exportError}</AlertDescription>
+              </Alert>
+            ) : null}
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {exportOptions.map((option) => {
                 const pending = exporting === option.type;

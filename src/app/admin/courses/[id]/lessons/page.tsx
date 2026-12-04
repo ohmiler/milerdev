@@ -34,6 +34,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Progress } from '@/components/ui/progress';
 import { Switch } from '@/components/ui/switch';
 import { showToast } from '@/components/ui/Toast';
+import { loadErrorMessage, useLoad } from '@/lib/hooks/use-load';
 
 const RichTextEditor = dynamic(() => import('@/components/admin/RichTextEditor'), { ssr: false });
 
@@ -54,8 +55,6 @@ export default function ManageLessonsPage() {
   const { id: courseId } = useParams<{ id: string }>();
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [sections, setSections] = useState<LessonSection[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
@@ -72,22 +71,18 @@ export default function ManageLessonsPage() {
   const [sectionDeleteError, setSectionDeleteError] = useState('');
   const [sectionDeleting, setSectionDeleting] = useState(false);
 
-  // Refreshes the list in place; the page-level loading state covers only the first load.
-  const fetchLessons = (id: string) => fetch(`/api/admin/courses/${id}/lessons`)
-    .then(async (response) => {
-      const data = await response.json();
+  const lessonsUrl = `/api/admin/courses/${courseId}/lessons`;
+  const { loading, error: loadFailure, reload: reloadLessons } = useLoad(
+    courseId ? lessonsUrl : null,
+    async (signal) => {
+      const response = await fetch(lessonsUrl, { signal });
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'โหลดบทเรียนไม่สำเร็จ');
       setLessons(data.lessons || []);
       setSections(data.sections || []);
-      setLoadError('');
-    })
-    .catch((caughtError) => {
-      setLoadError(caughtError instanceof Error ? caughtError.message : 'โหลดบทเรียนไม่สำเร็จ');
-    });
-
-  useEffect(() => {
-    void fetchLessons(courseId).finally(() => setLoading(false));
-  }, [courseId]);
+    },
+  );
+  const loadError = loadErrorMessage(loadFailure, 'โหลดบทเรียนไม่สำเร็จ');
 
   // Only needed for the "view on site" link; a failure just hides the link.
   useEffect(() => {
@@ -133,7 +128,7 @@ export default function ManageLessonsPage() {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'เพิ่มบทเรียนไม่สำเร็จ');
-      await fetchLessons(courseId);
+      await reloadLessons();
       resetForm();
       showToast('เพิ่มบทเรียนสำเร็จ', 'success');
     } catch (caughtError) {
@@ -152,7 +147,7 @@ export default function ManageLessonsPage() {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'ลบบทเรียนไม่สำเร็จ');
       setDeleteTarget(null);
-      await fetchLessons(courseId);
+      await reloadLessons();
       showToast('ลบบทเรียนสำเร็จ', 'success');
     } catch (caughtError) {
       setDeleteError(caughtError instanceof Error ? caughtError.message : 'ลบบทเรียนไม่สำเร็จ กรุณาลองใหม่');
@@ -186,7 +181,7 @@ export default function ManageLessonsPage() {
       );
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'บันทึกหมวดไม่สำเร็จ');
-      await fetchLessons(courseId);
+      await reloadLessons();
       setSectionDialog(null);
       showToast(isRename ? 'แก้ชื่อหมวดแล้ว' : 'เพิ่มหมวดแล้ว', 'success');
     } catch (caughtError) {
@@ -208,7 +203,7 @@ export default function ManageLessonsPage() {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'ลบหมวดไม่สำเร็จ');
       setSectionDeleteTarget(null);
-      await fetchLessons(courseId);
+      await reloadLessons();
       showToast('ลบหมวดแล้ว บทเรียนยังอยู่ครบ', 'success');
     } catch (caughtError) {
       setSectionDeleteError(caughtError instanceof Error ? caughtError.message : 'ลบหมวดไม่สำเร็จ กรุณาลองใหม่');
@@ -225,7 +220,10 @@ export default function ManageLessonsPage() {
   const sectionDeleteIndex = sectionDeleteTarget ? sections.findIndex((section) => section.id === sectionDeleteTarget.id) : -1;
   const sectionDeleteDestination = sectionDeleteIndex > 0 ? `หมวด “${sections[sectionDeleteIndex - 1].title}”` : 'กลุ่มที่ยังไม่อยู่ในหมวด';
 
-  if (loading) return <AdminLoadingState title="กำลังโหลดบทเรียน" />;
+  const hasOutlineData = lessons.length > 0 || sections.length > 0;
+  const isInitialError = Boolean(loadError) && !hasOutlineData;
+
+  if (loading && !hasOutlineData) return <AdminLoadingState title="กำลังโหลดบทเรียน" />;
 
   return (
     <div className="mx-auto grid w-full max-w-7xl gap-6">
@@ -239,44 +237,62 @@ export default function ManageLessonsPage() {
             {publicCourse?.status === 'published' ? (
               <Button asChild variant="outline"><Link href={`/courses/${publicCourse.slug}`} target="_blank">ดูหน้าเว็บ<ExternalLink data-icon="inline-end" aria-hidden /></Link></Button>
             ) : null}
-            <Button variant="outline" onClick={() => openSectionDialog({ mode: 'create' })}><FolderPlus data-icon="inline-start" aria-hidden />เพิ่มหมวด</Button>
-            <Button onClick={openLessonForm}><Plus data-icon="inline-start" aria-hidden />เพิ่มบทเรียน</Button>
+            {!isInitialError ? (
+              <>
+                <Button variant="outline" onClick={() => openSectionDialog({ mode: 'create' })}><FolderPlus data-icon="inline-start" aria-hidden />เพิ่มหมวด</Button>
+                <Button onClick={openLessonForm}><Plus data-icon="inline-start" aria-hidden />เพิ่มบทเรียน</Button>
+              </>
+            ) : null}
           </>
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <AdminMetricCard label="บทเรียนทั้งหมด" value={totalLessons.toLocaleString('th-TH')} detail={sections.length > 0 ? `${sections.length.toLocaleString('th-TH')} หมวด` : 'โครงสร้างในคอร์สนี้'} />
-        <AdminMetricCard label="มีวิดีโอแล้ว" value={lessonsWithVideo.toLocaleString('th-TH')} tone="info" detail="พร้อมสำหรับ player" />
-        <AdminMetricCard label="มีเนื้อหาแล้ว" value={lessonsWithContent.toLocaleString('th-TH')} tone="success" detail="มีรายละเอียดประกอบ" />
-        <AdminMetricCard label="Preview ฟรี" value={freePreviewCount.toLocaleString('th-TH')} tone="warning" detail="เปิดให้ทดลองเรียน" />
-      </div>
+      {isInitialError ? (
+        <AdminErrorState
+          description={loadError}
+          action={<Button variant="outline" onClick={() => void reloadLessons()}>ลองใหม่</Button>}
+        />
+      ) : (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <AdminMetricCard label="บทเรียนทั้งหมด" value={totalLessons.toLocaleString('th-TH')} detail={sections.length > 0 ? `${sections.length.toLocaleString('th-TH')} หมวด` : 'โครงสร้างในคอร์สนี้'} />
+            <AdminMetricCard label="มีวิดีโอแล้ว" value={lessonsWithVideo.toLocaleString('th-TH')} tone="info" detail="พร้อมสำหรับ player" />
+            <AdminMetricCard label="มีเนื้อหาแล้ว" value={lessonsWithContent.toLocaleString('th-TH')} tone="success" detail="มีรายละเอียดประกอบ" />
+            <AdminMetricCard label="Preview ฟรี" value={freePreviewCount.toLocaleString('th-TH')} tone="warning" detail="เปิดให้ทดลองเรียน" />
+          </div>
 
-      <AdminSection title="ความพร้อมของบทเรียน" description="คำนวณจากบทเรียนที่มีทั้งวิดีโอและเนื้อหาประกอบ">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-          <div className="flex-1"><div className="mb-2 flex justify-between text-sm"><span className="text-muted-foreground">ความพร้อมรวม</span><strong>{readinessPercent}%</strong></div><Progress value={readinessPercent} aria-label={`ความพร้อมรวม ${readinessPercent}%`} /></div>
-          <AdminStatusBadge tone={readinessPercent === 100 ? 'success' : readinessPercent >= 50 ? 'warning' : 'neutral'}>{readinessPercent === 100 ? 'พร้อม' : 'ต้องตรวจเพิ่ม'}</AdminStatusBadge>
-        </div>
-      </AdminSection>
+          <AdminSection title="ความพร้อมของบทเรียน" description="คำนวณจากบทเรียนที่มีทั้งวิดีโอและเนื้อหาประกอบ">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+              <div className="flex-1"><div className="mb-2 flex justify-between text-sm"><span className="text-muted-foreground">ความพร้อมรวม</span><strong>{readinessPercent}%</strong></div><Progress value={readinessPercent} aria-label={`ความพร้อมรวม ${readinessPercent}%`} /></div>
+              <AdminStatusBadge tone={readinessPercent === 100 ? 'success' : readinessPercent >= 50 ? 'warning' : 'neutral'}>{readinessPercent === 100 ? 'พร้อม' : 'ต้องตรวจเพิ่ม'}</AdminStatusBadge>
+            </div>
+          </AdminSection>
 
-      {loadError ? <AdminErrorState description={loadError} action={<Button variant="outline" onClick={() => { setLoadError(''); void fetchLessons(courseId); }}>ลองใหม่</Button>} /> : null}
+          {loadError ? (
+            <AdminErrorState
+              description={loadError}
+              action={<Button variant="outline" onClick={() => void reloadLessons()}>ลองใหม่</Button>}
+            />
+          ) : null}
 
-      <AdminSection title="โครงสร้างบทเรียน" description="ลากเพื่อจัดลำดับภายในหมวด เลือกหมวดจากเมนูของแต่ละบทเพื่อย้ายข้ามหมวด และแก้วิดีโอแบบ inline">
-        {lessons.length === 0 && sections.length === 0 ? (
-          <AdminEmptyState icon={<ListVideo aria-hidden />} title="ยังไม่มีบทเรียน" description="เพิ่มบทเรียนแรกเพื่อเริ่มสร้างโครงสร้างคอร์ส" action={<Button onClick={openLessonForm}>เพิ่มบทเรียน</Button>} />
-        ) : (
-          <DraggableLessonList
-            lessons={lessons}
-            sections={sections}
-            courseId={courseId || ''}
-            onDelete={(id) => { setDeleteError(''); setDeleteTarget(lessons.find((lesson) => lesson.id === id) || null); }}
-            onStructureChange={(outline) => { setLessons(outline.lessons); setSections(outline.sections); }}
-            onRenameSection={(section) => openSectionDialog({ mode: 'rename', section })}
-            onDeleteSection={(section) => { setSectionDeleteError(''); setSectionDeleteTarget(section); }}
-            onLessonUpdate={(lessonId, data) => setLessons((current) => current.map((lesson) => lesson.id === lessonId ? { ...lesson, ...data } : lesson))}
-          />
-        )}
-      </AdminSection>
+          <AdminSection title="โครงสร้างบทเรียน" description="ลากเพื่อจัดลำดับภายในหมวด เลือกหมวดจากเมนูของแต่ละบทเพื่อย้ายข้ามหมวด และแก้วิดีโอแบบ inline">
+            {!hasOutlineData ? (
+              <AdminEmptyState icon={<ListVideo aria-hidden />} title="ยังไม่มีบทเรียน" description="เพิ่มบทเรียนแรกเพื่อเริ่มสร้างโครงสร้างคอร์ส" action={<Button onClick={openLessonForm}>เพิ่มบทเรียน</Button>} />
+            ) : (
+              <DraggableLessonList
+                lessons={lessons}
+                sections={sections}
+                courseId={courseId || ''}
+                onDelete={(id) => { setDeleteError(''); setDeleteTarget(lessons.find((lesson) => lesson.id === id) || null); }}
+                onStructureChange={(outline) => { setLessons(outline.lessons); setSections(outline.sections); }}
+                onRenameSection={(section) => openSectionDialog({ mode: 'rename', section })}
+                onDeleteSection={(section) => { setSectionDeleteError(''); setSectionDeleteTarget(section); }}
+                onLessonUpdate={(lessonId, data) => setLessons((current) => current.map((lesson) => lesson.id === lessonId ? { ...lesson, ...data } : lesson))}
+              />
+            )}
+          </AdminSection>
+        </>
+      )}
 
       <Dialog open={showForm} onOpenChange={(open) => { if (!saving) { if (!open) resetForm(); else setShowForm(true); } }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
