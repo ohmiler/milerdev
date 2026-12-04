@@ -18,6 +18,24 @@ import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 import { normalizeImageUrl } from '@/lib/url';
 
+export const MAX_IMAGE_UPLOAD_BYTES = 10 * 1024 * 1024;
+export const ALLOWED_IMAGE_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+] as const;
+
+export function validateImageUploadFile(file: File): string | null {
+  if (!ALLOWED_IMAGE_MIME_TYPES.includes(file.type as (typeof ALLOWED_IMAGE_MIME_TYPES)[number])) {
+    return 'รองรับเฉพาะไฟล์รูปภาพ JPG, PNG, WEBP หรือ GIF เท่านั้น';
+  }
+  if (file.size > MAX_IMAGE_UPLOAD_BYTES) {
+    return 'ไฟล์มีขนาดใหญ่เกิน 10MB กรุณาย่อขนาดรูปภาพแล้วลองใหม่';
+  }
+  return null;
+}
+
 interface ImageUploadProps {
   value: string;
   onChange: (url: string) => void;
@@ -46,6 +64,11 @@ export default function ImageUpload({ value, onChange, folder = 'courses' }: Ima
 
   const handleUpload = async (file: File) => {
     setUploadError('');
+    const validationError = validateImageUploadFile(file);
+    if (validationError) {
+      setUploadError(validationError);
+      return;
+    }
     setUploading(true);
 
     try {
@@ -57,7 +80,7 @@ export default function ImageUpload({ value, onChange, folder = 'courses' }: Ima
         method: 'POST',
         body: formData,
       });
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
 
       if (response.ok && data.url) {
         onChange(data.url);

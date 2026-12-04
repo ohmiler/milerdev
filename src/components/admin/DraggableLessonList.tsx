@@ -6,6 +6,8 @@ import {
   FileText,
   Film,
   GripVertical,
+  Info,
+  MoreHorizontal,
   Pencil,
   Save,
   Search,
@@ -17,12 +19,14 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import {
   DndContext,
+  DragOverlay,
   KeyboardSensor,
   PointerSensor,
   closestCenter,
   useSensor,
   useSensors,
   type DragEndEvent,
+  type DragStartEvent,
 } from '@dnd-kit/core';
 import {
   SortableContext,
@@ -47,6 +51,12 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import {
   InputGroup,
@@ -100,6 +110,9 @@ interface SortableItemProps {
   lesson: Lesson;
   index: number;
   sections: LessonSection[];
+  canMoveUp: boolean;
+  canMoveDown: boolean;
+  onMoveLesson: (lessonId: string, direction: -1 | 1) => void;
   onMoveToSection: (lessonId: string, sectionId: string | null) => void;
   onDelete: (lessonId: string) => void;
   editingVideoId: string | null;
@@ -165,6 +178,35 @@ export function reorderLessonIds(lessons: Lesson[], activeId: string, overId: st
   return arrayMove(lessons, oldIndex, newIndex).map((lesson) => lesson.id);
 }
 
+/** Moves a lesson one slot up or down within its current section or unsectioned block. */
+export function moveLessonWithinBlock(
+  structure: CourseStructure,
+  lessonId: string,
+  direction: -1 | 1,
+): CourseStructure {
+  const shiftInList = (ids: string[]) => {
+    const index = ids.indexOf(lessonId);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= ids.length) return null;
+    return arrayMove(ids, index, target);
+  };
+
+  const shiftedUnsectioned = shiftInList(structure.unsectionedLessonIds);
+  if (shiftedUnsectioned) {
+    return { ...structure, unsectionedLessonIds: shiftedUnsectioned };
+  }
+
+  let changed = false;
+  const sections = structure.sections.map((block) => {
+    const shifted = shiftInList(block.lessonIds);
+    if (!shifted) return block;
+    changed = true;
+    return { ...block, lessonIds: shifted };
+  });
+
+  return changed ? { ...structure, sections } : structure;
+}
+
 export function readOutlineStructure({ lessons, sections }: CourseOutline): CourseStructure {
   return readCourseStructure({
     sections,
@@ -193,6 +235,9 @@ function SortableItem({
   lesson,
   index,
   sections,
+  canMoveUp,
+  canMoveDown,
+  onMoveLesson,
   onMoveToSection,
   onDelete,
   editingVideoId,
@@ -220,7 +265,17 @@ function SortableItem({
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
-    opacity: isDragging ? 0.56 : 1,
+    opacity: isDragging ? 0.4 : 1,
+  };
+
+  const toggleVideoEditor = () => {
+    if (isEditing) {
+      onEditVideo(null);
+      return;
+    }
+    setVideoUrl(lesson.videoUrl || '');
+    setVideoDuration(formatLessonDuration(lesson.videoDuration));
+    onEditVideo(lesson.id);
   };
 
   return (
@@ -231,6 +286,7 @@ function SortableItem({
       className={cn(
         'overflow-visible rounded-xl shadow-none transition-opacity',
         isEditing && 'ring-primary/30',
+        isDragging && 'border-dashed border-primary/50',
       )}
     >
       {/* On narrow screens the actions wrap below the title instead of squeezing it. */}
@@ -240,7 +296,8 @@ function SortableItem({
             type="button"
             variant="ghost"
             size="icon-sm"
-            aria-label="ลากเพื่อจัดลำดับบทเรียน"
+            className="size-9 touch-none cursor-grab active:cursor-grabbing disabled:cursor-not-allowed"
+            aria-label={`ย้ายลำดับบทเรียน ${lesson.title}`}
             disabled={disabledDrag}
             {...attributes}
             {...listeners}
@@ -260,18 +317,20 @@ function SortableItem({
               </Link>
               <AdminStatusBadge tone={health.tone}>{health.label}</AdminStatusBadge>
             </CardTitle>
-            <CardDescription className="mt-2 flex flex-wrap items-center gap-2">
-              <span>{formatLessonDuration(lesson.videoDuration)}</span>
-              <AdminStatusBadge tone={hasVideo ? 'info' : 'neutral'}>
-                <Film aria-hidden />
-                {hasVideo ? 'มีวิดีโอ' : 'ยังไม่มีวิดีโอ'}
-              </AdminStatusBadge>
-              <AdminStatusBadge tone={hasContent ? 'success' : 'neutral'}>
-                <FileText aria-hidden />
-                {hasContent ? 'มีเนื้อหา' : 'ยังไม่มีเนื้อหา'}
-              </AdminStatusBadge>
+            <CardDescription className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption">
+              <span className="tabular-nums">{formatLessonDuration(lesson.videoDuration)}</span>
+              <span className={cn('inline-flex items-center gap-1', hasVideo ? 'text-foreground' : 'text-muted-foreground')}>
+                <Film className="size-3.5" aria-hidden />
+                {hasVideo ? 'มีวิดีโอ' : 'ไม่มีวิดีโอ'}
+              </span>
+              <span className={cn('inline-flex items-center gap-1', hasContent ? 'text-foreground' : 'text-muted-foreground')}>
+                <FileText className="size-3.5" aria-hidden />
+                {hasContent ? 'มีเนื้อหา' : 'ไม่มีเนื้อหา'}
+              </span>
               {lesson.isFreePreview ? (
-                <AdminStatusBadge tone="warning">Preview ฟรี</AdminStatusBadge>
+                <span className="inline-flex items-center font-medium text-[var(--color-warning-strong)]">
+                  บทเรียนทดลอง
+                </span>
               ) : null}
             </CardDescription>
             {sections.length > 0 ? (
@@ -291,12 +350,36 @@ function SortableItem({
             ) : null}
           </div>
         </div>
-        <CardAction className="flex flex-wrap justify-end gap-2 max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-auto max-sm:justify-self-start max-sm:justify-start">
+        <CardAction className="flex flex-wrap items-center justify-end gap-1.5 max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-auto max-sm:justify-self-start max-sm:justify-start">
+          <div className="inline-flex items-center gap-0.5" role="group" aria-label={`จัดลำดับบทเรียน ${lesson.title}`}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="size-9"
+              aria-label={`เลื่อนบทเรียน ${lesson.title} ขึ้น`}
+              disabled={disabledDrag || disabledMove || !canMoveUp}
+              onClick={() => onMoveLesson(lesson.id, -1)}
+            >
+              <ArrowUp aria-hidden />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="size-9"
+              aria-label={`เลื่อนบทเรียน ${lesson.title} ลง`}
+              disabled={disabledDrag || disabledMove || !canMoveDown}
+              onClick={() => onMoveLesson(lesson.id, 1)}
+            >
+              <ArrowDown aria-hidden />
+            </Button>
+          </div>
           <Button
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => onEditVideo(isEditing ? null : lesson.id)}
+            onClick={toggleVideoEditor}
           >
             <Video data-icon="inline-start" aria-hidden />
             {lesson.videoUrl ? 'แก้วิดีโอ' : 'เพิ่มวิดีโอ'}
@@ -307,15 +390,28 @@ function SortableItem({
               แก้ไข
             </Link>
           </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            onClick={() => onDelete(lesson.id)}
-          >
-            <Trash2 data-icon="inline-start" aria-hidden />
-            ลบ
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="size-9"
+                aria-label={`ตัวเลือกเพิ่มเติมของบทเรียน ${lesson.title}`}
+              >
+                <MoreHorizontal aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                variant="destructive"
+                onSelect={() => onDelete(lesson.id)}
+              >
+                <Trash2 aria-hidden />
+                ลบบทเรียน
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </CardAction>
       </CardHeader>
 
@@ -324,7 +420,7 @@ function SortableItem({
           <FieldGroup>
             <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_180px]">
               <Field>
-                <FieldLabel htmlFor={`lesson-video-${lesson.id}`}>Video source</FieldLabel>
+                <FieldLabel htmlFor={`lesson-video-${lesson.id}`}>แหล่งวิดีโอ</FieldLabel>
                 <Input
                   id={`lesson-video-${lesson.id}`}
                   type="text"
@@ -335,7 +431,7 @@ function SortableItem({
                 />
               </Field>
               <Field>
-                <FieldLabel htmlFor={`lesson-duration-${lesson.id}`}>Duration</FieldLabel>
+                <FieldLabel htmlFor={`lesson-duration-${lesson.id}`}>ความยาว (นาที)</FieldLabel>
                 <Input
                   id={`lesson-duration-${lesson.id}`}
                   type="text"
@@ -402,8 +498,11 @@ export default function DraggableLessonList({
   const [filter, setFilter] = useState<LessonFilter>('all');
   const [editingVideoId, setEditingVideoId] = useState<string | null>(null);
   const [savingVideoId, setSavingVideoId] = useState<string | null>(null);
+  const [activeDragId, setActiveDragId] = useState<string | null>(null);
   const sensors = useSensors(
-    useSensor(PointerSensor),
+    useSensor(PointerSensor, {
+      activationConstraint: { distance: 6 },
+    }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
     }),
@@ -456,6 +555,8 @@ export default function DraggableLessonList({
     })),
   ].filter((block, index) => index > 0 || block.lessonIds.length > 0 || sections.length === 0);
   const lessonsById = new Map(lessons.map((lesson) => [lesson.id, lesson]));
+  const activeLesson = activeDragId ? lessonsById.get(activeDragId) ?? null : null;
+  const activeLessonIndex = activeLesson ? lessons.findIndex((item) => item.id === activeLesson.id) : -1;
 
   // Optimistic: show the new order at once and restore the previous one if the save fails.
   const saveStructure = async (next: CourseStructure) => {
@@ -481,7 +582,16 @@ export default function DraggableLessonList({
     }
   };
 
+  const handleDragStart = (event: DragStartEvent) => {
+    setActiveDragId(String(event.active.id));
+  };
+
+  const handleDragCancel = () => {
+    setActiveDragId(null);
+  };
+
   const handleDragEnd = (event: DragEndEvent) => {
+    setActiveDragId(null);
     const { active, over } = event;
     if (!over || active.id === over.id || saving) return;
     const activeId = String(active.id);
@@ -506,6 +616,13 @@ export default function DraggableLessonList({
     });
   };
 
+  const handleMoveLesson = (lessonId: string, direction: -1 | 1) => {
+    if (saving || isFiltering) return;
+    const next = moveLessonWithinBlock(structure, lessonId, direction);
+    if (next === structure) return;
+    void saveStructure(next);
+  };
+
   const handleMoveToSection = (lessonId: string, sectionId: string | null) => {
     if ((lessonsById.get(lessonId)?.sectionId ?? null) === sectionId) return;
     void saveStructure(moveLessonToSection(structure, lessonId, sectionId));
@@ -528,12 +645,19 @@ export default function DraggableLessonList({
     );
   }
 
-  const renderLesson = (lesson: Lesson, index: number, disabledDrag = false) => (
+  const renderLesson = (
+    lesson: Lesson,
+    index: number,
+    options: { disabledDrag?: boolean; canMoveUp: boolean; canMoveDown: boolean },
+  ) => (
     <SortableItem
-      key={`${lesson.id}:${lesson.videoUrl ?? ''}:${lesson.videoDuration ?? ''}`}
+      key={lesson.id}
       lesson={lesson}
       index={index}
       sections={sections}
+      canMoveUp={options.canMoveUp}
+      canMoveDown={options.canMoveDown}
+      onMoveLesson={handleMoveLesson}
       onMoveToSection={handleMoveToSection}
       disabledMove={saving}
       onDelete={onDelete}
@@ -541,7 +665,7 @@ export default function DraggableLessonList({
       onEditVideo={setEditingVideoId}
       onSaveVideo={handleSaveVideo}
       savingVideoId={savingVideoId}
-      disabledDrag={disabledDrag}
+      disabledDrag={options.disabledDrag}
     />
   );
 
@@ -637,8 +761,21 @@ export default function DraggableLessonList({
         />
       ) : isFiltering ? (
         <div className="flex flex-col gap-3">
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/40 px-4 py-2.5 text-sm text-muted-foreground"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Info className="size-4 shrink-0" aria-hidden />
+              หยุดการจัดลำดับชั่วคราวระหว่างค้นหาหรือกรองบทเรียน ล้างตัวกรองเพื่อย้ายลำดับ
+            </span>
+          </div>
           {filteredLessons.map((lesson) =>
-            renderLesson(lesson, lessons.findIndex((item) => item.id === lesson.id), true),
+            renderLesson(lesson, lessons.findIndex((item) => item.id === lesson.id), {
+              disabledDrag: true,
+              canMoveUp: false,
+              canMoveDown: false,
+            }),
           )}
         </div>
       ) : (
@@ -646,7 +783,9 @@ export default function DraggableLessonList({
           id={`lesson-sort-${courseId}`}
           sensors={sensors}
           collisionDetection={closestCenter}
+          onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
+          onDragCancel={handleDragCancel}
         >
           <div className="flex flex-col gap-6">
             {blocks.map((block, blockIndex) => {
@@ -715,10 +854,14 @@ export default function DraggableLessonList({
                       strategy={verticalListSortingStrategy}
                     >
                       <div className="flex flex-col gap-3">
-                        {blockLessons.map((lesson) => renderLesson(
+                        {blockLessons.map((lesson, positionInBlock) => renderLesson(
                           lesson,
                           lessons.findIndex((item) => item.id === lesson.id),
-                          saving,
+                          {
+                            disabledDrag: saving,
+                            canMoveUp: positionInBlock > 0,
+                            canMoveDown: positionInBlock < blockLessons.length - 1,
+                          },
                         ))}
                       </div>
                     </SortableContext>
@@ -727,6 +870,28 @@ export default function DraggableLessonList({
               );
             })}
           </div>
+          <DragOverlay>
+            {activeLesson ? (
+              <Card size="sm" className="rounded-xl border-primary/40 bg-card shadow-lg">
+                <CardHeader>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="grid size-9 shrink-0 place-items-center text-muted-foreground" aria-hidden>
+                      <GripVertical className="size-4" />
+                    </span>
+                    <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-xs font-semibold tabular-nums text-muted-foreground">
+                      {String(activeLessonIndex + 1).padStart(2, '0')}
+                    </span>
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <span className="truncate font-semibold text-foreground">{activeLesson.title}</span>
+                      <AdminStatusBadge tone={getLessonHealth(activeLesson).tone}>
+                        {getLessonHealth(activeLesson).label}
+                      </AdminStatusBadge>
+                    </div>
+                  </div>
+                </CardHeader>
+              </Card>
+            ) : null}
+          </DragOverlay>
         </DndContext>
       )}
     </div>

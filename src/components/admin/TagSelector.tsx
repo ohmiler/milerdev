@@ -190,8 +190,9 @@ export default function TagSelector({ selectedTagIds, onChange }: TagSelectorPro
                     {manageMode ? (
                       <Button
                         type="button"
-                        size="icon-xs"
+                        size="icon-sm"
                         variant="ghost"
+                        className="size-11 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive sm:size-9"
                         aria-label={`ลบแท็ก ${tag.name}`}
                         onClick={() => setDeleteTarget(tag)}
                       >
@@ -253,8 +254,20 @@ export default function TagSelector({ selectedTagIds, onChange }: TagSelectorPro
       <AdminConfirmActionDialog
         open={Boolean(deleteTarget)}
         title="ลบแท็กออกจากระบบ"
-        description="การลบแท็กจะนำแท็กนี้ออกจากทุกคอร์สที่ใช้งานอยู่"
-        target={deleteTarget?.name || ''}
+        description={
+          deleteTarget && deleteTarget.courseCount !== undefined && deleteTarget.courseCount !== null && !Number.isNaN(Number(deleteTarget.courseCount))
+            ? Number(deleteTarget.courseCount) > 0
+              ? `แท็กนี้กำลังใช้งานอยู่ใน ${Number(deleteTarget.courseCount).toLocaleString('th-TH')} คอร์ส การลบจะนำแท็กนี้ออกจากทุกคอร์สที่ใช้งานอยู่`
+              : 'ยังไม่มีคอร์สที่ใช้งานแท็กนี้ การลบจะนำแท็กนี้ออกจากระบบถาวร'
+            : 'การลบแท็กจะนำแท็กนี้ออกจากทุกคอร์สที่ใช้งานอยู่'
+        }
+        target={
+          deleteTarget
+            ? deleteTarget.courseCount !== undefined && deleteTarget.courseCount !== null && !Number.isNaN(Number(deleteTarget.courseCount))
+              ? `${deleteTarget.name} (${Number(deleteTarget.courseCount).toLocaleString('th-TH')} คอร์ส)`
+              : deleteTarget.name
+            : ''
+        }
         confirmLabel="ลบแท็ก"
         pending={deleting}
         pendingLabel="กำลังลบ"
