@@ -1,14 +1,16 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Download, Share2 } from 'lucide-react';
-import { toPng } from 'html-to-image';
+import { ArrowRight, Download, Printer, Share2 } from 'lucide-react';
 import { absoluteUrl } from '@/lib/content/seo';
 import styles from './CertificateArtifact.module.css';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+
+const LOGO_PATH = '/milerdev-logo-transparent.png';
+const CERTIFICATE_EXPORT_WIDTH = 1200;
 
 interface CertificateData {
   certificateCode: string;
@@ -24,10 +26,11 @@ interface CertificateData {
 async function localAssetToDataUrl(path: string): Promise<string> {
   try {
     const response = await fetch(path);
+    if (!response.ok) return path;
     const blob = await response.blob();
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
-      reader.onloadend = () => resolve(reader.result as string);
+      reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : path);
       reader.onerror = reject;
       reader.readAsDataURL(blob);
     });
@@ -38,16 +41,12 @@ async function localAssetToDataUrl(path: string): Promise<string> {
 
 export default function CertificateCard({ cert }: { cert: CertificateData }) {
   const downloadBusy = useRef(false);
+  const logoDataUrlRef = useRef<string | null>(null);
   const verificationUrl = absoluteUrl(`/certificate/${cert.certificateCode}`);
   const cardRef = useRef<HTMLDivElement>(null);
   const [downloading, setDownloading] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
-  const [logoDataUrl, setLogoDataUrl] = useState('/milerdev-logo-transparent.png');
   const isRevoked = Boolean(cert.revokedAt);
-
-  useEffect(() => {
-    void localAssetToDataUrl('/milerdev-logo-transparent.png').then(setLogoDataUrl);
-  }, []);
 
   const completedDate = new Date(cert.completedAt).toLocaleDateString('th-TH', {
     year: 'numeric', month: 'long', day: 'numeric',
@@ -62,14 +61,56 @@ export default function CertificateCard({ cert }: { cert: CertificateData }) {
     setDownloading(true);
     setFeedback(null);
 
+    let exportHost: HTMLDivElement | null = null;
     try {
-      await document.fonts?.ready;
-      const dataUrl = await toPng(cardRef.current, {
+      const [{ toPng }, logoDataUrl] = await Promise.all([
+        import('html-to-image'),
+        logoDataUrlRef.current
+          ? Promise.resolve(logoDataUrlRef.current)
+          : localAssetToDataUrl(LOGO_PATH),
+        document.fonts?.ready ?? Promise.resolve(),
+      ]);
+      if (logoDataUrl.startsWith('data:')) {
+        logoDataUrlRef.current = logoDataUrl;
+      }
+
+      const clone = cardRef.current.cloneNode(true) as HTMLDivElement;
+      clone.classList.add(styles.certificateExport);
+      clone.querySelector('#certificate-document-title')?.removeAttribute('id');
+
+      const clonedLogo = clone.querySelector('img');
+      if (clonedLogo && logoDataUrl.startsWith('data:')) {
+        clonedLogo.src = logoDataUrl;
+      }
+
+      exportHost = document.createElement('div');
+      exportHost.setAttribute('aria-hidden', 'true');
+      exportHost.style.position = 'fixed';
+      exportHost.style.top = '0';
+      exportHost.style.left = '0';
+      exportHost.style.width = '0';
+      exportHost.style.height = '0';
+      exportHost.style.overflow = 'hidden';
+      exportHost.style.pointerEvents = 'none';
+      exportHost.style.zIndex = '-1';
+      exportHost.appendChild(clone);
+      document.body.appendChild(exportHost);
+
+      if (clonedLogo && typeof clonedLogo.decode === 'function') {
+        await clonedLogo.decode().catch(() => undefined);
+      }
+
+      const measuredHeight = Math.ceil(clone.getBoundingClientRect().height) || clone.offsetHeight;
+      const exportHeight = measuredHeight > 0 ? measuredHeight : undefined;
+      const dataUrl = await toPng(clone, {
+        width: CERTIFICATE_EXPORT_WIDTH,
+        ...(exportHeight ? { height: exportHeight } : {}),
         quality: 1,
         pixelRatio: 2,
         backgroundColor: '#ffffff',
         cacheBust: true,
       });
+
       const link = document.createElement('a');
       link.download = `certificate-${cert.certificateCode}.png`;
       link.href = dataUrl;
@@ -78,6 +119,7 @@ export default function CertificateCard({ cert }: { cert: CertificateData }) {
     } catch {
       setFeedback({ tone: 'error', message: 'ยังสร้างไฟล์ดาวน์โหลดไม่ได้ กรุณาลองใหม่' });
     } finally {
+      exportHost?.remove();
       downloadBusy.current = false;
       setDownloading(false);
     }
@@ -102,6 +144,10 @@ export default function CertificateCard({ cert }: { cert: CertificateData }) {
     }
   }
 
+  function handlePrint() {
+    window.print();
+  }
+
   return (
     <>
       <div
@@ -115,14 +161,16 @@ export default function CertificateCard({ cert }: { cert: CertificateData }) {
 
         <header className={styles.certificateMasthead}>
           <div className={styles.certificateBrand}>
-            <img src={logoDataUrl} alt="MilerDev" />
+            <img src={LOGO_PATH} alt="MilerDev" width={34} height={34} />
             <span>MilerDev Learning</span>
           </div>
-          <div className={styles.certificateHeading}>
-            <p>Certificate of Completion</p>
-            <strong id="certificate-document-title">ใบรับรองการสำเร็จหลักสูตร</strong>
+          <div className={styles.certificateMastheadRow}>
+            <div className={styles.certificateHeading}>
+              <p>Certificate of Completion</p>
+              <strong id="certificate-document-title">ใบรับรองการสำเร็จหลักสูตร</strong>
+            </div>
+            <span className={styles.certificateSerial}>NO. {cert.certificateCode}</span>
           </div>
-          <span className={styles.certificateSerial}>NO. {cert.certificateCode}</span>
         </header>
 
         <div className={styles.certificateBody}>
@@ -156,9 +204,12 @@ export default function CertificateCard({ cert }: { cert: CertificateData }) {
         </div>
       </div>
 
-      <div role="group" className="mt-8 flex flex-wrap justify-center gap-3" aria-label="เครื่องมือใบรับรอง">
+      <div role="group" className="mt-8 flex flex-wrap justify-center gap-3 print:hidden" aria-label="เครื่องมือใบรับรอง">
         <Button type="button" onClick={handleDownload} disabled={downloading}>
           {downloading ? <><Spinner data-icon="inline-start" />กำลังสร้างไฟล์...</> : <><Download data-icon="inline-start" aria-hidden="true" />ดาวน์โหลด PNG</>}
+        </Button>
+        <Button variant="outline" type="button" onClick={handlePrint}>
+          <Printer data-icon="inline-start" aria-hidden="true" />พิมพ์ใบรับรอง
         </Button>
         <Button variant="outline" type="button" onClick={handleShare}><Share2 data-icon="inline-start" aria-hidden="true" />แชร์ลิงก์ตรวจสอบ</Button>
         {cert.courseSlug && <Button asChild variant="outline"><Link href={`/courses/${cert.courseSlug}`}>ดูรายละเอียดคอร์ส<ArrowRight data-icon="inline-end" aria-hidden="true" /></Link></Button>}
@@ -166,7 +217,7 @@ export default function CertificateCard({ cert }: { cert: CertificateData }) {
 
       {feedback ? (
         <Alert
-          className="mx-auto mt-3 max-w-xl"
+          className="mx-auto mt-3 max-w-xl print:hidden"
           variant={feedback.tone === 'error' ? 'destructive' : 'default'}
           role={feedback.tone === 'error' ? 'alert' : 'status'}
           aria-live="polite"
