@@ -22,6 +22,8 @@ import {
   HOSTINGER_STEPS,
   type HostingerProductId,
 } from '@/lib/content/hostinger';
+import { getSitePromotion } from '@/lib/courses/site-promotion';
+import { readNavbarSession } from '@/lib/navbar-session';
 
 const title = `Hostinger พร้อมโค้ด ${HOSTINGER_COUPON.code}`;
 const description = `เรียนเขียนเว็บแล้วเอาขึ้นออนไลน์กับ Hostinger สปอนเซอร์ของ MilerDev ตั้งแต่ Web Hosting โฮสติ้งเว็บแอป VPS จนถึงโดเมน ใช้โค้ด ${HOSTINGER_COUPON.code} กับระยะเวลา 12 หรือ 24 เดือน`;
@@ -44,27 +46,38 @@ const PRODUCT_ICONS: Record<HostingerProductId, LucideIcon> = {
   domain: AtSign,
 };
 
+// The running promotion is read on each request so deploys never cache a build-time fallback.
+export const dynamic = 'force-dynamic';
+
 /** A sponsor page for Hostinger: what each product is for, the owner's coupon, and a plain disclosure. */
-export default function HostingerPage() {
+export default async function HostingerPage() {
+  const [promotion, initialSession] = await Promise.all([
+    getSitePromotion(),
+    readNavbarSession(),
+  ]);
+
   return (
     <>
-      <Navbar />
-      <MainContent className="overflow-hidden bg-background text-foreground">
-        {/* The Home hero's layout: the offer on white beside the photo, which runs to the window's edge. */}
-        <section aria-labelledby="hostinger-hero-title" className="relative border-b bg-background">
-          <div className="relative h-56 sm:h-80 lg:absolute lg:inset-y-0 lg:right-0 lg:h-auto lg:w-[46%]">
-            <Image
-              src={HOSTINGER_PHOTOS.hero.src}
-              alt={HOSTINGER_PHOTOS.hero.alt}
-              fill
-              loading="eager"
-              fetchPriority="high"
-              sizes="(min-width: 1024px) 46vw, 100vw"
-              className="object-cover object-[70%_30%]"
-            />
-          </div>
-          <div className="container">
-            <div className="flex flex-col items-start justify-center gap-6 py-10 sm:py-14 lg:min-h-[calc(100svh-8rem)] lg:max-w-[50%] lg:py-20 lg:pr-12">
+      <Navbar promotion={promotion} initialSession={initialSession} />
+      <MainContent className="overflow-x-clip bg-background text-foreground">
+        {/* Framed hero aligned to the shared 80rem container rail, matching the Home hero's proportion. */}
+        <section
+          aria-labelledby="hostinger-hero-title"
+          className="border-b bg-background [background-image:radial-gradient(ellipse_at_80%_0%,color-mix(in_srgb,var(--color-accent-soft)_70%,transparent),transparent_55%)]"
+        >
+          <div className="container grid items-center gap-8 py-8 sm:py-12 lg:grid-cols-[minmax(0,1fr)_28rem] lg:gap-14 lg:py-16 xl:grid-cols-[minmax(0,1fr)_32rem] xl:gap-20">
+            <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-muted shadow-[var(--home-hero-media-shadow)] ring-1 ring-border/70 sm:aspect-[16/9] lg:order-last lg:aspect-[4/5] lg:rounded-3xl">
+              <Image
+                src={HOSTINGER_PHOTOS.hero.src}
+                alt={HOSTINGER_PHOTOS.hero.alt}
+                fill
+                loading="eager"
+                fetchPriority="high"
+                sizes="(min-width: 1280px) 32rem, (min-width: 1024px) 28rem, 100vw"
+                className="object-cover object-[70%_30%]"
+              />
+            </div>
+            <div className="flex min-w-0 flex-col items-start gap-6">
               <Badge variant="violet">สปอนเซอร์ · Hostinger</Badge>
               <h1 id="hostinger-hero-title" className="text-display font-bold">
                 <span className="block">เอาเว็บที่เขียนเอง</span>{' '}
@@ -158,18 +171,18 @@ export default function HostingerPage() {
           </div>
         </section>
 
-        <section aria-labelledby="hostinger-final-title" className="relative bg-navy text-background">
-          <div className="relative h-52 sm:h-72 lg:absolute lg:inset-y-0 lg:right-0 lg:h-auto lg:w-[42%]">
-            <Image
-              src={HOSTINGER_PHOTOS.closing.src}
-              alt={HOSTINGER_PHOTOS.closing.alt}
-              fill
-              sizes="(min-width: 1024px) 42vw, 100vw"
-              className="object-cover object-[64%_30%]"
-            />
-          </div>
-          <div className="container">
-            <div className="flex flex-col items-start gap-6 py-14 lg:max-w-[54%] lg:py-20 lg:pr-12">
+        <section aria-labelledby="hostinger-final-title" className="relative bg-navy text-navy-foreground">
+          <div className="container grid items-center gap-8 py-14 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-14 lg:py-20">
+            <div className="relative aspect-[16/10] overflow-hidden rounded-2xl border border-navy-border bg-navy-raised lg:order-last lg:aspect-[4/3]">
+              <Image
+                src={HOSTINGER_PHOTOS.closing.src}
+                alt={HOSTINGER_PHOTOS.closing.alt}
+                fill
+                sizes="(min-width: 1024px) 26rem, 100vw"
+                className="object-cover object-[64%_30%]"
+              />
+            </div>
+            <div className="flex min-w-0 flex-col items-start gap-6">
               <SectionHeader id="hostinger-final-title" tone="inverse" title="พร้อมเอาเว็บของคุณ ขึ้นออนไลน์แล้ว" />
               <CouponCode tone="inverse" />
               <HostingerLink className="w-full sm:w-auto">ไปที่ Hostinger</HostingerLink>

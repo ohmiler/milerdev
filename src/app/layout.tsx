@@ -105,7 +105,7 @@ export default function RootLayout({
           <ThemeSurface theme="light" surface="public">
             {children}
           </ThemeSurface>
-          <Toaster position="top-center" richColors closeButton />
+          <Toaster position="top-center" richColors closeButton offset={{ top: '5.5rem' }} />
         </SessionProvider>
       </body>
     </html>

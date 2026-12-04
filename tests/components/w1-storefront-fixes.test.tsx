@@ -389,7 +389,7 @@ describe('W1.2 storefront visual and layout fixes', () => {
         />,
       );
 
-      await user.click(screen.getByRole('button', { name: /บทที่ล็อก 1 .*ต้องสมัครเรียนก่อน$/ }));
+      await user.click(screen.getByRole('button', { name: /บทที่ล็อก 1 .*ต้องลงทะเบียนเรียนก่อน$/ }));
 
       expect(routerPush).not.toHaveBeenCalled();
       const action = screen.getByRole('link', { name: 'ดูราคาและวิธีเข้าเรียน' });

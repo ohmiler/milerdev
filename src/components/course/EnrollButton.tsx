@@ -21,6 +21,13 @@ interface EnrollButtonProps {
   size?: 'default' | 'lg';
 }
 
+const thbFormatter = new Intl.NumberFormat('th-TH', {
+  style: 'currency',
+  currency: 'THB',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+});
+
 export const COURSE_PAYMENT_CONTRACT = {
   ...CHECKOUT_CONTRACT,
   enrollEndpoint: '/api/enroll', stripeEndpoint: '/api/stripe/checkout',
@@ -89,7 +96,7 @@ export default function EnrollButton({ courseId, courseSlug, price, onEnrollment
       });
       const data = await response.json();
       if (response.ok) markEnrolled();
-      else setError(data.error || 'ไม่สามารถลงทะเบียนได้ กรุณาลองใหม่');
+      else setError(data.error || 'ไม่สามารถลงทะเบียนเรียนได้ กรุณาลองใหม่');
     } catch {
       setError('ไม่สามารถเชื่อมต่อได้ กรุณาลองใหม่');
     } finally { setLoading(false); }
@@ -97,9 +104,9 @@ export default function EnrollButton({ courseId, courseSlug, price, onEnrollment
 
   return (
     <>
-      <Button ref={triggerRef} type="button" size={size} className="w-full" disabled={checking || loading} aria-busy={checking || loading} onClick={enrolled ? () => router.push(`/courses/${courseSlug}/learn`) : handleEnroll}>
+      <Button ref={triggerRef} type="button" size={size} className="w-full tabular-nums" disabled={checking || loading} aria-busy={checking || loading} onClick={enrolled ? () => router.push(`/courses/${courseSlug}/learn`) : handleEnroll}>
         {checking || loading ? <Spinner data-icon="inline-start" aria-hidden="true" /> : enrolled ? <PlayCircle data-icon="inline-start" aria-hidden="true" /> : null}
-        {checking ? 'กำลังตรวจสอบ...' : loading ? 'กำลังดำเนินการ...' : enrolled ? 'เข้าเรียน' : price === 0 ? 'ลงทะเบียนเรียนฟรี' : `ซื้อคอร์สนี้ ฿${price.toLocaleString()}`}
+        {checking ? 'กำลังตรวจสอบ…' : loading ? 'กำลังดำเนินการ…' : enrolled ? 'เข้าเรียน' : price === 0 ? 'ลงทะเบียนเรียนฟรี' : `ซื้อคอร์สนี้ ${thbFormatter.format(price)}`}
       </Button>
       <CheckoutDialog key={`${sessionUserId}:${courseId}`} open={open} onClose={() => setOpen(false)} target={{ type: 'course', id: courseId }} returnFocusRef={triggerRef} onEnrolled={markEnrolled} />
       <Modal isOpen={Boolean(error)} onClose={() => setError(null)} returnFocusRef={triggerRef} type="error" title="เกิดข้อผิดพลาด">{error}</Modal>

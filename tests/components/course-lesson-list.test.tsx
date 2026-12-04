@@ -33,7 +33,7 @@ describe('course curriculum', () => {
     expect(push).toHaveBeenCalledWith('/courses/react/learn/lesson-12');
     await user.click(screen.getByRole('button', { name: /ดูเฉพาะ.*บทฟรี/ }));
     expect(screen.getAllByRole('listitem')).toHaveLength(10);
-    await user.click(screen.getByRole('button', { name: /^บทที่ 01 หัวข้อ 1 .*ต้องสมัครเรียนก่อน$/ }));
+    await user.click(screen.getByRole('button', { name: /^บทที่ 01 หัวข้อ 1 .*ต้องลงทะเบียนเรียนก่อน$/ }));
     expect(push).toHaveBeenCalledTimes(1);
     const modalAction = screen.getByRole('link', { name: 'ดูราคาและวิธีเข้าเรียน' });
     expect(modalAction.getAttribute('href')).toBe('#course-action');

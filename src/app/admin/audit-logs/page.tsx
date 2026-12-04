@@ -65,7 +65,7 @@ function getEntityTypeText(type: string) {
     lesson: 'บทเรียน',
     course_section: 'หมวดบทเรียน',
     payment: 'การชำระเงิน',
-    enrollment: 'การลงทะเบียน',
+    enrollment: 'การลงทะเบียนเรียน',
     review: 'รีวิว',
     certificate: 'ใบรับรอง',
     bundle: 'ชุดคอร์ส',
@@ -99,12 +99,12 @@ export default function AdminAuditLogsPage() {
   const { loading, error, reload: reloadLogs } = useLoad(logsUrl, async (signal) => {
     const res = await fetch(logsUrl, { signal });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'ไม่สามารถโหลดบันทึกการใช้งานได้');
+    if (!res.ok) throw new Error(data.error || 'ไม่สามารถโหลดบันทึกกิจกรรมระบบได้');
     setLogs(data.logs || []);
     setPagination(data.pagination || null);
     setFilters(data.filters || null);
   });
-  const loadError = loadErrorMessage(error, 'ไม่สามารถโหลดบันทึกการใช้งานได้');
+  const loadError = loadErrorMessage(error, 'ไม่สามารถโหลดบันทึกกิจกรรมระบบได้');
 
   const formatDate = (dateString: string) =>
     new Date(dateString).toLocaleString('th-TH', {
@@ -120,7 +120,7 @@ export default function AdminAuditLogsPage() {
     <div className="flex flex-col gap-6">
       <AdminPageHeader
         eyebrow="ตรวจสอบย้อนหลัง"
-        title="บันทึกการใช้งาน"
+        title="บันทึกกิจกรรมระบบ"
         description="ติดตามว่าใครเปลี่ยนข้อมูลอะไร เมื่อใด และตรวจค่าก่อนกับหลังสำหรับการวิเคราะห์เหตุการณ์"
         actions={
           <Button asChild variant="outline">
@@ -159,7 +159,7 @@ export default function AdminAuditLogsPage() {
                 setCurrentPage(1);
               }}
               placeholder="ค้นหาชื่อผู้ใช้หรืออีเมล"
-              aria-label="ค้นหา audit log"
+              aria-label="ค้นหาบันทึกกิจกรรมระบบ"
             />
           </InputGroup>
           <NativeSelect
@@ -195,10 +195,10 @@ export default function AdminAuditLogsPage() {
         </div>
 
         {loading && logs.length === 0 ? (
-          <AdminLoadingState title="กำลังโหลดบันทึกการใช้งาน" />
+          <AdminLoadingState title="กำลังโหลดบันทึกกิจกรรมระบบ" />
         ) : logs.length === 0 && loadError ? null : logs.length === 0 ? (
           <AdminEmptyState
-            title="ไม่พบบันทึกการใช้งาน"
+            title="ไม่พบบันทึกกิจกรรมระบบ"
             description="ลองเปลี่ยนคำค้นหา ประเภทข้อมูล หรือการกระทำ"
             icon={<History />}
           />
@@ -224,7 +224,7 @@ export default function AdminAuditLogsPage() {
                         {log.userName || log.userEmail || 'ระบบ'}
                       </span>
                       {log.entityId ? (
-                        <span className="mt-0.5 block truncate text-xs text-muted-foreground">ID: {log.entityId}</span>
+                        <span className="mt-0.5 block truncate text-xs text-muted-foreground">รหัสรายการ: {log.entityId}</span>
                       ) : null}
                     </span>
                     <time className="whitespace-nowrap text-xs text-muted-foreground">{formatDate(log.createdAt)}</time>
@@ -260,7 +260,7 @@ export default function AdminAuditLogsPage() {
                       <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 border-t border-border pt-3 text-xs text-muted-foreground">
                         <span>IP: {log.ipAddress || 'ไม่ทราบ'}</span>
                         <span>ผู้ใช้: {log.userEmail || 'ไม่ทราบ'}</span>
-                        <span>User ID: {log.userId || 'ระบบ'}</span>
+                        <span>รหัสผู้ใช้: {log.userId || 'ระบบ'}</span>
                       </div>
                     </div>
                   ) : null}
