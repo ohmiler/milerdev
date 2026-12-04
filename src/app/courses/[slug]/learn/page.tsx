@@ -19,22 +19,40 @@ interface Props {
   searchParams: Promise<{ payment?: string }>;
 }
 
-async function getCourseWithAccess(slug: string, userId: string) {
+type CourseAccessResult =
+  | { kind: 'not_found' }
+  | { kind: 'access_denied'; courseSlug: string }
+  | {
+    kind: 'ready';
+    course: { id: string; slug: string; title: string };
+    lessons: (typeof lessons.$inferSelect)[];
+    progress: {
+      lessonId: string;
+      completed: boolean | null;
+      watchTimeSeconds: number | null;
+      lastWatchedAt: Date | null;
+    }[];
+  };
+
+async function getCourseWithAccess(slug: string, userId: string): Promise<CourseAccessResult> {
   const [course] = await db
-    .select({ id: courses.id, title: courses.title })
+    .select({ id: courses.id, slug: courses.slug, title: courses.title, status: courses.status })
     .from(courses)
     .where(eq(courses.slug, slug))
     .limit(1);
 
-  if (!course) return null;
+  if (!course) return { kind: 'not_found' };
 
   const [enrollment] = await db
-    .select()
+    .select({ id: enrollments.id })
     .from(enrollments)
     .where(and(eq(enrollments.userId, userId), eq(enrollments.courseId, course.id), isNull(enrollments.revokedAt)))
     .limit(1);
 
-  if (!enrollment) return null;
+  if (!enrollment) {
+    if (course.status !== 'published') return { kind: 'not_found' };
+    return { kind: 'access_denied', courseSlug: course.slug };
+  }
 
   const [courseLessons, courseProgress] = await Promise.all([
     db
@@ -55,8 +73,8 @@ async function getCourseWithAccess(slug: string, userId: string) {
   ]);
 
   return {
-    course,
-    enrollment,
+    kind: 'ready',
+    course: { id: course.id, slug: course.slug, title: course.title },
     lessons: courseLessons,
     progress: courseProgress,
   };
@@ -74,7 +92,10 @@ export default async function LearnPage({ params, searchParams }: Props) {
   const { payment } = await searchParams;
   const data = await getCourseWithAccess(slug, session.user.id);
 
-  if (!data) notFound();
+  if (data.kind === 'not_found') notFound();
+  if (data.kind === 'access_denied') {
+    redirect(`/courses/${data.courseSlug}?access=denied`);
+  }
 
   const { course, lessons: courseLessons, progress } = data;
   const continuationLesson = selectContinuationLesson(courseLessons, progress);

@@ -38,7 +38,7 @@ export default function LearningNavbar({
         <div className="flex h-full items-center gap-3 px-3 sm:px-5">
           <Button
             type="button"
-            size="icon-sm"
+            size="icon"
             variant="ghost"
             className="hidden lg:inline-flex"
             onClick={onToggleSidebar}
@@ -83,7 +83,7 @@ export default function LearningNavbar({
             <span className="font-heading text-sm font-semibold" translate="no">MilerDev</span>
           </Link>
 
-          <div className="mx-1 h-6 w-px bg-border sm:mx-2" aria-hidden="true" />
+          <div className="mx-2 hidden h-6 w-px bg-border sm:block" aria-hidden="true" />
 
           <div className="min-w-0 flex-1">
             <p className="hidden truncate text-caption text-muted-foreground sm:block">{courseTitle}</p>
