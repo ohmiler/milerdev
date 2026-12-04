@@ -39,7 +39,7 @@ export default function FAQSearch({ categories, nav, children, footer }: FAQSear
 
   return (
     <div className="container grid gap-8 lg:grid-cols-[16rem_1fr] lg:items-start lg:gap-14">
-      <aside className="flex flex-col gap-6 lg:sticky lg:top-24">
+      <aside className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-24">
         <search className="flex flex-col gap-2">
           <label htmlFor="faq-search" className="text-sm font-medium">ค้นหาคำถาม</label>
           <div className="relative">
@@ -55,6 +55,22 @@ export default function FAQSearch({ categories, nav, children, footer }: FAQSear
             />
           </div>
         </search>
+        {!matches && categories.length > 0 ? (
+          <nav
+            aria-label="ข้ามไปยังหมวดคำถาม"
+            className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 py-0.5 lg:hidden"
+          >
+            {categories.map((category, index) => (
+              <a
+                key={category.title}
+                href={`#faq-category-${index + 1}`}
+                className="inline-flex min-h-10 shrink-0 items-center rounded-full border border-border bg-card px-3.5 py-2 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:border-link/40 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              >
+                {category.title}
+              </a>
+            ))}
+          </nav>
+        ) : null}
         <div className="hidden lg:block">{nav}</div>
       </aside>
 

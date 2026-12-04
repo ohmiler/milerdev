@@ -79,7 +79,6 @@ export default function PublicNavigationBar({
                             width={36}
                             height={36}
                             className="size-9 object-contain"
-                            priority
                         />
                         <span
                             className="font-heading text-xl font-bold tracking-tight transition-colors group-hover:text-link motion-reduce:transition-none"

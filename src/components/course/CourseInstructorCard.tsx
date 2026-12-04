@@ -3,7 +3,9 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 
+import CourseCoverImage from '@/components/course/CourseCoverImage';
 import { FOUNDER, FOUNDER_STAGE_PHOTO } from '@/lib/content/founder';
+import { resolveCoverImage } from '@/lib/courses/cover-image';
 import type { InstructorProfileLink } from '@/lib/db/schema';
 import { cn } from '@/lib/utils';
 
@@ -77,12 +79,19 @@ function InstructorLayout({ photo, role, name, bio, stats, links }: {
 /** The course's real instructor, with the profile an admin wrote on their user page. */
 export default function CourseInstructorCard({ instructor }: { instructor: CourseInstructor }) {
   const links = safeLinks(instructor.profileLinks);
+  const avatar = resolveCoverImage(instructor.avatarUrl);
 
   return (
     <InstructorLayout
-      photo={instructor.avatarUrl ? (
+      photo={avatar ? (
         // The name sits beside the photo, so the photo itself is decorative.
-        <img src={instructor.avatarUrl} alt="" width={320} height={400} className="size-full object-cover" />
+        <CourseCoverImage
+          cover={avatar}
+          alt=""
+          fill
+          sizes="(min-width: 768px) 16rem, 100vw"
+          className="object-cover"
+        />
       ) : null}
       role={instructor.headline ?? 'ผู้สอนและดูแลเนื้อหาคอร์สนี้'}
       name={instructor.name}

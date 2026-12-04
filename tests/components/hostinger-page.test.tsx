@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/components/layout/Navbar', () => ({ default: () => <div data-layout="navbar" /> }));
 vi.mock('@/components/layout/Footer', () => ({ default: () => <div data-layout="footer" /> }));
+vi.mock('@/lib/courses/site-promotion', () => ({ getSitePromotion: async () => null }));
+vi.mock('@/lib/navbar-session', () => ({ readNavbarSession: async () => undefined }));
 
 import HostingerPage, { metadata } from '@/app/hostinger/page';
 import {
@@ -12,7 +14,7 @@ import {
   HOSTINGER_PRODUCTS,
 } from '@/lib/content/hostinger';
 
-const html = renderToStaticMarkup(<HostingerPage />);
+const html = renderToStaticMarkup(await HostingerPage());
 const visibleText = html.replace(/<[^>]+>/g, ' ');
 
 describe('Hostinger sponsor page', () => {

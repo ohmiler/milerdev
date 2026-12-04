@@ -39,21 +39,23 @@ function LegalTableOfContents({ title, sections, mobile = false }: LegalTableOfC
 
   if (mobile) {
     return (
-      <Accordion type={'single'} collapsible className={'lg:hidden'}>
-        <AccordionItem value={'legal-table-of-contents'}>
-          <AccordionTrigger className={'items-center'} aria-label={'สารบัญบนมือถือ'}>
-            <span className={'flex items-center gap-3'}>
-              สารบัญ
-              <Badge variant={'secondary'}>{sections.length} หัวข้อ</Badge>
-            </span>
-          </AccordionTrigger>
-          <AccordionContent>
-            <nav className={'flex flex-col gap-1'} aria-label={`สารบัญ${title}บนมือถือ`}>
-              {links}
-            </nav>
-          </AccordionContent>
-        </AccordionItem>
-      </Accordion>
+      <aside className={'lg:hidden'} aria-label={'สารบัญบนมือถือ'}>
+        <Accordion type={'single'} collapsible>
+          <AccordionItem value={'legal-table-of-contents'}>
+            <AccordionTrigger className={'items-center'}>
+              <span className={'flex items-center gap-3'}>
+                สารบัญ
+                <Badge variant={'secondary'}>{sections.length} หัวข้อ</Badge>
+              </span>
+            </AccordionTrigger>
+            <AccordionContent>
+              <nav className={'flex flex-col gap-1'} aria-label={`สารบัญ${title}บนมือถือ`}>
+                {links}
+              </nav>
+            </AccordionContent>
+          </AccordionItem>
+        </Accordion>
+      </aside>
     );
   }
 
@@ -79,7 +81,7 @@ export function LegalSection({ id, number, title, children }: LegalSectionProps)
         <div className={'font-mono text-caption text-link'} aria-hidden={true}>{number}</div>
         <div>
           <h2 id={`${id}-title`} className={'text-xl font-semibold sm:text-2xl'}>{title}</h2>
-          <div className={'mt-4 flex flex-col gap-4 text-sm leading-7 text-muted-foreground [&_a]:font-medium [&_a]:text-link [&_a]:hover:underline [&_li]:pl-1 [&_ul]:flex [&_ul]:list-disc [&_ul]:flex-col [&_ul]:gap-2 [&_ul]:pl-5'}>
+          <div className={'mt-4 flex max-w-3xl flex-col gap-4 text-base leading-8 text-muted-foreground [&_a]:font-medium [&_a]:text-link [&_a]:hover:underline [&_li]:pl-1 [&_ul]:flex [&_ul]:list-disc [&_ul]:flex-col [&_ul]:gap-2.5 [&_ul]:pl-5'}>
             {children}
           </div>
         </div>
@@ -96,10 +98,28 @@ export default function LegalDocument({ title, lede, updatedLabel, sections, chi
         lede={lede}
         evidence={(
           <Card>
-            <CardContent className={'grid grid-cols-3 gap-3 pt-6 text-center text-sm'}>
-              <dl><dt className={'text-caption text-muted-foreground'}>อัปเดต</dt><dd className={'mt-2 font-semibold'}>{updatedLabel}</dd></dl>
-              <dl><dt className={'text-caption text-muted-foreground'}>หัวข้อ</dt><dd className={'mt-2 text-xl font-semibold'}>{sections.length}</dd></dl>
-              <dl><dt className={'text-caption text-muted-foreground'}>ติดต่อ</dt><dd className={'mt-2'}><a className={'font-semibold text-link hover:underline'} href={'mailto:milerdev.official@gmail.com'}>อีเมลทีม</a></dd></dl>
+            <CardContent className={'pt-6 text-sm'}>
+              <dl className={'grid grid-cols-2 gap-4 text-center sm:grid-cols-3'}>
+                <div className={'col-span-2 border-b pb-4 sm:col-span-1 sm:border-b-0 sm:pb-0'}>
+                  <dt className={'text-caption text-muted-foreground'}>ฉบับเอกสาร</dt>
+                  <dd className={'mt-1.5 font-semibold text-foreground'}>{updatedLabel}</dd>
+                </div>
+                <div>
+                  <dt className={'text-caption text-muted-foreground'}>หัวข้อ</dt>
+                  <dd className={'mt-1.5 text-xl font-semibold tabular-nums text-foreground'}>{sections.length}</dd>
+                </div>
+                <div>
+                  <dt className={'text-caption text-muted-foreground'}>ติดต่อ</dt>
+                  <dd className={'mt-1.5'}>
+                    <a
+                      className={'inline-flex min-h-10 items-center rounded-sm font-semibold text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'}
+                      href={'mailto:milerdev.official@gmail.com'}
+                    >
+                      อีเมลทีม
+                    </a>
+                  </dd>
+                </div>
+              </dl>
             </CardContent>
           </Card>
         )}

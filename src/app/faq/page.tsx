@@ -48,7 +48,7 @@ export default async function FAQPage() {
               </nav>
             )}
             footer={(
-              <Card className="border-0 bg-navy py-0 text-white shadow-[var(--academy-shadow-card)] [background-image:radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--color-accent)_16%,transparent),transparent_58%)]" aria-labelledby="faq-contact-title"><CardContent className="p-6 sm:p-8"><h2 id="faq-contact-title" className="text-h3 font-semibold">ยังไม่เจอคำตอบที่ตรงกับเรื่องของคุณ</h2><p className="mt-3 max-w-2xl text-sm leading-7 text-white/80">ส่งรายละเอียดให้ทีม MilerDev พร้อมข้อมูลที่จำเป็น เราจะตอบกลับผ่านอีเมลที่คุณระบุ</p><Button className="mt-6" asChild><Link href="/contact">ติดต่อทีม MilerDev →</Link></Button></CardContent></Card>
+              <Card className="border-0 bg-navy py-0 text-navy-foreground shadow-[var(--academy-shadow-card)] [background-image:radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--color-accent)_16%,transparent),transparent_58%)]" aria-labelledby="faq-contact-title"><CardContent className="p-6 sm:p-8"><h2 id="faq-contact-title" className="text-h3 font-semibold text-navy-foreground">ยังไม่เจอคำตอบที่ตรงกับเรื่องของคุณ</h2><p className="mt-3 max-w-2xl text-sm leading-7 text-navy-muted-foreground">ส่งรายละเอียดให้ทีม MilerDev พร้อมข้อมูลที่จำเป็น เราจะตอบกลับผ่านอีเมลที่คุณระบุ</p><Button className="mt-6" asChild><Link href="/contact">ติดต่อทีม MilerDev →</Link></Button></CardContent></Card>
             )}
           >
             {FAQ_CATEGORIES.map((category, index) => (

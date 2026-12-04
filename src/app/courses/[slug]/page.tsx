@@ -446,13 +446,16 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
                 )}
 
                 <a href="#course-instructor" className="inline-flex items-center gap-3.5 rounded-full pr-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
-                  {teacher.founder ? (
-                    <Image src={FOUNDER.photo} alt="" width={48} height={48} className="size-12 shrink-0 rounded-full object-cover object-[50%_30%]" />
-                  ) : teacher.avatarUrl ? (
-                    <img src={teacher.avatarUrl} alt="" width={48} height={48} className="size-12 shrink-0 rounded-full object-cover" />
-                  ) : (
-                    <span className="grid size-12 shrink-0 place-items-center rounded-full bg-secondary font-bold text-secondary-foreground" aria-hidden="true">{teacher.name.charAt(0)}</span>
-                  )}
+                  {(() => {
+                    if (teacher.founder) {
+                      return <Image src={FOUNDER.photo} alt="" width={48} height={48} className="size-12 shrink-0 rounded-full object-cover object-[50%_30%]" />;
+                    }
+                    const teacherAvatar = resolveCoverImage(teacher.avatarUrl);
+                    if (teacherAvatar) {
+                      return <CourseCoverImage cover={teacherAvatar} alt="" width={48} height={48} sizes="48px" className="size-12 shrink-0 rounded-full object-cover" />;
+                    }
+                    return <span className="grid size-12 shrink-0 place-items-center rounded-full bg-secondary font-bold text-secondary-foreground" aria-hidden="true">{teacher.name.charAt(0)}</span>;
+                  })()}
                   <span className="grid text-sm leading-snug text-muted-foreground">
                     <span>สอนโดย <strong className="font-semibold text-foreground wrap-anywhere">{teacher.name}</strong></span>
                     {teacher.line ? <span>{teacher.line}</span> : null}
