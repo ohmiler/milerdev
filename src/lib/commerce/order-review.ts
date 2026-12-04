@@ -10,6 +10,7 @@ import { ACCESS_WITHDRAWN_MESSAGE, BUNDLE_ACCESS_WITHDRAWN_MESSAGE } from '@/lib
 export type OrderReview = {
   target: { type: 'course' | 'bundle'; id: string; title: string; href: string };
   price: { amountDue: string; currency: 'THB' };
+  discount?: { regularAmount: string; savingsAmount: string; label: string } | null;
   access: { ownedCount: number; totalCount: number; description: string };
   comparison: { separate: string; label: string } | null;
   action: 'pay' | 'enroll-free' | 'owned' | 'unavailable';
@@ -51,9 +52,22 @@ export async function loadOrderReview(
       },
     }, { now });
     const amount = facts.price.effective;
+    const savingsCents = facts.promotion.isActive
+      ? Math.round(facts.price.regular * 100) - Math.round(amount * 100)
+      : 0;
+    const discount = savingsCents > 0
+      ? {
+          regularAmount: facts.price.regular.toFixed(2),
+          savingsAmount: (savingsCents / 100).toFixed(2),
+          label: facts.promotion.label && (facts.price.discountPercent ?? 0) > 0
+            ? facts.promotion.label
+            : 'ส่วนลดโปรโมชั่น',
+        }
+      : null;
     return {
       target: { type: 'course', id: course.id, title: course.title, href: facts.actions.discovery.href },
       price: { amountDue: amount.toFixed(2), currency: 'THB' },
+      discount,
       access: { ownedCount: owned ? 1 : 0, totalCount: 1, description: owned ? 'คุณมีสิทธิ์เรียนคอร์สนี้แล้ว' : amount === 0 ? 'เรียนได้ทันทีหลังกดยืนยันลงทะเบียน' : 'เรียนได้ทันทีหลังระบบยืนยันการชำระเงิน' },
       comparison: null,
       action: owned ? 'owned' : facts.readiness !== 'ready' ? 'unavailable' : amount === 0 ? 'enroll-free' : 'pay',
@@ -97,6 +111,7 @@ export async function loadOrderReview(
   return {
     target: { type: 'bundle', id: bundle.id, title: bundle.title, href: facts.actions.discovery.href },
     price: { amountDue: facts.price.bundle.toFixed(2), currency: 'THB' },
+    discount: null,
     access: { ownedCount: facts.ownership.ownedCount, totalCount: ids.length, description: facts.ownership.disclosure || (facts.ownership.status === 'complete' ? 'คุณมีสิทธิ์เรียนทุกคอร์สในชุดนี้แล้ว' : facts.price.isFree ? 'เรียนได้ทุกคอร์สในชุดทันทีหลังกดยืนยันลงทะเบียน' : 'เรียนได้ทุกคอร์สในชุดทันทีหลังระบบยืนยันการชำระเงิน') },
     comparison: { separate: facts.price.separateCurrent.toFixed(2), label: facts.price.comparison.label },
     action: facts.ownership.status === 'complete' ? 'owned' : facts.readiness !== 'ready' ? 'unavailable' : facts.price.isFree ? 'enroll-free' : 'pay',
