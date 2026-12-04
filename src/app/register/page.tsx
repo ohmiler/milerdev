@@ -19,8 +19,8 @@ export default async function RegisterPage({
     <AuthShell
       pageId={'register'}
       variant={'register'}
-      panelTitle={purchase ? `สร้างบัญชีเพื่อซื้อ${purchase.kind === 'bundle' ? 'แพ็กนี้' : 'คอร์สนี้'}` : 'สมัครสมาชิก'}
-      panelDescription={purchase ? 'สมัครฟรี แล้วเลือกวิธีชำระเงินต่อได้ทันที' : 'ยืนยันอีเมลก่อนตั้งรหัสผ่าน หรือสมัครด้วย Google'}
+      panelTitle={purchase ? `สร้างบัญชีเพื่อซื้อ${purchase.kind === 'bundle' ? 'ชุดคอร์สนี้' : 'คอร์สนี้'}` : 'สมัครสมาชิก'}
+      panelDescription={purchase ? 'สมัครสมาชิกฟรี แล้วเลือกวิธีชำระเงินต่อได้ทันที' : 'ยืนยันอีเมลก่อนตั้งรหัสผ่าน หรือสมัครสมาชิกด้วย Google'}
       purchase={purchase}
     >
       <RegisterForm

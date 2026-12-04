@@ -24,7 +24,7 @@ export default async function UserPaymentsPage() {
       current="payments"
       initialSession={initialSession}
       title="ประวัติการชำระเงิน"
-      description="ติดตามยอดชำระ วิธีชำระ และสถานะของทุกรายการที่เชื่อมกับบัญชีผู้เรียนของคุณ"
+      description="ติดตามยอดชำระ วิธีชำระ และสถานะของทุกรายการที่เชื่อมกับบัญชีสมาชิกของคุณ"
     >
       <PaymentHistory key={member.id} initialData={initialData} />
     </LearnerAccountShell>

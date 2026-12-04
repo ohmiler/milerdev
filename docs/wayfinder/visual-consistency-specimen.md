@@ -1,12 +1,13 @@
 # Visual consistency specimen
 
-สถานะ: รอความเห็นจาก owner\nตั๋ว: [จัดระเบียบ visual consistency และ design-system usage](https://github.com/ohmiler/milerdev/issues/16)
+สถานะ: นำไปใช้งานแล้วและปรับเทียบให้ตรงกับ Design System v2 ([docs/design/system.md](../design/system.md), [ADR 0024](../adr/0024-design-system-v2.md))
+ตั๋ว: [จัดระเบียบ visual consistency และ design-system usage](https://github.com/ohmiler/milerdev/issues/16)
 
-เอกสารนี้เป็น prototype ระดับต่ำสำหรับตกลงทิศทางก่อนลงมือแก้ UI จริง ไม่ใช่ข้อเสนอ redesign, rebrand หรือสร้าง design system ใหม่
+เอกสารนี้สรุปแนวทางความสม่ำเสมอของ visual system และสัญญาการใช้งาน primitive ระหว่างหน้าต่าง ๆ ของ MilerDev โดยอิงสถานะโค้ดปัจจุบัน
 
 ## Thesis ที่คงไว้
 
-MilerDev ใช้ภาพแบบ Academy-light: พื้นสว่าง อ่านภาษาไทยง่าย ใช้สีน้ำเงิน accent เพื่อชี้การกระทำสำคัญ และใช้ navy เฉพาะบริบทที่ต้องเน้นหลักฐาน สื่อ หรือสถานะ
+MilerDev ใช้ภาพแบบ Crisp Precision Studio (พื้นสว่าง `#ffffff` / `#f6f8fb` อ่านภาษาไทยง่าย ใช้ Primary Blue `#0062cc` เพื่อชี้การกระทำหลัก ใช้ MilerDev Cyan `#00abff` เป็น brand accent และใช้ Deep Obsidian Navy `#0b1526` เฉพาะบริบทที่ต้องเน้นหลักฐาน สื่อ หรือสถานะ)
 
 ความกลมกลืนควรมาจากลำดับชั้นที่เดาได้ ไม่ใช่ทำให้ทุกหน้าหน้าตาเหมือนกัน:
 
@@ -16,39 +17,39 @@ MilerDev ใช้ภาพแบบ Academy-light: พื้นสว่าง 
 4. feedback state ใช้ primitive เดิมตามความหมาย
 5. media/artwork ที่ต้องมืดหรือมีสีเฉพาะเนื้อหาเป็นข้อยกเว้นที่ตั้งชื่อและจำกัดขอบเขต
 
-## Specimen: current → canonical
+## Specimen: canonical contracts
 
 ### A. Public catalog/editorial header
 
-Current pattern กระจายอยู่ใน `/courses`, `/blog`, `/faq`, `PublicContentHeader` และ `PublicPageHeader` โดยต่างกันเพียงตำแหน่ง radial accent, gap และรายละเอียดเล็กน้อย
+หน้า public ระดับ collection และ support (`/courses`, `/faq`, `/about`, `/contact`, และหน้าเนื้อหาผ่าน `PublicContentHeader`) ใช้ `PublicPageHeader` เป็น seam เดียวกัน:
 
 ```text
-CURRENT (หลาย implementation)              CANONICAL (PublicPageHeader)
-┌────────────────────────────────┐          ┌────────────────────────────────┐
-│  ◌ accent คนละตำแหน่งทุกหน้า │          │  ◌ accent 1 จุดตาม variant     │
-│  H1 4xl / 5xl / 6xl            │    →     │  H1 public tier 4 / 5 / 6      │
-│  lede หรือ evidence card        │          │  lede + optional evidence slot  │
-└────────────────────────────────┘          └────────────────────────────────┘
+CANONICAL (PublicPageHeader)
+┌────────────────────────────────┐
+│  ◌ accent 1 จุดตาม variant     │
+│  H1 text-h1 (Anuphan)          │
+│  lede + optional evidence slot │
+└────────────────────────────────┘
 ```
 
 Canonical contract:
 
 - ใช้ `PublicPageHeader` เป็น seam เดียวสำหรับหน้า public ระดับ collection/support
-- คง spacing `py-16 sm:py-20 lg:py-24`, container gutters และ type scale ปัจจุบัน
-- จำกัด variant ตามบทบาท เช่น `story`, `catalog`, `task`; variant เปลี่ยนตำแหน่ง accent หรือ layout ได้ แต่ไม่รับ arbitrary gradient/class จาก route
+- คง spacing, container rail (`max-w-7xl` / `80rem`) และ type scale (`text-h1` / `text-h2` via `SectionHeader`) ตาม `docs/design/system.md`
+- จำกัด variant ตามบทบาท (`story`, `catalog`, `task`) โดยไม่รับ arbitrary gradient/class จาก route
 - evidence เป็น optional slot สำหรับสถิติหรือทางเลือกถัดไป; หน้าที่ไม่มี evidence ใช้ title/description split เดิม
-- article detail และ course detail คง header เฉพาะ journey เพราะ hierarchy ต่างจาก collection page
+- course detail และ bundle detail คง header เฉพาะ conversion journey เพราะ hierarchy ต่างจาก collection page
 
 ### B. Account shell navigation
 
 ```text
-CURRENT                                  CANONICAL
-┌──────────────┬──────────────────┐      ┌──────────────┬──────────────────┐
-│ ● หน้าปัจจุบัน│                  │      │ [icon] ปัจจุบัน│                  │
-│ ↗ ใบรับรอง    │     content      │  →   │ [icon] ใบรับรอง│     content      │
-│ ↗ การชำระเงิน │                  │      │ [icon] ชำระเงิน│                  │
-└──────────────┴──────────────────┘      └──────────────┴──────────────────┘
-  raw Link styles + glyphs                  navigation Button contract
+CANONICAL (LearnerAccountShell)
+┌──────────────┬──────────────────┐
+│ [icon] ปัจจุบัน│                  │
+│ [icon] ใบรับรอง│     content      │
+│ [icon] ชำระเงิน│                  │
+└──────────────┴──────────────────┘
+  navigation Button contract
 ```
 
 Canonical contract:
@@ -61,11 +62,12 @@ Canonical contract:
 ### C. Surface hierarchy
 
 ```text
-Public discovery  : academy canvas → default cards → 1 primary action
+Public discovery  : light canvas (#ffffff / #f6f8fb) → default cards → 1 primary action
 Commerce detail   : light evidence → 1 dominant conversion card
-Auth/account      : academy canvas → 1 white task card (+ optional navy context card)
+Auth/account      : light canvas → 1 white task card (+ optional navy context card on recovery)
 Learning          : light workspace → dark player only → neutral curriculum
 Proof/status      : navy evidence slab → white action/recovery slab
+Admin operations  : muted canvas (#f6f8fb) → white operational sections (inherits globals.css tokens)
 ```
 
 กติกา card:
@@ -73,15 +75,15 @@ Proof/status      : navy evidence slab → white action/recovery slab
 - `Card` default ใช้กับ containment ทั่วไป; supporting card ใช้ border/ring โดยไม่เพิ่มเงาเฉพาะหน้า
 - เงาชัดใช้เฉพาะ dominant/overlay surface
 - `homeMedia`, `homeProgress`, `homeNext` คงเป็น Home-only variants
-- dark player, course artwork, receipt media และ certificate เป็น scoped exceptions; ควร encapsulate ชื่อบทบาทแทนการกระจาย raw palette
+- dark player, `CourseArtwork` (Deep Obsidian Navy studio base), receipt media และใบรับรอง (MilerDev brand artifact เดียวตาม ADR 0025) เป็น scoped exceptions ที่ควบคุมด้วย semantic tokens
 
 ### D. Action and feedback states
 
 | Intent | Canonical primitive | กติกา |
 |---|---|---|
-| primary task | `Button` default | หนึ่งจุดเด่นต่อ region |
-| secondary task | `Button` outline | ไม่แข่งกับ primary |
-| tertiary/navigation | `Button` ghost/navigation | รักษา hit target และ focus state เดียวกัน |
+| primary task | `Button` default (`bg-primary`) | หนึ่งจุดเด่นต่อ region |
+| secondary task | `Button` outline / secondary | ไม่แข่งกับ primary |
+| tertiary/navigation | `Button` ghost / navigation | รักษา hit target และ focus state เดียวกัน |
 | irreversible action | destructive variant / `AlertDialog` | ต้องระบุผลลัพธ์ก่อนยืนยัน |
 | inline status | `Alert` | ใช้ info/warning/success/destructive ตามความหมาย |
 | no results/no data | `Empty` | มีสาเหตุสั้น ๆ และ next action เมื่อมี |
@@ -89,61 +91,36 @@ Proof/status      : navy evidence slab → white action/recovery slab
 | named task dialog | `DialogShell` | title/description/focus contract เดียวกัน |
 | transient acknowledgement | Sonner toast | ไม่ใช้แทน error ที่ผู้ใช้ต้องแก้ |
 
-ทุก interactive state ต้องมี default, hover, focus-visible, disabled และ pending เมื่อการกระทำนั้น async; animation ระบุ property ที่เปลี่ยนและเคารพ reduced motion
+ทุก interactive state ต้องมี default, hover, focus-visible, disabled และ pending เมื่อการกระทำนั้น async; animation ระบุเฉพาะ property ที่เปลี่ยนและเคารพ `prefers-reduced-motion`
 
 ## Token and rhythm contract
 
 | Dimension | Keep | Normalize |
 |---|---|---|
-| Fonts | Prompt สำหรับภาษาไทย, Inter สำหรับ Latin | ไม่เพิ่ม font family ใหม่ |
-| Brand color | accent blue + academy navy/canvas | ใช้ semantic token แทน hex/raw slate เมื่อไม่ได้เป็น artwork/media exception |
-| Public H1 | `4xl → 5xl → 6xl`, semibold | ใช้ผ่าน page-family seam เดียว |
-| Detail H1 | `4xl → 5xl`, bold | คงเฉพาะ product/course detail |
-| Task H1 | `3xl → 4xl` หรือ `4xl`, medium/bold | เลือกตาม Auth หรือ Account shell ไม่กำหนดเองทุก route |
-| Learning H1 | `2xl → 4xl` | คง hierarchy ที่ไม่แย่ง video player |
-| Thai body | relaxed line-height; prose ไม่เกินประมาณ `68ch` | lede และ helper text ใช้ tier เดียวกันใน page family |
-| Gutters | `16px` mobile, `24px` ขึ้นไป | ใช้ container/shell เดิม |
-| Public header | `64 / 80 / 96px` | รวม implementation ไม่เปลี่ยน rhythm |
-| Home sections | `64 / 80 / 96px` | frozen ตาม ADR; ไม่แตะ composition |
-| Cards | padding หลัก `24px`, compact `16px` | เลี่ยง one-off padding ถ้าไม่มีเหตุผลจาก content |
+| Fonts | `Anuphan` สำหรับหัวข้อ (`--font-display`), `IBM Plex Sans Thai` สำหรับเนื้อหา (`--font-body`), `JetBrains Mono` สำหรับโค้ด (`--font-code`) | ไม่เพิ่ม font family ใหม่ |
+| Brand color | Primary Blue `#0062cc` + MilerDev Cyan `#00abff` + Deep Obsidian Navy `#0b1526` | ใช้ semantic token (`globals.css`) แทน hex/raw palette ทั้งฝั่ง public และ `/admin` |
+| Public H1 | `text-h1` (`--type-h1`), semibold | ใช้ผ่าน page-family seam เดียว |
+| Home / Campaign H1 | `text-hero` / `text-display`, bold | คงเฉพาะ Home hero และหน้าแคมเปญ |
+| Section H2 | `text-h2` ผ่าน `SectionHeader` | ไม่กำหนดขนาดหัวข้อเองต่อ route |
+| Thai body & caption | `text-body` (`1rem`, `leading 1.75`) และ `text-caption` (`13px` floor) | ห้ามใช้ `text-xs` บนข้อความภาษาไทยฝั่ง non-admin |
+| Form controls | `default` (`h-11 rounded-xl`) และ `compact` (`h-9 rounded-lg`) | ใช้ scale เดียวกันใน `Input`, `InputGroup`, `SelectTrigger`, `NativeSelect` |
+| Container rail | `80rem` (`max-w-7xl`), gutters `16 / 24 / 32px` | ใช้ `.container`, `max-w-7xl` และ `.admin-route-surface` ให้ตรงกัน |
+| Z-index tiers | `z-30` sub-bars, `z-40` top navbars, `z-50` Radix overlays, `z-[60]` `SkipToMainContent` | ไม่ตั้งค่า z-index นอกลำดับชั้นนี้โดยไม่มีเหตุผล |
+| Home sections | spacing rhythm ตาม ADR 0021 | frozen ตาม ADR; ตรวจสอบผ่าน `home-spacing-contract` |
 | Action stack | gap ขั้นต่ำ `12px` | ไม่วาง destructive ชิด primary โดยไม่มีการแบ่งกลุ่ม |
 
-## Evidence inventory
+## Implementation status inventory
 
-| Finding | Evidence | Decision |
+| Area | Current state | Contract / Reference |
 |---|---|---|
-| public header ถูกทำซ้ำ | `src/app/courses/page.tsx:334`, `src/app/blog/page.tsx:199`, `src/app/faq/page.tsx:23`, `src/components/content/PublicContentHeader.tsx:7`, `src/components/layout/PublicPageHeader.tsx:16` | รวมเป็น canonical variants โดยไม่เปลี่ยนภาพรวม |
-| account nav มี style/glyph เฉพาะ | `src/components/account/LearnerAccountShell.tsx:46` | compose จาก navigation primitive และใช้ semantic icon |
-| raw accent หลุด token | `src/app/page.tsx:235` | เปลี่ยนเป็น semantic accent token; Home layout คงเดิม |
-| raw slate กระจายใน surface | `src/app/bundles/[slug]/page.tsx:253`, `src/app/dashboard/page.tsx:160`, `src/components/proof/TransactionReceipt.tsx:79` | แยก semantic media/evidence surface หรือบันทึก scoped exception |
-| dark player มี raw surface/shadow | `src/components/course/LearnPageClient.tsx:254` | คง dark player แต่ encapsulate เป็น learning-media contract |
-| primitive ใช้ `transition-all` | `src/components/ui/accordion.tsx:48`, `badge.tsx:8`, `switch.tsx:20`, `tabs.tsx:66` | ระบุเฉพาะ property ที่ animate และคง reduced-motion behavior |
-| artwork มี palette หลายชุด | `src/components/course/CourseArtwork.tsx:9` | เก็บไว้ เป็น content artwork ไม่ใช่ application surface |
-| certificate มีสีเฉพาะ artifact | ADR 0004 และ certificate module | เก็บไว้ เป็น accepted exception |
-
-## Minimum change set
-
-ลำดับนี้ตั้งใจให้รีวิวและ rollback ได้เป็นช่วงเล็ก ๆ:
-
-1. **Shared public header seam** — ขยาย `PublicPageHeader` ด้วย constrained optional evidence/variant แล้ว migrate collection/support pages; ไม่แตะ course/article detail
-2. **Account navigation contract** — normalize active/inactive/focus state และ icon โดยไม่เปลี่ยน routes หรือ authorization
-3. **Feedback contract** — migrate custom empty/status/loading presentation ที่ซ้ำไปยัง `Empty`, `Alert`, `Skeleton`, `DialogShell` ตาม intent
-4. **Token hygiene** — แทน raw application colors และ `transition-all`; ทำ allowlist สำหรับ media/artwork/certificate/brand marks
-5. **Scoped dark surfaces** — ตั้งชื่อ player/evidence/media recipes ให้ raw palette ไม่แพร่ไป route ใหม่
-6. **Contract verification** — ตรวจ public header variants, interaction states, Thai wrapping, 320/768/1024/1440 widths และ affected E2E journeys; ทดสอบ behavior ไม่ผูกกับ class ภายใน ยกเว้น token/variant ที่ประกาศเป็น contract ในตั๋วนี้
+| Public header seam | รวมหน้า collection/support (`/courses`, `/faq`, `/about`, `/contact`, `PublicContentHeader`) บน `PublicPageHeader` แล้ว | `tests/design/public-type-scale-contract.test.ts` |
+| Account navigation | `LearnerAccountShell` ใช้ navigation contract และไอคอน Lucide พร้อม `aria-current="page"` | `tests/components/learner-account.test.tsx` |
+| Color & surface tokens | ย้ายมาใช้ semantic tokens ใน `src/app/globals.css` ทั้ง non-admin และ `/admin` (`admin-theme.css` เหลือเฉพาะ layout/width) | `tests/design/brand-color-contract.test.ts`, `tests/design/no-raw-colors-contract.test.ts`, `tests/design/design-system-v2-contract.test.ts` |
+| Explicit transitions | UI primitives ใน `src/components/ui/*` ระบุ transition property ชัดเจนและรองรับ `motion-reduce` | `src/components/ui/*` |
+| Scoped dark surfaces | `LearnPageClient` player, `CourseArtwork` (Deep Obsidian Navy studio base) และ `CertificateCard` (MilerDev brand artifact ตาม ADR 0025) ถูกจำกัดขอบเขตชัดเจน | `tests/design/design-system-v2-contract.test.ts`, `tests/components/learning-workspace.test.tsx` |
 
 ## Explicit non-goals
 
-- ไม่เปลี่ยนโลโก้ สีหลัก ฟอนต์ radius หรือ shadcn preset
-- ไม่เพิ่ม dark mode หรือ animation language ใหม่
-- ไม่ทำให้ Home, commerce, learning และ status ใช้ layout เดียวกัน
-- ไม่เปลี่ยน information architecture, copy journey, auth, enrollment หรือ payment behavior
-- ไม่ปรับ route-specific artwork ให้กลายเป็นสีเดียวกัน
-
-## Owner reaction requested
-
-โปรดตรวจ 3 จุดนี้ก่อนอนุมัติ:
-
-1. เห็นด้วยหรือไม่ว่า `PublicPageHeader` ควรเป็น canonical seam ของ collection/support pages
-2. เห็นด้วยหรือไม่กับหลัก “หนึ่ง dominant surface + หนึ่ง primary action ต่อ region”
-3. มี dark/artwork surface ใดที่ควรถือเป็นข้อยกเว้นเพิ่มหรือตัดออกจากรายการนี้
+- ไม่เพิ่ม font family หรือ dark mode ใหม่นอกเหนือสัญญาปัจจุบัน
+- ไม่ทำให้ Home, commerce, learning, proof และ `/admin` ใช้ layout เดียวกัน
+- ไม่เปลี่ยน auth, enrollment หรือ payment authority ผ่านงานปรับเอกสารหรือ visual consistency

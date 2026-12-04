@@ -32,7 +32,7 @@ describe('course detail enrollment presentation', () => {
     );
 
     expect(html).toContain('คอร์สกำลังเตรียมเนื้อหา');
-    expect(html).toContain('ยังไม่เปิดรับสมัคร');
+    expect(html).toContain('ยังไม่เปิดให้ลงทะเบียนเรียน');
     expect(html).not.toContain('฿990');
   });
 
@@ -55,7 +55,7 @@ describe('course detail enrollment presentation', () => {
 
     expect(html).toContain('เข้าเรียน / เรียนต่อ');
     expect(html).toContain('href="/courses/course-one/learn"');
-    expect(html).not.toContain('ยังไม่เปิดรับสมัคร');
+    expect(html).not.toContain('ยังไม่เปิดให้ลงทะเบียนเรียน');
   });
 
   it('shows a visitor the sale price against the regular one, the discount, and what the course includes', () => {
@@ -93,7 +93,7 @@ describe('course detail enrollment presentation', () => {
       </CourseDetailProvider>,
     );
 
-    expect(html).toContain('ค่าสมัครคอร์ส');
+    expect(html).toContain('ราคาคอร์ส');
     expect(html).toContain('ฟรี');
     expect(html).toContain('เริ่มเรียนได้ทันทีหลังลงทะเบียน');
     expect(html).not.toContain('ชำระครั้งเดียว');

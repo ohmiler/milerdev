@@ -103,7 +103,7 @@ export default function AdminHeader({ userName }: AdminHeaderProps) {
             </SheetTrigger>
             <SheetContent side="left" className="w-[min(88vw,22rem)] p-0">
               <SheetHeader className="border-b border-border p-5 pr-14 text-left">
-                <SheetTitle>MilerDev Admin</SheetTitle>
+                <SheetTitle>ศูนย์จัดการ MilerDev</SheetTitle>
                 <SheetDescription>เลือกส่วนที่ต้องการจัดการ</SheetDescription>
               </SheetHeader>
 

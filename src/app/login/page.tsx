@@ -20,7 +20,7 @@ export default async function LoginPage({
   return (
     <AuthShell
       pageId={'login'}
-      panelTitle={purchase ? `เข้าสู่ระบบเพื่อซื้อ${purchase.kind === 'bundle' ? 'แพ็กนี้' : 'คอร์สนี้'}` : 'เข้าสู่ระบบ'}
+      panelTitle={purchase ? `เข้าสู่ระบบเพื่อซื้อ${purchase.kind === 'bundle' ? 'ชุดคอร์สนี้' : 'คอร์สนี้'}` : 'เข้าสู่ระบบ'}
       panelDescription={purchase ? 'เข้าสู่ระบบแล้วเลือกวิธีชำระเงินต่อได้ทันที' : 'ใช้บัญชี MilerDev เพื่อกลับไปเรียนต่อ'}
       purchase={purchase}
     >

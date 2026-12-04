@@ -51,7 +51,7 @@ async function getAccount(userId: string) {
 function getRoleLabel(role: string) {
   if (role === 'admin') return 'ผู้ดูแลระบบ';
   if (role === 'instructor') return 'ผู้สอน';
-  return 'ผู้เรียน';
+  return 'สมาชิก';
 }
 
 export default async function ProfilePage() {
@@ -77,7 +77,7 @@ export default async function ProfilePage() {
             {/* CardHeader is a grid, so the photo and the name share a row of their own. */}
             <div className="flex items-center gap-4">
               <Avatar size="lg">
-                {account.avatarUrl && <AvatarImage src={account.avatarUrl} alt={account.name || 'รูปโปรไฟล์ผู้ใช้'} />}
+                {account.avatarUrl && <AvatarImage src={account.avatarUrl} alt={account.name || 'รูปโปรไฟล์สมาชิก'} />}
                 <AvatarFallback aria-hidden>{account.name?.charAt(0).toUpperCase() || 'U'}</AvatarFallback>
               </Avatar>
               <div className="flex min-w-0 flex-col gap-1">
@@ -88,7 +88,7 @@ export default async function ProfilePage() {
           </CardHeader>
           <CardContent>
             <dl className="grid gap-4 sm:grid-cols-3" aria-label="ข้อมูลสรุปบัญชี">
-              <div><dt className="text-sm text-muted-foreground">คอร์สที่ลงทะเบียน</dt><dd className="mt-1 font-semibold tabular-nums">{account.totalEnrollments}</dd></div>
+              <div><dt className="text-sm text-muted-foreground">คอร์สที่ลงทะเบียนเรียน</dt><dd className="mt-1 font-semibold tabular-nums">{account.totalEnrollments}</dd></div>
               <div><dt className="text-sm text-muted-foreground">ประเภทบัญชี</dt><dd className="mt-1 font-semibold">{getRoleLabel(account.role)}</dd></div>
               <div><dt className="text-sm text-muted-foreground">สมาชิกตั้งแต่</dt><dd className="mt-1 font-semibold tabular-nums">{memberSince}</dd></div>
             </dl>
@@ -98,7 +98,7 @@ export default async function ProfilePage() {
         <Card aria-labelledby="edit-profile-title">
           <CardHeader>
             <CardTitle id="edit-profile-title">ชื่อในบัญชี</CardTitle>
-            <CardDescription>ชื่อนี้แสดงในบัญชีผู้เรียนและบนใบรับรองที่ออกใหม่</CardDescription>
+            <CardDescription>ชื่อนี้แสดงในบัญชีสมาชิกและบนใบรับรองที่ออกใหม่</CardDescription>
           </CardHeader>
           <CardContent><ProfileForm user={{ name: account.name, email: account.email }} /></CardContent>
         </Card>
