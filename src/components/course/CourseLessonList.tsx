@@ -104,7 +104,7 @@ export default function CourseLessonList({ lessons, courseSlug, isEnrolled = fal
           ) : isEnrolled ? (
             <Badge variant="outline">เปิดบทเรียน</Badge>
           ) : (
-            <span className="inline-flex text-muted-foreground"><Lock className="size-4" aria-hidden="true" /><span className="sr-only">ต้องสมัครเรียนก่อน</span></span>
+            <span className="inline-flex text-muted-foreground"><Lock className="size-4" aria-hidden="true" /><span className="sr-only">ต้องลงทะเบียนเรียนก่อน</span></span>
           )}
         </Button>
       </li>

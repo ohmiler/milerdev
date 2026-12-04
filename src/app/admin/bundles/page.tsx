@@ -75,7 +75,7 @@ const defaultForm = {
 
 const statusPresentation: Record<string, { label: string; tone: AdminTone }> = {
   published: { label: 'เผยแพร่', tone: 'success' },
-  archived: { label: 'เก็บถาวร', tone: 'neutral' },
+  archived: { label: 'เก็บเข้าคลัง', tone: 'neutral' },
   draft: { label: 'แบบร่าง', tone: 'warning' },
 };
 
@@ -150,11 +150,11 @@ export default function AdminBundlesPage() {
       if (res.ok) {
         setDeleteConfirm(null);
         setDeleteError('');
-        showToast('ลบ Bundle สำเร็จ', 'success');
+        showToast('ลบชุดคอร์สสำเร็จ', 'success');
         void reloadBundles();
       } else {
         const data = await res.json().catch(() => ({}));
-        const message = data.error || 'ไม่สามารถลบ Bundle ได้';
+        const message = data.error || 'ไม่สามารถลบชุดคอร์สได้';
         setDeleteError(message);
         showToast(message, 'error');
       }
@@ -227,7 +227,7 @@ export default function AdminBundlesPage() {
         actions={
           <Button onClick={handleNew}>
             <Plus aria-hidden />
-            สร้าง Bundle
+            สร้างชุดคอร์ส
           </Button>
         }
       />
@@ -242,19 +242,19 @@ export default function AdminBundlesPage() {
       <AdminSection
         title="ชุดคอร์สทั้งหมด"
         description="ตรวจคอร์สที่รวมอยู่ ราคาเต็ม ราคาขาย และสถานะเผยแพร่จากรายการเดียว"
-        actions={<AdminStatusBadge tone="info">{bundlesList.length.toLocaleString('th-TH')} Bundle</AdminStatusBadge>}
+        actions={<AdminStatusBadge tone="info">{bundlesList.length.toLocaleString('th-TH')} ชุดคอร์ส</AdminStatusBadge>}
       >
         {loading && bundlesList.length === 0 ? (
-          <AdminLoadingState title="กำลังโหลด Bundle" />
+          <AdminLoadingState title="กำลังโหลดชุดคอร์ส" />
         ) : bundlesList.length === 0 && loadError ? null : bundlesList.length === 0 ? (
           <AdminEmptyState
-            title="ยังไม่มี Bundle"
-            description="สร้าง Bundle แรกเพื่อขายหลายคอร์สในราคาพิเศษ"
+            title="ยังไม่มีชุดคอร์ส"
+            description="สร้างชุดคอร์สแรกเพื่อขายหลายคอร์สในราคาพิเศษ"
             icon={<Package />}
             action={
               <Button variant="outline" onClick={handleNew}>
                 <Plus aria-hidden />
-                สร้าง Bundle
+                สร้างชุดคอร์ส
               </Button>
             }
           />
@@ -343,7 +343,7 @@ export default function AdminBundlesPage() {
         <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-4xl">
           <form onSubmit={handleSubmit}>
             <DialogHeader>
-              <DialogTitle>{editingId ? 'แก้ไข Bundle' : 'สร้าง Bundle ใหม่'}</DialogTitle>
+              <DialogTitle>{editingId ? 'แก้ไขชุดคอร์ส' : 'สร้างชุดคอร์สใหม่'}</DialogTitle>
               <DialogDescription>กำหนดข้อมูล ราคา สถานะ รูปปก และคอร์สอย่างน้อย 2 รายการ</DialogDescription>
             </DialogHeader>
 
@@ -357,18 +357,18 @@ export default function AdminBundlesPage() {
             <FieldGroup className="my-6 gap-5">
               <div className="grid gap-5 md:grid-cols-2">
                 <Field>
-                  <FieldLabel htmlFor="bundle-title">ชื่อ Bundle *</FieldLabel>
+                  <FieldLabel htmlFor="bundle-title">ชื่อชุดคอร์ส *</FieldLabel>
                   <Input
                     id="bundle-title"
                     value={form.title}
                     onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))}
-                    placeholder="เช่น Full-Stack Developer Bundle"
+                    placeholder="เช่น ชุดคอร์ส Full-Stack Developer"
                     required
                     autoFocus
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="bundle-slug">Slug</FieldLabel>
+                  <FieldLabel htmlFor="bundle-slug">Slug (URL)</FieldLabel>
                   <Input
                     id="bundle-slug"
                     value={form.slug}
@@ -385,13 +385,13 @@ export default function AdminBundlesPage() {
                   value={form.description}
                   onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))}
                   rows={4}
-                  placeholder="อธิบายจุดเด่นของ Bundle"
+                  placeholder="อธิบายจุดเด่นของชุดคอร์ส"
                 />
               </Field>
 
               <div className="grid gap-5 md:grid-cols-2">
                 <Field>
-                  <FieldLabel htmlFor="bundle-price">ราคา Bundle (บาท) *</FieldLabel>
+                  <FieldLabel htmlFor="bundle-price">ราคาชุดคอร์ส (บาท) *</FieldLabel>
                   <Input
                     id="bundle-price"
                     type="number"
@@ -419,13 +419,13 @@ export default function AdminBundlesPage() {
                   >
                     <option value="draft">แบบร่าง</option>
                     <option value="published">เผยแพร่</option>
-                    <option value="archived">เก็บถาวร</option>
+                    <option value="archived">เก็บเข้าคลัง</option>
                   </NativeSelect>
                 </Field>
               </div>
 
               <Field>
-                <FieldLabel>รูปปก Bundle</FieldLabel>
+                <FieldLabel>รูปปกชุดคอร์ส</FieldLabel>
                 <ImageUpload
                   value={form.thumbnailUrl}
                   onChange={(url) => setForm((current) => ({ ...current, thumbnailUrl: url }))}
@@ -435,7 +435,7 @@ export default function AdminBundlesPage() {
               </Field>
 
               <Field>
-                <FieldLabel>คอร์สใน Bundle *</FieldLabel>
+                <FieldLabel>คอร์สในชุดคอร์ส *</FieldLabel>
                 <div className="max-h-72 divide-y divide-border overflow-y-auto rounded-xl border border-border">
                   {courseOptions.map((course) => {
                     const selected = form.courseIds.includes(course.id);
@@ -474,11 +474,11 @@ export default function AdminBundlesPage() {
               </Button>
               <Button type="submit" disabled={saving}>
                 {saving ? (
-                  <AdminPendingLabel>กำลังบันทึก...</AdminPendingLabel>
+                  <AdminPendingLabel>กำลังบันทึก…</AdminPendingLabel>
                 ) : editingId ? (
-                  'อัปเดต Bundle'
+                  'อัปเดตชุดคอร์ส'
                 ) : (
-                  'สร้าง Bundle'
+                  'สร้างชุดคอร์ส'
                 )}
               </Button>
             </DialogFooter>
@@ -488,14 +488,14 @@ export default function AdminBundlesPage() {
 
       <AdminConfirmActionDialog
         open={Boolean(deleteConfirm)}
-        title="ลบ Bundle"
-        description="Bundle จะถูกลบออกจากระบบ โปรดตรวจสอบว่าไม่มีหน้าขายหรือลิงก์การตลาดที่ยังอ้างถึง"
+        title="ลบชุดคอร์ส"
+        description="ชุดคอร์สจะถูกลบออกจากระบบ โปรดตรวจสอบว่าไม่มีหน้าขายหรือลิงก์การตลาดที่ยังอ้างถึง"
         target={
           deleteTarget
             ? deleteTarget.title + ' · ' + deleteTarget.courseCount.toLocaleString('th-TH') + ' คอร์ส'
             : undefined
         }
-        confirmLabel="ลบ Bundle"
+        confirmLabel="ลบชุดคอร์ส"
         pendingLabel="กำลังลบ"
         pending={Boolean(deleting)}
         error={deleteError || undefined}

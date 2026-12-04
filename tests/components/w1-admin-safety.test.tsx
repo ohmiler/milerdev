@@ -421,7 +421,7 @@ describe('W1.5 Admin high-risk guards and error handling', () => {
       vi.stubGlobal('fetch', fetchMock);
 
       render(<AdminBundlesPage />);
-      const createButtons = await screen.findAllByRole('button', { name: 'สร้าง Bundle' });
+      const createButtons = await screen.findAllByRole('button', { name: 'สร้างชุดคอร์ส' });
       fireEvent.click(createButtons[0]);
 
       const dialog = await screen.findByRole('dialog');
@@ -465,7 +465,7 @@ describe('W1.5 Admin high-risk guards and error handling', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'ลบ' }));
       const dialog = await screen.findByRole('alertdialog');
-      fireEvent.click(within(dialog).getByRole('button', { name: 'ลบ Bundle' }));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'ลบชุดคอร์ส' }));
 
       expect(await within(dialog).findByText('ไม่สามารถลบชุดคอร์สที่มีผู้ซื้อแล้ว')).toBeTruthy();
       expect(toastMock.showToast).toHaveBeenCalledWith('ไม่สามารถลบชุดคอร์สที่มีผู้ซื้อแล้ว', 'error');

@@ -66,7 +66,7 @@ function entitlementText(entitlement: ReconciliationCase['entitlement']) {
   if (entitlement.kind === 'course') {
     return entitlement.enrolled > 0 ? 'ลงทะเบียนเรียนคอร์สนี้แล้ว' : 'ยังไม่ได้ลงทะเบียนเรียนคอร์สนี้';
   }
-  return `ลงทะเบียนแล้ว ${entitlement.enrolled.toLocaleString('th-TH')} จาก ${entitlement.total.toLocaleString('th-TH')} คอร์สใน Bundle`;
+  return `ลงทะเบียนเรียนแล้ว ${entitlement.enrolled.toLocaleString('th-TH')} จาก ${entitlement.total.toLocaleString('th-TH')} คอร์สในชุดคอร์ส`;
 }
 
 /**
@@ -150,7 +150,7 @@ export default function ReconciliationCaseDetails({
         <dd>
           <span className="font-medium">{payment.itemTitle || 'ไม่ระบุรายการ'}</span>
           <span className="block text-xs text-muted-foreground">
-            {payment.itemType === 'bundle' ? 'Bundle' : payment.itemType === 'course' ? 'Course' : 'ไม่พบรายการที่ผูกอยู่'}
+            {payment.itemType === 'bundle' ? 'ชุดคอร์ส' : payment.itemType === 'course' ? 'คอร์ส' : 'ไม่พบรายการที่ผูกอยู่'}
           </span>
           <span className="block font-mono text-xs text-muted-foreground">{payment.id}</span>
         </dd>

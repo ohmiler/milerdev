@@ -68,7 +68,7 @@ export default function BundleEnrollButton({ bundleId, bundleSlug, decisionFacts
       });
       const data = await response.json();
       if (response.ok) { setEnrolled(true); router.refresh(); }
-      else setError(data.error || 'ไม่สามารถลงทะเบียนได้');
+      else setError(data.error || 'ไม่สามารถลงทะเบียนเรียนได้');
     } catch { setError('ไม่สามารถเชื่อมต่อได้ กรุณาลองใหม่'); }
     finally { setLoading(false); }
   };
@@ -78,12 +78,12 @@ export default function BundleEnrollButton({ bundleId, bundleSlug, decisionFacts
   }
   const disclosure = decisionFacts.ownership.disclosure ? <Alert><CircleAlert aria-hidden="true" /><AlertTitle>มีบางคอร์สอยู่ในบัญชีแล้ว</AlertTitle><AlertDescription>{decisionFacts.ownership.disclosure}</AlertDescription></Alert> : null;
   if (decisionFacts.actions.acquisition.kind === 'unavailable') {
-    return <div className="flex flex-col gap-4">{disclosure}<Empty className="border"><EmptyHeader><EmptyMedia variant="icon"><CircleAlert aria-hidden="true" /></EmptyMedia><EmptyTitle>ชุดคอร์สนี้กำลังเตรียมเนื้อหา</EmptyTitle><EmptyDescription>จะเปิดรับสมัครเมื่อทุกคอร์สในชุดมีบทเรียนพร้อมแล้ว</EmptyDescription></EmptyHeader></Empty></div>;
+    return <div className="flex flex-col gap-4">{disclosure}<Empty className="border"><EmptyHeader><EmptyMedia variant="icon"><CircleAlert aria-hidden="true" /></EmptyMedia><EmptyTitle>ชุดคอร์สนี้กำลังเตรียมเนื้อหา</EmptyTitle><EmptyDescription>จะเปิดให้ลงทะเบียนเรียนเมื่อทุกคอร์สในชุดมีบทเรียนพร้อมแล้ว</EmptyDescription></EmptyHeader></Empty></div>;
   }
   return (
     <>
       {disclosure}
-      <Button ref={triggerRef} type="button" size={size} onClick={handleEnroll} disabled={loading} className="w-full" aria-busy={loading}>{loading ? <><Spinner data-icon="inline-start" aria-hidden="true" />กำลังดำเนินการ...</> : decisionFacts.actions.acquisition.label}</Button>
+      <Button ref={triggerRef} type="button" size={size} onClick={handleEnroll} disabled={loading} className="w-full tabular-nums" aria-busy={loading}>{loading ? <><Spinner data-icon="inline-start" aria-hidden="true" />กำลังดำเนินการ…</> : decisionFacts.actions.acquisition.label}</Button>
       <CheckoutDialog key={`${session?.user.id}:${bundleId}`} open={open} onClose={() => setOpen(false)} target={{ type: 'bundle', id: bundleId }} returnFocusRef={triggerRef} onEnrolled={() => { setEnrolled(true); router.refresh(); }} />
       <Modal isOpen={Boolean(error)} onClose={() => setError(null)} returnFocusRef={triggerRef} type="error" title="เกิดข้อผิดพลาด">{error}</Modal>
     </>

@@ -149,10 +149,10 @@ export default function CourseDetailClient({
             </EmptyMedia>
             <EmptyTitle>คอร์สกำลังเตรียมเนื้อหา</EmptyTitle>
             <EmptyDescription>
-            คอร์สนี้ยังไม่เปิดรับสมัคร เมื่อบทเรียนพร้อมแล้วจึงจะสามารถลงทะเบียนได้
+            คอร์สนี้ยังไม่เปิดให้ลงทะเบียนเรียน เมื่อบทเรียนพร้อมแล้วจึงจะสามารถลงทะเบียนเรียนได้
             </EmptyDescription>
           </EmptyHeader>
-          <Button type="button" disabled className="w-full">ยังไม่เปิดรับสมัคร</Button>
+          <Button type="button" disabled className="w-full">ยังไม่เปิดให้ลงทะเบียนเรียน</Button>
         </Empty>
       );
     }
@@ -202,7 +202,7 @@ export default function CourseDetailClient({
           </div>
         ) : (
           <div className="grid gap-2">
-            <p className="text-sm font-semibold text-muted-foreground">{onSale ? 'ราคาช่วงโปรโมชัน' : 'ค่าสมัครคอร์ส'}</p>
+            <p className="text-sm font-semibold text-muted-foreground">{onSale ? 'ราคาช่วงโปรโมชัน' : 'ราคาคอร์ส'}</p>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 tabular-nums">
               {decisionFacts.price.isFree ? (
                 <strong className="font-heading text-4xl font-bold text-link">ฟรี</strong>
@@ -249,7 +249,7 @@ export default function CourseDetailClient({
           <>
             <p className="text-center text-sm leading-6 text-muted-foreground text-balance">
               {decisionFacts.price.isFree ? (
-                'เริ่มเรียนได้ทันทีหลังลงทะเบียน'
+                'เริ่มเรียนได้ทันทีหลังลงทะเบียนเรียน'
               ) : (
                 <>
                   <span className="block">จ่ายด้วยบัตรหรือ PromptPay</span>
