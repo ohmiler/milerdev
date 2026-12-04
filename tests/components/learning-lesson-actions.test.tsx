@@ -146,14 +146,17 @@ describe('end of a lesson', () => {
     expect(screen.getByText('สรุปคำสั่งสำคัญ')).toBeTruthy();
   });
 
-  it('hides the video frame while the mobile curriculum drawer is open so cross-origin iframes cannot paint over it', () => {
+  it('disables pointer events on the video frame while the mobile curriculum drawer is open without hiding playback', () => {
     const { container } = renderLesson({ completed: false });
     const videoFrame = container.querySelector('[data-learning-video-frame]')!;
 
+    expect(videoFrame.className).not.toContain('pointer-events-none');
     expect(videoFrame.className).not.toContain('invisible');
+    expect(videoFrame.className).not.toContain('[&_iframe]:hidden');
     fireEvent.click(screen.getByRole('button', { name: 'open-mobile-curriculum' }));
-    expect(videoFrame.className).toContain('invisible');
-    expect(videoFrame.className).toContain('[&_iframe]:hidden');
+    expect(videoFrame.className).toContain('pointer-events-none');
+    expect(videoFrame.className).not.toContain('invisible');
+    expect(videoFrame.className).not.toContain('[&_iframe]:hidden');
   });
 
   it('toggles the curriculum rail with Ctrl+B / Cmd+B while ignoring plain keys and text inputs', () => {

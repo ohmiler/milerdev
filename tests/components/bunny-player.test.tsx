@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/bunny/player-adapter', () => ({ connectBunnyPlayer: vi.fn() }));
@@ -27,7 +27,7 @@ describe('BunnyPlayer trusted adapter lifecycle', () => {
     vi.useRealTimers();
   });
 
-  it('connects only Bunny embeds and cleans up when the lesson URL changes', async () => {
+  it('connects only Bunny embeds, stays connected across onReady/onLoad, and cleans up when the lesson URL changes', () => {
     const disconnect = vi.fn();
     vi.mocked(connectBunnyPlayer).mockReturnValue({ disconnect });
     const callbacks = {
@@ -48,8 +48,6 @@ describe('BunnyPlayer trusted adapter lifecycle', () => {
     );
 
     expect(connectBunnyPlayer).toHaveBeenCalledOnce();
-    fireEvent.load(screen.getByTitle('วิดีโอบทเรียน บทที่หนึ่ง'));
-    await waitFor(() => expect(connectBunnyPlayer).toHaveBeenCalledTimes(2));
     expect(connectBunnyPlayer).toHaveBeenCalledWith(expect.objectContaining({
       frame: expect.objectContaining({
         src: 'https://iframe.mediadelivery.net/embed/123/video-one',
@@ -57,7 +55,45 @@ describe('BunnyPlayer trusted adapter lifecycle', () => {
       resumeAtSeconds: 42,
       callbacks: expect.any(Object),
     }));
+
+    const connectionInput = vi.mocked(connectBunnyPlayer).mock.calls[0][0];
+    act(() => connectionInput.callbacks.onReady?.());
+    expect(disconnect).not.toHaveBeenCalled();
+    expect(connectBunnyPlayer).toHaveBeenCalledOnce();
+
+    fireEvent.load(screen.getByTitle('วิดีโอบทเรียน บทที่หนึ่ง'));
+    expect(disconnect).not.toHaveBeenCalled();
+    expect(connectBunnyPlayer).toHaveBeenCalledOnce();
     expect(screen.getByTitle('วิดีโอบทเรียน บทที่หนึ่ง')).toBeTruthy();
+
+    // Updating resumeAtSeconds on the same lesson does not tear down active playback.
+    view.rerender(
+      <BunnyPlayer
+        videoId="https://iframe.mediadelivery.net/embed/123/video-one"
+        lessonTitle="บทที่หนึ่ง"
+        resumeAtSeconds={55}
+        {...callbacks}
+      />,
+    );
+    expect(disconnect).not.toHaveBeenCalled();
+    expect(connectBunnyPlayer).toHaveBeenCalledOnce();
+
+    view.rerender(
+      <BunnyPlayer
+        videoId="https://iframe.mediadelivery.net/embed/123/video-next"
+        lessonTitle="บทถัดไป"
+        resumeAtSeconds={88}
+        {...callbacks}
+      />,
+    );
+    expect(disconnect).toHaveBeenCalledOnce();
+    expect(connectBunnyPlayer).toHaveBeenCalledTimes(2);
+    expect(connectBunnyPlayer).toHaveBeenLastCalledWith(expect.objectContaining({
+      frame: expect.objectContaining({
+        src: 'https://iframe.mediadelivery.net/embed/123/video-next',
+      }),
+      resumeAtSeconds: 88,
+    }));
 
     view.rerender(
       <BunnyPlayer
@@ -71,8 +107,32 @@ describe('BunnyPlayer trusted adapter lifecycle', () => {
     expect(screen.getByTitle('วิดีโอบทเรียน บทที่สอง')).toBeTruthy();
   });
 
-  it('turns trusted player errors into an inline reload action', async () => {
-    vi.mocked(connectBunnyPlayer).mockReturnValue({ disconnect: vi.fn() });
+  it('re-pings Bunny ready handshake on iframe load without disconnecting when onReady has not arrived yet', () => {
+    const disconnect = vi.fn();
+    vi.mocked(connectBunnyPlayer).mockReturnValue({ disconnect });
+    render(
+      <BunnyPlayer
+        videoId="https://iframe.mediadelivery.net/embed/123/video-one"
+        lessonTitle="บทที่หนึ่ง"
+      />,
+    );
+
+    const frame = screen.getByTitle('วิดีโอบทเรียน บทที่หนึ่ง') as HTMLIFrameElement;
+    const postMessage = vi.fn();
+    Object.defineProperty(frame, 'contentWindow', { value: { postMessage }, configurable: true });
+
+    fireEvent.load(frame);
+    expect(disconnect).not.toHaveBeenCalled();
+    expect(connectBunnyPlayer).toHaveBeenCalledOnce();
+    expect(postMessage).toHaveBeenCalledWith(
+      expect.stringContaining('"value":"ready"'),
+      'https://iframe.mediadelivery.net',
+    );
+  });
+
+  it('turns trusted player errors into an inline reload action', () => {
+    const disconnect = vi.fn();
+    vi.mocked(connectBunnyPlayer).mockReturnValue({ disconnect });
     render(
       <BunnyPlayer
         videoId="https://iframe.mediadelivery.net/embed/123/video-one"
@@ -80,19 +140,22 @@ describe('BunnyPlayer trusted adapter lifecycle', () => {
       />,
     );
     fireEvent.load(screen.getByTitle('วิดีโอบทเรียน บทที่หนึ่ง'));
-    await waitFor(() => expect(connectBunnyPlayer).toHaveBeenCalledTimes(2));
-    const input = vi.mocked(connectBunnyPlayer).mock.calls.at(-1)![0];
+    expect(connectBunnyPlayer).toHaveBeenCalledOnce();
+    expect(disconnect).not.toHaveBeenCalled();
+    const input = vi.mocked(connectBunnyPlayer).mock.calls[0][0];
 
     act(() => input.callbacks.onError?.());
     const retry = screen.getByRole('button', { name: 'ลองโหลดวิดีโออีกครั้ง' });
     const firstFrame = screen.getByTitle('วิดีโอบทเรียน บทที่หนึ่ง');
     fireEvent.click(retry);
+    expect(disconnect).toHaveBeenCalledOnce();
+    expect(connectBunnyPlayer).toHaveBeenCalledTimes(2);
     expect(screen.getByTitle('วิดีโอบทเรียน บทที่หนึ่ง')).not.toBe(firstFrame);
   });
 
-  it('does not lazy-load the primary lesson video iframe', () => {
+  it('does not lazy-load the primary lesson video iframe and shows a reduced-motion-safe navy shimmer until ready', () => {
     vi.mocked(connectBunnyPlayer).mockReturnValue({ disconnect: vi.fn() });
-    render(
+    const { container } = render(
       <BunnyPlayer
         videoId="https://iframe.mediadelivery.net/embed/123/video-one"
         lessonTitle="บทที่หนึ่ง"
@@ -101,6 +164,71 @@ describe('BunnyPlayer trusted adapter lifecycle', () => {
 
     const frame = screen.getByTitle('วิดีโอบทเรียน บทที่หนึ่ง');
     expect(frame.getAttribute('loading')).toBeNull();
+    expect(frame.parentElement?.className).toContain('bg-navy');
+    expect(frame.parentElement?.className).not.toContain('bg-muted');
+
+    const shimmer = container.querySelector('[data-player-loading]');
+    expect(shimmer).toBeTruthy();
+    expect(shimmer?.className).toContain('motion-reduce:animate-none');
+
+    const input = vi.mocked(connectBunnyPlayer).mock.calls[0][0];
+    act(() => input.callbacks.onReady?.());
+    expect(container.querySelector('[data-player-loading]')).toBeNull();
+  });
+
+  it('suppresses the slow-load alert when a pre-hydrated non-Bunny iframe already completed loading', async () => {
+    vi.useFakeTimers();
+    const getEntriesByName = vi.spyOn(window.performance, 'getEntriesByName').mockReturnValue([
+      {
+        initiatorType: 'iframe',
+        responseEnd: 145,
+      } as unknown as PerformanceEntry,
+    ]);
+
+    try {
+      const { container } = render(
+        <BunnyPlayer
+          videoId="https://www.youtube.com/watch?v=video-prehydrated"
+          lessonTitle="บทที่หนึ่ง"
+        />,
+      );
+
+      await act(async () => {
+        await Promise.resolve();
+        vi.advanceTimersByTime(8_000);
+      });
+
+      expect(screen.queryByText('วิดีโอกำลังโหลดช้าผิดปกติ')).toBeNull();
+      expect(container.querySelector('[data-player-loading]')).toBeNull();
+    } finally {
+      getEntriesByName.mockRestore();
+    }
+  });
+
+  it('clears the slow-load alert when the learner interacts with a working pre-hydrated non-Bunny iframe', async () => {
+    vi.useFakeTimers();
+    render(
+      <BunnyPlayer
+        videoId="https://vimeo.com/654321"
+        lessonTitle="บทที่หนึ่ง"
+      />,
+    );
+
+    await act(async () => {
+      vi.advanceTimersByTime(8_000);
+    });
+    expect(screen.getByText('วิดีโอกำลังโหลดช้าผิดปกติ')).toBeTruthy();
+
+    const frame = screen.getByTitle('วิดีโอบทเรียน บทที่หนึ่ง') as HTMLIFrameElement;
+    Object.defineProperty(document, 'activeElement', { value: frame, configurable: true });
+    try {
+      act(() => {
+        window.dispatchEvent(new Event('blur'));
+      });
+      expect(screen.queryByText('วิดีโอกำลังโหลดช้าผิดปกติ')).toBeNull();
+    } finally {
+      Object.defineProperty(document, 'activeElement', { value: document.body, configurable: true });
+    }
   });
 
   it('offers reload and dismiss actions when the iframe stays slow without permanently covering non-Bunny embeds', async () => {
