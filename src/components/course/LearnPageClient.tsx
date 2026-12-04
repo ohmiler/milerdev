@@ -347,7 +347,7 @@ export default function LearnPageClient({
                   data-learning-video-frame
                   className={cn(
                     'relative aspect-video overflow-hidden rounded-2xl bg-slate-950 shadow-[0_24px_64px_-28px_rgba(15,35,58,0.45)] ring-1 ring-border/80 [&_iframe]:h-full [&_iframe]:w-full',
-                    hideVideoForOverlay && 'invisible [&_iframe]:hidden',
+                    hideVideoForOverlay && 'pointer-events-none',
                   )}
                 >
                   <BunnyPlayer
@@ -458,27 +458,28 @@ export default function LearnPageClient({
 
             <nav className="mt-8 grid grid-cols-1 gap-3 border-t border-border/80 pt-6 sm:grid-cols-2" aria-label="เปลี่ยนบทเรียน">
               {prevLesson && (isEnrolled || prevLesson.isFreePreview) ? (
-                <Button asChild variant="outline" className="h-auto min-h-14 justify-start border-border/80 bg-card px-4 py-3 hover:border-link/40 hover:bg-card hover:shadow-[var(--shadow-sm)]">
+                <Button asChild variant="outline" className="h-auto min-h-14 min-w-0 max-w-full justify-start border-border/80 bg-card px-4 py-3 hover:border-link/40 hover:bg-card hover:shadow-[var(--shadow-sm)]">
                   <Link href={`/courses/${course.slug}/learn/${prevLesson.id}`}>
                     <ArrowLeft data-icon="inline-start" aria-hidden="true" />
                     <span className="min-w-0 text-left"><small className="block text-caption font-normal text-muted-foreground">บทก่อนหน้า</small><strong className="block truncate text-sm font-semibold">{prevLesson.title}</strong></span>
                   </Link>
                 </Button>
               ) : prevLesson ? (
-                <Button type="button" variant="outline" className="h-auto min-h-14 justify-start border-border/80 bg-card px-4 py-3 text-muted-foreground hover:border-link/40 hover:bg-card" onClick={() => openLockedDialog(prevLesson.id)}>
-                  <Lock data-icon="inline-start" aria-hidden="true" />บทก่อนหน้า · {prevLesson.title}
+                <Button type="button" variant="outline" className="h-auto min-h-14 min-w-0 max-w-full justify-start border-border/80 bg-card px-4 py-3 text-muted-foreground hover:border-link/40 hover:bg-card" onClick={() => openLockedDialog(prevLesson.id)}>
+                  <Lock data-icon="inline-start" aria-hidden="true" />
+                  <span className="min-w-0 text-left"><small className="block text-caption font-normal text-muted-foreground">บทก่อนหน้า</small><strong className="block truncate text-sm font-semibold">{prevLesson.title}</strong></span>
                 </Button>
               ) : <span className="hidden sm:block" />}
 
               {nextLesson && (isEnrolled || nextLesson.isFreePreview) ? (
-                <Button asChild variant={nextIsPrimary ? 'default' : 'outline'} className={cn('h-auto min-h-14 justify-end px-4 py-3', !nextIsPrimary && 'border-border/80 bg-card hover:border-link/40 hover:bg-card hover:shadow-[var(--shadow-sm)]')}>
+                <Button asChild variant={nextIsPrimary ? 'default' : 'outline'} className={cn('h-auto min-h-14 min-w-0 max-w-full justify-end px-4 py-3', !nextIsPrimary && 'border-border/80 bg-card hover:border-link/40 hover:bg-card hover:shadow-[var(--shadow-sm)]')}>
                   <Link href={`/courses/${course.slug}/learn/${nextLesson.id}`}>
                     <span className="min-w-0 text-right"><small className={cn('block text-caption font-normal', nextIsPrimary ? 'text-primary-foreground/75' : 'text-muted-foreground')}>{nextLabel}</small><strong className="block truncate text-sm font-semibold">{nextLesson.title}</strong></span>
                     <ArrowRight data-icon="inline-end" aria-hidden="true" />
                   </Link>
                 </Button>
               ) : nextLesson ? (
-                <Button type="button" variant="secondary" className="h-auto min-h-14 justify-end border border-border/80 px-4 py-3 hover:border-link/40" onClick={() => openLockedDialog(nextLesson.id)}>
+                <Button type="button" variant="secondary" className="h-auto min-h-14 min-w-0 max-w-full justify-end border border-border/80 px-4 py-3 hover:border-link/40" onClick={() => openLockedDialog(nextLesson.id)}>
                   <span className="min-w-0 text-right"><small className="block text-caption font-normal text-muted-foreground">บทถัดไป</small><strong className="block truncate text-sm font-semibold">{nextLesson.title}</strong></span>
                   <Lock data-icon="inline-end" aria-hidden="true" />
                 </Button>

@@ -84,6 +84,66 @@ function resolveEmbedUrl(videoId: string, libraryId: string | undefined, autopla
   return videoId;
 }
 
+const TRUSTED_BUNNY_ORIGINS = new Set([
+  'https://iframe.mediadelivery.net',
+  'https://video.bunnycdn.com',
+]);
+
+function getEmbedOrigin(url: string): string | null {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
+}
+
+function pingBunnyReady(frame: HTMLIFrameElement | null, url: string) {
+  const origin = getEmbedOrigin(url);
+  if (!origin || !TRUSTED_BUNNY_ORIGINS.has(origin) || !frame?.contentWindow) return;
+  try {
+    frame.contentWindow.postMessage(
+      JSON.stringify({
+        context: 'player.js',
+        version: '0.0.11',
+        method: 'addEventListener',
+        value: 'ready',
+        listener: 'milerdev-ready-onload',
+      }),
+      origin,
+    );
+  } catch {
+    // Ignore postMessage failures when the frame is still initializing or detached.
+  }
+}
+
+function isPreHydratedIframeLoaded(url: string, frame: HTMLIFrameElement | null): boolean {
+  if (typeof window === 'undefined' || !url) return false;
+  try {
+    const entries = window.performance?.getEntriesByName?.(url);
+    if (
+      entries?.some((entry) => {
+        const resource = entry as PerformanceResourceTiming;
+        return resource.initiatorType === 'iframe' && resource.responseEnd > 0;
+      })
+    ) {
+      return true;
+    }
+  } catch {
+    // Ignore environments without Resource Timing support.
+  }
+
+  if (!frame) return false;
+  try {
+    const doc = frame.contentDocument;
+    if (doc && doc.readyState === 'complete' && doc.URL && doc.URL !== 'about:blank') {
+      return true;
+    }
+  } catch {
+    // Cross-origin iframe contentDocument access throws SecurityError; expected.
+  }
+  return false;
+}
+
 export default function BunnyPlayer({
   videoId,
   libraryId,
@@ -100,6 +160,8 @@ export default function BunnyPlayer({
 }: BunnyPlayerProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const callbacksRef = useRef<BunnyPlayerCallbacks>({});
+  const resumeAtSecondsRef = useRef(resumeAtSeconds);
+  const bunnyReadyRef = useRef(false);
   const [loadedUrl, setLoadedUrl] = useState('');
   const [slowUrl, setSlowUrl] = useState('');
   const [dismissedSlowUrl, setDismissedSlowUrl] = useState('');
@@ -108,7 +170,8 @@ export default function BunnyPlayer({
 
   useEffect(() => {
     callbacksRef.current = { onTimeUpdate, onPlay, onPause, onEnded, onError, onResume };
-  }, [onEnded, onError, onPause, onPlay, onResume, onTimeUpdate]);
+    resumeAtSecondsRef.current = resumeAtSeconds;
+  }, [onEnded, onError, onPause, onPlay, onResume, onTimeUpdate, resumeAtSeconds]);
 
   const finalUrl = useMemo(
     () => resolveEmbedUrl(videoId, libraryId, autoplay),
@@ -117,15 +180,20 @@ export default function BunnyPlayer({
   const videoType = useMemo(() => detectVideoType(finalUrl), [finalUrl]);
 
   useEffect(() => {
+    bunnyReadyRef.current = false;
     // The iframe may finish loading before hydration attaches onLoad.
     if (videoType !== 'bunny') return;
     const frame = iframeRef.current;
     if (!frame) return;
     const connection = connectBunnyPlayer({
       frame,
-      resumeAtSeconds,
+      resumeAtSeconds: resumeAtSecondsRef.current,
       callbacks: {
-        onReady: () => setLoadedUrl(finalUrl),
+        onReady: () => {
+          bunnyReadyRef.current = true;
+          setLoadedUrl(finalUrl);
+          setSlowUrl('');
+        },
         onTimeUpdate: (seconds, duration) => callbacksRef.current.onTimeUpdate?.(seconds, duration),
         onPlay: () => callbacksRef.current.onPlay?.(),
         onPause: () => callbacksRef.current.onPause?.(),
@@ -137,8 +205,11 @@ export default function BunnyPlayer({
         },
       },
     });
-    return () => connection?.disconnect();
-  }, [finalUrl, loadedUrl, reloadNonce, resumeAtSeconds, videoType]);
+    return () => {
+      bunnyReadyRef.current = false;
+      connection?.disconnect();
+    };
+  }, [finalUrl, reloadNonce, videoType]);
 
   const iframeLoaded = loadedUrl === finalUrl;
   const playerFailed = failedUrl === finalUrl;
@@ -146,9 +217,58 @@ export default function BunnyPlayer({
 
   useEffect(() => {
     if (!finalUrl || iframeLoaded || playerFailed) return;
-    const timer = window.setTimeout(() => setSlowUrl(finalUrl), 8_000);
-    return () => window.clearTimeout(timer);
-  }, [finalUrl, iframeLoaded, playerFailed, reloadNonce]);
+
+    let cancelled = false;
+    const markLoaded = () => {
+      if (cancelled) return;
+      setLoadedUrl(finalUrl);
+      setSlowUrl('');
+    };
+
+    // Guard against pre-hydrated non-Bunny embeds (YouTube/Vimeo) whose load event fired before hydration.
+    if (videoType !== 'bunny' && reloadNonce === 0 && isPreHydratedIframeLoaded(finalUrl, iframeRef.current)) {
+      queueMicrotask(markLoaded);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const embedOrigin = videoType !== 'bunny' ? getEmbedOrigin(finalUrl) : null;
+    const handleWindowBlur = () => {
+      if (iframeRef.current && document.activeElement === iframeRef.current) {
+        markLoaded();
+      }
+    };
+    const handleEmbedMessage = (event: MessageEvent) => {
+      const frame = iframeRef.current;
+      if (!frame?.contentWindow || !embedOrigin) return;
+      if (event.source === frame.contentWindow && event.origin === embedOrigin) {
+        markLoaded();
+      }
+    };
+
+    if (videoType !== 'bunny') {
+      window.addEventListener('blur', handleWindowBlur);
+      window.addEventListener('message', handleEmbedMessage);
+    }
+
+    const timer = window.setTimeout(() => {
+      if (videoType !== 'bunny' && reloadNonce === 0 && isPreHydratedIframeLoaded(finalUrl, iframeRef.current)) {
+        markLoaded();
+        return;
+      }
+      if (!cancelled) setSlowUrl(finalUrl);
+    }, 8_000);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      if (videoType !== 'bunny') {
+        window.removeEventListener('blur', handleWindowBlur);
+        window.removeEventListener('message', handleEmbedMessage);
+      }
+    };
+  }, [finalUrl, iframeLoaded, playerFailed, reloadNonce, videoType]);
 
   const retry = () => {
     setLoadedUrl('');
@@ -175,7 +295,14 @@ export default function BunnyPlayer({
   }
 
   return (
-    <div className={cn('relative aspect-video overflow-hidden rounded-xl bg-muted', className)}>
+    <div className={cn('relative aspect-video overflow-hidden rounded-xl bg-navy', className)}>
+      {!iframeLoaded && !playerFailed && (
+        <div
+          aria-hidden="true"
+          data-player-loading
+          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-navy via-navy-raised to-navy animate-pulse motion-reduce:animate-none"
+        />
+      )}
       <iframe
         key={finalUrl + ':' + reloadNonce}
         ref={iframeRef}
@@ -184,6 +311,9 @@ export default function BunnyPlayer({
         onLoad={() => {
           setLoadedUrl(finalUrl);
           setSlowUrl('');
+          if (videoType === 'bunny' && !bunnyReadyRef.current) {
+            pingBunnyReady(iframeRef.current, finalUrl);
+          }
         }}
         className="absolute inset-0 size-full border-0"
         allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture"
