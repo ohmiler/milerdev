@@ -6,12 +6,14 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { connectBunnyPlayer, type BunnyPlayerCallbacks } from '@/lib/bunny/player-adapter';
+import { detectVideoType, resolveVideoEmbedUrl } from '@/lib/video/preview-url';
 import { cn } from '@/lib/utils';
 
 interface BunnyPlayerProps {
   videoId: string;
   libraryId?: string;
   lessonTitle?: string;
+  mode?: 'lesson' | 'preview';
   autoplay?: boolean;
   className?: string;
   resumeAtSeconds?: number;
@@ -21,67 +23,7 @@ interface BunnyPlayerProps {
   onEnded?: () => void;
   onError?: () => void;
   onResume?: (seconds: number) => void;
-}
-
-type VideoType = 'youtube' | 'vimeo' | 'bunny' | 'unknown';
-
-function detectVideoType(url: string): VideoType {
-  if (url.includes('youtube.com') || url.includes('youtube-nocookie.com') || url.includes('youtu.be')) return 'youtube';
-  if (url.includes('vimeo.com')) return 'vimeo';
-  if (url.includes('iframe.mediadelivery.net') || url.includes('video.bunnycdn.com')) return 'bunny';
-  return 'unknown';
-}
-
-function getYouTubeId(url: string): string | null {
-  const patterns = [
-    /(?:youtube\.com\/watch\?v=)([^&\s]+)/,
-    /(?:youtu\.be\/)([^?\s]+)/,
-    /(?:youtube\.com\/embed\/)([^?\s]+)/,
-    /(?:youtube-nocookie\.com\/embed\/)([^?\s]+)/,
-    /(?:youtube\.com\/v\/)([^?\s]+)/,
-  ];
-  for (const pattern of patterns) {
-    const match = url.match(pattern);
-    if (match) return match[1];
-  }
-  return null;
-}
-
-function getVimeoId(url: string): string | null {
-  const match = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
-  return match ? match[1] : null;
-}
-
-function resolveEmbedUrl(videoId: string, libraryId: string | undefined, autoplay: boolean) {
-  const videoType = detectVideoType(videoId);
-  if (videoType === 'youtube') {
-    const youtubeId = getYouTubeId(videoId);
-    if (youtubeId) {
-      return 'https://www.youtube-nocookie.com/embed/' + youtubeId + (autoplay ? '?autoplay=1&rel=0' : '?rel=0');
-    }
-  }
-  if (videoType === 'vimeo') {
-    const vimeoId = getVimeoId(videoId);
-    if (vimeoId) {
-      return 'https://player.vimeo.com/video/' + vimeoId + (autoplay ? '?dnt=1&autoplay=1' : '?dnt=1');
-    }
-  }
-  if (videoType === 'bunny') {
-    if (videoId.includes('/play/')) return videoId.replace('/play/', '/embed/');
-    if (videoId.includes('/embed/')) return videoId;
-    const match = videoId.match(/([a-f0-9-]{36})/i);
-    if (match && libraryId) {
-      return 'https://iframe.mediadelivery.net/embed/' + libraryId + '/' + match[1];
-    }
-    return videoId;
-  }
-  if (/^[a-f0-9-]{36}$/i.test(videoId) && libraryId) {
-    return 'https://iframe.mediadelivery.net/embed/' + libraryId + '/' + videoId;
-  }
-  if (libraryId && !videoId.includes('http')) {
-    return 'https://iframe.mediadelivery.net/embed/' + libraryId + '/' + videoId;
-  }
-  return videoId;
+  onRetry?: () => void | Promise<void>;
 }
 
 const TRUSTED_BUNNY_ORIGINS = new Set([
@@ -148,6 +90,7 @@ export default function BunnyPlayer({
   videoId,
   libraryId,
   lessonTitle,
+  mode,
   autoplay = false,
   className = '',
   resumeAtSeconds,
@@ -157,7 +100,9 @@ export default function BunnyPlayer({
   onEnded,
   onError,
   onResume,
+  onRetry,
 }: BunnyPlayerProps) {
+  const playerMode = mode ?? (lessonTitle ? 'lesson' : 'preview');
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const callbacksRef = useRef<BunnyPlayerCallbacks>({});
   const resumeAtSecondsRef = useRef(resumeAtSeconds);
@@ -174,15 +119,15 @@ export default function BunnyPlayer({
   }, [onEnded, onError, onPause, onPlay, onResume, onTimeUpdate, resumeAtSeconds]);
 
   const finalUrl = useMemo(
-    () => resolveEmbedUrl(videoId, libraryId, autoplay),
+    () => resolveVideoEmbedUrl(videoId, libraryId, autoplay),
     [autoplay, libraryId, videoId],
   );
-  const videoType = useMemo(() => detectVideoType(finalUrl), [finalUrl]);
+  const videoType = useMemo(() => detectVideoType(finalUrl ?? ''), [finalUrl]);
 
   useEffect(() => {
     bunnyReadyRef.current = false;
     // The iframe may finish loading before hydration attaches onLoad.
-    if (videoType !== 'bunny') return;
+    if (!finalUrl || videoType !== 'bunny') return;
     const frame = iframeRef.current;
     if (!frame) return;
     const connection = connectBunnyPlayer({
@@ -211,9 +156,9 @@ export default function BunnyPlayer({
     };
   }, [finalUrl, reloadNonce, videoType]);
 
-  const iframeLoaded = loadedUrl === finalUrl;
-  const playerFailed = failedUrl === finalUrl;
-  const playerSlow = slowUrl === finalUrl && !iframeLoaded && dismissedSlowUrl !== finalUrl;
+  const iframeLoaded = Boolean(finalUrl) && loadedUrl === finalUrl;
+  const playerFailed = Boolean(finalUrl) && failedUrl === finalUrl;
+  const playerSlow = Boolean(finalUrl) && slowUrl === finalUrl && !iframeLoaded && dismissedSlowUrl !== finalUrl;
 
   useEffect(() => {
     if (!finalUrl || iframeLoaded || playerFailed) return;
@@ -276,19 +221,28 @@ export default function BunnyPlayer({
     setDismissedSlowUrl('');
     setFailedUrl('');
     setReloadNonce((current) => current + 1);
+    void onRetry?.();
   };
 
   const dismissSlowAlert = () => {
-    setDismissedSlowUrl(finalUrl);
+    if (finalUrl) {
+      setDismissedSlowUrl(finalUrl);
+    }
   };
 
-  if (!videoId) {
+  if (!finalUrl) {
     return (
-      <Empty className={cn('aspect-video border', className)}>
+      <Empty className={cn('aspect-video border bg-background p-4 sm:p-8', className)}>
         <EmptyHeader>
           <EmptyMedia variant="icon"><VideoOff aria-hidden="true" /></EmptyMedia>
-          <EmptyTitle>ไม่มีวิดีโอสำหรับบทเรียนนี้</EmptyTitle>
-          <EmptyDescription>เลือกบทเรียนอื่นหรือลองกลับมาตรวจสอบอีกครั้งภายหลัง</EmptyDescription>
+          <EmptyTitle>
+            {playerMode === 'preview' ? 'ไม่สามารถแสดงวิดีโอตัวอย่างนี้ได้' : 'ไม่มีวิดีโอสำหรับบทเรียนนี้'}
+          </EmptyTitle>
+          <EmptyDescription>
+            {playerMode === 'preview'
+              ? 'ลิงก์วิดีโอตัวอย่างไม่ถูกต้องหรือยังไม่พร้อมใช้งาน'
+              : 'เลือกบทเรียนอื่นหรือลองกลับมาตรวจสอบอีกครั้งภายหลัง'}
+          </EmptyDescription>
         </EmptyHeader>
       </Empty>
     );
@@ -307,7 +261,7 @@ export default function BunnyPlayer({
         key={finalUrl + ':' + reloadNonce}
         ref={iframeRef}
         src={finalUrl}
-        title={lessonTitle ? 'วิดีโอบทเรียน ' + lessonTitle : 'วิดีโอตัวอย่างหลักสูตร'}
+        title={lessonTitle ? 'วิดีโอบทเรียน ' + lessonTitle : 'วิดีโอตัวอย่างคอร์ส'}
         onLoad={() => {
           setLoadedUrl(finalUrl);
           setSlowUrl('');
@@ -322,17 +276,27 @@ export default function BunnyPlayer({
       {(playerSlow || playerFailed) && (
         <div
           className={cn(
+            'absolute inset-0 flex flex-col items-center overflow-y-auto overscroll-contain',
             playerFailed
-              ? 'absolute inset-0 flex items-center justify-center bg-background/90 p-6'
-              : 'pointer-events-none absolute inset-x-4 bottom-4 flex justify-center',
+              ? 'bg-background/90 p-2.5 sm:p-6'
+              : 'pointer-events-none p-2.5 sm:p-4',
           )}
         >
-          <Alert className={cn('max-w-xl', !playerFailed && 'pointer-events-auto bg-background/95 shadow-lg')}>
+          <Alert
+            className={cn(
+              'w-full max-w-xl px-3 py-2.5 sm:px-4 sm:py-3',
+              playerFailed ? 'my-auto' : 'pointer-events-auto mt-auto bg-background/95 shadow-lg',
+            )}
+          >
             <TriangleAlert aria-hidden="true" />
             <AlertTitle>{playerFailed ? 'ยังเล่นวิดีโอนี้ไม่ได้' : 'วิดีโอกำลังโหลดช้าผิดปกติ'}</AlertTitle>
             <AlertDescription>
-              <p>ลองโหลดวิดีโอใหม่ หากความคืบหน้ายังบันทึกไม่สำเร็จอาจต้องลองบันทึกอีกครั้ง</p>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <p>
+                {playerMode === 'preview'
+                  ? 'ลองโหลดวิดีโอตัวอย่างใหม่อีกครั้ง หรือตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่'
+                  : 'ลองโหลดวิดีโอใหม่ หากความคืบหน้ายังบันทึกไม่สำเร็จอาจต้องลองบันทึกอีกครั้ง'}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-1.5 sm:mt-3 sm:gap-2">
                 <Button type="button" size="sm" variant="secondary" onClick={retry}>
                   ลองโหลดวิดีโออีกครั้ง
                 </Button>

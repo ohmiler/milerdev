@@ -180,7 +180,7 @@ export async function PUT(request: Request, { params }: RouteParams) {
         description: description !== undefined ? description : existingCourse.description,
         price: price !== undefined ? String(parseFloat(String(price)) || 0) : existingCourse.price,
         thumbnailUrl: thumbnailUrl !== undefined ? thumbnailUrl : existingCourse.thumbnailUrl,
-        previewVideoUrl: previewVideoUrl !== undefined ? (previewVideoUrl || null) : existingCourse.previewVideoUrl,
+        previewVideoUrl: previewVideoUrl !== undefined ? (previewVideoUrl?.trim() || null) : existingCourse.previewVideoUrl,
         promoPrice: promoPrice !== undefined ? (promoPrice ? String(parseFloat(String(promoPrice))) : null) : existingCourse.promoPrice,
         promoStartsAt: promoStartsAt !== undefined ? (promoStartsAt ? new Date(promoStartsAt) : null) : existingCourse.promoStartsAt,
         promoEndsAt: promoEndsAt !== undefined ? (promoEndsAt ? new Date(promoEndsAt) : null) : existingCourse.promoEndsAt,

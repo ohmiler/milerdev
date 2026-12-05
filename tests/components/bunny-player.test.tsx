@@ -11,12 +11,65 @@ import { connectBunnyPlayer } from '@/lib/bunny/player-adapter';
 describe('BunnyPlayer trusted adapter lifecycle', () => {
   it.each([
     ['https://www.youtube.com/watch?v=video-one', 'https://www.youtube-nocookie.com/embed/video-one?autoplay=1&rel=0'],
+    ['https://www.youtube.com/watch?si=abc&v=video-one#t=10', 'https://www.youtube-nocookie.com/embed/video-one?autoplay=1&rel=0'],
+    ['https://www.youtube.com/shorts/video-one?feature=share', 'https://www.youtube-nocookie.com/embed/video-one?autoplay=1&rel=0'],
+    ['https://www.youtube.com/live/video-one', 'https://www.youtube-nocookie.com/embed/video-one?autoplay=1&rel=0'],
     ['https://www.youtube-nocookie.com/embed/video-one', 'https://www.youtube-nocookie.com/embed/video-one?autoplay=1&rel=0'],
     ['https://vimeo.com/123456', 'https://player.vimeo.com/video/123456?dnt=1&autoplay=1'],
+    ['https://vimeo.com/123456/a1b2c3d4e5', 'https://player.vimeo.com/video/123456?dnt=1&h=a1b2c3d4e5&autoplay=1'],
+    ['https://player.vimeo.com/video/123456?h=a1b2c3d4e5', 'https://player.vimeo.com/video/123456?dnt=1&h=a1b2c3d4e5&autoplay=1'],
   ])('uses provider privacy options for %s without requiring analytics consent', (videoId, expectedUrl) => {
     render(<BunnyPlayer videoId={videoId} autoplay />);
-    expect(screen.getByTitle('วิดีโอตัวอย่างหลักสูตร').getAttribute('src')).toBe(expectedUrl);
+    expect(screen.getByTitle('วิดีโอตัวอย่างคอร์ส').getAttribute('src')).toBe(expectedUrl);
     expect(connectBunnyPlayer).not.toHaveBeenCalled();
+  });
+
+  it('passes autoplay=true to Bunny embeds when autoplay is enabled and preserves signed query params', () => {
+    vi.mocked(connectBunnyPlayer).mockReturnValue({ disconnect: vi.fn() });
+    render(
+      <BunnyPlayer
+        videoId="https://iframe.mediadelivery.net/embed/123/video-one?token=abc&expires=1999999999"
+        autoplay
+      />,
+    );
+
+    const frame = screen.getByTitle('วิดีโอตัวอย่างคอร์ส');
+    expect(frame.getAttribute('src')).toBe(
+      'https://iframe.mediadelivery.net/embed/123/video-one?token=abc&expires=1999999999&autoplay=true',
+    );
+    expect(connectBunnyPlayer).toHaveBeenCalledOnce();
+  });
+
+  it.each(['', '   ', 'javascript:alert(1)', '/courses/self', 'https://www.youtube.com/channel/UC123'])(
+    'shows the empty state instead of rendering an unsafe or blank iframe for %s',
+    (videoId) => {
+      const { container } = render(<BunnyPlayer videoId={videoId} mode="preview" />);
+      expect(container.querySelector('iframe')).toBeNull();
+      expect(screen.getByText('ไม่สามารถแสดงวิดีโอตัวอย่างนี้ได้')).toBeTruthy();
+    },
+  );
+
+  it('uses preview-appropriate copy without lesson progress text and delegates onRetry in preview mode', async () => {
+    vi.useFakeTimers();
+    const onRetry = vi.fn();
+    render(
+      <BunnyPlayer
+        videoId="https://www.youtube.com/watch?v=video-slow"
+        mode="preview"
+        onRetry={onRetry}
+      />,
+    );
+
+    await act(async () => {
+      vi.advanceTimersByTime(8_000);
+    });
+
+    expect(screen.getByText('วิดีโอกำลังโหลดช้าผิดปกติ')).toBeTruthy();
+    expect(screen.getByText(/ลองโหลดวิดีโอตัวอย่างใหม่อีกครั้ง/)).toBeTruthy();
+    expect(screen.queryByText(/ความคืบหน้า/)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'ลองโหลดวิดีโออีกครั้ง' }));
+    expect(onRetry).toHaveBeenCalledOnce();
   });
   beforeEach(() => {
     vi.clearAllMocks();

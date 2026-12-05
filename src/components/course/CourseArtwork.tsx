@@ -8,6 +8,8 @@ interface CourseArtworkProps {
   compact?: boolean;
   // For a small cover beside the course's own title, as in the dashboard rows: no text at all.
   bare?: boolean;
+  // Leaves bottom-left room for the course preview pill on covers without an uploaded image.
+  reserveBottomCorner?: boolean;
 }
 
 const ARTWORK_THEMES = {
@@ -68,13 +70,33 @@ function selectArtworkTheme(slug: string, title: string, tags?: Array<{ name: st
   return ARTWORK_THEMES[fallbackKey];
 }
 
-export default function CourseArtwork({ title, slug, tags, compact = false, bare = false }: CourseArtworkProps) {
+export default function CourseArtwork({
+  title,
+  slug,
+  tags,
+  compact = false,
+  bare = false,
+  reserveBottomCorner = false,
+}: CourseArtworkProps) {
   const theme = selectArtworkTheme(slug, title, tags);
   const artworkNumber = String((hashCourseSlug(slug) % 24) + 1).padStart(2, '0');
+  const reserveCorner = reserveBottomCorner && !compact && !bare;
 
   return (
     // Fills its parent, which sets the size: a long title is clamped instead of stretching the cover.
-    <div className={cn('relative flex size-full flex-col overflow-hidden bg-navy bg-gradient-to-br from-navy via-navy to-navy-raised text-white', bare ? 'justify-end p-3' : compact ? 'justify-end p-4' : 'justify-between p-5 sm:p-6')} aria-hidden="true">
+    <div
+      className={cn(
+        'relative flex size-full flex-col overflow-hidden bg-navy bg-gradient-to-br from-navy via-navy to-navy-raised text-white',
+        bare
+          ? 'justify-end p-3'
+          : compact
+            ? 'justify-end p-4'
+            : reserveCorner
+              ? 'justify-between px-5 pt-4 pb-16 sm:px-6 sm:pt-5 sm:pb-16'
+              : 'justify-between p-5 sm:p-6',
+      )}
+      aria-hidden="true"
+    >
       <div className="pointer-events-none absolute inset-0 opacity-[0.14] [background-image:radial-gradient(rgba(255,255,255,0.45)_1px,transparent_1px)] [background-size:20px_20px] [mask-image:linear-gradient(to_bottom_right,black,transparent_78%)]" />
       <div className={cn('pointer-events-none absolute -top-14 -right-12 size-52 rounded-full blur-3xl', theme.glow)} />
 
@@ -105,7 +127,7 @@ export default function CourseArtwork({ title, slug, tags, compact = false, bare
       ) : (
         <div className="relative min-w-0">
           {compact ? null : (
-            <div className="mb-2.5 flex flex-wrap gap-1.5 sm:mb-3">
+            <div className={cn('flex flex-wrap gap-1.5', reserveCorner ? 'mb-2' : 'mb-2.5 sm:mb-3')}>
               {(tags?.length ? tags.slice(0, 2) : [{ name: 'คอร์สออนไลน์ภาษาไทย' }]).map((tag) => (
                 <span key={tag.name} className={cn('rounded-full border px-2.5 py-0.5 text-caption font-medium backdrop-blur-sm', theme.pill)}>
                   {tag.name}
@@ -113,8 +135,8 @@ export default function CourseArtwork({ title, slug, tags, compact = false, bare
               ))}
             </div>
           )}
-          <strong className={cn('line-clamp-2 max-w-[17rem] leading-snug font-semibold text-white/95 text-balance', compact ? 'text-sm' : 'text-lg sm:text-xl')}>{title}</strong>
-          <span className={cn('block h-0.5 w-10 rounded-full opacity-90', compact ? 'mt-2.5' : 'mt-3.5', theme.accent)} />
+          <strong className={cn('line-clamp-2 max-w-[17rem] leading-snug font-semibold text-white/95 text-balance', compact ? 'text-sm' : reserveCorner ? 'text-base sm:text-lg' : 'text-lg sm:text-xl')}>{title}</strong>
+          <span className={cn('block h-0.5 w-10 rounded-full opacity-90', compact || reserveCorner ? 'mt-2.5' : 'mt-3.5', theme.accent)} />
         </div>
       )}
     </div>
