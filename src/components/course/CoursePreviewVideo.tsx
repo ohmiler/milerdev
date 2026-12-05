@@ -117,7 +117,7 @@ export default function CoursePreviewVideo({ previewVideoUrl, courseSlug }: Cour
             </Button>
           </DialogClose>
         </div>
-        <div className="aspect-video bg-navy">
+        <div className="aspect-video overflow-hidden bg-navy">
           {showModal && isRefreshingUrl ? (
             <div
               role="status"

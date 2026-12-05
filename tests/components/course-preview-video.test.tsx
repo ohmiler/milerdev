@@ -93,12 +93,19 @@ describe('course preview video', () => {
 
     await user.click(trigger);
     const dialog = await screen.findByRole('dialog', { name: 'วิดีโอตัวอย่างคอร์ส' });
+    const overlay = document.querySelector('[data-slot="dialog-overlay"]');
     const header = dialog.querySelector('[data-slot="dialog-header"]');
 
     expect(header?.className).toContain('pr-0');
     expect(header?.className).not.toContain('pr-10');
     expect(dialog.className).toContain('max(20rem,calc((100dvh-10rem)*16/9))');
-    expect(dialog.querySelector('.aspect-video.bg-navy')).toBeTruthy();
+    expect(dialog.className).toContain('inset-0');
+    expect(dialog.className).toContain('m-auto');
+    expect(dialog.className).not.toContain('-translate-x-1/2');
+    expect(dialog.className).not.toContain('data-open:zoom-in-95');
+    expect(overlay?.className).toContain('bg-navy/75');
+    expect(overlay?.className).not.toContain('backdrop-blur');
+    expect(dialog.querySelector('.aspect-video.overflow-hidden.bg-navy')).toBeTruthy();
   });
 
   it('refreshes an expiring Bunny signed URL when opening the modal', async () => {
