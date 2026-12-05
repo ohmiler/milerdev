@@ -31,4 +31,13 @@ describe('CourseArtwork', () => {
     expect(html).not.toContain('Next.js');
     expect(html).not.toMatch(/MD—\d{2}/);
   });
+
+  it('reserves bottom padding when a course preview pill overlays the bottom-left corner', () => {
+    const html = renderToStaticMarkup(
+      <CourseArtwork reserveBottomCorner title={title} slug="long-thai" tags={[{ name: 'Next.js' }]} />,
+    );
+
+    expect(html).toContain('pb-16');
+    expect(html).toContain(title);
+  });
 });

@@ -32,6 +32,7 @@ import { courses, users, courseTags, tags } from '@/lib/db/schema';
 import { readCoursePageLessons } from '@/lib/courses/page-lessons';
 import { eq, and } from 'drizzle-orm';
 import { extractBunnyVideoInfo, generateSignedVideoUrl, isBunnyVideo } from '@/lib/bunny/stream';
+import { normalizePreviewVideoUrl } from '@/lib/video/preview-url';
 import { getExcerpt, getSanitizedRichContentCached, htmlToPlainText } from '@/lib/security/sanitize';
 import { absoluteUrl, DEFAULT_OG_IMAGE, serializeJsonLd, SITE_URL } from '@/lib/content/seo';
 import { FOUNDER } from '@/lib/content/founder';
@@ -216,14 +217,15 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
     notFound();
   }
 
-  const signedPreviewVideoUrl = course.previewVideoUrl && isBunnyVideo(course.previewVideoUrl)
+  const normalizedPreviewVideoUrl = normalizePreviewVideoUrl(course.previewVideoUrl);
+  const signedPreviewVideoUrl = normalizedPreviewVideoUrl && isBunnyVideo(normalizedPreviewVideoUrl)
     ? (() => {
-        const bunnyVideo = extractBunnyVideoInfo(course.previewVideoUrl);
+        const bunnyVideo = extractBunnyVideoInfo(normalizedPreviewVideoUrl);
         return bunnyVideo
           ? generateSignedVideoUrl(bunnyVideo.videoId, 3600, bunnyVideo.libraryId)
-          : course.previewVideoUrl;
+          : normalizedPreviewVideoUrl;
       })()
-    : course.previewVideoUrl;
+    : normalizedPreviewVideoUrl;
 
   // Calculate total course duration
   const totalSeconds = course.lessons.reduce((sum: number, l: { videoDuration: number | null }) => sum + (l.videoDuration || 0), 0);
@@ -482,10 +484,22 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
                           className="aspect-video w-full object-cover"
                         />
                       ) : (
-                        <div className="aspect-video overflow-hidden"><CourseArtwork title={course.title} slug={course.slug} tags={course.tags} /></div>
+                        <div className="aspect-video overflow-hidden">
+                          <CourseArtwork
+                            title={course.title}
+                            slug={course.slug}
+                            tags={course.tags}
+                            reserveBottomCorner={Boolean(signedPreviewVideoUrl)}
+                          />
+                        </div>
                       )}
                     </ViewTransition>
-                    {signedPreviewVideoUrl && <CoursePreviewVideo previewVideoUrl={signedPreviewVideoUrl} />}
+                    {signedPreviewVideoUrl && (
+                      <CoursePreviewVideo
+                        courseSlug={course.slug}
+                        previewVideoUrl={signedPreviewVideoUrl}
+                      />
+                    )}
                   </div>
                   <aside aria-label="ตัวอย่างและการสมัครเรียน" className="max-lg:space-y-3 lg:shrink-0">
                     <CardContent id="course-action" className="scroll-mt-28 rounded-2xl bg-card p-6 max-lg:border lg:rounded-none">
