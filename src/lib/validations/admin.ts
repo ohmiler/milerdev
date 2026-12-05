@@ -6,6 +6,7 @@ import {
     COURSE_SUMMARY_MAX,
 } from '@/lib/courses/content';
 import { normalizeImageUrl } from '@/lib/url';
+import { normalizePreviewVideoUrl } from '@/lib/video/preview-url';
 
 // Accepts exactly what course pages can display (see normalizeImageUrl): full http(s) URLs,
 // URLs that older uploads saved without a scheme, and site-relative paths. Saves the
@@ -50,8 +51,23 @@ const courseContentListSchema = (label: string) => z.array(
     z.string().max(COURSE_CONTENT_ITEM_MAX, `${label}แต่ละข้อยาวเกิน ${COURSE_CONTENT_ITEM_MAX} ตัวอักษร`),
 ).max(COURSE_CONTENT_LIST_MAX, `${label}ใส่ได้ไม่เกิน ${COURSE_CONTENT_LIST_MAX} ข้อ`).optional().nullable();
 
+const previewVideoUrlSchema = z.string()
+    .max(2000, 'ลิงก์วิดีโอแนะนำยาวเกิน 2,000 ตัวอักษร')
+    .transform((value, ctx) => {
+        if (!value.trim()) return '';
+        const normalized = normalizePreviewVideoUrl(value);
+        if (!normalized) {
+            ctx.addIssue({
+                code: 'custom',
+                message: 'ลิงก์วิดีโอแนะนำต้องเป็นลิงก์ของ Bunny.net, YouTube หรือ Vimeo ที่ถูกต้อง',
+            });
+            return z.NEVER;
+        }
+        return normalized;
+    });
+
 export const updateCourseSchema = createCourseSchema.omit({ status: true }).partial().extend({
-    previewVideoUrl: z.string().max(2000, 'ลิงก์วิดีโอแนะนำยาวเกิน 2,000 ตัวอักษร').optional().nullable().or(z.literal('')),
+    previewVideoUrl: previewVideoUrlSchema.optional().nullable(),
     promoPrice: z.union([z.string(), z.number()]).optional().nullable(),
     promoStartsAt: promoTimeSchema,
     promoEndsAt: promoTimeSchema,

@@ -29,6 +29,7 @@ const MANIFEST: Record<string, RouteClass> = {
     'certificates/route.ts': 'auth',
     'checkout/review/route.ts': 'auth',
     'contact/route.ts': 'public',
+    'courses/[slug]/preview-video/route.ts': 'public',
     'courses/[slug]/reviews/route.ts': 'mixed',
     'courses/route.ts': 'mixed',
     'enroll/route.ts': 'auth',

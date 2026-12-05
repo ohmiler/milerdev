@@ -132,4 +132,35 @@ describe('Admin course page content', () => {
     expect((await put({ learningOutcomes: Array.from({ length: 9 }, (_, index) => `ข้อ ${index}`) })).status).toBe(400);
     expect(mocks.dbUpdate).not.toHaveBeenCalled();
   });
+
+  it('normalizes supported preview video URLs and stores whitespace-only values as null', async () => {
+    mocks.dbLimit.mockResolvedValueOnce([existingCourse]);
+    const validResponse = await put({
+      previewVideoUrl: '  https://www.youtube.com/watch?si=abc&v=dQw4w9WgXcQ  ',
+    });
+    expect(validResponse.status).toBe(200);
+    expect(mocks.dbSet).toHaveBeenCalledWith(expect.objectContaining({
+      previewVideoUrl: 'https://www.youtube.com/watch?si=abc&v=dQw4w9WgXcQ',
+    }));
+
+    mocks.dbLimit.mockResolvedValueOnce([existingCourse]);
+    const clearedResponse = await put({ previewVideoUrl: '   ' });
+    expect(clearedResponse.status).toBe(200);
+    expect(mocks.dbSet).toHaveBeenLastCalledWith(expect.objectContaining({
+      previewVideoUrl: null,
+    }));
+  });
+
+  it.each([
+    'javascript:alert(1)',
+    '/courses/course-a',
+    'https://example.com/preview.mp4',
+    'https://www.youtube.com/channel/UC123',
+  ])('rejects unsupported preview video URL %s without writing', async (previewVideoUrl) => {
+    const response = await put({ previewVideoUrl });
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ code: 'INVALID_REQUEST' });
+    expect(mocks.dbUpdate).not.toHaveBeenCalled();
+  });
 });
