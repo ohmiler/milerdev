@@ -33,13 +33,17 @@ function DialogClose({
 
 function DialogOverlay({
   className,
+  blur = true,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
+}: React.ComponentProps<typeof DialogPrimitive.Overlay> & {
+  blur?: boolean
+}) {
   return (
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 isolate z-50 bg-foreground/45 duration-150 supports-backdrop-filter:backdrop-blur-sm data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 motion-reduce:animate-none motion-reduce:transition-none",
+        "fixed inset-0 isolate z-50 bg-foreground/45 duration-150 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 motion-reduce:animate-none motion-reduce:transition-none",
+        blur && "supports-backdrop-filter:backdrop-blur-sm",
         className
       )}
       {...props}
@@ -49,28 +53,42 @@ function DialogOverlay({
 
 function DialogContent({
   className,
+  overlayClassName,
+  blurOverlay,
   children,
   showCloseButton = true,
   size = "default",
   variant = "default",
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
+  overlayClassName?: string
+  blurOverlay?: boolean
   showCloseButton?: boolean
   size?: "default" | "wide" | "media"
   variant?: "default" | "destructive" | "media"
 }) {
+  const isMedia = size === "media"
+  const shouldBlurOverlay = blurOverlay ?? !isMedia
+
   return (
     <DialogPortal>
-      <DialogOverlay />
+      <DialogOverlay
+        blur={shouldBlurOverlay}
+        className={cn(isMedia && "bg-navy/75", overlayClassName)}
+      />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         data-size={size}
         data-variant={variant}
         className={cn(
-          "group/dialog-content fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-6 overflow-y-auto overscroll-contain rounded-2xl bg-popover p-6 text-sm text-popover-foreground shadow-xl ring-1 ring-foreground/10 duration-150 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 motion-reduce:animate-none motion-reduce:transition-none",
+          "group/dialog-content fixed z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] gap-6 overscroll-contain rounded-2xl bg-popover p-6 text-sm text-popover-foreground shadow-xl ring-1 ring-foreground/10 duration-150 outline-none motion-reduce:animate-none motion-reduce:transition-none",
+          // Media dialogs host cross-origin video iframes: avoid backdrop-blur tile seams and
+          // transform/scroll-layer OOPIF compositing glitches in Chromium.
+          isMedia
+            ? "inset-0 m-auto h-fit overflow-hidden p-3 sm:max-w-5xl [@media(max-height:360px)]:overflow-y-auto"
+            : "top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 overflow-y-auto data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           size === "default" && "sm:max-w-md",
           size === "wide" && "sm:max-w-2xl",
-          size === "media" && "p-3 sm:max-w-5xl",
           variant === "destructive" && "ring-destructive/20",
           variant === "media" && "bg-foreground text-background",
           className
