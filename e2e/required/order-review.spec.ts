@@ -81,15 +81,15 @@ for (const type of ['course', 'bundle'] as const) {
     });
     // Synthetic fixture proof: the server's provider adapter blocks all real SlipOK traffic.
     await transfer.getByLabel('แนบสลิปการโอนเงิน').setInputFiles({ name: 'fixture.png', mimeType: 'image/png', buffer: Buffer.from('fixture-only') });
-    await transfer.getByRole('button', { name: 'ตรวจสอบและชำระเงิน' }).click();
+    await transfer.getByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' }).click();
     await expect(transfer.getByRole('button', { name: 'กำลังตรวจสอบสลิป...' })).toBeDisabled();
     await page.keyboard.press('Escape');
     await expect(transfer).toBeVisible();
     releaseResponse();
     await expect(transfer.getByText('ยังดำเนินการไม่สำเร็จ', { exact: true })).toBeVisible();
-    await expect(transfer.getByRole('button', { name: 'ตรวจสอบและชำระเงิน' })).toBeEnabled();
-    await transfer.getByRole('button', { name: 'ตรวจสอบและชำระเงิน' }).click();
-    await expect(transfer.getByRole('button', { name: 'ตรวจสอบและชำระเงิน' })).toBeEnabled();
+    await expect(transfer.getByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' })).toBeEnabled();
+    await transfer.getByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' }).click();
+    await expect(transfer.getByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' })).toBeEnabled();
     await transfer.getByRole('button', { name: 'ตรวจสถานะอีกครั้ง' }).click();
     await expect(transfer.getByText('รายการนี้ยังรอหลักฐานการชำระเงิน', { exact: true })).toBeVisible();
     expect(intentCreations).toBe(0);
