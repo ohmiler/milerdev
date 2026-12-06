@@ -111,9 +111,8 @@ export default async function CertificatePage({ params }: Props) {
     );
   }
 
-  if (lookup.kind === 'not_found') notFound();
-
-  const cert = lookup.credential;
+  const cert = lookup.kind === 'found' ? lookup.credential : null;
+  if (!cert) notFound();
   const isRevoked = !!cert.revokedAt;
   const { code: certificateCode, ...certificateData } = cert;
 
