@@ -1,9 +1,12 @@
+import 'server-only';
+
 import { NextResponse } from 'next/server';
 
 import { auth } from '@/lib/auth';
 import { isDuplicateKeyError } from '@/lib/db/safe-insert';
 import { sendEnrollmentEmail, sendPaymentConfirmation } from '@/lib/notifications/email';
 import { logError } from '@/lib/error-handler';
+import { decimalToMinorUnits } from '@/lib/commerce/payment-fulfillment';
 import {
   claimPromptPayIntent,
   fulfillPromptPayIntent,
@@ -11,18 +14,71 @@ import {
 } from '@/lib/commerce/promptpay-fulfillment';
 import { PromptPayIntentError } from '@/lib/commerce/promptpay-intent';
 import { slipTimeProblem, slipTransferredAt, type SlipTimeProblem } from '@/lib/commerce/promptpay-slip-time';
+import { matchesImageSignature } from '@/lib/media/image-signature';
 import { checkRateLimit, rateLimits, rateLimitResponse } from '@/lib/security/rate-limit';
 
 const allowedTypes = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
 
 // SlipOK error code: the slip's receiver is not the account bound to the branch.
 const SLIPOK_WRONG_RECEIVER = 1014;
+const WRONG_RECEIVER_ERROR = 'สลิปนี้ไม่ได้โอนเข้าบัญชีของ MilerDev กรุณาตรวจสอบบัญชีปลายทาง';
+
+interface SlipReceiver {
+  displayName?: unknown;
+  name?: unknown;
+  proxy?: { type?: unknown; value?: unknown } | null;
+  account?: { type?: unknown; value?: unknown } | null;
+}
 
 const slipTimeErrors: Record<SlipTimeProblem, string> = {
   unknown_time: 'ไม่สามารถอ่านเวลาโอนจากสลิปได้ กรุณาลองใหม่หรือติดต่อทีมงาน',
   too_old: 'สลิปนี้โอนไว้นานก่อนสร้างรายการชำระเงิน กรุณาใช้สลิปของรายการนี้',
   in_future: 'เวลาโอนในสลิปไม่ถูกต้อง กรุณาติดต่อทีมงาน',
 };
+
+function matchesExpectedReceiver(receiver: SlipReceiver | undefined): boolean {
+  const rawExpectedDigits = (process.env.SLIPOK_EXPECTED_RECEIVER_DIGITS ?? '').trim();
+  const expectedName = (process.env.SLIPOK_EXPECTED_RECEIVER_NAME ?? '').trim().toLowerCase();
+
+  // When neither env var is configured, rely on SlipOK log=true / error 1014 verification.
+  if (!rawExpectedDigits && !expectedName) {
+    return true;
+  }
+
+  if (!receiver || typeof receiver !== 'object') {
+    return false;
+  }
+
+  if (rawExpectedDigits) {
+    const expectedDigits = rawExpectedDigits
+      .split(',')
+      .map((entry) => entry.replace(/\D/g, ''))
+      .filter((entry) => entry.length > 0);
+    if (expectedDigits.length === 0) return false;
+
+    const receiverDigits = [receiver.proxy?.value, receiver.account?.value]
+      .filter((value): value is string => typeof value === 'string')
+      .map((value) => value.replace(/\D/g, ''))
+      .filter((digits) => digits.length > 0);
+
+    const digitsMatched = receiverDigits.some((actualDigits) =>
+      expectedDigits.some((allowedSuffix) => actualDigits.endsWith(allowedSuffix)),
+    );
+    if (!digitsMatched) return false;
+  }
+
+  if (expectedName) {
+    const receiverNames = [receiver.displayName, receiver.name]
+      .filter((value): value is string => typeof value === 'string')
+      .map((value) => value.trim().toLowerCase())
+      .filter((name) => name.length > 0);
+
+    const nameMatched = receiverNames.some((actualName) => actualName.includes(expectedName));
+    if (!nameMatched) return false;
+  }
+
+  return true;
+}
 
 export async function handlePromptPaySlip(
   request: Request,
@@ -47,6 +103,13 @@ export async function handlePromptPaySlip(
     }
     if (slipFile.size > 5 * 1024 * 1024) {
       return NextResponse.json({ error: 'ไฟล์ต้องมีขนาดไม่เกิน 5MB' }, { status: 400 });
+    }
+    const headerBytes = new Uint8Array(await slipFile.slice(0, 12).arrayBuffer());
+    if (!matchesImageSignature(headerBytes, slipFile.type)) {
+      return NextResponse.json(
+        { error: 'ไฟล์ที่อัปโหลดไม่ใช่รูปภาพที่ถูกต้อง กรุณาใช้ไฟล์ JPG, PNG หรือ WEBP' },
+        { status: 400 },
+      );
     }
 
     const claim = await claimPromptPayIntent({
@@ -79,6 +142,7 @@ export async function handlePromptPaySlip(
         transTimestamp?: string;
         transDate?: string;
         transTime?: string;
+        receiver?: SlipReceiver;
       };
     };
     try {
@@ -108,15 +172,32 @@ export async function handlePromptPaySlip(
 
     const slipAmount = slipResult.data?.amount;
     const promptpayTransRef = slipResult.data?.transRef;
-    if (!slipResult.success || typeof slipAmount !== 'number' || slipAmount < claim.amount || !promptpayTransRef) {
+    const expectedAmountMinor = typeof claim.amount === 'number' && Number.isFinite(claim.amount)
+      ? decimalToMinorUnits(String(claim.amount))
+      : null;
+    const slipAmountMinor = typeof slipAmount === 'number' && Number.isFinite(slipAmount)
+      ? decimalToMinorUnits(String(slipAmount))
+      : null;
+    const amountMismatch = expectedAmountMinor === null
+      || slipAmountMinor === null
+      || slipAmountMinor !== expectedAmountMinor;
+
+    if (!slipResult.success || amountMismatch || !promptpayTransRef) {
       await releasePromptPayIntent(paymentId);
       const wrongReceiver = slipResult.code === SLIPOK_WRONG_RECEIVER || slipResult.data?.code === SLIPOK_WRONG_RECEIVER;
       return NextResponse.json({
         success: false,
         error: wrongReceiver
-          ? 'สลิปนี้ไม่ได้โอนเข้าบัญชีของ MilerDev กรุณาตรวจสอบบัญชีปลายทาง'
-          : slipResult.message || 'ไม่สามารถตรวจสอบสลิปได้ กรุณาลองใหม่',
+          ? WRONG_RECEIVER_ERROR
+          : slipResult.success && amountMismatch
+            ? 'ยอดเงินในสลิปไม่ตรงกับยอดที่ต้องชำระ กรุณาตรวจสอบสลิปหรือติดต่อทีมงาน'
+            : slipResult.message || 'ไม่สามารถตรวจสอบสลิปได้ กรุณาลองใหม่',
       }, { status: 400 });
+    }
+
+    if (!matchesExpectedReceiver(slipResult.data?.receiver)) {
+      await releasePromptPayIntent(paymentId);
+      return NextResponse.json({ success: false, error: WRONG_RECEIVER_ERROR }, { status: 400 });
     }
 
     const timeProblem = slipTimeProblem(slipTransferredAt(slipResult.data), claim.payment.createdAt, new Date());
@@ -150,7 +231,7 @@ export async function handlePromptPaySlip(
         }),
       ]).catch((error) => logError(
         error instanceof Error ? error : new Error(String(error)),
-        { action: 'Failed to send PromptPay fulfillment email' },
+        { action: 'commerce.promptpay.email_failed' },
       ));
     }
 
@@ -172,7 +253,7 @@ export async function handlePromptPaySlip(
       return NextResponse.json({ success: false, error: error.code }, { status });
     }
     logError(error instanceof Error ? error : new Error(String(error)), {
-      action: `Error verifying ${targetType} PromptPay slip`,
+      action: 'commerce.promptpay.verify_failed',
     });
     return NextResponse.json({ error: 'Failed to verify slip' }, { status: 500 });
   }

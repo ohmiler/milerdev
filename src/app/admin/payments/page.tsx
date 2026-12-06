@@ -32,6 +32,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -134,6 +135,7 @@ export default function AdminPaymentsPage() {
   const [updatingStatus, setUpdatingStatus] = useState<string | null>(null);
   const [statusIntent, setStatusIntent] = useState<StatusIntent>(null);
   const [statusReason, setStatusReason] = useState('');
+  const [statusTransRef, setStatusTransRef] = useState('');
   const [statusError, setStatusError] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [methodFilter, setMethodFilter] = useState('all');
@@ -190,11 +192,22 @@ export default function AdminPaymentsPage() {
     router.replace(nextTab === 'reconciliation' ? '/admin/payments?tab=reconciliation' : '/admin/payments', { scroll: false });
   };
 
+  const showTransRefField = statusIntent?.newStatus === 'completed'
+    && (statusIntent.payment.method === 'promptpay' || statusIntent.payment.method === 'bank_transfer');
+
   const openStatusDialog = (payment: Payment, newStatus: Payment['status']) => {
     if (showingStaleRows || newStatus === payment.status) return;
     setStatusReason('');
+    setStatusTransRef('');
     setStatusError('');
     setStatusIntent({ payment, newStatus });
+  };
+
+  const closeStatusDialog = () => {
+    setStatusIntent(null);
+    setStatusReason('');
+    setStatusTransRef('');
+    setStatusError('');
   };
 
   const handleStatusChange = async () => {
@@ -204,6 +217,11 @@ export default function AdminPaymentsPage() {
       setStatusError('เหตุผลต้องมีอย่างน้อย 5 ตัวอักษร');
       return;
     }
+    const trimmedTransRef = showTransRefField ? statusTransRef.trim() : '';
+    if (trimmedTransRef.length > 255) {
+      setStatusError('เลขอ้างอิงสลิปต้องยาวไม่เกิน 255 ตัวอักษร');
+      return;
+    }
 
     setUpdatingStatus(statusIntent.payment.id);
     setStatusError('');
@@ -211,13 +229,21 @@ export default function AdminPaymentsPage() {
       const response = await fetch(`/api/admin/payments/${statusIntent.payment.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: statusIntent.newStatus, reason }),
+        body: JSON.stringify({
+          status: statusIntent.newStatus,
+          reason,
+          ...(trimmedTransRef ? { promptpayTransRef: trimmedTransRef } : {}),
+        }),
       });
       const data = await readJsonSafe(response).catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || 'เปลี่ยนสถานะไม่สำเร็จ');
+      if (!response.ok) {
+        const message = data.error === 'DUPLICATE_SLIP_REFERENCE'
+          ? 'เลขอ้างอิงสลิปนี้ถูกใช้งานในรายการชำระเงินอื่นแล้ว'
+          : data.error || 'เปลี่ยนสถานะไม่สำเร็จ';
+        throw new Error(message);
+      }
       showToast(`เปลี่ยนสถานะเป็น “${statusText[statusIntent.newStatus]}” สำเร็จ`, 'success');
-      setStatusIntent(null);
-      setStatusReason('');
+      closeStatusDialog();
       await Promise.all([reloadPayments(), reloadReconciliationSummary()]);
     } catch (caughtError) {
       setStatusError(caughtError instanceof Error ? caughtError.message : 'เปลี่ยนสถานะไม่สำเร็จ กรุณาลองใหม่');
@@ -389,9 +415,7 @@ export default function AdminPaymentsPage() {
         open={Boolean(statusIntent)}
         onOpenChange={(open) => {
           if (!open && !updatingStatus) {
-            setStatusIntent(null);
-            setStatusReason('');
-            setStatusError('');
+            closeStatusDialog();
           }
         }}
       >
@@ -454,6 +478,23 @@ export default function AdminPaymentsPage() {
             </Alert>
           ) : null}
           {statusError ? <Alert variant="destructive"><CircleAlert aria-hidden /><AlertTitle>เปลี่ยนสถานะไม่สำเร็จ</AlertTitle><AlertDescription>{statusError}</AlertDescription></Alert> : null}
+          {showTransRefField ? (
+            <Field data-invalid={statusTransRef.trim().length > 255}>
+              <FieldLabel htmlFor="payment-status-trans-ref">
+                เลขอ้างอิงสลิป / transRef (ไม่บังคับ — ช่วยป้องกันการใช้สลิปซ้ำ)
+              </FieldLabel>
+              <Input
+                id="payment-status-trans-ref"
+                value={statusTransRef}
+                onChange={(event) => setStatusTransRef(event.target.value)}
+                maxLength={255}
+                placeholder="เช่น 0140521234567890ABCD"
+              />
+              <FieldDescription>
+                ระบุเลขอ้างอิงจากสลิปหรือใบเสร็จธนาคารเพื่อป้องกันการใช้หลักฐานเดิมซ้ำในรายการอื่น
+              </FieldDescription>
+            </Field>
+          ) : null}
           <Field data-invalid={Boolean(statusReason && statusReason.trim().length < 5)}>
             <FieldLabel htmlFor="payment-status-reason">เหตุผล</FieldLabel>
             <Textarea id="payment-status-reason" value={statusReason} onChange={(event) => setStatusReason(event.target.value)} rows={4} placeholder="ระบุสิ่งที่ตรวจสอบและเหตุผลของการเปลี่ยนสถานะ" />
@@ -461,7 +502,7 @@ export default function AdminPaymentsPage() {
             {statusReason && statusReason.trim().length < 5 ? <FieldError>กรุณาระบุรายละเอียดเพิ่มเติม</FieldError> : null}
           </Field>
           <DialogFooter>
-            <Button variant="outline" disabled={Boolean(updatingStatus)} onClick={() => setStatusIntent(null)}>ยกเลิก</Button>
+            <Button variant="outline" disabled={Boolean(updatingStatus)} onClick={closeStatusDialog}>ยกเลิก</Button>
             <Button variant={statusIntent?.newStatus === 'failed' || statusIntent?.newStatus === 'refunded' ? 'destructive' : 'default'} disabled={Boolean(updatingStatus) || statusReason.trim().length < 5} onClick={() => void handleStatusChange()}>
               {updatingStatus ? <AdminPendingLabel>กำลังเปลี่ยนสถานะ</AdminPendingLabel> : statusIntent?.newStatus === 'refunded' ? 'ยืนยันการคืนเงิน' : 'ยืนยันการเปลี่ยนสถานะ'}
             </Button>

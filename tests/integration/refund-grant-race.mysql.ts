@@ -168,34 +168,30 @@ describe('Stripe fulfillment replay racing an admin refund', () => {
     });
 });
 
-describe('POST /api/bundles/enroll racing an admin refund', () => {
-    it.each([1, 2, 3])('waits for the refund and grants nothing (run %i)', async () => {
+describe('POST /api/bundles/enroll rejects paid bundles instead of fulfilling from paymentId', () => {
+    it('rejects a paid bundle even while an admin refund is in flight and grants nothing', async () => {
         const purchase = await bundlePurchase();
         mocks.auth.mockResolvedValue({ user: { id: purchase.studentId, role: 'student' } });
         const commitRefund = await holdRefund(purchase.paymentId, purchase.studentId, purchase.courseIds);
 
-        const grant = enrollRequest(purchase.bundleId, purchase.paymentId);
-        expect(await stillPendingAfter(grant, 300)).toBe(true);
+        const res = await enrollRequest(purchase.bundleId, purchase.paymentId);
         await commitRefund();
 
-        expect((await grant).status).toBe(402);
+        expect(res.status).toBe(402);
         expect(await paymentStatus(purchase.paymentId)).toBe('refunded');
         expect(await enrollmentCount(purchase.studentId)).toBe(0);
         expect(await db.select().from(paymentCourseGrants).where(eq(paymentCourseGrants.paymentId, purchase.paymentId))).toEqual([]);
     });
 
-    it('still re-grants a completed bundle payment and records what it granted', async () => {
+    it('never re-grants a paid bundle via paymentId even when the payment is completed', async () => {
         const purchase = await bundlePurchase();
         await db.delete(enrollments).where(eq(enrollments.userId, purchase.studentId));
         mocks.auth.mockResolvedValue({ user: { id: purchase.studentId, role: 'student' } });
 
         const res = await enrollRequest(purchase.bundleId, purchase.paymentId);
 
-        expect(res.status).toBe(201);
-        expect(await res.json()).toMatchObject({ totalEnrolled: 2, totalSkipped: 0 });
-        expect(await enrollmentCount(purchase.studentId)).toBe(2);
-        const grants = await db.select({ courseId: paymentCourseGrants.courseId }).from(paymentCourseGrants)
-            .where(eq(paymentCourseGrants.paymentId, purchase.paymentId));
-        expect(grants.map((row) => row.courseId).sort()).toEqual([...purchase.courseIds].sort());
+        expect(res.status).toBe(402);
+        expect(await enrollmentCount(purchase.studentId)).toBe(0);
+        expect(await db.select().from(paymentCourseGrants).where(eq(paymentCourseGrants.paymentId, purchase.paymentId))).toEqual([]);
     });
 });

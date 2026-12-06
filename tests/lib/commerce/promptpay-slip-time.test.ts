@@ -46,11 +46,12 @@ describe('slipTimeProblem', () => {
     expect(slipTimeProblem(at(60_000), intentCreatedAt, now)).toBeNull();
   });
 
-  it('accepts a transfer up to a day before the intent', () => {
+  it('accepts a transfer up to two hours before the intent', () => {
+    expect(SLIP_MAX_AGE_BEFORE_INTENT_MS).toBe(2 * 60 * 60 * 1000);
     expect(slipTimeProblem(at(-SLIP_MAX_AGE_BEFORE_INTENT_MS), intentCreatedAt, now)).toBeNull();
   });
 
-  it('rejects a transfer more than a day before the intent', () => {
+  it('rejects a transfer more than two hours before the intent', () => {
     expect(slipTimeProblem(at(-SLIP_MAX_AGE_BEFORE_INTENT_MS - 1), intentCreatedAt, now)).toBe('too_old');
   });
 

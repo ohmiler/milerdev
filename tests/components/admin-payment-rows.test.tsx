@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const navigation = vi.hoisted(() => ({
@@ -112,5 +112,60 @@ describe('Admin payment rows', () => {
 
     expect(await screen.findByText('ไม่พบรายการรอตรวจสอบ')).toBeTruthy();
     navigation.searchParams = new URLSearchParams();
+  });
+
+  it('shows optional transRef input when approving promptpay or bank_transfer and sends it when non-empty', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof Request ? input.url : input.toString();
+      if (url.startsWith('/api/admin/payments/pay-verifying')) {
+        return new Response(JSON.stringify({ message: 'อัพเดทสถานะสำเร็จ' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({
+        payments: [
+          makePayment({ id: 'pay-verifying', method: 'promptpay', status: 'verifying' }),
+          makePayment({ id: 'pay-completed', method: 'promptpay', status: 'completed' }),
+        ],
+        stats: { total: 2, pending: 0, completed: 1, failed: 0, refunded: 0, totalRevenue: 990 },
+        pagination: { page: 1, limit: 20, total: 2, totalPages: 1 },
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+
+    render(<AdminPaymentsPage />);
+
+    // Open modal for completing a PromptPay payment
+    const verifyingRow = await rowFor('pay-verifying');
+    const select = verifyingRow.getByRole('combobox', { name: 'เปลี่ยนสถานะธุรกรรม pay-verifying' });
+    fireEvent.change(select, { target: { value: 'completed' } });
+
+    const transRefInput = await screen.findByLabelText('เลขอ้างอิงสลิป / transRef (ไม่บังคับ — ช่วยป้องกันการใช้สลิปซ้ำ)');
+    expect(transRefInput).toBeTruthy();
+    fireEvent.change(transRefInput, { target: { value: '  SLIP-2026-XYZ  ' } });
+
+    const reasonInput = screen.getByLabelText('เหตุผล');
+    fireEvent.change(reasonInput, { target: { value: 'ตรวจสอบยอดเงินในบัญชีแล้ว' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'ยืนยันการเปลี่ยนสถานะ' }));
+
+    await waitFor(() => {
+      const putCall = fetchMock.mock.calls.find(([url, init]) =>
+        typeof url === 'string' && url === '/api/admin/payments/pay-verifying' && init?.method === 'PUT',
+      );
+      expect(putCall).toBeTruthy();
+      expect(JSON.parse(String(putCall?.[1]?.body))).toEqual({
+        status: 'completed',
+        reason: 'ตรวจสอบยอดเงินในบัญชีแล้ว',
+        promptpayTransRef: 'SLIP-2026-XYZ',
+      });
+    });
+
+    // Opening modal for refund does NOT show the transRef field
+    const completedRow = await rowFor('pay-completed');
+    const refundSelect = completedRow.getByRole('combobox', { name: 'เปลี่ยนสถานะธุรกรรม pay-completed' });
+    fireEvent.change(refundSelect, { target: { value: 'refunded' } });
+    await screen.findByText('ยืนยันการเปลี่ยนสถานะเป็น “คืนเงิน”');
+    expect(screen.queryByLabelText('เลขอ้างอิงสลิป / transRef (ไม่บังคับ — ช่วยป้องกันการใช้สลิปซ้ำ)')).toBeNull();
   });
 });

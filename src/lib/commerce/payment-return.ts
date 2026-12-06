@@ -47,7 +47,8 @@ export async function loadPaymentReturn(userId: string, type: 'course' | 'bundle
       || before.presentation.attempt?.method !== 'stripe') return unconfirmed;
     if (before.presentation.attempt.rawStatus === 'refunded' || before.presentation.attempt.rawStatus === 'failed') return before;
     if (session.payment_status === 'paid') {
-      // Replays use the existing strict authority, including repairing missing access.
+      // Replays use the existing strict authority: already-completed bundle payments repair
+      // missing access strictly from recorded grants and never expand bundle entitlements.
       const result = await fulfillStripeCheckoutSession({ session, expected: { userId, type, itemId: product.id } });
       if (result.status === 'rejected') return unconfirmed;
     }

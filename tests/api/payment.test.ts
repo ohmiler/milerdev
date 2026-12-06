@@ -739,30 +739,59 @@ describe('POST /api/enroll', () => {
         expect(res.status).toBe(404);
     });
 
-    it('should accept paid course with valid paymentId', async () => {
+    it('should reject paid course even when a completed paymentId is supplied', async () => {
         vi.mocked(db.query.courses.findFirst).mockResolvedValue(publishedCourse as never);
         vi.mocked(db.query.enrollments.findFirst).mockResolvedValue(null as never);
         vi.mocked(db.query.payments.findFirst).mockResolvedValue({ id: 'pay-1', status: 'completed' } as never);
         const res = await callEnroll({ courseId: 'course-1', paymentId: 'pay-1' });
-        expect(res.status).toBe(201);
+        expect(res.status).toBe(402);
+        expect(db.query.payments.findFirst).not.toHaveBeenCalled();
+        expect(mockDb.transactionCalled).toBe(false);
     });
 
-    it('should still fulfill a completed payment if the course later has no lessons', async () => {
+    it('should reject paid course with no lessons even when paymentId is supplied', async () => {
         vi.mocked(db.query.courses.findFirst).mockResolvedValue({ ...publishedCourse, lessons: [] } as never);
         vi.mocked(db.query.enrollments.findFirst).mockResolvedValue(null as never);
         vi.mocked(db.query.payments.findFirst).mockResolvedValue({ id: 'pay-1', status: 'completed' } as never);
 
         const res = await callEnroll({ courseId: 'course-1', paymentId: 'pay-1' });
 
-        expect(res.status).toBe(201);
+        expect(res.status).toBe(402);
+        expect(db.query.payments.findFirst).not.toHaveBeenCalled();
+        expect(mockDb.transactionCalled).toBe(false);
     });
 
     it('should reject paid course with invalid paymentId', async () => {
         vi.mocked(db.query.courses.findFirst).mockResolvedValue(publishedCourse as never);
         vi.mocked(db.query.enrollments.findFirst).mockResolvedValue(null as never);
-        vi.mocked(db.query.payments.findFirst).mockResolvedValue(null as never); // no valid payment
+        vi.mocked(db.query.payments.findFirst).mockResolvedValue(null as never);
         const res = await callEnroll({ courseId: 'course-1', paymentId: 'fake-pay' });
         expect(res.status).toBe(402);
+    });
+
+    it('should reject malformed JSON and unexpected extra fields on POST /api/enroll', async () => {
+        const mod = await import('@/app/api/enroll/route');
+        const badJsonRes = await mod.POST(new Request('http://localhost:3000/api/enroll', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{bad-json',
+        }));
+        expect(badJsonRes.status).toBe(400);
+
+        const extraFieldRes = await callEnroll({ courseId: 'course-1', extra: 'nope' });
+        expect(extraFieldRes.status).toBe(400);
+    });
+
+    it('should block a revoked free course with 403', async () => {
+        vi.mocked(db.query.courses.findFirst).mockResolvedValue({ ...publishedCourse, price: '0' } as never);
+        vi.mocked(db.query.enrollments.findFirst).mockResolvedValue({
+            id: 'enroll-revoked',
+            revokedAt: new Date(),
+        } as never);
+
+        const res = await callEnroll({ courseId: 'course-1' });
+        expect(res.status).toBe(403);
+        expect(mockDb.transactionCalled).toBe(false);
     });
 
     it('should return 429 when rate limited', async () => {
@@ -1025,7 +1054,7 @@ describe('POST /api/bundles/enroll', () => {
         expect(res.status).toBe(402);
     });
 
-    it('should reject payment with wrong bundleId', async () => {
+    it('should reject paid bundle even when paymentId is supplied', async () => {
         const origSelect = vi.mocked(db.select);
         // Bundle select
         origSelect.mockReturnValueOnce({
@@ -1035,17 +1064,95 @@ describe('POST /api/bundles/enroll', () => {
                 }),
             }),
         } as never);
-        // Payment select — no match (wrong bundleId)
-        origSelect.mockReturnValueOnce({
-            from: vi.fn().mockReturnValue({
-                where: vi.fn().mockReturnValue({
-                    limit: vi.fn().mockResolvedValue([]), // no matching payment
-                }),
-            }),
-        } as never);
 
-        const res = await callBundleEnroll({ bundleId: 'bundle-1', paymentId: 'pay-wrong' });
+        const res = await callBundleEnroll({ bundleId: 'bundle-1', paymentId: 'pay-completed' });
         expect(res.status).toBe(402);
+        expect(origSelect).toHaveBeenCalledTimes(1);
+        expect(mockDb.transactionCalled).toBe(false);
+    });
+
+    it('should reject malformed JSON and unexpected extra fields on POST /api/bundles/enroll', async () => {
+        const mod = await import('@/app/api/bundles/enroll/route');
+        const badJsonRes = await mod.POST(new Request('http://localhost:3000/api/bundles/enroll', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{not-valid-json',
+        }));
+        expect(badJsonRes.status).toBe(400);
+
+        const extraFieldRes = await callBundleEnroll({ bundleId: 'bundle-1', extra: true });
+        expect(extraFieldRes.status).toBe(400);
+    });
+
+    it('should block a free bundle when any included course has a revoked enrollment', async () => {
+        vi.mocked(db.select)
+            .mockReturnValueOnce({
+                from: vi.fn().mockReturnValue({
+                    where: vi.fn().mockReturnValue({
+                        limit: vi.fn().mockResolvedValue([{ id: 'bundle-free', title: 'Free Bundle', status: 'published', price: '0.00' }]),
+                    }),
+                }),
+            } as never)
+            .mockReturnValueOnce({
+                from: vi.fn().mockReturnValue({
+                    innerJoin: vi.fn().mockReturnValue({
+                        where: vi.fn().mockResolvedValue([
+                            { courseId: 'course-1', courseTitle: 'Course 1', courseSlug: 'course-1', courseStatus: 'published' },
+                            { courseId: 'course-2', courseTitle: 'Course 2', courseSlug: 'course-2', courseStatus: 'published' },
+                        ]),
+                    }),
+                }),
+            } as never)
+            .mockReturnValueOnce({
+                from: vi.fn().mockReturnValue({
+                    where: vi.fn().mockResolvedValue([
+                        { courseId: 'course-1', revokedAt: new Date() },
+                    ]),
+                }),
+            } as never);
+
+        const res = await callBundleEnroll({ bundleId: 'bundle-free' });
+        expect(res.status).toBe(403);
+        const body = await res.json();
+        expect(body.error).toContain('ถูกระงับโดยผู้ดูแล');
+        expect(mockDb.transactionCalled).toBe(false);
+    });
+
+    it('should enroll in a free published ready bundle with no revoked courses', async () => {
+        vi.mocked(db.select)
+            .mockReturnValueOnce({
+                from: vi.fn().mockReturnValue({
+                    where: vi.fn().mockReturnValue({
+                        limit: vi.fn().mockResolvedValue([{ id: 'bundle-free', title: 'Free Bundle', status: 'published', price: '0.00' }]),
+                    }),
+                }),
+            } as never)
+            .mockReturnValueOnce({
+                from: vi.fn().mockReturnValue({
+                    innerJoin: vi.fn().mockReturnValue({
+                        where: vi.fn().mockResolvedValue([
+                            { courseId: 'course-1', courseTitle: 'Course 1', courseSlug: 'course-1', courseStatus: 'published' },
+                        ]),
+                    }),
+                }),
+            } as never)
+            .mockReturnValueOnce({
+                from: vi.fn().mockReturnValue({
+                    where: vi.fn().mockResolvedValue([]),
+                }),
+            } as never)
+            .mockReturnValueOnce({
+                from: vi.fn().mockReturnValue({
+                    where: vi.fn().mockReturnValue({
+                        groupBy: vi.fn().mockResolvedValue([{ courseId: 'course-1', lessonCount: 3 }]),
+                    }),
+                }),
+            } as never);
+
+        const res = await callBundleEnroll({ bundleId: 'bundle-free' });
+        expect(res.status).toBe(201);
+        const body = await res.json();
+        expect(body).toMatchObject({ totalEnrolled: 1, totalSkipped: 0 });
     });
 
     it('should return 429 when rate limited', async () => {
