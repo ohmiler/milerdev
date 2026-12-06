@@ -6,6 +6,7 @@ import { tags, courseTags } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
 import { logAudit } from '@/lib/auditLog';
 import { revalidateTagPages } from '@/lib/content/revalidate';
+import { createTagSchema } from '@/lib/validations/admin';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -19,11 +20,28 @@ export async function PUT(request: Request, { params }: RouteParams) {
     const { session } = authResult;
 
     const { id } = await params;
-    const body = await request.json();
-    const { name } = body;
+    const body = await request.json().catch(() => null);
+    const parsed = createTagSchema.safeParse(body);
 
-    if (!name || name.trim().length === 0) {
-      return NextResponse.json({ error: 'กรุณาระบุชื่อแท็ก' }, { status: 400 });
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || 'ข้อมูลไม่ถูกต้อง' },
+        { status: 400 }
+      );
+    }
+
+    const { name } = parsed.data;
+
+    // Generate new slug
+    const slug = name
+      .toLowerCase()
+      .replace(/[^\u0E00-\u0E7Fa-z0-9\s-]/g, '')
+      .replace(/\s+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '');
+
+    if (!slug) {
+      return NextResponse.json({ error: 'ชื่อแท็กต้องมีตัวอักษรหรือตัวเลขอย่างน้อย 1 ตัว' }, { status: 400 });
     }
 
     // Check if tag exists
@@ -37,21 +55,13 @@ export async function PUT(request: Request, { params }: RouteParams) {
       return NextResponse.json({ error: 'ไม่พบแท็ก' }, { status: 404 });
     }
 
-    // Generate new slug
-    const slug = name
-      .toLowerCase()
-      .trim()
-      .replace(/[^\u0E00-\u0E7Fa-z0-9\s-]/g, '')
-      .replace(/\s+/g, '-')
-      .replace(/-+/g, '-');
-
     // Update tag
     await db
       .update(tags)
-      .set({ name: name.trim(), slug })
+      .set({ name, slug })
       .where(eq(tags.id, id));
 
-    await logAudit({ userId: session.user.id, action: 'update', entityType: 'tag', entityId: id, oldValue: existingTag.name, newValue: name.trim() });
+    await logAudit({ userId: session.user.id, action: 'update', entityType: 'tag', entityId: id, oldValue: existingTag.name, newValue: name });
     revalidateTagPages();
 
     return NextResponse.json({ message: 'อัพเดทแท็กสำเร็จ' });

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 import { logError } from '@/lib/error-handler';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
@@ -6,8 +7,30 @@ import { reviews } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
 import { logAudit } from '@/lib/auditLog';
 import { revalidateCoursePagesById } from '@/lib/courses/revalidate';
+import { stripHtml } from '@/lib/security/sanitize';
 
 type RouteParams = { params: Promise<{ id: string }> };
+
+const updateAdminReviewSchema = z.object({
+  isHidden: z.boolean().optional(),
+  isVerified: z.boolean().optional(),
+  comment: z.string().trim().max(2000, 'ความคิดเห็นต้องไม่เกิน 2,000 ตัวอักษร').nullable().optional(),
+  rating: z
+    .number({ message: 'คะแนนต้องเป็นตัวเลขจำนวนเต็ม 1-5' })
+    .int('คะแนนต้องเป็นตัวเลขจำนวนเต็ม 1-5')
+    .min(1, 'คะแนนต้องอยู่ระหว่าง 1-5')
+    .max(5, 'คะแนนต้องอยู่ระหว่าง 1-5')
+    .optional(),
+  displayName: z.string().trim().max(100, 'ชื่อผู้แสดงต้องไม่เกิน 100 ตัวอักษร').nullable().optional(),
+}).strict().refine(
+  (data) =>
+    data.isHidden !== undefined ||
+    data.isVerified !== undefined ||
+    data.comment !== undefined ||
+    data.rating !== undefined ||
+    data.displayName !== undefined,
+  'กรุณาระบุข้อมูลที่ต้องการแก้ไข',
+);
 
 // PUT /api/admin/reviews/[id] - Update review (toggle hidden, edit)
 export async function PUT(request: Request, { params }: RouteParams) {
@@ -17,7 +40,15 @@ export async function PUT(request: Request, { params }: RouteParams) {
     const { session } = authResult;
 
     const { id } = await params;
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
+    const parsed = updateAdminReviewSchema.safeParse(body);
+
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || 'ข้อมูลไม่ถูกต้อง' },
+        { status: 400 },
+      );
+    }
 
     const [existing] = await db
       .select()
@@ -29,13 +60,18 @@ export async function PUT(request: Request, { params }: RouteParams) {
       return NextResponse.json({ error: 'ไม่พบรีวิว' }, { status: 404 });
     }
 
+    const { isHidden, isVerified, comment, rating, displayName } = parsed.data;
     const updateData: Record<string, unknown> = { updatedAt: new Date() };
 
-    if (typeof body.isHidden === 'boolean') updateData.isHidden = body.isHidden;
-    if (typeof body.isVerified === 'boolean') updateData.isVerified = body.isVerified;
-    if (body.comment !== undefined) updateData.comment = body.comment;
-    if (body.rating !== undefined) updateData.rating = Math.min(5, Math.max(1, Math.round(body.rating)));
-    if (body.displayName !== undefined) updateData.displayName = body.displayName;
+    if (isHidden !== undefined) updateData.isHidden = isHidden;
+    if (isVerified !== undefined) updateData.isVerified = isVerified;
+    if (comment !== undefined) {
+      updateData.comment = comment === null ? null : (stripHtml(comment).trim() || null);
+    }
+    if (rating !== undefined) updateData.rating = rating;
+    if (displayName !== undefined) {
+      updateData.displayName = displayName === null ? null : (displayName || null);
+    }
 
     await db.update(reviews).set(updateData).where(eq(reviews.id, id));
 

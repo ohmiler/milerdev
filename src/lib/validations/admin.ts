@@ -251,8 +251,12 @@ export const updateBundleSchema = createBundleSchema.partial();
 
 // Tag validation
 export const createTagSchema = z.object({
-    name: z.string().min(1, 'กรุณาระบุชื่อแท็ก').max(100).trim(),
-});
+    name: z
+        .string({ message: 'กรุณาระบุชื่อแท็ก' })
+        .trim()
+        .min(1, 'กรุณาระบุชื่อแท็ก')
+        .max(100, 'ชื่อแท็กต้องไม่เกิน 100 ตัวอักษร'),
+}).strict();
 
 /**
  * Helper to validate request body with a Zod schema.
