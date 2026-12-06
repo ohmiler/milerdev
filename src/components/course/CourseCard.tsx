@@ -90,13 +90,12 @@ export default function CourseCard({
               ? <p className="mb-3 text-sm font-semibold text-link">{eyebrow}</p>
               : topicLine ? <p className="mb-2 text-sm font-semibold text-link">{topicLine}</p> : null}
             <h3 className="line-clamp-3 text-xl leading-snug font-semibold text-balance group-hover:text-link">
-              {/* A full prefetch lets the course page render in the same commit as the navigation, which the
-                  cover morph needs. The course page has no render side effects, so prefetching only reads. */}
-              <Link href={`/courses/${slug}`} prefetch data-card-link className="after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">
+              {/* Default Link prefetch works with the ISR-cached course page without forcing dynamic renders. */}
+              <Link href={`/courses/${slug}`} data-card-link className="after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">
                 {title}
               </Link>
             </h3>
-            {outcomes?.length ? <ul className="mt-4 flex flex-col gap-2 text-sm leading-6 text-muted-foreground">{outcomes.map((outcome) => <li key={outcome} className="flex gap-2"><span className="text-link">✓</span>{outcome}</li>)}</ul> : description ? <p className="mt-3 line-clamp-3 text-sm leading-6 text-muted-foreground">{getExcerpt(description, 120)}</p> : null}
+            {outcomes?.length ? <ul className="mt-4 flex flex-col gap-2 text-sm leading-6 text-muted-foreground">{outcomes.map((outcome) => <li key={outcome} className="flex gap-2"><span className="text-link" aria-hidden="true">✓</span>{outcome}</li>)}</ul> : description ? <p className="mt-3 line-clamp-3 text-sm leading-6 text-muted-foreground">{getExcerpt(description, 120)}</p> : null}
             <div className="mt-auto flex flex-wrap gap-x-4 gap-y-2 pt-5 text-caption text-muted-foreground">
               <span className="inline-flex items-center gap-1.5"><BookOpen className="size-3.5" aria-hidden="true" />{lessonCount} บทเรียน</span>
               {durationText ? <span className="inline-flex items-center gap-1.5"><Clock3 className="size-3.5" aria-hidden="true" />{durationText}</span> : null}

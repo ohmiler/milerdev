@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, PlayCircle } from 'lucide-react';
@@ -37,8 +38,13 @@ export const dynamic = 'force-dynamic';
 
 const SALE_PATH = '/sale';
 
+const readCurrentSale = cache(() => {
+  const now = new Date();
+  return readSale(now).then((sale) => ({ ...sale, now }));
+});
+
 export async function generateMetadata(): Promise<Metadata> {
-  const { promotion, courses, offer } = await readSale(new Date());
+  const { promotion, courses, offer } = await readCurrentSale();
   if (!promotion) {
     return {
       title: 'โปรโมชันนี้จบแล้ว',
@@ -59,8 +65,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function SalePage() {
-  const now = new Date();
-  const { promotion, courses, bundle, offer } = await readSale(now);
+  const { now, promotion, courses, bundle, offer } = await readCurrentSale();
 
   if (!promotion) {
     const initialSession = await readNavbarSession();

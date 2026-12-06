@@ -1,5 +1,6 @@
 import { CONTACT_EMAIL } from '@/lib/content/contact';
 import { FOUNDER } from '@/lib/content/founder';
+import { normalizeImageUrl } from '@/lib/url';
 
 export const DEFAULT_SITE_URL = 'https://milerdev.com';
 
@@ -29,6 +30,14 @@ export function absoluteUrl(path: string, baseUrl = SITE_URL): string {
 
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
   return new URL(normalizedPath, `${getSiteUrl(baseUrl)}/`).toString();
+}
+
+export function resolveAbsoluteImageUrl(
+  value: string | null | undefined,
+  baseUrl = SITE_URL,
+): string | null {
+  const normalized = normalizeImageUrl(value);
+  return normalized ? absoluteUrl(normalized, baseUrl) : null;
 }
 
 export function serializeJsonLd(value: unknown): string {

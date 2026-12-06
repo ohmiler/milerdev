@@ -6,7 +6,8 @@ export function revalidateTagPages(): void {
   revalidatePath('/courses/[slug]', 'page');
 }
 
-/** The course catalog lists published bundles next to courses. */
+/** The course catalog and course pages list published bundles next to courses. */
 export function revalidateBundleCatalog(): void {
   revalidatePath('/courses');
+  revalidatePath('/courses/[slug]', 'page');
 }

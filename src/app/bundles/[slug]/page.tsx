@@ -1,5 +1,6 @@
 import PaymentCancellationNotice from '@/components/checkout/PaymentCancellationNotice';
 import MainContent from '@/components/layout/MainContent';
+import { cache } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { CircleCheck } from 'lucide-react';
@@ -35,9 +36,11 @@ function normalizeUrl(url: string | null): string | null {
   return `https://${url}`;
 }
 
+const readBundleDetail = cache((slug: string) => getPublishedBundleDetail(slug));
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const bundle = await getPublishedBundleDetail(slug);
+  const bundle = await readBundleDetail(slug);
   if (!bundle) return { title: 'ไม่พบชุดคอร์ส' };
   const decisionFacts = deriveBundleDetailFacts(bundle, { now: new Date() });
 
@@ -70,7 +73,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function BundleDetailPage({ params, searchParams }: Props) {
   const { slug } = await params;
   const cancelled = (await searchParams)?.payment === 'cancelled';
-  const [bundle, promotion] = await Promise.all([getPublishedBundleDetail(slug), getSitePromotion()]);
+  const [bundle, promotion] = await Promise.all([readBundleDetail(slug), getSitePromotion()]);
 
   if (!bundle) notFound();
 

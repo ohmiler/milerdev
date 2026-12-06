@@ -49,10 +49,12 @@ describe('course dead-end recovery', () => {
 
   it('shows the denied notice only for access=denied and points non-enrolled lesson viewers to the course action', () => {
     const page = readSource('src/app/courses/[slug]/page.tsx');
+    const notices = readSource('src/components/course/CoursePageNotices.tsx');
     const workspace = readSource('src/components/course/LearnPageClient.tsx');
 
-    expect(page).toContain("resolvedSearchParams?.access === 'denied'");
-    expect(page).toContain('{accessDenied ? <CourseAccessDeniedNotice /> : null}');
+    expect(page).toContain('<CoursePageNotices />');
+    expect(notices).toContain("searchParams.get('access') === 'denied'");
+    expect(notices).toContain('{accessDenied ? <CourseAccessDeniedNotice /> : null}');
     expect(workspace).toContain('{!isEnrolled && (');
     expect(workspace).toContain('`/courses/${course.slug}#course-action`');
   });
