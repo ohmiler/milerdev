@@ -1,0 +1,520 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type Stripe from 'stripe';
+
+const mocks = vi.hoisted(() => ({
+  dbTransaction: vi.fn(),
+  isDuplicateKeyError: vi.fn(),
+  grantedCourseIds: vi.fn(),
+  hasOtherRecordedGrant: vi.fn(),
+}));
+
+vi.mock('@/lib/db', () => ({
+  db: { transaction: mocks.dbTransaction },
+}));
+vi.mock('@/lib/db/safe-insert', () => ({
+  isDuplicateKeyError: mocks.isDuplicateKeyError,
+}));
+vi.mock('@/lib/commerce/payment-grants', () => ({
+  grantedCourseIds: mocks.grantedCourseIds,
+  hasOtherRecordedGrant: mocks.hasOtherRecordedGrant,
+}));
+
+import {
+  auditLogs,
+  bundleCourses,
+  enrollments,
+  payments,
+  stripeEvents,
+} from '@/lib/db/schema';
+import {
+  handleStripeChargeDisputeCreated,
+  handleStripeChargeRefunded,
+} from '@/lib/commerce/stripe-refund-handler';
+
+type PaymentRow = {
+  id: string;
+  userId: string | null;
+  courseId: string | null;
+  bundleId: string | null;
+  amount: string;
+  currency: string;
+  method: 'stripe' | 'promptpay' | 'bank_transfer';
+  stripePaymentId: string | null;
+  slipUrl: string | null;
+  promptpayTransRef: string | null;
+  itemTitle: string | null;
+  status: 'pending' | 'completed' | 'failed' | 'refunded' | 'verifying';
+  retryCount: number | null;
+  lastRetryAt: Date | null;
+  createdAt: Date | null;
+};
+
+function makePayment(overrides: Partial<PaymentRow> = {}): PaymentRow {
+  return {
+    id: 'pay-1',
+    userId: 'user-1',
+    courseId: 'course-1',
+    bundleId: null,
+    amount: '990.00',
+    currency: 'THB',
+    method: 'stripe',
+    stripePaymentId: 'pi_test_1',
+    slipUrl: null,
+    promptpayTransRef: null,
+    itemTitle: 'Course One',
+    status: 'completed',
+    retryCount: 0,
+    lastRetryAt: null,
+    createdAt: new Date('2026-10-01T00:00:00.000Z'),
+    ...overrides,
+  };
+}
+
+function makeCharge(overrides: Partial<Stripe.Charge> = {}): Stripe.Charge {
+  return {
+    id: 'ch_test_1',
+    object: 'charge',
+    amount: 99_000,
+    amount_refunded: 99_000,
+    refunded: true,
+    payment_intent: 'pi_test_1',
+    ...overrides,
+  } as unknown as Stripe.Charge;
+}
+
+function makeDispute(overrides: Partial<Stripe.Dispute> = {}): Stripe.Dispute {
+  return {
+    id: 'dp_test_1',
+    object: 'dispute',
+    payment_intent: 'pi_test_1',
+    ...overrides,
+  } as unknown as Stripe.Dispute;
+}
+
+interface MockTxOptions {
+  payment: PaymentRow | null;
+  bundleCourseIds?: string[];
+  directEntitlementCounts?: number[];
+  bundleEntitlementCounts?: number[];
+  stripeEventInsertError?: Error;
+  paymentUpdateAffectedRows?: number;
+  enrollmentAffectedRows?: number;
+}
+
+function createMockTx(options: MockTxOptions) {
+  const inserted: Array<{ table: unknown; values: Record<string, unknown> }> = [];
+  const updated: Array<{ table: unknown; values: Record<string, unknown> }> = [];
+  const deletedTables: unknown[] = [];
+  const forUpdateCalls: string[] = [];
+  let directIdx = 0;
+  let bundleIdx = 0;
+
+  const tx = {
+    select: vi.fn((projection?: Record<string, unknown>) => ({
+      from: vi.fn((table: unknown) => {
+        if (table === payments) {
+          // 1. Target payment lookup uses activePaymentColumns + .limit(1).for('update')
+          // 2. Peer lock uses { id: payments.id } + .orderBy(...).for('update')
+          // 3. Direct entitlement count uses { count: sql`count(*)` } + .where(...)
+          // 4. Bundle entitlement count uses { count: sql`count(*)` } + .innerJoin(...).where(...)
+          return {
+            where: vi.fn(() => {
+              if (projection && 'count' in projection) {
+                const count = options.directEntitlementCounts?.[directIdx++] ?? 0;
+                return Promise.resolve([{ count }]);
+              }
+              return {
+                limit: vi.fn(() => ({
+                  for: vi.fn(async (mode: string) => {
+                    forUpdateCalls.push(`target:${mode}`);
+                    return options.payment ? [options.payment] : [];
+                  }),
+                })),
+                orderBy: vi.fn(() => ({
+                  for: vi.fn(async (mode: string) => {
+                    forUpdateCalls.push(`peers:${mode}`);
+                    return options.payment ? [{ id: options.payment.id }] : [];
+                  }),
+                })),
+              };
+            }),
+            innerJoin: vi.fn(() => ({
+              where: vi.fn(() => {
+                const count = options.bundleEntitlementCounts?.[bundleIdx++] ?? 0;
+                return Promise.resolve([{ count }]);
+              }),
+            })),
+          };
+        }
+
+        if (table === bundleCourses) {
+          return {
+            where: vi.fn(async () =>
+              (options.bundleCourseIds ?? []).map((courseId) => ({ courseId })),
+            ),
+          };
+        }
+
+        throw new Error('Unexpected select table in unit test');
+      }),
+    })),
+
+    insert: vi.fn((table: unknown) => ({
+      values: vi.fn(async (values: Record<string, unknown>) => {
+        if (table === stripeEvents && options.stripeEventInsertError) {
+          throw options.stripeEventInsertError;
+        }
+        inserted.push({ table, values });
+      }),
+    })),
+
+    update: vi.fn((table: unknown) => ({
+      set: vi.fn((values: Record<string, unknown>) => ({
+        where: vi.fn(async () => {
+          updated.push({ table, values });
+          if (table === payments) {
+            return [{ affectedRows: options.paymentUpdateAffectedRows ?? 1 }];
+          }
+          return [{ affectedRows: options.enrollmentAffectedRows ?? 1 }];
+        }),
+      })),
+    })),
+
+    delete: vi.fn((table: unknown) => ({
+      where: vi.fn(async () => {
+        deletedTables.push(table);
+        return [{ affectedRows: options.enrollmentAffectedRows ?? 1 }];
+      }),
+    })),
+  };
+
+  return { tx, inserted, updated, deletedTables, forUpdateCalls };
+}
+
+describe('handleStripeChargeRefunded', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.isDuplicateKeyError.mockReturnValue(false);
+    mocks.grantedCourseIds.mockResolvedValue([]);
+    mocks.hasOtherRecordedGrant.mockResolvedValue(false);
+  });
+
+  it('ignores partial refunds without opening a transaction or revoking access', async () => {
+    const partialCases: Array<Partial<Stripe.Charge>> = [
+      { refunded: false, amount: 99_000, amount_refunded: 50_000 },
+      { refunded: true, amount: 99_000, amount_refunded: 50_000 },
+      { refunded: false, amount: 99_000, amount_refunded: 99_000 },
+      { refunded: true, amount: 0, amount_refunded: 0 },
+      { refunded: true, amount: Number.NaN, amount_refunded: 99_000 },
+    ];
+
+    for (const overrides of partialCases) {
+      const result = await handleStripeChargeRefunded({
+        charge: makeCharge(overrides),
+        event: { id: 'evt_partial', type: 'charge.refunded' },
+      });
+      expect(result).toEqual({ status: 'ignored_partial_refund' });
+    }
+
+    expect(mocks.dbTransaction).not.toHaveBeenCalled();
+  });
+
+  it('returns ignored_no_payment_intent when charge has no payment_intent', async () => {
+    for (const paymentIntent of [null, '', '   ', { id: '' }]) {
+      const result = await handleStripeChargeRefunded({
+        charge: makeCharge({ payment_intent: paymentIntent as never }),
+        event: { id: 'evt_no_pi', type: 'charge.refunded' },
+      });
+      expect(result).toEqual({ status: 'ignored_no_payment_intent' });
+    }
+
+    expect(mocks.dbTransaction).not.toHaveBeenCalled();
+  });
+
+  it('returns payment_not_found without writing stripeEvents or auditLogs when no payment matches', async () => {
+    const harness = createMockTx({ payment: null });
+    mocks.dbTransaction.mockImplementation(async (fn) => fn(harness.tx));
+
+    const result = await handleStripeChargeRefunded({
+      charge: makeCharge(),
+      event: { id: 'evt_missing_pay', type: 'charge.refunded' },
+    });
+
+    expect(result).toEqual({ status: 'payment_not_found' });
+    expect(harness.forUpdateCalls).toEqual(['target:update']);
+    expect(harness.inserted).toHaveLength(0);
+    expect(harness.updated).toHaveLength(0);
+    expect(harness.deletedTables).toHaveLength(0);
+  });
+
+  it('revokes single-course enrollment, locks peer payments, records stripe event, and writes audit log on full refund', async () => {
+    const harness = createMockTx({ payment: makePayment() });
+    mocks.dbTransaction.mockImplementation(async (fn) => fn(harness.tx));
+
+    const result = await handleStripeChargeRefunded({
+      charge: makeCharge({ payment_intent: { id: 'pi_test_1' } as Stripe.PaymentIntent }),
+      event: { id: 'evt_refund_1', type: 'charge.refunded' },
+    });
+
+    expect(result).toEqual({
+      status: 'refunded',
+      paymentId: 'pay-1',
+      revokedCourseIds: ['course-1'],
+    });
+    expect(harness.forUpdateCalls).toEqual(['target:update', 'peers:update']);
+    expect(harness.inserted).toContainEqual({
+      table: stripeEvents,
+      values: expect.objectContaining({
+        id: 'evt_refund_1',
+        type: 'charge.refunded',
+        paymentId: 'pay-1',
+        processedAt: expect.any(Date),
+      }),
+    });
+    expect(harness.updated).toEqual([
+      { table: payments, values: { status: 'refunded' } },
+    ]);
+    expect(harness.deletedTables).toEqual([enrollments]);
+    expect(harness.inserted).toContainEqual({
+      table: auditLogs,
+      values: {
+        userId: null,
+        action: 'update',
+        entityType: 'payment',
+        entityId: 'pay-1',
+        oldValue: 'status: completed',
+        newValue: 'status: refunded; reason: Stripe full refund webhook',
+      },
+    });
+  });
+
+  it('checks recorded grants and current bundle courses, preserving courses backed by another completed payment', async () => {
+    const harness = createMockTx({
+      payment: makePayment({ courseId: null, bundleId: 'bundle-1' }),
+      bundleCourseIds: ['course-a', 'course-b'],
+      // course-removed: direct=0, bundle=0, recordedGrant=false -> delete
+      // course-a: direct=1 -> preserve
+      // course-b: direct=0, bundle=0, recordedGrant=true -> preserve
+      directEntitlementCounts: [0, 1, 0],
+      bundleEntitlementCounts: [0, 0],
+    });
+    mocks.grantedCourseIds.mockResolvedValue(['course-removed', 'course-a']);
+    mocks.hasOtherRecordedGrant.mockImplementation(async (_tx, args) => args.courseId === 'course-b');
+    mocks.dbTransaction.mockImplementation(async (fn) => fn(harness.tx));
+
+    const result = await handleStripeChargeRefunded({
+      charge: makeCharge(),
+      event: { id: 'evt_bundle_refund', type: 'charge.refunded' },
+    });
+
+    expect(result).toEqual({
+      status: 'refunded',
+      paymentId: 'pay-1',
+      revokedCourseIds: ['course-removed'],
+    });
+    expect(harness.deletedTables).toEqual([enrollments]);
+  });
+
+  it('commits stripeEvents dedupe row and returns already_handled when payment is not completed', async () => {
+    const harness = createMockTx({ payment: makePayment({ status: 'refunded' }) });
+    mocks.dbTransaction.mockImplementation(async (fn) => fn(harness.tx));
+
+    const result = await handleStripeChargeRefunded({
+      charge: makeCharge(),
+      event: { id: 'evt_already_refunded', type: 'charge.refunded' },
+    });
+
+    expect(result).toEqual({ status: 'already_handled' });
+    expect(harness.inserted).toHaveLength(1);
+    expect(harness.inserted[0].table).toBe(stripeEvents);
+    expect(harness.updated).toHaveLength(0);
+    expect(harness.deletedTables).toHaveLength(0);
+  });
+
+  it('returns replayed when stripeEvents insert hits a duplicate key error', async () => {
+    const dupError = new Error('Duplicate entry');
+    const harness = createMockTx({
+      payment: makePayment(),
+      stripeEventInsertError: dupError,
+    });
+    mocks.isDuplicateKeyError.mockImplementation((err) => err === dupError);
+    mocks.dbTransaction.mockImplementation(async (fn) => fn(harness.tx));
+
+    const result = await handleStripeChargeRefunded({
+      charge: makeCharge(),
+      event: { id: 'evt_replay', type: 'charge.refunded' },
+    });
+
+    expect(result).toEqual({ status: 'replayed' });
+    expect(harness.updated).toHaveLength(0);
+    expect(harness.deletedTables).toHaveLength(0);
+  });
+
+  it('transitions payment and writes audit log even when userId is null (deleted user)', async () => {
+    const harness = createMockTx({ payment: makePayment({ userId: null }) });
+    mocks.dbTransaction.mockImplementation(async (fn) => fn(harness.tx));
+
+    const result = await handleStripeChargeRefunded({
+      charge: makeCharge(),
+      event: { id: 'evt_null_user', type: 'charge.refunded' },
+    });
+
+    expect(result).toEqual({
+      status: 'refunded',
+      paymentId: 'pay-1',
+      revokedCourseIds: [],
+    });
+    expect(harness.forUpdateCalls).toEqual(['target:update']);
+    expect(harness.updated).toEqual([{ table: payments, values: { status: 'refunded' } }]);
+    expect(harness.deletedTables).toHaveLength(0);
+    expect(harness.inserted.some((entry) => entry.table === auditLogs)).toBe(true);
+  });
+});
+
+describe('handleStripeChargeDisputeCreated', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.isDuplicateKeyError.mockReturnValue(false);
+    mocks.grantedCourseIds.mockResolvedValue([]);
+    mocks.hasOtherRecordedGrant.mockResolvedValue(false);
+  });
+
+  it('returns ignored_no_payment_intent when dispute has no payment_intent', async () => {
+    const result = await handleStripeChargeDisputeCreated({
+      dispute: makeDispute({ payment_intent: null }),
+      event: { id: 'evt_dp_no_pi', type: 'charge.dispute.created' },
+    });
+
+    expect(result).toEqual({ status: 'ignored_no_payment_intent' });
+    expect(mocks.dbTransaction).not.toHaveBeenCalled();
+  });
+
+  it('transitions completed payment to refunded, sets revokedAt instead of deleting enrollment, and writes audit log', async () => {
+    const harness = createMockTx({ payment: makePayment() });
+    mocks.dbTransaction.mockImplementation(async (fn) => fn(harness.tx));
+
+    const result = await handleStripeChargeDisputeCreated({
+      dispute: makeDispute({ payment_intent: { id: 'pi_test_1' } as Stripe.PaymentIntent }),
+      event: { id: 'evt_dispute_1', type: 'charge.dispute.created' },
+    });
+
+    expect(result).toEqual({
+      status: 'disputed',
+      paymentId: 'pay-1',
+      revokedCourseIds: ['course-1'],
+    });
+    expect(harness.forUpdateCalls).toEqual(['target:update', 'peers:update']);
+    expect(harness.deletedTables).toHaveLength(0);
+    expect(harness.updated).toEqual([
+      { table: payments, values: { status: 'refunded' } },
+      { table: enrollments, values: { revokedAt: expect.any(Date) } },
+    ]);
+    expect(harness.inserted).toContainEqual({
+      table: stripeEvents,
+      values: expect.objectContaining({
+        id: 'evt_dispute_1',
+        type: 'charge.dispute.created',
+        paymentId: 'pay-1',
+      }),
+    });
+    expect(harness.inserted).toContainEqual({
+      table: auditLogs,
+      values: {
+        userId: null,
+        action: 'update',
+        entityType: 'payment',
+        entityId: 'pay-1',
+        oldValue: 'status: completed',
+        newValue: 'status: refunded; reason: Stripe chargeback dispute created',
+      },
+    });
+  });
+
+  it('preserves bundle courses covered by another completed bundle payment on dispute', async () => {
+    const harness = createMockTx({
+      payment: makePayment({ courseId: null, bundleId: 'bundle-1' }),
+      bundleCourseIds: ['course-1', 'course-2'],
+      directEntitlementCounts: [0, 0],
+      bundleEntitlementCounts: [0, 1],
+    });
+    mocks.dbTransaction.mockImplementation(async (fn) => fn(harness.tx));
+
+    const result = await handleStripeChargeDisputeCreated({
+      dispute: makeDispute(),
+      event: { id: 'evt_dispute_bundle', type: 'charge.dispute.created' },
+    });
+
+    expect(result).toEqual({
+      status: 'disputed',
+      paymentId: 'pay-1',
+      revokedCourseIds: ['course-1'],
+    });
+    expect(harness.deletedTables).toHaveLength(0);
+    expect(harness.updated.filter((entry) => entry.table === enrollments)).toHaveLength(1);
+  });
+
+  it('returns replayed on duplicate dispute event id without mutating records', async () => {
+    const dupError = new Error('Duplicate entry');
+    const harness = createMockTx({
+      payment: makePayment(),
+      stripeEventInsertError: dupError,
+    });
+    mocks.isDuplicateKeyError.mockImplementation((err) => err === dupError);
+    mocks.dbTransaction.mockImplementation(async (fn) => fn(harness.tx));
+
+    const result = await handleStripeChargeDisputeCreated({
+      dispute: makeDispute(),
+      event: { id: 'evt_dispute_replay', type: 'charge.dispute.created' },
+    });
+
+    expect(result).toEqual({ status: 'replayed' });
+    expect(harness.updated).toHaveLength(0);
+    expect(harness.deletedTables).toHaveLength(0);
+  });
+
+  it('returns already_handled for non-completed non-refunded payments while keeping stripeEvents dedupe row', async () => {
+    const harness = createMockTx({ payment: makePayment({ status: 'pending' }) });
+    mocks.dbTransaction.mockImplementation(async (fn) => fn(harness.tx));
+
+    const result = await handleStripeChargeDisputeCreated({
+      dispute: makeDispute(),
+      event: { id: 'evt_dispute_pending', type: 'charge.dispute.created' },
+    });
+
+    expect(result).toEqual({ status: 'already_handled' });
+    expect(harness.inserted).toHaveLength(1);
+    expect(harness.inserted[0].table).toBe(stripeEvents);
+    expect(harness.updated).toHaveLength(0);
+  });
+
+  it('records dispute audit log and runs revocation check without re-updating payment when already refunded', async () => {
+    const harness = createMockTx({
+      payment: makePayment({ status: 'refunded' }),
+      enrollmentAffectedRows: 0,
+    });
+    mocks.dbTransaction.mockImplementation(async (fn) => fn(harness.tx));
+
+    const result = await handleStripeChargeDisputeCreated({
+      dispute: makeDispute(),
+      event: { id: 'evt_dispute_after_refund', type: 'charge.dispute.created' },
+    });
+
+    expect(result).toEqual({
+      status: 'disputed',
+      paymentId: 'pay-1',
+      revokedCourseIds: [],
+    });
+    expect(harness.updated.some((entry) => entry.table === payments)).toBe(false);
+    expect(harness.inserted).toContainEqual({
+      table: auditLogs,
+      values: {
+        userId: null,
+        action: 'update',
+        entityType: 'payment',
+        entityId: 'pay-1',
+        oldValue: 'status: refunded',
+        newValue: 'status: refunded; reason: Stripe chargeback dispute created',
+      },
+    });
+  });
+});
