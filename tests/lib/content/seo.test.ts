@@ -7,6 +7,7 @@ import {
   buildFounderProfileJsonLd,
   buildSiteJsonLd,
   getSiteUrl,
+  resolveAbsoluteImageUrl,
   serializeJsonLd,
 } from '@/lib/content/seo';
 import { CONTACT_EMAIL } from '@/lib/content/contact';
@@ -26,6 +27,20 @@ describe('SEO helpers', () => {
       'https://milerdev.com/courses/react',
     );
     expect(absoluteUrl('courses', 'http://localhost:3000')).toBe('http://localhost:3000/courses');
+  });
+
+  it('normalizes relative, protocol-relative, bare-host, and absolute image URLs without double-scheme corruption', () => {
+    expect(resolveAbsoluteImageUrl('/images/cover.png', 'https://milerdev.com')).toBe(
+      'https://milerdev.com/images/cover.png',
+    );
+    expect(resolveAbsoluteImageUrl('cdn.b-cdn.net/cover.jpg', 'https://milerdev.com')).toBe(
+      'https://cdn.b-cdn.net/cover.jpg',
+    );
+    expect(resolveAbsoluteImageUrl('https://cdn.b-cdn.net/cover.jpg', 'https://milerdev.com')).toBe(
+      'https://cdn.b-cdn.net/cover.jpg',
+    );
+    expect(resolveAbsoluteImageUrl('   ', 'https://milerdev.com')).toBeNull();
+    expect(resolveAbsoluteImageUrl(null, 'https://milerdev.com')).toBeNull();
   });
 
   it('escapes HTML-significant characters in JSON-LD', () => {

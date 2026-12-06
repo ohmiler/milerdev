@@ -1,7 +1,6 @@
-import PaymentCancellationNotice from '@/components/checkout/PaymentCancellationNotice';
-import CourseAccessDeniedNotice from '@/components/course/CourseAccessDeniedNotice';
+import CoursePageNotices from '@/components/course/CoursePageNotices';
 import MainContent from '@/components/layout/MainContent';
-import { Suspense, ViewTransition } from 'react';
+import { cache, Suspense, ViewTransition } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Image from 'next/image';
@@ -34,7 +33,7 @@ import { eq, and } from 'drizzle-orm';
 import { extractBunnyVideoInfo, generateSignedVideoUrl, isBunnyVideo } from '@/lib/bunny/stream';
 import { normalizePreviewVideoUrl } from '@/lib/video/preview-url';
 import { getExcerpt, getSanitizedRichContentCached, htmlToPlainText } from '@/lib/security/sanitize';
-import { absoluteUrl, DEFAULT_OG_IMAGE, serializeJsonLd, SITE_URL } from '@/lib/content/seo';
+import { absoluteUrl, DEFAULT_OG_IMAGE, resolveAbsoluteImageUrl, serializeJsonLd, SITE_URL } from '@/lib/content/seo';
 import { FOUNDER } from '@/lib/content/founder';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
@@ -53,12 +52,6 @@ import { formatCourseDuration } from '@/lib/courses/duration';
 import { displayTopicName } from '@/lib/courses/topic-name';
 import { logError } from '@/lib/error-handler';
 import { cn } from '@/lib/utils';
-
-function normalizeUrl(url: string | null): string | null {
-    if (!url || url.trim() === '') return null;
-    if (url.startsWith('http')) return url;
-    return `https://${url}`;
-}
 
 function buildCourseLead(summary: string | null, description: string | null): string | null {
   if (summary?.trim()) return summary.trim();
@@ -87,6 +80,11 @@ function buildCourseLead(summary: string | null, description: string | null): st
 
 export const revalidate = 3600;
 
+// Enable on-demand ISR for course pages without querying MySQL during CI/container builds.
+export async function generateStaticParams() {
+  return [];
+}
+
 // Two columns on a phone, the facts in one row once they fit; an odd last fact on a phone takes the full row.
 const FACT_GRID_COLUMNS: Record<number, string> = {
   1: 'grid-cols-1',
@@ -96,17 +94,12 @@ const FACT_GRID_COLUMNS: Record<number, string> = {
 };
 
 interface Props {
-  searchParams?: Promise<{ payment?: string | string[]; access?: string | string[] }>;
   params: Promise<{ slug: string }>;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const [course] = await db
-    .select({ title: courses.title, summary: courses.summary, description: courses.description, thumbnailUrl: courses.thumbnailUrl })
-    .from(courses)
-    .where(and(eq(courses.slug, slug), eq(courses.status, 'published')))
-    .limit(1);
+  const course = await getCourse(slug);
 
   if (!course) {
     return { title: 'ไม่พบคอร์ส' };
@@ -114,7 +107,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   const description = course.summary ?? (course.description ? getExcerpt(course.description, 160) : 'เรียนออนไลน์กับ MilerDev');
 
-  const thumbnailUrl = course.thumbnailUrl?.startsWith('http') ? course.thumbnailUrl : course.thumbnailUrl ? `https://${course.thumbnailUrl}` : null;
+  const thumbnailUrl = resolveAbsoluteImageUrl(course.thumbnailUrl);
 
   return {
     title: course.title,
@@ -144,7 +137,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-async function getCourse(slug: string) {
+const getCourse = cache(async (slug: string) => {
   const [course] = await db
     .select(activeCourseColumns)
     .from(courses)
@@ -194,13 +187,10 @@ async function getCourse(slug: string) {
     reviewStats,
     prerequisiteCourse: prerequisiteResult[0] || null,
   };
-}
+});
 
-export default async function CourseDetailPage({ params, searchParams }: Props) {
+export default async function CourseDetailPage({ params }: Props) {
   const { slug } = await params;
-  const resolvedSearchParams = await searchParams;
-  const cancelled = resolvedSearchParams?.payment === 'cancelled';
-  const accessDenied = resolvedSearchParams?.access === 'denied';
   const now = new Date();
   const [course, promotion, catalog, publishedBundles] = await Promise.all([
     getCourse(slug),
@@ -257,7 +247,8 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
   const courseReady = decisionFacts.readiness === 'ready';
   const instructorName = decisionFacts.evidence.instructorName;
   const verifiedReview = decisionFacts.evidence.verifiedReview;
-  const instructorAvatarUrl = normalizeUrl(course.instructor?.avatarUrl || null);
+  const instructorAvatarUrl = resolveAbsoluteImageUrl(course.instructor?.avatarUrl);
+  const courseThumbnailUrl = resolveAbsoluteImageUrl(course.thumbnailUrl);
   const cover = resolveCoverImage(course.thumbnailUrl);
   // An admin-written summary leads; a clean opening paragraph or Thai-word-aware excerpt stays the fallback (ADR 0005).
   const lead = buildCourseLead(course.summary, course.description);
@@ -313,7 +304,7 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
     url: absoluteUrl(`/courses/${slug}`),
     inLanguage: 'th-TH',
     isAccessibleForFree: displayPrice === 0,
-    ...(normalizeUrl(course.thumbnailUrl) && { image: normalizeUrl(course.thumbnailUrl) }),
+    ...(courseThumbnailUrl && { image: courseThumbnailUrl }),
     provider: {
       '@id': `${SITE_URL}/#organization`,
     },
@@ -375,8 +366,9 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
 
       <CourseDetailProvider>
           <MainContent className="min-h-screen bg-background text-foreground">
-          {cancelled ? <PaymentCancellationNotice /> : null}
-          {accessDenied ? <CourseAccessDeniedNotice /> : null}
+          <Suspense fallback={null}>
+            <CoursePageNotices />
+          </Suspense>
 
           {/* ADR 0022: the course on white with the purchase card beside it; on a phone the cover leads. */}
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">

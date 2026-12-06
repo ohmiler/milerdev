@@ -20,35 +20,44 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: absoluteUrl('/privacy'), changeFrequency: 'yearly', priority: 0.3 },
   ];
 
-  let coursePages: MetadataRoute.Sitemap = [];
-  let bundlePages: MetadataRoute.Sitemap = [];
+  const [coursePages, bundlePages, sitePromotion] = await Promise.all([
+    db
+      .select({ slug: courses.slug, createdAt: courses.createdAt, updatedAt: courses.updatedAt })
+      .from(courses)
+      .where(eq(courses.status, 'published'))
+      .then((publishedCourses) =>
+        publishedCourses.map((course) => ({
+          url: absoluteUrl(`/courses/${course.slug}`),
+          lastModified: course.updatedAt || course.createdAt || undefined,
+          changeFrequency: 'weekly' as const,
+          priority: 0.8,
+        })),
+      )
+      .catch((error) => {
+        logError(error, { action: 'sitemap.courses_failed' });
+        return [] as MetadataRoute.Sitemap;
+      }),
+    db
+      .select({ slug: bundles.slug, createdAt: bundles.createdAt, updatedAt: bundles.updatedAt })
+      .from(bundles)
+      .where(eq(bundles.status, 'published'))
+      .then((publishedBundles) =>
+        publishedBundles.map((bundle) => ({
+          url: absoluteUrl(`/bundles/${bundle.slug}`),
+          lastModified: bundle.updatedAt || bundle.createdAt || undefined,
+          changeFrequency: 'weekly' as const,
+          priority: 0.7,
+        })),
+      )
+      .catch((error) => {
+        logError(error, { action: 'sitemap.bundles_failed' });
+        return [] as MetadataRoute.Sitemap;
+      }),
+    // ADR 0023: the sale page is listed only while a promotion runs; it says the sale has ended otherwise.
+    getSitePromotion(),
+  ]);
 
-  try {
-    const publishedCourses = await db.select({ slug: courses.slug, createdAt: courses.createdAt, updatedAt: courses.updatedAt }).from(courses).where(eq(courses.status, 'published'));
-    coursePages = publishedCourses.map((course) => ({
-      url: absoluteUrl(`/courses/${course.slug}`),
-      lastModified: course.updatedAt || course.createdAt || undefined,
-      changeFrequency: 'weekly' as const,
-      priority: 0.8,
-    }));
-  } catch (error) {
-    logError(error, { action: 'sitemap.courses_failed' });
-  }
-
-  try {
-    const publishedBundles = await db.select({ slug: bundles.slug, createdAt: bundles.createdAt, updatedAt: bundles.updatedAt }).from(bundles).where(eq(bundles.status, 'published'));
-    bundlePages = publishedBundles.map((bundle) => ({
-      url: absoluteUrl(`/bundles/${bundle.slug}`),
-      lastModified: bundle.updatedAt || bundle.createdAt || undefined,
-      changeFrequency: 'weekly' as const,
-      priority: 0.7,
-    }));
-  } catch (error) {
-    logError(error, { action: 'sitemap.bundles_failed' });
-  }
-
-  // ADR 0023: the sale page is listed only while a promotion runs; it says the sale has ended otherwise.
-  const salePages: MetadataRoute.Sitemap = (await getSitePromotion())
+  const salePages: MetadataRoute.Sitemap = sitePromotion
     ? [{ url: absoluteUrl('/sale'), changeFrequency: 'daily', priority: 0.9 }]
     : [];
 

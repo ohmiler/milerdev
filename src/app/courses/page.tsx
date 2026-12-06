@@ -44,8 +44,6 @@ import { and, asc, avg, count, desc, eq, like, or, sql } from 'drizzle-orm';
 // A card shows at most two of the course's own learning outcomes, as on Home.
 const CARD_OUTCOMES = 2;
 
-export const revalidate = 300;
-
 type Props = {
   searchParams?: Promise<CourseCatalogQueryInput>;
 };
