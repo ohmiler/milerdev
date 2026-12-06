@@ -163,4 +163,26 @@ describe('Admin course page content', () => {
     await expect(response.json()).resolves.toMatchObject({ code: 'INVALID_REQUEST' });
     expect(mocks.dbUpdate).not.toHaveBeenCalled();
   });
+
+  it('sanitizes rich HTML description on write and rejects negative price or promoPrice', async () => {
+    mocks.dbLimit.mockResolvedValueOnce([existingCourse]);
+    const sanitizedRes = await put({
+      description: '<p>Course info</p><script>alert(1)</script><a href="javascript:alert(2)">click</a>',
+    });
+
+    expect(sanitizedRes.status).toBe(200);
+    const writtenDescription = (mocks.dbSet.mock.calls[0]?.[0] as { description?: string }).description;
+    expect(writtenDescription).toContain('<p>Course info</p>');
+    expect(writtenDescription).not.toContain('<script>');
+    expect(writtenDescription).not.toContain('javascript:');
+
+    expect((await put({ price: -1 })).status).toBe(400);
+    expect((await put({ promoPrice: '-99' })).status).toBe(400);
+  });
+
+  it('removes legacy POST handler from public /api/courses route', async () => {
+    const coursesRoute = await import('@/app/api/courses/route');
+    expect('GET' in coursesRoute).toBe(true);
+    expect('POST' in coursesRoute).toBe(false);
+  });
 });

@@ -6,6 +6,7 @@ import { createId } from '@paralleldrive/cuid2';
 import { desc, eq } from 'drizzle-orm';
 import { logAudit } from '@/lib/auditLog';
 import { revalidateCoursePages } from '@/lib/courses/revalidate';
+import { sanitizeRichContent } from '@/lib/security/sanitize';
 import { createCourseSchema, validateBody } from '@/lib/validations/admin';
 import { logError } from '@/lib/error-handler';
 
@@ -34,12 +35,15 @@ export async function POST(request: Request) {
     if (authResult instanceof NextResponse) return authResult;
     const { session } = authResult;
 
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
     const validation = validateBody(createCourseSchema, body);
     if (!validation.success) {
       return NextResponse.json({ error: validation.error }, { status: 400 });
     }
     const { title, description, price, status, thumbnailUrl, slug: customSlug, tagIds } = validation.data;
+    const safeDescription = typeof description === 'string' && description.trim()
+      ? sanitizeRichContent(description)
+      : null;
 
     // Use custom slug or generate from title
     const slug = (customSlug || title)
@@ -64,8 +68,8 @@ export async function POST(request: Request) {
       id: courseId,
       title,
       slug: finalSlug,
-      description: description || null,
-      price: String(parseFloat(String(price ?? 0)) || 0),
+      description: safeDescription,
+      price: String(price ?? 0),
       status: status || 'draft',
       thumbnailUrl: thumbnailUrl || null,
       instructorId: session.user.id,

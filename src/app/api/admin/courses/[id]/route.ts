@@ -8,6 +8,7 @@ import { db } from '@/lib/db';
 import { activeCourseColumns } from '@/lib/db/projections';
 import { courses, courseTags, tags, users } from '@/lib/db/schema';
 import { logError } from '@/lib/error-handler';
+import { sanitizeRichContent } from '@/lib/security/sanitize';
 import { adminCourseLifecycleSchema, updateCourseSchema } from '@/lib/validations/admin';
 import { and, asc, eq, inArray, isNull, ne, or } from 'drizzle-orm';
 import { createId } from '@paralleldrive/cuid2';
@@ -171,17 +172,21 @@ export async function PUT(request: Request, { params }: RouteParams) {
       }
     }
 
+    const safeDescription = description !== undefined
+      ? (typeof description === 'string' && description.trim() ? sanitizeRichContent(description) : null)
+      : existingCourse.description;
+
     // Update course
     await db
       .update(courses)
       .set({
         title: title || existingCourse.title,
         slug: slug || existingCourse.slug,
-        description: description !== undefined ? description : existingCourse.description,
-        price: price !== undefined ? String(parseFloat(String(price)) || 0) : existingCourse.price,
+        description: safeDescription,
+        price: price !== undefined ? String(price) : existingCourse.price,
         thumbnailUrl: thumbnailUrl !== undefined ? thumbnailUrl : existingCourse.thumbnailUrl,
         previewVideoUrl: previewVideoUrl !== undefined ? (previewVideoUrl?.trim() || null) : existingCourse.previewVideoUrl,
-        promoPrice: promoPrice !== undefined ? (promoPrice ? String(parseFloat(String(promoPrice))) : null) : existingCourse.promoPrice,
+        promoPrice: promoPrice !== undefined ? (promoPrice === null ? null : String(promoPrice)) : existingCourse.promoPrice,
         promoStartsAt: promoStartsAt !== undefined ? (promoStartsAt ? new Date(promoStartsAt) : null) : existingCourse.promoStartsAt,
         promoEndsAt: promoEndsAt !== undefined ? (promoEndsAt ? new Date(promoEndsAt) : null) : existingCourse.promoEndsAt,
         instructorId: instructorChanged ? instructorId : existingCourse.instructorId,

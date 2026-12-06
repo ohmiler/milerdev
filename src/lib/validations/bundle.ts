@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { imageUrlSchema } from '@/lib/validations/admin';
 
 const bundlePriceSchema = z.union([z.string(), z.number()])
   .transform((value) => Number(value))
@@ -9,7 +10,7 @@ export const adminBundleMutationSchema = z.object({
   title: z.string().trim().min(1).max(255),
   slug: z.string().trim().max(255).optional(),
   description: z.string().max(100_000).nullish(),
-  thumbnailUrl: z.string().max(2_000).nullish(),
+  thumbnailUrl: imageUrlSchema('รูปภาพปก Bundle').nullish(),
   price: bundlePriceSchema,
   status: z.enum(['draft', 'published', 'archived']),
   courseIds: z.array(z.string().min(1).max(36)).min(2),

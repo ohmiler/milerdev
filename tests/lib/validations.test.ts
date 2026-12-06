@@ -44,7 +44,18 @@ describe('Admin Validation Schemas', () => {
         it('should accept price as number or string', () => {
             expect(createCourseSchema.safeParse({ title: 'Test', price: 1990 }).success).toBe(true);
             expect(createCourseSchema.safeParse({ title: 'Test', price: '1990' }).success).toBe(true);
+            expect(createCourseSchema.safeParse({ title: 'Test', price: 0 }).success).toBe(true);
+            expect(createCourseSchema.safeParse({ title: 'Test', price: '0' }).success).toBe(true);
+            expect(createCourseSchema.safeParse({ title: 'Test', price: '' }).success).toBe(true);
         });
+
+        it.each([-1, '-100', 'abc', Number.NaN, Number.POSITIVE_INFINITY])(
+            'should reject invalid or negative course price %j',
+            (price) => {
+                const result = createCourseSchema.safeParse({ title: 'Test', price });
+                expect(result.success).toBe(false);
+            },
+        );
 
         it('should accept empty thumbnailUrl', () => {
             const result = createCourseSchema.safeParse({ title: 'Test', thumbnailUrl: '' });
@@ -68,10 +79,24 @@ describe('Admin Validation Schemas', () => {
             expect(result.success).toBe(true);
         });
 
-        it('should accept promoPrice field', () => {
-            const result = updateCourseSchema.safeParse({ promoPrice: '990' });
-            expect(result.success).toBe(true);
+        it('should accept promoPrice field and clear empty string to null', () => {
+            const parsedNum = updateCourseSchema.safeParse({ promoPrice: '990' });
+            expect(parsedNum.success && parsedNum.data.promoPrice).toBe(990);
+            const parsedZero = updateCourseSchema.safeParse({ promoPrice: 0 });
+            expect(parsedZero.success && parsedZero.data.promoPrice).toBe(0);
+            const parsedEmpty = updateCourseSchema.safeParse({ promoPrice: '' });
+            expect(parsedEmpty.success && parsedEmpty.data.promoPrice).toBeNull();
+            const parsedNull = updateCourseSchema.safeParse({ promoPrice: null });
+            expect(parsedNull.success && parsedNull.data.promoPrice).toBeNull();
         });
+
+        it.each([-1, '-50', 'abc', Number.NaN])(
+            'should reject invalid or negative promoPrice %j',
+            (promoPrice) => {
+                const result = updateCourseSchema.safeParse({ promoPrice });
+                expect(result.success).toBe(false);
+            },
+        );
 
         it('should reject lifecycle status changes', () => {
             const result = updateCourseSchema.safeParse({ status: 'archived' });
@@ -164,6 +189,21 @@ describe('Admin Validation Schemas', () => {
                 price: '1990',
             });
             expect(result.success).toBe(false);
+        });
+
+        it('should reject unsafe bundle thumbnailUrl and negative bundle price', () => {
+            expect(createBundleSchema.safeParse({
+                title: 'Pack',
+                price: '1990',
+                thumbnailUrl: 'javascript:alert(1)',
+                courseIds: ['course-1', 'course-2'],
+            }).success).toBe(false);
+
+            expect(createBundleSchema.safeParse({
+                title: 'Pack',
+                price: -10,
+                courseIds: ['course-1', 'course-2'],
+            }).success).toBe(false);
         });
     });
 
