@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/auth', () => ({ auth: vi.fn() }));
 vi.mock('@/lib/security/rate-limit', () => ({
@@ -18,6 +18,7 @@ vi.mock('@/lib/commerce/promptpay-fulfillment', () => ({
 }));
 
 import { auth } from '@/lib/auth';
+import { logError } from '@/lib/error-handler';
 import {
   claimPromptPayIntent,
   fulfillPromptPayIntent,
@@ -29,9 +30,15 @@ const session = {
   user: { id: 'student-1', name: 'Student', email: 'student@example.test' },
 };
 
-function slipRequest(paymentId?: string) {
+const VALID_PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
+const VALID_JPEG_BYTES = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+
+function slipRequest(paymentId?: string, file?: File) {
   const formData = new FormData();
-  formData.append('slip', new File(['image'], 'slip.png', { type: 'image/png' }));
+  formData.append(
+    'slip',
+    file ?? new File([VALID_PNG_BYTES], 'slip.png', { type: 'image/png' }),
+  );
   if (paymentId) formData.append('paymentId', paymentId);
   return new Request('http://localhost/api/slip/verify', { method: 'POST', body: formData });
 }
@@ -39,10 +46,10 @@ function slipRequest(paymentId?: string) {
 const HOUR = 60 * 60 * 1000;
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60 * 1000);
 
-function claimed(paymentId = 'payment-1', createdAt = minutesAgo(5)) {
+function claimed(paymentId = 'payment-1', createdAt = minutesAgo(5), amount = 990) {
   vi.mocked(claimPromptPayIntent).mockResolvedValue({
     status: 'claimed',
-    amount: 990,
+    amount,
     payment: { id: paymentId, createdAt },
   } as never);
 }
@@ -57,10 +64,26 @@ const paidNow = (overrides: Record<string, unknown> = {}) => ({
   data: { amount: 990, transRef: 'ref-1', transTimestamp: minutesAgo(1).toISOString(), ...overrides },
 });
 
+const savedDigitsEnv = process.env.SLIPOK_EXPECTED_RECEIVER_DIGITS;
+const savedNameEnv = process.env.SLIPOK_EXPECTED_RECEIVER_NAME;
+
+function restoreReceiverEnv() {
+  if (savedDigitsEnv === undefined) delete process.env.SLIPOK_EXPECTED_RECEIVER_DIGITS;
+  else process.env.SLIPOK_EXPECTED_RECEIVER_DIGITS = savedDigitsEnv;
+  if (savedNameEnv === undefined) delete process.env.SLIPOK_EXPECTED_RECEIVER_NAME;
+  else process.env.SLIPOK_EXPECTED_RECEIVER_NAME = savedNameEnv;
+}
+
 describe('PromptPay slip verification boundary', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    delete process.env.SLIPOK_EXPECTED_RECEIVER_DIGITS;
+    delete process.env.SLIPOK_EXPECTED_RECEIVER_NAME;
     vi.mocked(auth).mockResolvedValue(session as never);
+  });
+
+  afterEach(() => {
+    restoreReceiverEnv();
   });
 
   it('requires paymentId and never accepts a client amount or target as authority', async () => {
@@ -69,6 +92,23 @@ describe('PromptPay slip verification boundary', () => {
 
     expect(response.status).toBe(400);
     expect(claimPromptPayIntent).not.toHaveBeenCalled();
+  });
+
+  it('rejects a spoofed slip whose magic bytes do not match its declared MIME type before claiming or calling SlipOK', async () => {
+    const provider = vi.spyOn(globalThis, 'fetch');
+    const { POST } = await import('@/app/api/slip/verify/route');
+
+    const htmlSpoof = new File(['<html><script>alert(1)</script></html>'], 'slip.png', { type: 'image/png' });
+    const res1 = await POST(slipRequest('payment-1', htmlSpoof));
+    expect(res1.status).toBe(400);
+
+    const mismatchedMime = new File([VALID_JPEG_BYTES], 'slip.png', { type: 'image/png' });
+    const res2 = await POST(slipRequest('payment-1', mismatchedMime));
+    expect(res2.status).toBe(400);
+
+    expect(claimPromptPayIntent).not.toHaveBeenCalled();
+    expect(provider).not.toHaveBeenCalled();
+    provider.mockRestore();
   });
 
   it('rejects a foreign intent before calling SlipOK', async () => {
@@ -110,16 +150,49 @@ describe('PromptPay slip verification boundary', () => {
     provider.mockRestore();
   });
 
-  it('releases the claim when provider evidence is invalid or underpaid', async () => {
-    claimed();
-    const provider = slipOk(paidNow({ amount: 100 }));
+  it('matches decimal satang amounts exactly and rejects both underpayment and overpayment', async () => {
+    claimed('payment-1', minutesAgo(5), 490.25);
+    vi.mocked(fulfillPromptPayIntent).mockResolvedValue({
+      status: 'fulfilled',
+      payment: { id: 'payment-1', amount: '490.25' },
+      enrolledCount: 1,
+      emailDetails: null,
+    } as never);
 
     const { POST } = await import('@/app/api/slip/verify/route');
-    const response = await POST(slipRequest('payment-1'));
 
+    // Underpayment by 1 satang
+    let provider = slipOk(paidNow({ amount: 490.24 }));
+    let response = await POST(slipRequest('payment-1'));
     expect(response.status).toBe(400);
     expect(releasePromptPayIntent).toHaveBeenCalledWith('payment-1');
     expect(fulfillPromptPayIntent).not.toHaveBeenCalled();
+    provider.mockRestore();
+
+    vi.mocked(releasePromptPayIntent).mockClear();
+
+    // Overpayment by 1 satang (and large overpayment)
+    provider = slipOk(paidNow({ amount: 490.26 }));
+    response = await POST(slipRequest('payment-1'));
+    expect(response.status).toBe(400);
+    expect(releasePromptPayIntent).toHaveBeenCalledWith('payment-1');
+    expect(fulfillPromptPayIntent).not.toHaveBeenCalled();
+    provider.mockRestore();
+
+    vi.mocked(releasePromptPayIntent).mockClear();
+
+    provider = slipOk(paidNow({ amount: 1990 }));
+    response = await POST(slipRequest('payment-1'));
+    expect(response.status).toBe(400);
+    expect(releasePromptPayIntent).toHaveBeenCalledWith('payment-1');
+    expect(fulfillPromptPayIntent).not.toHaveBeenCalled();
+    provider.mockRestore();
+
+    // Exact decimal satang match succeeds
+    provider = slipOk(paidNow({ amount: 490.25 }));
+    response = await POST(slipRequest('payment-1'));
+    expect(response.status).toBe(200);
+    expect(fulfillPromptPayIntent).toHaveBeenCalledTimes(1);
     provider.mockRestore();
   });
 
@@ -153,11 +226,25 @@ describe('PromptPay slip verification boundary', () => {
     expect(releasePromptPayIntent).toHaveBeenCalledWith('payment-2');
     provider.mockRestore();
   });
+
+  it('uses dot-notation action labels when logging verification failures', async () => {
+    vi.mocked(claimPromptPayIntent).mockRejectedValue(new Error('unexpected db failure'));
+
+    const { POST } = await import('@/app/api/slip/verify/route');
+    const response = await POST(slipRequest('payment-1'));
+
+    expect(response.status).toBe(500);
+    expect(logError).toHaveBeenCalledWith(expect.any(Error), {
+      action: 'commerce.promptpay.verify_failed',
+    });
+  });
 });
 
 describe('PromptPay slip receiver and transfer time', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    delete process.env.SLIPOK_EXPECTED_RECEIVER_DIGITS;
+    delete process.env.SLIPOK_EXPECTED_RECEIVER_NAME;
     vi.mocked(auth).mockResolvedValue(session as never);
     vi.mocked(fulfillPromptPayIntent).mockResolvedValue({
       status: 'fulfilled',
@@ -165,6 +252,10 @@ describe('PromptPay slip receiver and transfer time', () => {
       enrolledCount: 1,
       emailDetails: null,
     } as never);
+  });
+
+  afterEach(() => {
+    restoreReceiverEnv();
   });
 
   const routes = [
@@ -186,9 +277,86 @@ describe('PromptPay slip receiver and transfer time', () => {
     provider.mockRestore();
   });
 
-  it.each(routes)('%s: rejects a transfer made more than a day before the payment attempt', async (_target, path) => {
+  it('enforces local receiver digits check when SLIPOK_EXPECTED_RECEIVER_DIGITS is configured', async () => {
+    process.env.SLIPOK_EXPECTED_RECEIVER_DIGITS = '1234, 5678';
+    claimed();
+    const { POST } = await import('@/app/api/slip/verify/route');
+
+    // Missing receiver fails closed
+    let provider = slipOk(paidNow());
+    let response = await POST(slipRequest('payment-1'));
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toBe('สลิปนี้ไม่ได้โอนเข้าบัญชีของ MilerDev กรุณาตรวจสอบบัญชีปลายทาง');
+    expect(releasePromptPayIntent).toHaveBeenCalledWith('payment-1');
+    expect(fulfillPromptPayIntent).not.toHaveBeenCalled();
+    provider.mockRestore();
+
+    // Wrong digits fails closed
+    provider = slipOk(paidNow({ receiver: { proxy: { value: 'xxx-xxx-9999' }, account: { value: 'xxx-x-x0000-x' } } }));
+    response = await POST(slipRequest('payment-1'));
+    expect(response.status).toBe(400);
+    expect(fulfillPromptPayIntent).not.toHaveBeenCalled();
+    provider.mockRestore();
+
+    // Matching proxy suffix succeeds
+    provider = slipOk(paidNow({ receiver: { proxy: { value: 'xxx-xxx-1234' } } }));
+    response = await POST(slipRequest('payment-1'));
+    expect(response.status).toBe(200);
+    expect(fulfillPromptPayIntent).toHaveBeenCalledTimes(1);
+    provider.mockRestore();
+
+    // Matching account suffix succeeds
+    provider = slipOk(paidNow({ receiver: { account: { value: 'xxx-x-x5678-x' } } }));
+    response = await POST(slipRequest('payment-1'));
+    expect(response.status).toBe(200);
+    expect(fulfillPromptPayIntent).toHaveBeenCalledTimes(2);
+    provider.mockRestore();
+  });
+
+  it('enforces local receiver name check (case-insensitive substring) when SLIPOK_EXPECTED_RECEIVER_NAME is configured', async () => {
+    process.env.SLIPOK_EXPECTED_RECEIVER_NAME = 'MilerDev';
+    claimed();
+    const { POST } = await import('@/app/api/slip/verify/route');
+
+    let provider = slipOk(paidNow({ receiver: { displayName: 'นาย สมชาย', name: 'MR SOMCHAI' } }));
+    let response = await POST(slipRequest('payment-1'));
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toBe('สลิปนี้ไม่ได้โอนเข้าบัญชีของ MilerDev กรุณาตรวจสอบบัญชีปลายทาง');
+    expect(releasePromptPayIntent).toHaveBeenCalledWith('payment-1');
+    expect(fulfillPromptPayIntent).not.toHaveBeenCalled();
+    provider.mockRestore();
+
+    provider = slipOk(paidNow({ receiver: { displayName: 'บริษัท ไมเลอร์', name: 'MR MILERDEV OFFICIAL' } }));
+    response = await POST(slipRequest('payment-1'));
+    expect(response.status).toBe(200);
+    expect(fulfillPromptPayIntent).toHaveBeenCalledTimes(1);
+    provider.mockRestore();
+  });
+
+  it('requires both receiver digits and name to match when both env vars are configured', async () => {
+    process.env.SLIPOK_EXPECTED_RECEIVER_DIGITS = '1234';
+    process.env.SLIPOK_EXPECTED_RECEIVER_NAME = 'MilerDev';
+    claimed();
+    const { POST } = await import('@/app/api/slip/verify/route');
+
+    // Digits match, name does not -> rejected
+    let provider = slipOk(paidNow({ receiver: { name: 'OTHER SHOP', proxy: { value: 'xxx-xxx-1234' } } }));
+    let response = await POST(slipRequest('payment-1'));
+    expect(response.status).toBe(400);
+    expect(fulfillPromptPayIntent).not.toHaveBeenCalled();
+    provider.mockRestore();
+
+    // Both match -> accepted
+    provider = slipOk(paidNow({ receiver: { displayName: 'MilerDev Shop', account: { value: 'xxx-x-x1234-x' } } }));
+    response = await POST(slipRequest('payment-1'));
+    expect(response.status).toBe(200);
+    expect(fulfillPromptPayIntent).toHaveBeenCalledTimes(1);
+    provider.mockRestore();
+  });
+
+  it.each(routes)('%s: rejects a transfer made more than two hours before the payment attempt', async (_target, path) => {
     claimed('payment-1', minutesAgo(10));
-    const provider = slipOk(paidNow({ transTimestamp: new Date(Date.now() - 25 * HOUR).toISOString() }));
+    const provider = slipOk(paidNow({ transTimestamp: new Date(Date.now() - 3 * HOUR).toISOString() }));
 
     const { POST } = await import(path);
     const response = await POST(slipRequest('payment-1'));
@@ -200,10 +368,10 @@ describe('PromptPay slip receiver and transfer time', () => {
     provider.mockRestore();
   });
 
-  it('accepts a transfer made before a retried payment attempt, within a day', async () => {
+  it('accepts a transfer made before a retried payment attempt, within two hours', async () => {
     // The buyer paid, let the first 30-minute attempt expire, and uploaded the slip to a new one.
     claimed('payment-1', minutesAgo(10));
-    const provider = slipOk(paidNow({ transTimestamp: new Date(Date.now() - 20 * HOUR).toISOString() }));
+    const provider = slipOk(paidNow({ transTimestamp: new Date(Date.now() - 1 * HOUR).toISOString() }));
 
     const { POST } = await import('@/app/api/slip/verify/route');
     const response = await POST(slipRequest('payment-1'));

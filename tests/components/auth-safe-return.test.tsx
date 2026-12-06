@@ -280,6 +280,7 @@ describe('auth safe-return integration', () => {
   });
 
   it('renders the missing Reset link state on the server with safe recovery destinations', async () => {
+    window.history.replaceState(null, '', '/reset-password');
     const resetView = await ResetPasswordPage({
       searchParams: Promise.resolve({ callbackUrl: '/courses/typescript-foundations' }),
     });

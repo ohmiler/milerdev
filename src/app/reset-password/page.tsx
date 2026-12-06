@@ -6,12 +6,10 @@ export default async function ResetPasswordPage({
   searchParams,
 }: {
   searchParams: Promise<{
-    token?: string | string[];
     callbackUrl?: string | string[];
   }>;
 }) {
-  const { token, callbackUrl } = await searchParams;
-  const opaqueToken = typeof token === 'string' && token.length > 0 ? token : null;
+  const { callbackUrl } = await searchParams;
   const { pathname: returnTo } = resolveSafeAuthReturn(callbackUrl);
   const forgotPasswordHref = createAuthReturnHref('/forgot-password', returnTo);
   const loginHref = createAuthReturnHref('/login', returnTo);
@@ -32,7 +30,6 @@ export default async function ResetPasswordPage({
       ]}
     >
       <ResetPasswordForm
-        token={opaqueToken}
         forgotPasswordHref={forgotPasswordHref}
         loginHref={loginHref}
         successLoginHref={successLoginHref}

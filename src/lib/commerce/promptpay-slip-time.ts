@@ -3,11 +3,11 @@
  *
  * SlipOK checks that the receiver is the account bound to the branch (error 1014), because the
  * slip handler sends `log=true`. It does not know when the intent was created, so this module
- * adds the time binding: a transfer may predate its intent by at most a day (a buyer who paid,
+ * adds the time binding: a transfer may predate its intent by at most two hours (a buyer who paid,
  * let the 30-minute intent expire, and started a new one), and it may not be in the future.
  */
 
-export const SLIP_MAX_AGE_BEFORE_INTENT_MS = 24 * 60 * 60 * 1000;
+export const SLIP_MAX_AGE_BEFORE_INTENT_MS = 2 * 60 * 60 * 1000;
 export const SLIP_FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
 
 export type SlipTimeFields = {

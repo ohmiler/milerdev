@@ -6,6 +6,10 @@ import { sendEnrollmentEmail, sendPaymentConfirmation } from '@/lib/notification
 import { logError, logEvent } from '@/lib/error-handler';
 import { fulfillStripeCheckoutSession } from '@/lib/commerce/payment-fulfillment';
 import { loadPaymentRecipient } from '@/lib/commerce/payment-recipient';
+import {
+  handleStripeChargeDisputeCreated,
+  handleStripeChargeRefunded,
+} from '@/lib/commerce/stripe-refund-handler';
 
 export async function POST(request: Request) {
   const body = await request.text();
@@ -24,6 +28,81 @@ export async function POST(request: Request) {
       action: 'stripe.webhook.signature_invalid',
     });
     return NextResponse.json({ error: 'Invalid signature' }, { status: 400 });
+  }
+
+  if (event.type === 'charge.refunded') {
+    const charge = event.data.object as Stripe.Charge;
+    try {
+      const result = await handleStripeChargeRefunded({
+        charge,
+        event: { id: event.id, type: event.type },
+      });
+      switch (result.status) {
+        case 'replayed':
+          logEvent('stripe.webhook.refund.replayed');
+          break;
+        case 'ignored_partial_refund':
+          logEvent('stripe.webhook.refund.ignored_partial');
+          break;
+        case 'ignored_no_payment_intent':
+          logEvent('stripe.webhook.refund.ignored_no_payment_intent', 'warn');
+          break;
+        case 'payment_not_found':
+          logEvent('stripe.webhook.refund.payment_not_found', 'warn');
+          break;
+        case 'already_handled':
+          logEvent('stripe.webhook.refund.already_handled');
+          break;
+        case 'refunded':
+          logEvent('stripe.webhook.refund.processed');
+          break;
+      }
+      return NextResponse.json({ received: true });
+    } catch (error) {
+      logError(error instanceof Error ? error : new Error(String(error)), {
+        action: 'stripe.webhook.refund_failed',
+      });
+      return NextResponse.json(
+        { error: 'Failed to process payment refund' },
+        { status: 500 },
+      );
+    }
+  }
+
+  if (event.type === 'charge.dispute.created') {
+    const dispute = event.data.object as Stripe.Dispute;
+    try {
+      const result = await handleStripeChargeDisputeCreated({
+        dispute,
+        event: { id: event.id, type: event.type },
+      });
+      switch (result.status) {
+        case 'replayed':
+          logEvent('stripe.webhook.dispute.replayed');
+          break;
+        case 'ignored_no_payment_intent':
+          logEvent('stripe.webhook.dispute.ignored_no_payment_intent', 'warn');
+          break;
+        case 'payment_not_found':
+          logEvent('stripe.webhook.dispute.payment_not_found', 'warn');
+          break;
+        case 'already_handled':
+          logEvent('stripe.webhook.dispute.already_handled');
+          break;
+        case 'disputed':
+          logEvent('stripe.webhook.dispute.processed', 'warn');
+          break;
+      }
+      return NextResponse.json({ received: true });
+    } catch (error) {
+      logError(error instanceof Error ? error : new Error(String(error)), {
+        action: 'stripe.webhook.dispute_failed',
+      });
+      return NextResponse.json(
+        { error: 'Failed to process payment dispute' },
+        { status: 500 },
+      );
+    }
   }
 
   if (event.type !== 'checkout.session.completed') {

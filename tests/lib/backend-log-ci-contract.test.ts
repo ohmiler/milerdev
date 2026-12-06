@@ -54,9 +54,7 @@ const LIB_FILES_EXCLUDED_FROM_LOG_CONTRACT = [
  * Library modules whose logError labels are being converted in a separate high-risk PR
  * (PR #3A commerce hardening). Remove entries once converted; do not add new ones.
  */
-const LIB_LABELS_STILL_TO_CONVERT = [
-    '/src/lib/commerce/promptpay-slip-handler.ts',
-];
+const LIB_LABELS_STILL_TO_CONVERT: string[] = [];
 
 describe('server error logging contract', () => {
     const routeFiles = [

@@ -294,4 +294,103 @@ describe('user lifecycle service', () => {
             }),
         ]);
     });
+
+    it('increments sessionVersion and clears reset credentials on role promotion and demotion in updateRoles', async () => {
+        const store = new InMemoryLifecycleStore([
+            user('admin-a', 'admin'),
+            user('admin-b', 'admin'),
+            user('student-a', 'student'),
+            user('student-same', 'student'),
+        ]);
+        const service = createUserLifecycleService(store);
+
+        // Promotion: student -> admin
+        await service.updateRoles({
+            actorId: 'admin-a',
+            targetIds: ['student-a'],
+            role: 'admin',
+            auditContext,
+        });
+        expect(store.users.get('student-a')).toMatchObject({
+            role: 'admin',
+            sessionVersion: 4,
+            resetToken: null,
+            resetExpires: null,
+        });
+
+        // Demotion: admin -> student (plus no-op target already student)
+        const demotion = await service.updateRoles({
+            actorId: 'admin-a',
+            targetIds: ['admin-b', 'student-same'],
+            role: 'student',
+            auditContext,
+        });
+        expect(demotion).toMatchObject({ changedCount: 1, skippedCount: 1 });
+        expect(store.users.get('admin-b')).toMatchObject({
+            role: 'student',
+            sessionVersion: 4,
+            resetToken: null,
+            resetExpires: null,
+        });
+        // Unchanged role target keeps its existing sessionVersion and reset token intact.
+        expect(store.users.get('student-same')).toMatchObject({
+            role: 'student',
+            sessionVersion: 3,
+            resetToken: 'reset-token',
+        });
+    });
+
+    it('increments sessionVersion and clears reset credentials only when role changes in updateUser', async () => {
+        const store = new InMemoryLifecycleStore([
+            user('admin-a', 'admin'),
+            user('admin-b', 'admin'),
+            user('student-a', 'student'),
+            user('student-rename', 'student'),
+        ]);
+        const service = createUserLifecycleService(store);
+
+        // Name-only update must NOT rotate sessionVersion or clear reset credentials.
+        await service.updateUser({
+            actorId: 'admin-a',
+            targetId: 'student-rename',
+            name: 'Renamed Student',
+            role: 'student',
+            auditContext,
+        });
+        expect(store.users.get('student-rename')).toMatchObject({
+            name: 'Renamed Student',
+            role: 'student',
+            sessionVersion: 3,
+            resetToken: 'reset-token',
+        });
+        expect(store.users.get('student-rename')?.resetExpires).toBeInstanceOf(Date);
+
+        // Promotion: student -> admin
+        await service.updateUser({
+            actorId: 'admin-a',
+            targetId: 'student-a',
+            role: 'admin',
+            auditContext,
+        });
+        expect(store.users.get('student-a')).toMatchObject({
+            role: 'admin',
+            sessionVersion: 4,
+            resetToken: null,
+            resetExpires: null,
+        });
+
+        // Demotion: admin -> student
+        await service.updateUser({
+            actorId: 'admin-a',
+            targetId: 'admin-b',
+            role: 'student',
+            auditContext,
+        });
+        expect(store.users.get('admin-b')).toMatchObject({
+            role: 'student',
+            sessionVersion: 4,
+            resetToken: null,
+            resetExpires: null,
+        });
+    });
 });

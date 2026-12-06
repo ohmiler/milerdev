@@ -1,26 +1,18 @@
-function isValidIPv4(ip: string): boolean {
-    const parts = ip.split('.');
-    if (parts.length !== 4) return false;
+import { isIP } from 'node:net';
 
-    return parts.every((part) => {
-        if (!/^\d{1,3}$/.test(part)) return false;
-        const value = Number(part);
-        return value >= 0 && value <= 255;
-    });
+function isValidIPv4(ip: string): boolean {
+    return isIP(ip) === 4;
 }
 
 function isValidIPv6(ip: string): boolean {
-    if (!/^[0-9a-fA-F:]+$/.test(ip)) return false;
-    if (ip.includes(':::')) return false;
+    return isIP(ip) === 6;
+}
 
-    const parts = ip.split(':');
-    if (ip.includes('::')) {
-        if (parts.length > 8) return false;
-    } else if (parts.length !== 8) {
-        return false;
-    }
-
-    return parts.every((part) => part === '' || /^[0-9a-fA-F]{1,4}$/.test(part));
+function extractMappedIPv4(ip: string): string | null {
+    const lower = ip.toLowerCase();
+    if (!lower.startsWith('::ffff:')) return null;
+    const mapped = lower.slice(7);
+    return isValidIPv4(mapped) ? mapped : null;
 }
 
 function normalizeIP(raw: string | null | undefined): string | null {
@@ -29,15 +21,13 @@ function normalizeIP(raw: string | null | undefined): string | null {
     const value = raw.trim().replace(/^for=/i, '').replace(/^"|"$/g, '');
     if (!value || value.toLowerCase() === 'unknown') return null;
 
-    const bracketedIPv6 = value.match(/^\[([0-9a-fA-F:]+)\](?::\d+)?$/);
+    const bracketedIPv6 = value.match(/^\[([0-9a-fA-F:.]+)\](?::\d+)?$/);
     const withoutBrackets = bracketedIPv6 ? bracketedIPv6[1] : value;
     const ipv4WithPort = withoutBrackets.match(/^(\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?$/);
     let candidate = ipv4WithPort ? ipv4WithPort[1] : withoutBrackets;
 
-    if (candidate.toLowerCase().startsWith('::ffff:')) {
-        const mapped = candidate.slice(7);
-        if (isValidIPv4(mapped)) return mapped;
-    }
+    const mappedIPv4 = extractMappedIPv4(candidate);
+    if (mappedIPv4) return mappedIPv4;
 
     if (isValidIPv4(candidate)) return candidate;
 
@@ -72,11 +62,24 @@ export function getClientIP(request: Request): string {
 }
 
 function expandIPv6(ip: string): string[] {
-    const [head, tail] = ip.split('::');
+    const lower = ip.toLowerCase();
+    let normalized = lower;
+
+    // Convert any embedded trailing dotted-quad IPv4 (e.g. 64:ff9b::192.0.2.33) into two 16-bit hex groups.
+    const lastColon = lower.lastIndexOf(':');
+    const trailingSegment = lastColon >= 0 ? lower.slice(lastColon + 1) : '';
+    if (trailingSegment.includes('.') && isValidIPv4(trailingSegment)) {
+        const octets = trailingSegment.split('.').map(Number);
+        const high = ((octets[0] << 8) | octets[1]).toString(16);
+        const low = ((octets[2] << 8) | octets[3]).toString(16);
+        normalized = `${lower.slice(0, lastColon)}:${high}:${low}`;
+    }
+
+    const [head, tail] = normalized.split('::');
     const headGroups = head ? head.split(':') : [];
     if (tail === undefined) return headGroups;
     const tailGroups = tail ? tail.split(':') : [];
-    const zeros = Array<string>(8 - headGroups.length - tailGroups.length).fill('0');
+    const zeros = Array<string>(Math.max(0, 8 - headGroups.length - tailGroups.length)).fill('0');
     return [...headGroups, ...zeros, ...tailGroups];
 }
 
@@ -86,7 +89,15 @@ function expandIPv6(ip: string): string[] {
  * IPv4 addresses and 'unknown' are returned unchanged. Logs keep the full address (getClientIP).
  */
 export function throttleKeyForIP(ip: string): string {
-    if (!ip.includes(':')) return ip;
+    if (ip === 'unknown') return 'unknown';
+
+    const version = isIP(ip);
+    if (version === 4) return ip;
+    if (version !== 6) return 'unknown';
+
+    const mappedIPv4 = extractMappedIPv4(ip);
+    if (mappedIPv4) return mappedIPv4;
+
     const network = expandIPv6(ip).slice(0, 4).map((group) => parseInt(group, 16).toString(16));
     return `${network.join(':')}::/64`;
 }

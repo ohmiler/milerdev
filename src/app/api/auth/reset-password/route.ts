@@ -1,7 +1,7 @@
 import { after, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { users } from '@/lib/db/schema';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, lte, or } from 'drizzle-orm';
 import { z } from 'zod';
 import { sendPasswordResetEmail } from '@/lib/notifications/email';
 import { randomBytes, createHash } from 'crypto';
@@ -21,7 +21,7 @@ const RESET_REQUEST_ACCEPTED = {
 };
 
 const resetSchema = z.object({
-    email: z.string().email('รูปแบบอีเมลไม่ถูกต้อง'),
+    email: z.string().trim().max(255, 'รูปแบบอีเมลไม่ถูกต้อง').email('รูปแบบอีเมลไม่ถูกต้อง'),
     callbackUrl: z.unknown().optional(),
 });
 
@@ -43,17 +43,38 @@ export async function POST(request: Request) {
             return rateLimitResponse(rateLimit.resetTime);
         }
 
-        const body = await request.json();
+        const body = await request.json().catch(() => null);
         const validation = resetSchema.safeParse(body);
 
         if (!validation.success) {
             return NextResponse.json(
-                { error: validation.error.issues[0].message },
+                { error: validation.error.issues[0]?.message || 'รูปแบบอีเมลไม่ถูกต้อง' },
                 { status: 400 }
             );
         }
 
-        const email = validation.data.email.toLowerCase().trim();
+        const email = validation.data.email.toLowerCase();
+        const emailIdentifier = createHash('sha256').update(email).digest('hex');
+
+        // Same neutral response for all account states and mailbox throttling.
+        for (const limit of [
+            { namespace: 'reset-email-5m', maxRequests: 1, windowMs: DUPLICATE_RESET_SUPPRESSION_MS },
+            { namespace: 'reset-email-hour', maxRequests: 3, windowMs: RESET_TOKEN_TTL_MS },
+        ]) {
+            const emailLimit = await consumeAuthRateLimit({
+                ...limit,
+                identifier: emailIdentifier,
+            }).catch(() => null);
+
+            if (!emailLimit) {
+                return authRateLimitUnavailableResponse();
+            }
+
+            if (!emailLimit.success) {
+                return NextResponse.json(RESET_REQUEST_ACCEPTED);
+            }
+        }
+
         const { pathname: returnTo } = resolveSafeAuthReturn(validation.data.callbackUrl);
 
         // What happens next depends on the account: a missing, deactivated or recently reset one
@@ -89,11 +110,12 @@ async function issuePasswordReset(email: string, returnTo: SafeAuthReturnPath): 
     }
 
     const now = Date.now();
+    const freshCutoff = new Date(now + RESET_TOKEN_TTL_MS - DUPLICATE_RESET_SUPPRESSION_MS);
     const resetExpiresAt = user.resetExpires?.getTime();
     const hasFreshResetToken =
         !!user.resetToken &&
         typeof resetExpiresAt === 'number' &&
-        resetExpiresAt - now > RESET_TOKEN_TTL_MS - DUPLICATE_RESET_SUPPRESSION_MS;
+        resetExpiresAt > freshCutoff.getTime();
 
     // Avoid invalidating the email that was just sent if the user taps submit twice
     // or requests another reset before the first message arrives.
@@ -106,14 +128,23 @@ async function issuePasswordReset(email: string, returnTo: SafeAuthReturnPath): 
     const resetTokenHash = createHash('sha256').update(resetToken).digest('hex');
     const resetExpires = new Date(now + RESET_TOKEN_TTL_MS);
 
-    // Store hashed token in DB (plaintext sent to user via email)
+    // Store hashed token in DB (plaintext sent to user via email).
+    // The freshness predicate keeps concurrent duplicate requests from overwriting a fresh token.
     const issueResult = await db
         .update(users)
         .set({
             resetToken: resetTokenHash,
             resetExpires,
         })
-        .where(and(eq(users.id, user.id), isNull(users.deactivatedAt)));
+        .where(and(
+            eq(users.id, user.id),
+            isNull(users.deactivatedAt),
+            or(
+                isNull(users.resetToken),
+                isNull(users.resetExpires),
+                lte(users.resetExpires, freshCutoff),
+            ),
+        ));
 
     if (issueResult[0]?.affectedRows !== 1) {
         return;

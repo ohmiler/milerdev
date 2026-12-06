@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MySqlDialect } from 'drizzle-orm/mysql-core';
 import type { SQL } from 'drizzle-orm';
@@ -72,6 +73,7 @@ const mockDbState = {
     insertCalled: false,
     updateSet: null as Record<string, unknown> | null,
     updateWhere: null as SQL | null,
+    updateWhereArgs: [] as unknown[],
     updateAffectedRows: 1,
 };
 
@@ -96,6 +98,7 @@ vi.mock('@/lib/db', () => ({
                 return {
                     where: vi.fn().mockImplementation((condition: SQL) => {
                         mockDbState.updateWhere = condition;
+                        mockDbState.updateWhereArgs.push(condition);
                         return Promise.resolve([
                             { affectedRows: mockDbState.updateAffectedRows },
                         ]);
@@ -136,12 +139,14 @@ function makeRequest(url: string, body: Record<string, unknown>, method = 'POST'
 describe('POST /api/auth/reset-password', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        afterTasks.length = 0;
         mockedBcrypt.verifyPassword.mockReset();
         mockedBcrypt.hashNewPassword.mockReset().mockResolvedValue('$argon2id$test-hash');
         mockDbState.selectResult = [];
         mockDbState.insertCalled = false;
         mockDbState.updateSet = null;
         mockDbState.updateWhere = null;
+        mockDbState.updateWhereArgs = [];
         mockDbState.updateAffectedRows = 1;
         mockedRateLimit.mockReset().mockResolvedValue({ success: true, remaining: 10, resetTime: Date.now() + 60000 });
     });
@@ -310,6 +315,80 @@ describe('POST /api/auth/reset-password', () => {
         expect(res.status).toBe(400);
     });
 
+    it('should reject overly long emails (>255 chars) and malformed JSON with 400', async () => {
+        const longEmailRes = await callReset({ email: `${'a'.repeat(245)}@example.com` });
+        expect(longEmailRes.status).toBe(400);
+        expect(afterTasks).toHaveLength(0);
+        expect(mockedRateLimit).toHaveBeenCalledTimes(1);
+
+        const mod = await import('@/app/api/auth/reset-password/route');
+        const badJsonRes = await mod.POST(new Request('http://localhost:3000/api/auth/reset-password', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{',
+        }));
+        expect(badJsonRes.status).toBe(400);
+    });
+
+    it('enforces MySQL-backed per-email 5m and hourly rate limits keyed by sha256(normalizedEmail)', async () => {
+        mockDbState.selectResult = [{ id: 'user-1', email: 'user@example.com', name: 'User', deactivatedAt: null }];
+        const res = await callReset({ email: '  USER@Example.COM  ' });
+
+        expect(res.status).toBe(200);
+        const expectedHash = createHash('sha256').update('user@example.com').digest('hex');
+        expect(mockedRateLimit).toHaveBeenCalledTimes(3);
+        expect(mockedRateLimit).toHaveBeenNthCalledWith(2, {
+            namespace: 'reset-email-5m',
+            identifier: expectedHash,
+            maxRequests: 1,
+            windowMs: 5 * 60 * 1000,
+        });
+        expect(mockedRateLimit).toHaveBeenNthCalledWith(3, {
+            namespace: 'reset-email-hour',
+            identifier: expectedHash,
+            maxRequests: 3,
+            windowMs: 60 * 60 * 1000,
+        });
+        expect(mockedRateLimit.mock.calls[1][0].identifier).not.toContain('@');
+        expect(mockDbState.updateWhereArgs).toHaveLength(1);
+    });
+
+    it('returns neutral 200 without scheduling work when per-email 5m or hourly limit is exceeded', async () => {
+        mockDbState.selectResult = [{ id: 'user-1', email: 'user@example.com', name: 'User', deactivatedAt: null }];
+        mockedRateLimit
+            .mockResolvedValueOnce({ success: true, remaining: 4, resetTime: Date.now() + 60000 })
+            .mockResolvedValueOnce({ success: false, remaining: 0, resetTime: Date.now() + 300000 });
+
+        const mod = await import('@/app/api/auth/reset-password/route');
+        const throttled5m = await mod.POST(makeRequest('http://localhost:3000/api/auth/reset-password', { email: 'user@example.com' }));
+        expect(throttled5m.status).toBe(200);
+        await expect(throttled5m.json()).resolves.toEqual({ message: 'ตรวจสอบคำขอแล้ว', retryAfterSeconds: 300 });
+        expect(afterTasks).toHaveLength(0);
+        expect(mockedSendPasswordResetEmail).not.toHaveBeenCalled();
+
+        mockedRateLimit
+            .mockResolvedValueOnce({ success: true, remaining: 4, resetTime: Date.now() + 60000 })
+            .mockResolvedValueOnce({ success: true, remaining: 0, resetTime: Date.now() + 300000 })
+            .mockResolvedValueOnce({ success: false, remaining: 0, resetTime: Date.now() + 3600000 });
+
+        const throttledHour = await mod.POST(makeRequest('http://localhost:3000/api/auth/reset-password', { email: 'user@example.com' }));
+        expect(throttledHour.status).toBe(200);
+        await expect(throttledHour.json()).resolves.toEqual({ message: 'ตรวจสอบคำขอแล้ว', retryAfterSeconds: 300 });
+        expect(afterTasks).toHaveLength(0);
+        expect(mockedSendPasswordResetEmail).not.toHaveBeenCalled();
+    });
+
+    it('fails closed with 503 if per-email rate limiting is unavailable', async () => {
+        mockedRateLimit
+            .mockResolvedValueOnce({ success: true, remaining: 4, resetTime: Date.now() + 60000 })
+            .mockRejectedValueOnce(new Error('db unavailable'));
+
+        const res = await callReset({ email: 'user@example.com' });
+        expect(res.status).toBe(503);
+        expect(afterTasks).toHaveLength(0);
+        expect(mockedSendPasswordResetEmail).not.toHaveBeenCalled();
+    });
+
     it('should return 429 when rate limited', async () => {
         mockedRateLimit.mockResolvedValue({ success: false, remaining: 0, resetTime: Date.now() + 60000 });
         const res = await callReset({ email: 'user@example.com' });
@@ -321,6 +400,9 @@ describe('POST /api/auth/reset-password', () => {
 // RESET PASSWORD CONFIRM TESTS
 // ============================================================
 describe('POST /api/auth/reset-password/confirm', () => {
+    const VALID_TOKEN = 'a'.repeat(64);
+    const UNKNOWN_TOKEN = 'b'.repeat(64);
+
     beforeEach(() => {
         vi.clearAllMocks();
         mockedBcrypt.verifyPassword.mockReset();
@@ -329,6 +411,7 @@ describe('POST /api/auth/reset-password/confirm', () => {
         mockDbState.insertCalled = false;
         mockDbState.updateSet = null;
         mockDbState.updateWhere = null;
+        mockDbState.updateWhereArgs = [];
         mockDbState.updateAffectedRows = 1;
         mockedRateLimit.mockReset().mockResolvedValue({ success: true, remaining: 10, resetTime: Date.now() + 60000 });
     });
@@ -338,18 +421,39 @@ describe('POST /api/auth/reset-password/confirm', () => {
         return mod.POST(makeRequest('http://localhost:3000/api/auth/reset-password/confirm', body));
     }
 
-    it('should reject invalid token', async () => {
+    it('should reject unknown 64-hex token with invalid_or_expired_link', async () => {
         mockDbState.selectResult = [];
-        const res = await callResetConfirm({ token: 'invalid-token', newPassword: 'NewPassphrase123!' });
+        const res = await callResetConfirm({ token: UNKNOWN_TOKEN, newPassword: 'NewPassphrase123!' });
         expect(res.status).toBe(400);
         const data = await res.json();
         expect(data.kind).toBe('invalid_or_expired_link');
         expect(data.error).toContain('หมดอายุ');
     });
 
+    it.each(['', 'invalid-token', 'a'.repeat(63), 'a'.repeat(65), 'A'.repeat(64), 'g'.repeat(64)])(
+        'should reject non-64-hex token %s before DB lookup or hashing',
+        async (badToken) => {
+            mockDbState.selectResult = [{ id: 'user-1', resetToken: 'hash', resetExpires: new Date(Date.now() + 3600000), deactivatedAt: null }];
+            const res = await callResetConfirm({ token: badToken, newPassword: 'NewPassphrase123!' });
+            expect(res.status).toBe(400);
+            expect(mockDbState.updateSet).toBeNull();
+            expect(mockedBcrypt.hashNewPassword).not.toHaveBeenCalled();
+        },
+    );
+
+    it('should reject malformed JSON with 400', async () => {
+        const mod = await import('@/app/api/auth/reset-password/confirm/route');
+        const res = await mod.POST(new Request('http://localhost:3000/api/auth/reset-password/confirm', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{',
+        }));
+        expect(res.status).toBe(400);
+    });
+
     it('should reset password with valid token', async () => {
-        mockDbState.selectResult = [{ id: 'user-1', resetToken: 'valid-token', resetExpires: new Date(Date.now() + 3600000), deactivatedAt: null }];
-        const res = await callResetConfirm({ token: 'valid-token', newPassword: 'NewPassphrase123!' });
+        mockDbState.selectResult = [{ id: 'user-1', resetToken: VALID_TOKEN, resetExpires: new Date(Date.now() + 3600000), deactivatedAt: null }];
+        const res = await callResetConfirm({ token: VALID_TOKEN, newPassword: 'NewPassphrase123!' });
         expect(res.status).toBe(200);
         // Verify token is cleared
         expect(mockDbState.updateSet).toHaveProperty('resetToken', null);
@@ -361,13 +465,13 @@ describe('POST /api/auth/reset-password/confirm', () => {
     it('should reject a reset token that loses the conditional consume race', async () => {
         mockDbState.selectResult = [{
             id: 'user-1',
-            resetToken: 'valid-token',
+            resetToken: VALID_TOKEN,
             resetExpires: new Date(Date.now() + 3600000),
             deactivatedAt: null,
         }];
         mockDbState.updateAffectedRows = 0;
 
-        const res = await callResetConfirm({ token: 'valid-token', newPassword: 'NewPassphrase123!' });
+        const res = await callResetConfirm({ token: VALID_TOKEN, newPassword: 'NewPassphrase123!' });
 
         expect(res.status).toBe(400);
         const data = await res.json();
@@ -378,12 +482,12 @@ describe('POST /api/auth/reset-password/confirm', () => {
     it('should reject a pre-issued reset token after the account becomes inactive', async () => {
         mockDbState.selectResult = [{
             id: 'user-1',
-            resetToken: 'valid-token',
+            resetToken: VALID_TOKEN,
             resetExpires: new Date(Date.now() + 3600000),
             deactivatedAt: new Date('2026-07-24T00:00:00.000Z'),
         }];
 
-        const res = await callResetConfirm({ token: 'valid-token', newPassword: 'NewPassphrase123!' });
+        const res = await callResetConfirm({ token: VALID_TOKEN, newPassword: 'NewPassphrase123!' });
 
         expect(res.status).toBe(400);
         expect(await res.json()).toMatchObject({ kind: 'invalid_or_expired_link' });
@@ -392,18 +496,13 @@ describe('POST /api/auth/reset-password/confirm', () => {
     });
 
     it('should reject weak new password', async () => {
-        const res = await callResetConfirm({ token: 'valid-token', newPassword: 'weak' });
-        expect(res.status).toBe(400);
-    });
-
-    it('should reject empty token', async () => {
-        const res = await callResetConfirm({ token: '', newPassword: 'NewPassphrase123!' });
+        const res = await callResetConfirm({ token: VALID_TOKEN, newPassword: 'weak' });
         expect(res.status).toBe(400);
     });
 
     it('should return 429 when rate limited', async () => {
         mockedRateLimit.mockResolvedValue({ success: false, remaining: 0, resetTime: Date.now() + 60000 });
-        const res = await callResetConfirm({ token: 'valid-token', newPassword: 'NewPassphrase123!' });
+        const res = await callResetConfirm({ token: VALID_TOKEN, newPassword: 'NewPassphrase123!' });
         expect(res.status).toBe(429);
     });
 
@@ -411,13 +510,13 @@ describe('POST /api/auth/reset-password/confirm', () => {
         const failure = new Error('hashing backend unavailable');
         mockDbState.selectResult = [{
             id: 'user-1',
-            resetToken: 'valid-token',
+            resetToken: VALID_TOKEN,
             resetExpires: new Date(Date.now() + 3600000),
             deactivatedAt: null,
         }];
         mockedBcrypt.hashNewPassword.mockRejectedValueOnce(failure);
 
-        const res = await callResetConfirm({ token: 'valid-token', newPassword: 'NewPassphrase123!' });
+        const res = await callResetConfirm({ token: VALID_TOKEN, newPassword: 'NewPassphrase123!' });
 
         expect(res.status).toBe(500);
         expect(mockedLogError).toHaveBeenCalledWith(failure, { action: 'auth.reset_password.confirm_failed' });

@@ -44,4 +44,12 @@
 
 # CI, repository rules and the agent's own rules
 /.github/ @ohmiler
+/scripts/ci/ @ohmiler
 /AGENTS.md @ohmiler
+
+# Build, runtime configuration, lint guardrails and dependencies
+/next.config.ts @ohmiler
+/src/instrumentation.ts @ohmiler
+/eslint.config.mjs @ohmiler
+/package.json @ohmiler
+/package-lock.json @ohmiler

@@ -12,7 +12,7 @@ import {
   stripeEvents,
 } from '@/lib/db/schema';
 import { isDuplicateKeyError } from '@/lib/db/safe-insert';
-import { recordPaymentCourseGrants } from '@/lib/commerce/payment-grants';
+import { grantedCourseIds, recordPaymentCourseGrants } from '@/lib/commerce/payment-grants';
 
 type PaymentTarget =
   | { type: 'course'; itemId: string }
@@ -54,7 +54,7 @@ function reject(code: string, retryable = false): never {
   throw new FulfillmentRejection(code, retryable);
 }
 
-function decimalToMinorUnits(value: string): number | null {
+export function decimalToMinorUnits(value: string): number | null {
   const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(value);
   if (!match) return null;
 
@@ -236,28 +236,39 @@ export async function fulfillStripeCheckoutSession({
           emailDetails = { title: course.title, firstCourseSlug: course.slug };
         }
       } else {
-        const includedCourses = await tx
-          .select({ courseId: bundleCourses.courseId, courseSlug: courses.slug })
-          .from(bundleCourses)
-          .innerJoin(courses, eq(bundleCourses.courseId, courses.id))
-          .where(eq(bundleCourses.bundleId, identity.target.itemId));
+        const existingGrants = wasCompleted ? await grantedCourseIds(tx, payment.id) : [];
 
-        for (const includedCourse of includedCourses) {
-          await insertEnrollment(tx, identity.userId, includedCourse.courseId);
-        }
-        await recordPaymentCourseGrants(tx, payment.id, includedCourses.map((course) => course.courseId));
+        if (existingGrants.length > 0) {
+          // Replay on an already-completed bundle payment with recorded grants:
+          // repair enrollments strictly for the originally granted courses so later
+          // additions to bundle_courses cannot expand entitlements on replay.
+          for (const courseId of existingGrants) {
+            await insertEnrollment(tx, identity.userId, courseId);
+          }
+        } else {
+          const includedCourses = await tx
+            .select({ courseId: bundleCourses.courseId, courseSlug: courses.slug })
+            .from(bundleCourses)
+            .innerJoin(courses, eq(bundleCourses.courseId, courses.id))
+            .where(eq(bundleCourses.bundleId, identity.target.itemId));
 
-        const [bundle] = await tx
-          .select()
-          .from(bundles)
-          .where(eq(bundles.id, identity.target.itemId))
-          .limit(1);
-        if (bundle) {
-          emailDetails = {
-            title: bundle.title,
-            courseCount: includedCourses.length,
-            firstCourseSlug: includedCourses[0]?.courseSlug ?? '',
-          };
+          for (const includedCourse of includedCourses) {
+            await insertEnrollment(tx, identity.userId, includedCourse.courseId);
+          }
+          await recordPaymentCourseGrants(tx, payment.id, includedCourses.map((course) => course.courseId));
+
+          const [bundle] = await tx
+            .select()
+            .from(bundles)
+            .where(eq(bundles.id, identity.target.itemId))
+            .limit(1);
+          if (bundle) {
+            emailDetails = {
+              title: bundle.title,
+              courseCount: includedCourses.length,
+              firstCourseSlug: includedCourses[0]?.courseSlug ?? '',
+            };
+          }
         }
       }
 
@@ -290,14 +301,25 @@ export async function fulfillManualPayment({
   allowedMethod,
   actorId,
   reason,
+  promptpayTransRef,
 }: {
   paymentId: string;
   allowedMethod?: 'promptpay' | 'bank_transfer';
   actorId: string;
   reason: string;
+  promptpayTransRef?: string;
 }): Promise<ManualPaymentFulfillmentResult> {
   if (!actorId || reason.trim().length < 5) {
     return { status: 'rejected', code: 'INVALID_AUDIT_CONTEXT', retryable: false };
+  }
+
+  let normalizedTransRef: string | undefined;
+  if (promptpayTransRef !== undefined) {
+    const trimmed = promptpayTransRef.trim();
+    if (trimmed.length === 0 || trimmed.length > 255) {
+      return { status: 'rejected', code: 'INVALID_SLIP_REFERENCE', retryable: false };
+    }
+    normalizedTransRef = trimmed;
   }
 
   try {
@@ -321,14 +343,23 @@ export async function fulfillManualPayment({
         reject('PAYMENT_STATUS_INVALID');
       }
 
-      const updateResult = await tx
-        .update(payments)
-        .set({
-          status: 'completed',
-          retryCount: (payment.retryCount ?? 0) + 1,
-          lastRetryAt: new Date(),
-        })
-        .where(and(eq(payments.id, payment.id), eq(payments.status, payment.status)));
+      let updateResult: unknown;
+      try {
+        updateResult = await tx
+          .update(payments)
+          .set({
+            status: 'completed',
+            retryCount: (payment.retryCount ?? 0) + 1,
+            lastRetryAt: new Date(),
+            ...(normalizedTransRef ? { promptpayTransRef: normalizedTransRef } : {}),
+          })
+          .where(and(eq(payments.id, payment.id), eq(payments.status, payment.status)));
+      } catch (error) {
+        if (normalizedTransRef && isDuplicateKeyError(error)) {
+          reject('DUPLICATE_SLIP_REFERENCE');
+        }
+        throw error;
+      }
       if (getAffectedRows(updateResult) !== 1) reject('PAYMENT_STATE_RACE', true);
 
       let enrolledCount = 0;
@@ -358,7 +389,11 @@ export async function fulfillManualPayment({
 
       return {
         status: 'fulfilled',
-        payment: { ...payment, status: 'completed' },
+        payment: {
+          ...payment,
+          status: 'completed',
+          ...(normalizedTransRef ? { promptpayTransRef: normalizedTransRef } : {}),
+        },
         enrolledCount,
       };
     });

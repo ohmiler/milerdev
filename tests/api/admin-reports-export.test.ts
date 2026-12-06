@@ -108,6 +108,8 @@ describe('GET /api/admin/reports/export', () => {
 
     expect(res.status).toBe(200);
     expect(res.headers.get('Content-Type')).toBe('text/csv; charset=utf-8');
+    expect(res.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(res.headers.get('Vary')).toBe('Cookie');
     expect(res.headers.get('Content-Disposition')).toMatch(
       /^attachment; filename="payments-report-\d{4}-\d{2}-\d{2}\.csv"$/,
     );

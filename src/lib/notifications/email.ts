@@ -416,8 +416,11 @@ export async function sendPasswordResetEmail({
     returnTo,
 }: SendPasswordResetEmailParams) {
     const resetUrl = new URL('/reset-password', APP_URL);
-    resetUrl.searchParams.set('token', resetToken);
-    resetUrl.searchParams.set('callbackUrl', returnTo);
+    if (returnTo) {
+        resetUrl.searchParams.set('callbackUrl', returnTo);
+    }
+    // Fragments do not reach HTTP access logs or Referer headers.
+    resetUrl.hash = `token=${encodeURIComponent(resetToken)}`;
     const rawUrl = resetUrl.toString();
     const htmlUrl = rawUrl.replaceAll('&', '&amp;');
 

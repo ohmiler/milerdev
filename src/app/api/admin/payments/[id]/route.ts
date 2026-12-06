@@ -4,7 +4,7 @@ import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
 import { activePaymentColumns } from '@/lib/db/projections';
 import { auditLogs, payments, enrollments, bundleCourses } from '@/lib/db/schema';
-import { eq, and, isNull, ne, sql } from 'drizzle-orm';
+import { eq, and, asc, isNull, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { fulfillManualPayment } from '@/lib/commerce/payment-fulfillment';
 import { grantedCourseIds, hasOtherRecordedGrant } from '@/lib/commerce/payment-grants';
@@ -55,6 +55,7 @@ export async function DELETE() {
 const paymentStatusActionSchema = z.object({
   status: z.enum(['completed', 'failed', 'refunded']),
   reason: z.string().trim().min(5).max(500),
+  promptpayTransRef: z.string().trim().min(1).max(255).optional(),
 }).strict();
 
 class PaymentStatusConflict extends Error {}
@@ -83,7 +84,13 @@ export async function PUT(request: Request, { params }: RouteParams) {
         { status: 400 },
       );
     }
-    const { status, reason } = parsedBody.data;
+    const { status, reason, promptpayTransRef } = parsedBody.data;
+    if (promptpayTransRef && status !== 'completed') {
+      return NextResponse.json(
+        { error: 'สามารถระบุเลขอ้างอิงสลิปได้เฉพาะเมื่อเปลี่ยนสถานะเป็นสำเร็จเท่านั้น' },
+        { status: 400 },
+      );
+    }
 
     // Get existing payment
     const [existingPayment] = await db
@@ -111,6 +118,9 @@ export async function PUT(request: Request, { params }: RouteParams) {
     if (status === 'completed' && existingPayment.method === 'stripe') {
       return NextResponse.json({ error: 'Stripe payments must be completed by verified Stripe fulfillment' }, { status: 400 });
     }
+    if (promptpayTransRef && existingPayment.method === 'stripe') {
+      return NextResponse.json({ error: 'Stripe payments do not accept slip references' }, { status: 400 });
+    }
     if (status === 'failed' && previousStatus !== 'pending' && previousStatus !== 'verifying') {
       return NextResponse.json({ error: `Cannot mark ${previousStatus} payment as failed` }, { status: 400 });
     }
@@ -124,15 +134,34 @@ export async function PUT(request: Request, { params }: RouteParams) {
         paymentId: id,
         actorId: session.user.id,
         reason,
+        ...(promptpayTransRef ? { promptpayTransRef } : {}),
       });
       if (result.status === 'rejected') {
-        const responseStatus = result.code === 'PAYMENT_STATE_RACE' ? 409 : 400;
+        const responseStatus =
+          result.code === 'PAYMENT_STATE_RACE' || result.code === 'DUPLICATE_SLIP_REFERENCE'
+            ? 409
+            : 400;
         return NextResponse.json({ error: result.code }, { status: responseStatus });
       }
       enrolledCount = result.enrolledCount;
     } else {
       // Status mutation and any entitlement revocation must commit together.
       await db.transaction(async (tx) => {
+        if (status === 'refunded' && previousStatus === 'completed' && existingPayment.userId) {
+          // Lock the user's completed payments in deterministic id order before updating status or
+          // checking peer entitlements, so simultaneous refunds of overlapping payments serialize
+          // cleanly instead of deadlocking or leaving an orphaned enrollment.
+          await tx
+            .select({ id: payments.id })
+            .from(payments)
+            .where(and(
+              eq(payments.userId, existingPayment.userId),
+              eq(payments.status, 'completed'),
+            ))
+            .orderBy(asc(payments.id))
+            .for('update');
+        }
+
         const updateResult = await tx
           .update(payments)
           .set({ status })
