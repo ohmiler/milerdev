@@ -279,7 +279,11 @@ export function createUserLifecycleService(store: UserLifecycleStore) {
                     const affectedRows = await tx.updateUser(
                         target.id,
                         { role: target.role, deactivatedAt: target.deactivatedAt },
-                        { role },
+                        {
+                            role,
+                            incrementSessionVersion: true,
+                            clearResetCredentials: true,
+                        },
                     );
                     requireAffectedRow(affectedRows);
                     await tx.insertAudit({
@@ -344,7 +348,13 @@ export function createUserLifecycleService(store: UserLifecycleStore) {
                     { role: target.role, deactivatedAt: target.deactivatedAt },
                     {
                         ...(nameChanged ? { name } : {}),
-                        ...(roleChanged ? { role } : {}),
+                        ...(roleChanged
+                            ? {
+                                role,
+                                incrementSessionVersion: true,
+                                clearResetCredentials: true,
+                            }
+                            : {}),
                     },
                 );
                 requireAffectedRow(affectedRows);
