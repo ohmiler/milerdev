@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   dbUpdate: vi.fn(),
   dbSet: vi.fn(),
   dbWhere: vi.fn(),
+  dbDelete: vi.fn(),
+  dbInsertValues: vi.fn(),
 }));
 
 vi.mock('@/lib/auth/helpers', () => ({ requireAdmin: mocks.requireAdmin }));
@@ -18,16 +20,24 @@ vi.mock('@/lib/auditLog', async (importOriginal) => ({
 }));
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock('@/lib/error-handler', () => ({ logError: vi.fn() }));
-vi.mock('@/lib/db', () => ({
-  db: {
-    select: vi.fn().mockReturnThis(),
-    from: vi.fn().mockReturnThis(),
-    where: vi.fn().mockReturnThis(),
-    limit: mocks.dbLimit,
+vi.mock('@/lib/db', () => {
+  const tx = {
     update: mocks.dbUpdate,
-    delete: vi.fn(),
-  },
-}));
+    delete: mocks.dbDelete,
+    insert: vi.fn(() => ({ values: mocks.dbInsertValues })),
+  };
+  return {
+    db: {
+      select: vi.fn().mockReturnThis(),
+      from: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      limit: mocks.dbLimit,
+      update: mocks.dbUpdate,
+      delete: mocks.dbDelete,
+      transaction: vi.fn(async (cb: (client: typeof tx) => unknown) => cb(tx)),
+    },
+  };
+});
 
 import { PUT } from '@/app/api/admin/courses/[id]/route';
 
@@ -68,6 +78,8 @@ describe('Admin course page content', () => {
     mocks.dbWhere.mockResolvedValue(undefined);
     mocks.dbSet.mockReturnValue({ where: mocks.dbWhere });
     mocks.dbUpdate.mockReturnValue({ set: mocks.dbSet });
+    mocks.dbDelete.mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) });
+    mocks.dbInsertValues.mockResolvedValue(undefined);
   });
 
   it('stores trimmed lists without blank items, and blanks as null', async () => {
@@ -178,6 +190,21 @@ describe('Admin course page content', () => {
 
     expect((await put({ price: -1 })).status).toBe(400);
     expect((await put({ promoPrice: '-99' })).status).toBe(400);
+  });
+
+  it('deduplicates tagIds inside the course update transaction', async () => {
+    mocks.dbLimit.mockResolvedValueOnce([existingCourse]);
+
+    const response = await put({ tagIds: ['tag-1', 'tag-2', 'tag-1'] });
+
+    expect(response.status).toBe(200);
+    expect(mocks.dbInsertValues).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({ courseId: 'course-a', tagId: 'tag-1' }),
+        expect.objectContaining({ courseId: 'course-a', tagId: 'tag-2' }),
+      ]),
+    );
+    expect((mocks.dbInsertValues.mock.calls[0]?.[0] as unknown[]).length).toBe(2);
   });
 
   it('removes legacy POST handler from public /api/courses route', async () => {

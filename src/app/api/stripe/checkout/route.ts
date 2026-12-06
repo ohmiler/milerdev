@@ -9,6 +9,7 @@ import { checkRateLimit, rateLimits, rateLimitResponse } from "@/lib/security/ra
 import { COURSE_NOT_READY, requireCourseHasLessons } from "@/lib/courses/availability";
 import { logError } from '@/lib/error-handler';
 import { stripeCourseDescription } from '@/lib/commerce/checkout-text';
+import { resolveAbsoluteImageUrl } from '@/lib/content/seo';
 import { ACCESS_WITHDRAWN_MESSAGE } from '@/lib/learning/enrollment-access';
 
 const stripeCheckoutRequestSchema = z.object({
@@ -106,6 +107,23 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: 'ราคาเปลี่ยนแปลง กรุณาตรวจสอบรายการและยืนยันยอดใหม่' }, { status: 409 });
         }
 
+        // Prevent creating a duplicate checkout while a slip for this target is awaiting review.
+        const [verifyingPayment] = await db
+            .select({ id: payments.id, status: payments.status })
+            .from(payments)
+            .where(and(
+                eq(payments.userId, session.user.id),
+                eq(payments.courseId, course.id),
+                eq(payments.status, 'verifying'),
+            ))
+            .limit(1);
+        if (verifyingPayment?.status === 'verifying') {
+            return NextResponse.json(
+                { error: 'มีรายการชำระเงินที่กำลังตรวจสอบอยู่สำหรับคอร์สนี้ กรุณารอผลตรวจสอบก่อนชำระใหม่' },
+                { status: 409 },
+            );
+        }
+
         // A checkout session is an immutable payment attempt. Reusing and repricing
         // an older pending row would let multiple Stripe sessions point at mutable
         // local state and can strand a successfully paid session.
@@ -123,35 +141,51 @@ export async function POST(request: Request) {
         };
         await db.insert(payments).values(paymentValues);
 
-        // Create Stripe checkout session
-        const checkoutSession = await stripe.checkout.sessions.create({
-            mode: "payment",
-            allowed_payment_method_types: ["card"],
-            line_items: [
-                {
-                    price_data: {
-                        currency: "thb",
-                        product_data: {
-                            name: course.title,
-                            description: stripeCourseDescription(course),
-                            images: course.thumbnailUrl ? [course.thumbnailUrl] : undefined,
+        const thumbnailUrl = resolveAbsoluteImageUrl(course.thumbnailUrl);
+        const stripeMetadata = {
+            paymentId,
+            userId: session.user.id,
+            courseId: course.id,
+            type: "course",
+        };
+
+        // Create Stripe checkout session; mark the local pending row failed if Stripe rejects creation.
+        let checkoutSession;
+        try {
+            checkoutSession = await stripe.checkout.sessions.create({
+                mode: "payment",
+                allowed_payment_method_types: ["card"],
+                line_items: [
+                    {
+                        price_data: {
+                            currency: "thb",
+                            product_data: {
+                                name: course.title,
+                                description: stripeCourseDescription(course),
+                                images: thumbnailUrl ? [thumbnailUrl] : undefined,
+                            },
+                            unit_amount: Math.round(priceNumber * 100), // Convert to satang
                         },
-                        unit_amount: Math.round(priceNumber * 100), // Convert to satang
+                        quantity: 1,
                     },
-                    quantity: 1,
+                ],
+                metadata: stripeMetadata,
+                payment_intent_data: {
+                    metadata: stripeMetadata,
                 },
-            ],
-            metadata: {
-                paymentId: paymentId,
-                userId: session.user.id,
-                courseId: course.id,
-                type: "course",
-            },
-            success_url: `${process.env.NEXT_PUBLIC_APP_URL}/courses/${course.slug}/payment-success?session_id={CHECKOUT_SESSION_ID}`,
-            cancel_url: `${process.env.NEXT_PUBLIC_APP_URL}/courses/${course.slug}?payment=cancelled`,
-        }, {
-            idempotencyKey: `checkout:${paymentId}`,
-        });
+                success_url: `${process.env.NEXT_PUBLIC_APP_URL}/courses/${course.slug}/payment-success?session_id={CHECKOUT_SESSION_ID}`,
+                cancel_url: `${process.env.NEXT_PUBLIC_APP_URL}/courses/${course.slug}?payment=cancelled`,
+            }, {
+                idempotencyKey: `checkout:${paymentId}`,
+            });
+        } catch (stripeError) {
+            await db
+                .update(payments)
+                .set({ status: "failed" })
+                .where(and(eq(payments.id, paymentId), eq(payments.status, "pending")))
+                .catch(() => undefined);
+            throw stripeError;
+        }
 
         return NextResponse.json({
             url: checkoutSession.url,

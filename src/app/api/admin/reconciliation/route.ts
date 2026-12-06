@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { and, asc, eq, gte, like, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { requireAdmin } from '@/lib/auth/helpers';
+import { createAuditLogValues, getAuditContext } from '@/lib/auditLog';
 import { db } from '@/lib/db';
 import { auditLogs, payments, users, courses, bundles } from '@/lib/db/schema';
 import { logError } from '@/lib/error-handler';
@@ -152,8 +153,10 @@ export async function POST(request: Request) {
             );
         }
 
-        const paymentIds = [...new Set(parsedBody.data.paymentIds)];
+        // Sort payment IDs to acquire InnoDB row locks in a deterministic order and avoid AB-BA deadlocks.
+        const paymentIds = [...new Set(parsedBody.data.paymentIds)].sort();
         const reason = parsedBody.data.reason;
+        const auditContext = await getAuditContext();
         await db.transaction(async (tx) => {
             for (const paymentId of paymentIds) {
                 const updateResult = await tx
@@ -168,14 +171,14 @@ export async function POST(request: Request) {
                     throw new BulkReconciliationConflict(paymentId);
                 }
 
-                await tx.insert(auditLogs).values({
+                await tx.insert(auditLogs).values(createAuditLogValues({
                     userId: session.user.id,
                     action: 'update',
                     entityType: 'payment',
                     entityId: paymentId,
                     oldValue: 'status: verifying',
                     newValue: `status: failed; bulk reconciliation; reason: ${reason}`,
-                });
+                }, auditContext));
             }
         });
 

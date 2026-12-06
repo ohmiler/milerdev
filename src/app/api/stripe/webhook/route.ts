@@ -4,7 +4,10 @@ import Stripe from 'stripe';
 import { stripe } from '@/lib/commerce/stripe';
 import { sendEnrollmentEmail, sendPaymentConfirmation } from '@/lib/notifications/email';
 import { logError, logEvent } from '@/lib/error-handler';
-import { fulfillStripeCheckoutSession } from '@/lib/commerce/payment-fulfillment';
+import {
+  expireStripeCheckoutSession,
+  fulfillStripeCheckoutSession,
+} from '@/lib/commerce/payment-fulfillment';
 import { loadPaymentRecipient } from '@/lib/commerce/payment-recipient';
 import {
   handleStripeChargeDisputeCreated,
@@ -50,6 +53,12 @@ export async function POST(request: Request) {
         case 'payment_not_found':
           logEvent('stripe.webhook.refund.payment_not_found', 'warn');
           break;
+        case 'retryable_unfulfilled':
+          logEvent('stripe.webhook.refund.retryable_unfulfilled', 'warn');
+          return NextResponse.json(
+            { error: 'Payment fulfillment is not ready for refund' },
+            { status: 500 },
+          );
         case 'already_handled':
           logEvent('stripe.webhook.refund.already_handled');
           break;
@@ -86,6 +95,12 @@ export async function POST(request: Request) {
         case 'payment_not_found':
           logEvent('stripe.webhook.dispute.payment_not_found', 'warn');
           break;
+        case 'retryable_unfulfilled':
+          logEvent('stripe.webhook.dispute.retryable_unfulfilled', 'warn');
+          return NextResponse.json(
+            { error: 'Payment fulfillment is not ready for dispute' },
+            { status: 500 },
+          );
         case 'already_handled':
           logEvent('stripe.webhook.dispute.already_handled');
           break;
@@ -100,6 +115,42 @@ export async function POST(request: Request) {
       });
       return NextResponse.json(
         { error: 'Failed to process payment dispute' },
+        { status: 500 },
+      );
+    }
+  }
+
+  if (event.type === 'checkout.session.expired') {
+    const expiredSession = event.data.object as Stripe.Checkout.Session;
+    try {
+      const result = await expireStripeCheckoutSession({
+        session: expiredSession,
+        event: { id: event.id, type: event.type },
+      });
+      switch (result.status) {
+        case 'replayed':
+          logEvent('stripe.webhook.expired.replayed');
+          break;
+        case 'ignored_no_payment_id':
+          logEvent('stripe.webhook.expired.ignored_no_payment_id');
+          break;
+        case 'payment_not_found':
+          logEvent('stripe.webhook.expired.payment_not_found', 'warn');
+          break;
+        case 'already_handled':
+          logEvent('stripe.webhook.expired.already_handled');
+          break;
+        case 'expired':
+          logEvent('stripe.webhook.expired.processed');
+          break;
+      }
+      return NextResponse.json({ received: true });
+    } catch (error) {
+      logError(error instanceof Error ? error : new Error(String(error)), {
+        action: 'stripe.webhook.expired_failed',
+      });
+      return NextResponse.json(
+        { error: 'Failed to process checkout session expiry' },
         { status: 500 },
       );
     }

@@ -18,16 +18,24 @@ vi.mock('@/lib/auditLog', async (importOriginal) => ({
 }));
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock('@/lib/error-handler', () => ({ logError: vi.fn() }));
-vi.mock('@/lib/db', () => ({
-  db: {
-    select: vi.fn().mockReturnThis(),
-    from: vi.fn().mockReturnThis(),
-    where: vi.fn().mockReturnThis(),
-    limit: mocks.dbLimit,
+vi.mock('@/lib/db', () => {
+  const tx = {
     update: mocks.dbUpdate,
-    delete: vi.fn(),
-  },
-}));
+    delete: vi.fn(() => ({ where: vi.fn().mockResolvedValue(undefined) })),
+    insert: vi.fn(() => ({ values: vi.fn().mockResolvedValue(undefined) })),
+  };
+  return {
+    db: {
+      select: vi.fn().mockReturnThis(),
+      from: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      limit: mocks.dbLimit,
+      update: mocks.dbUpdate,
+      delete: vi.fn(),
+      transaction: vi.fn(async (cb: (client: typeof tx) => unknown) => cb(tx)),
+    },
+  };
+});
 
 import { PUT } from '@/app/api/admin/courses/[id]/route';
 

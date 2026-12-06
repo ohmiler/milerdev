@@ -20,12 +20,22 @@ export interface AuditContext {
   userAgent: string | null;
 }
 
-export async function getAuditContext(): Promise<AuditContext> {
-  const headersList = await headers();
-  return {
-    ipAddress: getClientIPFromHeaders(headersList),
-    userAgent: headersList.get('user-agent') || null,
-  };
+export async function getAuditContext(request?: Request): Promise<AuditContext> {
+  if (request) {
+    return {
+      ipAddress: getClientIPFromHeaders(request.headers),
+      userAgent: request.headers.get('user-agent') || null,
+    };
+  }
+  try {
+    const headersList = await headers();
+    return {
+      ipAddress: getClientIPFromHeaders(headersList),
+      userAgent: headersList.get('user-agent') || null,
+    };
+  } catch {
+    return { ipAddress: null, userAgent: null };
+  }
 }
 
 export function createAuditLogValues(

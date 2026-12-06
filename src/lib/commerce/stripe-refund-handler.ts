@@ -1,19 +1,21 @@
 import 'server-only';
 
 import Stripe from 'stripe';
-import { and, asc, eq, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, or } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { activePaymentColumns, type ActivePayment } from '@/lib/db/projections';
 import {
   auditLogs,
-  bundleCourses,
   enrollments,
   payments,
   stripeEvents,
   users,
 } from '@/lib/db/schema';
 import { isDuplicateKeyError } from '@/lib/db/safe-insert';
-import { grantedCourseIds, hasOtherRecordedGrant } from '@/lib/commerce/payment-grants';
+import {
+  collectPaymentCourseIds,
+  hasOtherCompletedEntitlement,
+} from '@/lib/commerce/refund-entitlements';
 
 type DatabaseTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -26,6 +28,7 @@ export type StripeRefundResult =
   | { status: 'ignored_partial_refund' }
   | { status: 'ignored_no_payment_intent' }
   | { status: 'payment_not_found' }
+  | { status: 'retryable_unfulfilled'; paymentId: string }
   | { status: 'replayed' }
   | { status: 'already_handled' }
   | { status: 'refunded'; paymentId: string; revokedCourseIds: string[] };
@@ -33,6 +36,7 @@ export type StripeRefundResult =
 export type StripeDisputeResult =
   | { status: 'ignored_no_payment_intent' }
   | { status: 'payment_not_found' }
+  | { status: 'retryable_unfulfilled'; paymentId: string }
   | { status: 'replayed' }
   | { status: 'already_handled' }
   | { status: 'disputed'; paymentId: string; revokedCourseIds: string[] };
@@ -72,20 +76,58 @@ function isFullRefundCharge(charge: Stripe.Charge): boolean {
   );
 }
 
+function extractMetadataPaymentId(
+  ...sources: Array<Stripe.Metadata | null | undefined>
+): string | null {
+  for (const metadata of sources) {
+    const raw = metadata?.paymentId;
+    if (typeof raw === 'string') {
+      const trimmed = raw.trim();
+      if (trimmed.length > 0 && trimmed.length <= 36) return trimmed;
+    }
+  }
+  return null;
+}
+
+function extractPaymentIntentMetadata(
+  paymentIntent: string | Stripe.PaymentIntent | null | undefined,
+): Stripe.Metadata | null | undefined {
+  return paymentIntent && typeof paymentIntent === 'object' ? paymentIntent.metadata : undefined;
+}
+
+function extractChargeMetadata(
+  charge: string | Stripe.Charge | null | undefined,
+): Stripe.Metadata | null | undefined {
+  return charge && typeof charge === 'object' ? charge.metadata : undefined;
+}
+
 /**
  * Non-locking pre-lookup outside the transaction so we never run an unindexed
  * `FOR UPDATE` scan on `payments.stripe_payment_id` and never open an InnoDB
  * `REPEATABLE READ` snapshot before the row locks are acquired.
+ * Falls back to `metadata.paymentId` so out-of-order refund/dispute webhooks
+ * arriving before `checkout.session.completed` can still find the local attempt
+ * and trigger a Stripe retry instead of silently returning 200.
  */
 async function findStripePaymentCandidate(
   paymentIntentId: string,
-): Promise<{ id: string; userId: string | null } | null> {
-  const [candidate] = await db
+  metadataPaymentId: string | null,
+): Promise<{ id: string; userId: string | null; matchedBy: 'intent' | 'metadata' } | null> {
+  const [byIntent] = await db
     .select({ id: payments.id, userId: payments.userId })
     .from(payments)
     .where(and(eq(payments.stripePaymentId, paymentIntentId), eq(payments.method, 'stripe')))
     .limit(1);
-  return candidate ?? null;
+  if (byIntent) return { ...byIntent, matchedBy: 'intent' };
+
+  if (!metadataPaymentId) return null;
+
+  const [byMetadata] = await db
+    .select({ id: payments.id, userId: payments.userId })
+    .from(payments)
+    .where(and(eq(payments.id, metadataPaymentId), eq(payments.method, 'stripe')))
+    .limit(1);
+  return byMetadata ? { ...byMetadata, matchedBy: 'metadata' } : null;
 }
 
 /**
@@ -97,7 +139,7 @@ async function findStripePaymentCandidate(
  */
 async function lockTargetPaymentAndPeers(
   tx: DatabaseTransaction,
-  candidate: { id: string; userId: string | null },
+  candidate: { id: string; userId: string | null; matchedBy: 'intent' | 'metadata' },
   paymentIntentId: string,
 ): Promise<ActivePayment | null> {
   let payment: ActivePayment | undefined;
@@ -134,79 +176,21 @@ async function lockTargetPaymentAndPeers(
     payment = byId;
   }
 
-  if (!payment || payment.method !== 'stripe' || payment.stripePaymentId !== paymentIntentId) {
+  if (!payment || payment.method !== 'stripe') {
+    return null;
+  }
+
+  const intentMatches = payment.stripePaymentId === paymentIntentId;
+  const unlinkedMetadataMatch =
+    candidate.matchedBy === 'metadata'
+    && payment.id === candidate.id
+    && payment.stripePaymentId === null;
+
+  if (!intentMatches && !unlinkedMetadataMatch) {
     return null;
   }
 
   return payment;
-}
-
-async function collectPaymentCourseIds(
-  tx: DatabaseTransaction,
-  payment: ActivePayment,
-): Promise<Set<string>> {
-  // Match admin refund semantics: recorded payment_course_grants plus current bundle membership
-  // (or direct courseId), covering both current and pre-grant-table bundle sales.
-  const courseIdsToCheck = new Set(await grantedCourseIds(tx, payment.id));
-
-  if (payment.bundleId) {
-    const bCourses = await tx
-      .select({ courseId: bundleCourses.courseId })
-      .from(bundleCourses)
-      .where(eq(bundleCourses.bundleId, payment.bundleId));
-    for (const bc of bCourses) {
-      courseIdsToCheck.add(bc.courseId);
-    }
-  } else if (payment.courseId) {
-    courseIdsToCheck.add(payment.courseId);
-  }
-
-  return courseIdsToCheck;
-}
-
-async function hasOtherCompletedEntitlement(
-  tx: DatabaseTransaction,
-  {
-    userId,
-    courseId,
-    excludingPaymentId,
-  }: {
-    userId: string;
-    courseId: string;
-    excludingPaymentId: string;
-  },
-): Promise<boolean> {
-  // Check 1: another completed direct course payment
-  const [directPayment] = await tx
-    .select({ count: sql<number>`count(*)` })
-    .from(payments)
-    .where(and(
-      eq(payments.userId, userId),
-      eq(payments.courseId, courseId),
-      eq(payments.status, 'completed'),
-      ne(payments.id, excludingPaymentId),
-    ));
-  if (Number(directPayment?.count ?? 0) > 0) return true;
-
-  // Check 2: another completed bundle payment that includes this course
-  const [bundlePayment] = await tx
-    .select({ count: sql<number>`count(*)` })
-    .from(payments)
-    .innerJoin(bundleCourses, eq(payments.bundleId, bundleCourses.bundleId))
-    .where(and(
-      eq(payments.userId, userId),
-      eq(bundleCourses.courseId, courseId),
-      eq(payments.status, 'completed'),
-      ne(payments.id, excludingPaymentId),
-    ));
-  if (Number(bundlePayment?.count ?? 0) > 0) return true;
-
-  // Check 3: another completed payment recorded as granting this course
-  return hasOtherRecordedGrant(tx, {
-    userId,
-    courseId,
-    excludingPaymentId,
-  });
 }
 
 async function revokeUnbackedEnrollments(
@@ -284,7 +268,11 @@ export async function handleStripeChargeRefunded({
     throw new Error('Invalid Stripe event identity');
   }
 
-  const candidate = await findStripePaymentCandidate(paymentIntentId);
+  const metadataPaymentId = extractMetadataPaymentId(
+    charge.metadata,
+    extractPaymentIntentMetadata(charge.payment_intent),
+  );
+  const candidate = await findStripePaymentCandidate(paymentIntentId, metadataPaymentId);
   if (!candidate) {
     return { status: 'payment_not_found' };
   }
@@ -295,6 +283,12 @@ export async function handleStripeChargeRefunded({
       const payment = await lockTargetPaymentAndPeers(tx, candidate, paymentIntentId);
       if (!payment) {
         return { status: 'payment_not_found' as const };
+      }
+
+      // Out-of-order delivery: refund arrived before checkout.session.completed fulfilled the
+      // local pending attempt. Do not consume stripeEvents so Stripe's retry processes cleanly.
+      if (payment.status === 'pending') {
+        return { status: 'retryable_unfulfilled' as const, paymentId: payment.id };
       }
 
       await tx.insert(stripeEvents).values({
@@ -363,7 +357,12 @@ export async function handleStripeChargeDisputeCreated({
     throw new Error('Invalid Stripe event identity');
   }
 
-  const candidate = await findStripePaymentCandidate(paymentIntentId);
+  const metadataPaymentId = extractMetadataPaymentId(
+    dispute.metadata,
+    extractPaymentIntentMetadata(dispute.payment_intent),
+    extractChargeMetadata(dispute.charge),
+  );
+  const candidate = await findStripePaymentCandidate(paymentIntentId, metadataPaymentId);
   if (!candidate) {
     return { status: 'payment_not_found' };
   }
@@ -374,6 +373,12 @@ export async function handleStripeChargeDisputeCreated({
       const payment = await lockTargetPaymentAndPeers(tx, candidate, paymentIntentId);
       if (!payment) {
         return { status: 'payment_not_found' as const };
+      }
+
+      // Out-of-order delivery: dispute arrived before checkout.session.completed fulfilled the
+      // local pending attempt. Do not consume stripeEvents so Stripe's retry processes cleanly.
+      if (payment.status === 'pending') {
+        return { status: 'retryable_unfulfilled' as const, paymentId: payment.id };
       }
 
       await tx.insert(stripeEvents).values({

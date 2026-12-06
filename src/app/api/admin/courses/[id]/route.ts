@@ -176,44 +176,47 @@ export async function PUT(request: Request, { params }: RouteParams) {
       ? (typeof description === 'string' && description.trim() ? sanitizeRichContent(description) : null)
       : existingCourse.description;
 
-    // Update course
-    await db
-      .update(courses)
-      .set({
-        title: title || existingCourse.title,
-        slug: slug || existingCourse.slug,
-        description: safeDescription,
-        price: price !== undefined ? String(price) : existingCourse.price,
-        thumbnailUrl: thumbnailUrl !== undefined ? thumbnailUrl : existingCourse.thumbnailUrl,
-        previewVideoUrl: previewVideoUrl !== undefined ? (previewVideoUrl?.trim() || null) : existingCourse.previewVideoUrl,
-        promoPrice: promoPrice !== undefined ? (promoPrice === null ? null : String(promoPrice)) : existingCourse.promoPrice,
-        promoStartsAt: promoStartsAt !== undefined ? (promoStartsAt ? new Date(promoStartsAt) : null) : existingCourse.promoStartsAt,
-        promoEndsAt: promoEndsAt !== undefined ? (promoEndsAt ? new Date(promoEndsAt) : null) : existingCourse.promoEndsAt,
-        instructorId: instructorChanged ? instructorId : existingCourse.instructorId,
-        summary: summary !== undefined ? normalizeSummary(summary) : existingCourse.summary,
-        learningOutcomes: learningOutcomes !== undefined ? normalizeContentList(learningOutcomes) : existingCourse.learningOutcomes,
-        targetAudience: targetAudience !== undefined ? normalizeContentList(targetAudience) : existingCourse.targetAudience,
-        prerequisites: prerequisites !== undefined ? normalizeContentList(prerequisites) : existingCourse.prerequisites,
-        prerequisiteCourseId: prerequisiteChanged ? prerequisiteCourseId : existingCourse.prerequisiteCourseId,
-        updatedAt: new Date(),
-      })
-      .where(eq(courses.id, id));
+    // Update course and tag bindings atomically; deduplicate tagIds to avoid duplicate rows.
+    const uniqueTagIds = tagIds !== undefined && Array.isArray(tagIds)
+      ? [...new Set(tagIds)]
+      : undefined;
 
-    // Update tags if provided
-    if (tagIds !== undefined && Array.isArray(tagIds)) {
-      // Delete existing tags
-      await db.delete(courseTags).where(eq(courseTags.courseId, id));
-      // Insert new tags
-      if (tagIds.length > 0) {
-        await db.insert(courseTags).values(
-          tagIds.map((tagId: string) => ({
-            id: createId(),
-            courseId: id,
-            tagId,
-          }))
-        );
+    await db.transaction(async (tx) => {
+      await tx
+        .update(courses)
+        .set({
+          title: title || existingCourse.title,
+          slug: slug || existingCourse.slug,
+          description: safeDescription,
+          price: price !== undefined ? String(price) : existingCourse.price,
+          thumbnailUrl: thumbnailUrl !== undefined ? thumbnailUrl : existingCourse.thumbnailUrl,
+          previewVideoUrl: previewVideoUrl !== undefined ? (previewVideoUrl?.trim() || null) : existingCourse.previewVideoUrl,
+          promoPrice: promoPrice !== undefined ? (promoPrice === null ? null : String(promoPrice)) : existingCourse.promoPrice,
+          promoStartsAt: promoStartsAt !== undefined ? (promoStartsAt ? new Date(promoStartsAt) : null) : existingCourse.promoStartsAt,
+          promoEndsAt: promoEndsAt !== undefined ? (promoEndsAt ? new Date(promoEndsAt) : null) : existingCourse.promoEndsAt,
+          instructorId: instructorChanged ? instructorId : existingCourse.instructorId,
+          summary: summary !== undefined ? normalizeSummary(summary) : existingCourse.summary,
+          learningOutcomes: learningOutcomes !== undefined ? normalizeContentList(learningOutcomes) : existingCourse.learningOutcomes,
+          targetAudience: targetAudience !== undefined ? normalizeContentList(targetAudience) : existingCourse.targetAudience,
+          prerequisites: prerequisites !== undefined ? normalizeContentList(prerequisites) : existingCourse.prerequisites,
+          prerequisiteCourseId: prerequisiteChanged ? prerequisiteCourseId : existingCourse.prerequisiteCourseId,
+          updatedAt: new Date(),
+        })
+        .where(eq(courses.id, id));
+
+      if (uniqueTagIds !== undefined) {
+        await tx.delete(courseTags).where(eq(courseTags.courseId, id));
+        if (uniqueTagIds.length > 0) {
+          await tx.insert(courseTags).values(
+            uniqueTagIds.map((tagId: string) => ({
+              id: createId(),
+              courseId: id,
+              tagId,
+            }))
+          );
+        }
       }
-    }
+    });
 
     await logAudit({ userId: session.user.id, action: 'update', entityType: 'course', entityId: id, newValue: title || existingCourse.title });
     if (instructorChanged) {

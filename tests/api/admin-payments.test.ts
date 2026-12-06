@@ -108,7 +108,7 @@ describe('GET /api/admin/payments', () => {
     mocks.selectResults.push(
       [samplePayment],
       [{ count: 1 }],
-      [{ total: 5, pending: 1, completed: 3, failed: 1, refunded: 0, totalRevenue: 5970 }],
+      [{ total: 6, pending: 1, verifying: 1, completed: 3, failed: 1, refunded: 0, totalRevenue: 5970 }],
     );
 
     const res = await GET(new Request('http://localhost/api/admin/payments'));
@@ -124,8 +124,9 @@ describe('GET /api/admin/payments', () => {
         totalPages: 1,
       },
       stats: {
-        total: 5,
+        total: 6,
         pending: 1,
+        verifying: 1,
         completed: 3,
         failed: 1,
         refunded: 0,
@@ -138,7 +139,7 @@ describe('GET /api/admin/payments', () => {
     expect(mocks.queryCalls[0].whereArg).toBeUndefined();
     expect(mocks.queryCalls[0].limitArg).toBe(20);
     expect(mocks.queryCalls[0].offsetArg).toBe(0);
-    expect(mocks.queryCalls[1].leftJoinCalls).toBe(2);
+    expect(mocks.queryCalls[1].leftJoinCalls).toBe(3);
     expect(mocks.queryCalls[1].whereArg).toBeUndefined();
   });
 
@@ -162,6 +163,7 @@ describe('GET /api/admin/payments', () => {
     expect(body.stats).toEqual({
       total: 0,
       pending: 0,
+      verifying: 0,
       completed: 0,
       failed: 0,
       refunded: 0,

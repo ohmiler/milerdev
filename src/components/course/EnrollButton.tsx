@@ -91,7 +91,7 @@ export default function EnrollButton({ courseId, courseSlug, price, onEnrollment
     }
     setLoading(true);
     try {
-      const response = await fetch('/api/enrollments', {
+      const response = await fetch(COURSE_PAYMENT_CONTRACT.enrollEndpoint, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ courseId }),
       });
       const data = await response.json();

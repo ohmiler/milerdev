@@ -56,7 +56,7 @@ it('keeps free enrollment server-authoritative and updates the learning action a
   render(<EnrollButton courseId="course-1" courseSlug="typescript" price={0} onEnrollmentChange={changed} />);
   await user.click(await screen.findByRole('button', { name: 'ลงทะเบียนเรียนฟรี' }));
   await user.click(await screen.findByRole('button', { name: 'เข้าเรียน' }));
-  expect(fetchMock).toHaveBeenLastCalledWith('/api/enrollments', expect.objectContaining({ body: JSON.stringify({ courseId: 'course-1' }) }));
+  expect(fetchMock).toHaveBeenLastCalledWith('/api/enroll', expect.objectContaining({ body: JSON.stringify({ courseId: 'course-1' }) }));
   // A fresh enrollment has no progress to show yet.
   expect(changed).toHaveBeenLastCalledWith(true, null);
   expect(mocks.push).toHaveBeenCalledWith('/courses/typescript/learn');

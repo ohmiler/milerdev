@@ -35,7 +35,14 @@ vi.mock('@/lib/db', () => {
     set: () => ({ where: async () => undefined }),
     where: async () => undefined,
   });
-  return { db: { select, insert: write, update: write, delete: write } };
+  const dbObj = {
+    select,
+    insert: write,
+    update: write,
+    delete: write,
+    transaction: async (cb: (tx: unknown) => unknown) => cb({ select, insert: write, update: write, delete: write }),
+  };
+  return { db: dbObj };
 });
 
 import { POST as createLesson } from '@/app/api/admin/courses/[id]/lessons/route';

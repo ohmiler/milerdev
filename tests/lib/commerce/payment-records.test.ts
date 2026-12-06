@@ -6,12 +6,26 @@ import { loadPromptPayPresentation } from '@/lib/commerce/promptpay-presentation
 const mocks = vi.hoisted(() => ({ select: vi.fn(), exact: vi.fn(), paymentWhere: vi.fn(), accessWhere: vi.fn() }));
 vi.mock('@/lib/db', () => ({ db: { select: mocks.select, query: { payments: { findFirst: mocks.exact } } } }));
 const attempt = { id: 'attempt-1', userId: 'member-1', courseId: 'course-1', bundleId: null, itemTitle: 'ชื่อเดิม', amount: '990.25', currency: 'THB', method: 'promptpay', status: 'pending', createdAt: new Date(), courseSlug: 'thai', bundleSlug: null };
-function setup(rows = [attempt], owned: { courseId: string }[] = [], included: { bundleId: string; courseId: string }[] = []) {
+function setup(
+  rows = [attempt],
+  owned: { courseId: string; revokedAt?: Date | null }[] = [],
+  included: { bundleId: string; courseId: string }[] = [],
+  grants: { paymentId: string; courseId: string }[] = [],
+) {
   const query = { leftJoin: () => query, where: mocks.paymentWhere, orderBy: async () => rows };
   mocks.paymentWhere.mockReturnValue(query);
   mocks.accessWhere.mockResolvedValue(owned);
-  mocks.select.mockReturnValueOnce({ from: () => query }).mockReturnValueOnce({ from: () => ({ where: mocks.accessWhere }) })
-    .mockReturnValueOnce({ from: () => ({ where: async () => included }) });
+  const hasBundles = rows.some((row) => row.bundleId !== null);
+  const hasGrantLookup = rows.some((row) => row.bundleId !== null || row.courseId === null);
+  mocks.select
+    .mockReturnValueOnce({ from: () => query })
+    .mockReturnValueOnce({ from: () => ({ where: mocks.accessWhere }) });
+  if (hasBundles) {
+    mocks.select.mockReturnValueOnce({ from: () => ({ where: async () => included }) });
+  }
+  if (hasGrantLookup) {
+    mocks.select.mockReturnValueOnce({ from: () => ({ where: async () => grants }) });
+  }
 }
 beforeEach(() => { vi.resetAllMocks(); mocks.exact.mockResolvedValue({ id: 'attempt-1' }); });
 
@@ -51,6 +65,32 @@ describe('owner-scoped payment recovery records', () => {
     expect((await loadPaymentRecords('member-1'))[0].presentation).toMatchObject({ payment: { state: 'completed-access-pending' }, access: { state: 'partial', enrolledCount: 1, totalCount: 2 } });
     setup([{ ...attempt, courseId: null, bundleId: 'empty', status: 'completed' } as unknown as typeof attempt]);
     expect((await loadPaymentRecords('member-1'))[0].presentation.payment.state).toBe('completed-access-pending');
+  });
+  it('uses payment_course_grants for completed bundle receipts even when bundle_courses later changed', async () => {
+    setup(
+      [{ ...attempt, courseId: null, bundleId: 'bundle-1', status: 'completed' } as unknown as typeof attempt],
+      [{ courseId: 'course-1' }, { courseId: 'course-2' }],
+      [{ bundleId: 'bundle-1', courseId: 'course-1' }, { bundleId: 'bundle-1', courseId: 'course-3' }],
+      [{ paymentId: 'attempt-1', courseId: 'course-1' }, { paymentId: 'attempt-1', courseId: 'course-2' }],
+    );
+    expect((await loadPaymentRecords('member-1'))[0].presentation).toMatchObject({
+      target: { type: 'bundle', id: 'bundle-1' },
+      payment: { state: 'completed-ready' },
+      access: { state: 'ready', enrolledCount: 2, totalCount: 2 },
+    });
+  });
+  it('classifies a historical deleted-bundle receipt with recorded grants as bundle instead of broken course', async () => {
+    setup(
+      [{ ...attempt, courseId: null, bundleId: null, bundleSlug: null, status: 'completed' } as unknown as typeof attempt],
+      [{ courseId: 'course-1' }, { courseId: 'course-2' }],
+      [],
+      [{ paymentId: 'attempt-1', courseId: 'course-1' }, { paymentId: 'attempt-1', courseId: 'course-2' }],
+    );
+    expect((await loadPaymentRecords('member-1'))[0].presentation).toMatchObject({
+      target: { type: 'bundle', href: '/dashboard/payments' },
+      payment: { state: 'completed-ready' },
+      access: { state: 'ready', enrolledCount: 2, totalCount: 2 },
+    });
   });
   it('hides transfer resumption for a product whose access is already ready', async () => {
     setup([attempt], [{ courseId: 'course-1' }]);

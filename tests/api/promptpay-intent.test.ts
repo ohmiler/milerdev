@@ -10,6 +10,7 @@ vi.mock('@/lib/security/rate-limit', () => ({
 
 const selectQueue: unknown[][] = [];
 const inserted: Record<string, unknown>[] = [];
+const lockModes: string[] = [];
 
 function queryChain(result: unknown[]) {
   const chain: Record<string, unknown> = {};
@@ -17,7 +18,10 @@ function queryChain(result: unknown[]) {
     chain[method] = vi.fn(() => chain);
   }
   chain.limit = vi.fn(() => Promise.resolve(result));
-  chain.for = vi.fn(() => Promise.resolve(result));
+  chain.for = vi.fn((mode: string) => {
+    lockModes.push(mode);
+    return Promise.resolve(result);
+  });
   chain.then = (resolve: (value: unknown[]) => unknown) => Promise.resolve(resolve(result));
   return chain;
 }
@@ -58,11 +62,12 @@ describe('PromptPay intent creation boundary', () => {
     vi.clearAllMocks();
     selectQueue.length = 0;
     inserted.length = 0;
+    lockModes.length = 0;
     vi.mocked(auth).mockResolvedValue(studentSession as never);
   });
   afterEach(() => vi.unstubAllEnvs());
 
-  it('creates an immutable owner-bound course attempt before transfer', async () => {
+  it('creates an immutable owner-bound course attempt before transfer using a shared lock', async () => {
     selectQueue.push(
       [{
         id: 'course-1', title: 'Course', price: '990.00', promoPrice: null,
@@ -70,11 +75,13 @@ describe('PromptPay intent creation boundary', () => {
       }],
       [{ lessonCount: 1 }],
       [],
+      [],
     );
     const { POST } = await import('@/app/api/promptpay/intents/route');
     const response = await POST(request({ courseId: 'course-1' }));
 
     expect(response.status).toBe(201);
+    expect(lockModes).toEqual(['share']);
     expect(inserted).toContainEqual(expect.objectContaining({
       userId: 'student-1',
       courseId: 'course-1',
@@ -87,6 +94,23 @@ describe('PromptPay intent creation boundary', () => {
     expect(body.expiresAt).toBeTruthy();
   });
 
+  it('blocks creating a duplicate intent with 409 while a verifying payment exists for the same course', async () => {
+    selectQueue.push(
+      [{
+        id: 'course-1', title: 'Course', price: '990.00', promoPrice: null,
+        promoStartsAt: null, promoEndsAt: null, status: 'published',
+      }],
+      [{ lessonCount: 1 }],
+      [],
+      [{ id: 'pay-verifying-1' }],
+    );
+    const { POST } = await import('@/app/api/promptpay/intents/route');
+    const response = await POST(request({ courseId: 'course-1' }));
+
+    expect(response.status).toBe(409);
+    expect(inserted).toHaveLength(0);
+  });
+
   it.each([
     ['configured', '0812345678', true],
     ['not configured', '', false],
@@ -94,7 +118,7 @@ describe('PromptPay intent creation boundary', () => {
   ] as const)('returns a QR for the stored amount only when PromptPay is %s', async (_state, promptPayId, hasQr) => {
     vi.stubEnv('PROMPTPAY_ID', promptPayId);
     selectQueue.push(
-      [{ id: 'course-1', title: 'Course', price: '990.00', promoPrice: null, status: 'published' }], [{ lessonCount: 1 }], [],
+      [{ id: 'course-1', title: 'Course', price: '990.00', promoPrice: null, status: 'published' }], [{ lessonCount: 1 }], [], [],
     );
     const { POST } = await import('@/app/api/promptpay/intents/route');
     const response = await POST(request({ courseId: 'course-1' }));
@@ -118,16 +142,17 @@ describe('PromptPay intent creation boundary', () => {
     vi.setSystemTime(new Date('2026-09-05T12:00:00.750Z'));
     try {
       if (type === 'course') selectQueue.push(
-        [{ id: 'course-1', title: 'Course', price: '990.00', promoPrice: null, status: 'published' }], [{ lessonCount: 1 }], [],
+        [{ id: 'course-1', title: 'Course', price: '990.00', promoPrice: null, status: 'published' }], [{ lessonCount: 1 }], [], [],
       );
       else selectQueue.push(
         [{ id: 'course-1', status: 'published' }, { id: 'course-2', status: 'published' }],
         [{ courseId: 'course-1', lessonCount: 1 }, { courseId: 'course-2', lessonCount: 1 }],
-        [{ id: 'bundle-1', title: 'Bundle', price: '990.00', status: 'published' }], [],
+        [{ id: 'bundle-1', title: 'Bundle', price: '990.00', status: 'published' }], [], [],
       );
       const { POST } = await import('@/app/api/promptpay/intents/route');
       const response = await POST(request(type === 'course' ? { courseId: 'course-1' } : { bundleId: 'bundle-1' }));
       expect(response.status).toBe(201);
+      expect(lockModes.every((mode) => mode === 'share')).toBe(true);
       const values = inserted[0];
       const storedTime = new Date(Math.round((values.createdAt as Date).getTime() / 1000) * 1000);
       const stored = { courseId: null, bundleId: null, ...values, createdAt: storedTime } as PromptPayIntentRecord;
@@ -139,7 +164,7 @@ describe('PromptPay intent creation boundary', () => {
   it('rejects a stale reviewed amount without inserting an attempt', async () => {
     selectQueue.push(
       [{ id: 'course-1', title: 'Course', price: '990.00', promoPrice: null, promoStartsAt: null, promoEndsAt: null, status: 'published' }],
-      [{ lessonCount: 1 }], [],
+      [{ lessonCount: 1 }], [], [],
     );
     const { POST } = await import('@/app/api/promptpay/intents/route');
     const response = await POST(request({ courseId: 'course-1', expectedAmount: '490.00' }));

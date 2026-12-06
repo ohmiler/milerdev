@@ -3,7 +3,7 @@ import { logError } from '@/lib/error-handler';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
 import { payments, enrollments, users, courses, bundles } from '@/lib/db/schema';
-import { desc, eq, sql, gte, count } from 'drizzle-orm';
+import { and, count, desc, eq, gte, isNull, sql } from 'drizzle-orm';
 
 // GET /api/admin/reports - Get comprehensive report data
 export async function GET(request: Request) {
@@ -48,7 +48,7 @@ export async function GET(request: Request) {
           recentNewUsers: sql<number>`COUNT(CASE WHEN ${users.createdAt} >= ${last30Days} THEN 1 END)`,
         })
         .from(users),
-      // Enrollment Overview + Completion Breakdown + Recent 30-day Enrollments (single scan of enrollments)
+      // Enrollment Overview + Completion Breakdown + Recent 30-day Enrollments (active only)
       db
         .select({
           total: sql<number>`COUNT(*)`,
@@ -57,7 +57,8 @@ export async function GET(request: Request) {
           notStarted: sql<number>`COUNT(CASE WHEN ${enrollments.progressPercent} = 0 OR ${enrollments.progressPercent} IS NULL THEN 1 END)`,
           recentNewEnrollments: sql<number>`COUNT(CASE WHEN ${enrollments.enrolledAt} >= ${last30Days} THEN 1 END)`,
         })
-        .from(enrollments),
+        .from(enrollments)
+        .where(isNull(enrollments.revokedAt)),
       db.select({ count: count() }).from(courses),
     ]);
 
@@ -67,37 +68,37 @@ export async function GET(request: Request) {
       monthlyUsers,
       paymentMethods,
     ] = await Promise.all([
-      // Monthly Revenue (last N months)
+      // Monthly Revenue (last N months, bucketed in Thailand time UTC+7)
       db
         .select({
-          month: sql<string>`DATE_FORMAT(created_at, '%Y-%m')`,
+          month: sql<string>`DATE_FORMAT(DATE_ADD(created_at, INTERVAL 7 HOUR), '%Y-%m')`,
           revenue: sql<number>`COALESCE(SUM(CASE WHEN status = 'completed' THEN amount ELSE 0 END), 0)`,
           transactions: sql<number>`COUNT(CASE WHEN status = 'completed' THEN 1 END)`,
         })
         .from(payments)
         .where(gte(payments.createdAt, startDate))
-        .groupBy(sql`DATE_FORMAT(created_at, '%Y-%m')`)
-        .orderBy(sql`DATE_FORMAT(created_at, '%Y-%m')`),
-      // Monthly Enrollments
+        .groupBy(sql`DATE_FORMAT(DATE_ADD(created_at, INTERVAL 7 HOUR), '%Y-%m')`)
+        .orderBy(sql`DATE_FORMAT(DATE_ADD(created_at, INTERVAL 7 HOUR), '%Y-%m')`),
+      // Monthly Enrollments (active only, bucketed in Thailand time UTC+7)
       db
         .select({
-          month: sql<string>`DATE_FORMAT(enrolled_at, '%Y-%m')`,
+          month: sql<string>`DATE_FORMAT(DATE_ADD(enrolled_at, INTERVAL 7 HOUR), '%Y-%m')`,
           count: sql<number>`COUNT(*)`,
         })
         .from(enrollments)
-        .where(gte(enrollments.enrolledAt, startDate))
-        .groupBy(sql`DATE_FORMAT(enrolled_at, '%Y-%m')`)
-        .orderBy(sql`DATE_FORMAT(enrolled_at, '%Y-%m')`),
-      // Monthly New Users
+        .where(and(gte(enrollments.enrolledAt, startDate), isNull(enrollments.revokedAt)))
+        .groupBy(sql`DATE_FORMAT(DATE_ADD(enrolled_at, INTERVAL 7 HOUR), '%Y-%m')`)
+        .orderBy(sql`DATE_FORMAT(DATE_ADD(enrolled_at, INTERVAL 7 HOUR), '%Y-%m')`),
+      // Monthly New Users (bucketed in Thailand time UTC+7)
       db
         .select({
-          month: sql<string>`DATE_FORMAT(created_at, '%Y-%m')`,
+          month: sql<string>`DATE_FORMAT(DATE_ADD(created_at, INTERVAL 7 HOUR), '%Y-%m')`,
           count: sql<number>`COUNT(*)`,
         })
         .from(users)
         .where(gte(users.createdAt, startDate))
-        .groupBy(sql`DATE_FORMAT(created_at, '%Y-%m')`)
-        .orderBy(sql`DATE_FORMAT(created_at, '%Y-%m')`),
+        .groupBy(sql`DATE_FORMAT(DATE_ADD(created_at, INTERVAL 7 HOUR), '%Y-%m')`)
+        .orderBy(sql`DATE_FORMAT(DATE_ADD(created_at, INTERVAL 7 HOUR), '%Y-%m')`),
       // Payment Method Distribution
       db
         .select({
@@ -114,7 +115,7 @@ export async function GET(request: Request) {
       revenueByCourse,
       revenueByBundle,
     ] = await Promise.all([
-      // Course Performance
+      // Course Performance (active enrollments only)
       db
         .select({
           courseId: courses.id,
@@ -125,7 +126,10 @@ export async function GET(request: Request) {
           avgProgress: sql<number>`COALESCE(AVG(${enrollments.progressPercent}), 0)`,
         })
         .from(courses)
-        .leftJoin(enrollments, eq(courses.id, enrollments.courseId))
+        .leftJoin(
+          enrollments,
+          and(eq(courses.id, enrollments.courseId), isNull(enrollments.revokedAt)),
+        )
         .groupBy(courses.id, courses.title, courses.price)
         .orderBy(desc(sql`COUNT(DISTINCT ${enrollments.id})`))
         .limit(10),

@@ -9,6 +9,7 @@ import { checkRateLimit, rateLimits, rateLimitResponse } from "@/lib/security/ra
 import { requirePublishedBundleCourses, requireReadyBundleCourses } from '@/lib/commerce/bundle-commerce';
 import { logError } from '@/lib/error-handler';
 import { stripeBundleDescription } from '@/lib/commerce/checkout-text';
+import { resolveAbsoluteImageUrl } from '@/lib/content/seo';
 import { BUNDLE_ACCESS_WITHDRAWN_MESSAGE } from '@/lib/learning/enrollment-access';
 
 const stripeBundleCheckoutRequestSchema = z.object({
@@ -120,6 +121,23 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: 'ราคาเปลี่ยนแปลง กรุณาตรวจสอบรายการและยืนยันยอดใหม่' }, { status: 409 });
         }
 
+        // Prevent creating a duplicate checkout while a slip for this bundle is awaiting review.
+        const [verifyingPayment] = await db
+            .select({ id: payments.id, status: payments.status })
+            .from(payments)
+            .where(and(
+                eq(payments.userId, session.user.id),
+                eq(payments.bundleId, bundle.id),
+                eq(payments.status, 'verifying'),
+            ))
+            .limit(1);
+        if (verifyingPayment?.status === 'verifying') {
+            return NextResponse.json(
+                { error: 'มีรายการชำระเงินที่กำลังตรวจสอบอยู่สำหรับชุดคอร์สนี้ กรุณารอผลตรวจสอบก่อนชำระใหม่' },
+                { status: 409 },
+            );
+        }
+
         // A checkout session is an immutable payment attempt. Reusing and repricing
         // an older pending row would let multiple Stripe sessions point at mutable
         // local state and can strand a successfully paid session.
@@ -137,40 +155,51 @@ export async function POST(request: Request) {
         };
         await db.insert(payments).values(paymentValues);
 
-        // Normalize thumbnail URL
-        const thumbnailUrl = bundle.thumbnailUrl
-            ? (bundle.thumbnailUrl.startsWith('http') ? bundle.thumbnailUrl : `https://${bundle.thumbnailUrl}`)
-            : undefined;
+        const thumbnailUrl = resolveAbsoluteImageUrl(bundle.thumbnailUrl);
+        const stripeMetadata = {
+            paymentId,
+            userId: session.user.id,
+            bundleId: bundle.id,
+            type: "bundle",
+        };
 
-        // Create Stripe checkout session
-        const checkoutSession = await stripe.checkout.sessions.create({
-            mode: "payment",
-            allowed_payment_method_types: ["card"],
-            line_items: [
-                {
-                    price_data: {
-                        currency: "thb",
-                        product_data: {
-                            name: `📦 ${bundle.title}`,
-                            description,
-                            images: thumbnailUrl ? [thumbnailUrl] : undefined,
+        // Create Stripe checkout session; mark the local pending row failed if Stripe rejects creation.
+        let checkoutSession;
+        try {
+            checkoutSession = await stripe.checkout.sessions.create({
+                mode: "payment",
+                allowed_payment_method_types: ["card"],
+                line_items: [
+                    {
+                        price_data: {
+                            currency: "thb",
+                            product_data: {
+                                name: `📦 ${bundle.title}`,
+                                description,
+                                images: thumbnailUrl ? [thumbnailUrl] : undefined,
+                            },
+                            unit_amount: Math.round(priceNumber * 100), // Convert to satang
                         },
-                        unit_amount: Math.round(priceNumber * 100), // Convert to satang
+                        quantity: 1,
                     },
-                    quantity: 1,
+                ],
+                metadata: stripeMetadata,
+                payment_intent_data: {
+                    metadata: stripeMetadata,
                 },
-            ],
-            metadata: {
-                paymentId,
-                userId: session.user.id,
-                bundleId: bundle.id,
-                type: "bundle",
-            },
-            success_url: `${process.env.NEXT_PUBLIC_APP_URL}/bundles/${bundle.slug}/payment-success?session_id={CHECKOUT_SESSION_ID}`,
-            cancel_url: `${process.env.NEXT_PUBLIC_APP_URL}/bundles/${bundle.slug}?payment=cancelled`,
-        }, {
-            idempotencyKey: `checkout:${paymentId}`,
-        });
+                success_url: `${process.env.NEXT_PUBLIC_APP_URL}/bundles/${bundle.slug}/payment-success?session_id={CHECKOUT_SESSION_ID}`,
+                cancel_url: `${process.env.NEXT_PUBLIC_APP_URL}/bundles/${bundle.slug}?payment=cancelled`,
+            }, {
+                idempotencyKey: `checkout:${paymentId}`,
+            });
+        } catch (stripeError) {
+            await db
+                .update(payments)
+                .set({ status: "failed" })
+                .where(and(eq(payments.id, paymentId), eq(payments.status, "pending")))
+                .catch(() => undefined);
+            throw stripeError;
+        }
 
         return NextResponse.json({
             url: checkoutSession.url,

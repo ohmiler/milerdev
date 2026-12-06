@@ -59,7 +59,7 @@ export async function POST(request: Request) {
       if (parsed.data.courseId) {
         const [course] = await tx.select(activeCourseColumns).from(courses)
           .where(eq(courses.id, parsed.data.courseId))
-          .for('update');
+          .for('share');
         if (!course || course.status !== 'published') unavailable('COURSE_NOT_AVAILABLE', 404);
 
         const [lessonResult] = await tx.select({ lessonCount: count(lessons.id) })
@@ -80,6 +80,18 @@ export async function POST(request: Request) {
           .limit(1);
         if (existingEnrollment?.revokedAt) unavailable(ACCESS_WITHDRAWN_MESSAGE, 403);
         if (existingEnrollment) unavailable('ALREADY_ENROLLED', 400);
+
+        const [verifyingPayment] = await tx.select({ id: payments.id })
+          .from(payments)
+          .where(and(
+            eq(payments.userId, session.user.id),
+            eq(payments.courseId, course.id),
+            eq(payments.status, 'verifying'),
+          ))
+          .limit(1);
+        if (verifyingPayment) {
+          unavailable('มีรายการชำระเงินที่กำลังตรวจสอบอยู่สำหรับคอร์สนี้ กรุณารอผลตรวจสอบก่อนชำระใหม่', 409);
+        }
 
         const originalPrice = Number(course.price);
         const promoActive = course.promoPrice !== null
@@ -114,7 +126,7 @@ export async function POST(request: Request) {
         .innerJoin(courses, eq(bundleCourses.courseId, courses.id))
         .where(eq(bundleCourses.bundleId, bundleId))
         .orderBy(asc(courses.id))
-        .for('update');
+        .for('share');
       try {
         requirePublishedBundleCourses(includedCourses);
       } catch {
@@ -139,7 +151,7 @@ export async function POST(request: Request) {
 
       const [bundle] = await tx.select().from(bundles)
         .where(eq(bundles.id, bundleId))
-        .for('update');
+        .for('share');
       if (!bundle || bundle.status !== 'published') unavailable('BUNDLE_NOT_AVAILABLE', 404);
 
       const enrolledRows = await tx.select({ courseId: enrollments.courseId, revokedAt: enrollments.revokedAt })
@@ -151,6 +163,18 @@ export async function POST(request: Request) {
       if (includedCourses.some((course) => revokedIds.has(course.id))) unavailable(BUNDLE_ACCESS_WITHDRAWN_MESSAGE, 403);
       if (includedCourses.every((course) => enrolledIds.has(course.id))) {
         unavailable('ALREADY_ENROLLED', 400);
+      }
+
+      const [verifyingPayment] = await tx.select({ id: payments.id })
+        .from(payments)
+        .where(and(
+          eq(payments.userId, session.user.id),
+          eq(payments.bundleId, bundle.id),
+          eq(payments.status, 'verifying'),
+        ))
+        .limit(1);
+      if (verifyingPayment) {
+        unavailable('มีรายการชำระเงินที่กำลังตรวจสอบอยู่สำหรับชุดคอร์สนี้ กรุณารอผลตรวจสอบก่อนชำระใหม่', 409);
       }
 
       const amount = Number(bundle.price);

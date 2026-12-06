@@ -3,11 +3,15 @@ import { logError } from '@/lib/error-handler';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
 import { activePaymentColumns } from '@/lib/db/projections';
-import { auditLogs, payments, enrollments, bundleCourses } from '@/lib/db/schema';
-import { eq, and, asc, isNull, ne, sql } from 'drizzle-orm';
+import { auditLogs, payments, enrollments } from '@/lib/db/schema';
+import { eq, and, asc, isNull } from 'drizzle-orm';
 import { z } from 'zod';
+import { createAuditLogValues, getAuditContext } from '@/lib/auditLog';
 import { fulfillManualPayment } from '@/lib/commerce/payment-fulfillment';
-import { grantedCourseIds, hasOtherRecordedGrant } from '@/lib/commerce/payment-grants';
+import {
+  collectPaymentCourseIds,
+  hasOtherCompletedEntitlement,
+} from '@/lib/commerce/refund-entitlements';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -128,12 +132,14 @@ export async function PUT(request: Request, { params }: RouteParams) {
       return NextResponse.json({ error: 'Only completed payments can be refunded' }, { status: 400 });
     }
 
+    const auditContext = await getAuditContext();
     let enrolledCount = 0;
     if (status === 'completed') {
       const result = await fulfillManualPayment({
         paymentId: id,
         actorId: session.user.id,
         reason,
+        auditContext,
         ...(promptpayTransRef ? { promptpayTransRef } : {}),
       });
       if (result.status === 'rejected') {
@@ -170,69 +176,31 @@ export async function PUT(request: Request, { params }: RouteParams) {
 
         // Revoke access only when no other completed payment still grants it.
         if (status === 'refunded' && previousStatus === 'completed' && existingPayment.userId) {
-        // What this payment granted: the courses recorded when it granted them, plus the bundle's
-        // current membership, which covers payments made before grants were recorded.
-        const courseIdsToCheck = new Set(await grantedCourseIds(tx, id));
+          const courseIdsToCheck = await collectPaymentCourseIds(tx, existingPayment);
 
-        if (existingPayment.bundleId) {
-          const bCourses = await tx
-            .select({ courseId: bundleCourses.courseId })
-            .from(bundleCourses)
-            .where(eq(bundleCourses.bundleId, existingPayment.bundleId));
-          for (const bc of bCourses) courseIdsToCheck.add(bc.courseId);
-        } else if (existingPayment.courseId) {
-          courseIdsToCheck.add(existingPayment.courseId);
-        }
-
-        for (const courseId of courseIdsToCheck) {
-          // Check 1: another completed direct course payment
-          const [directPayment] = await tx
-            .select({ count: sql<number>`count(*)` })
-            .from(payments)
-            .where(and(
-              eq(payments.userId, existingPayment.userId!),
-              eq(payments.courseId, courseId),
-              eq(payments.status, 'completed'),
-              ne(payments.id, id)
-            ));
-
-          // Check 2: another completed bundle payment that includes this course
-          const [bundlePayment] = await tx
-            .select({ count: sql<number>`count(*)` })
-            .from(payments)
-            .innerJoin(bundleCourses, eq(payments.bundleId, bundleCourses.bundleId))
-            .where(and(
-              eq(payments.userId, existingPayment.userId!),
-              eq(bundleCourses.courseId, courseId),
-              eq(payments.status, 'completed'),
-              ne(payments.id, id)
-            ));
-
-          // Check 3: another completed payment recorded as granting this course
-          const grantedElsewhere = await hasOtherRecordedGrant(tx, {
-            userId: existingPayment.userId!,
-            courseId,
-            excludingPaymentId: id,
-          });
-
-          const hasOtherEntitlement = (directPayment?.count || 0) > 0 || (bundlePayment?.count || 0) > 0 || grantedElsewhere;
-          if (!hasOtherEntitlement) {
-            // A revoked row stays: deleting it would let another grant path insert a fresh one.
-            await tx.delete(enrollments).where(
-              and(eq(enrollments.userId, existingPayment.userId!), eq(enrollments.courseId, courseId), isNull(enrollments.revokedAt))
-            );
+          for (const courseId of courseIdsToCheck) {
+            const hasOtherEntitlement = await hasOtherCompletedEntitlement(tx, {
+              userId: existingPayment.userId,
+              courseId,
+              excludingPaymentId: id,
+            });
+            if (!hasOtherEntitlement) {
+              // A revoked row stays: deleting it would let another grant path insert a fresh one.
+              await tx.delete(enrollments).where(
+                and(eq(enrollments.userId, existingPayment.userId), eq(enrollments.courseId, courseId), isNull(enrollments.revokedAt))
+              );
+            }
           }
         }
-        }
 
-        await tx.insert(auditLogs).values({
+        await tx.insert(auditLogs).values(createAuditLogValues({
           userId: session.user.id,
           action: 'update',
           entityType: 'payment',
           entityId: id,
           oldValue: `status: ${previousStatus}`,
           newValue: `status: ${status}; reason: ${reason}`,
-        });
+        }, auditContext));
       });
     }
 

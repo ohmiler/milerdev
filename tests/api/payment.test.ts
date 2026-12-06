@@ -311,8 +311,11 @@ describe('POST /api/stripe/checkout', () => {
         expect(db.update).not.toHaveBeenCalled();
     });
 
-    it('should bind Stripe retries to the new payment attempt id', async () => {
-        vi.mocked(db.query.courses.findFirst).mockResolvedValue(publishedCourse as never);
+    it('should bind Stripe retries to the new payment attempt id and propagate paymentId into payment_intent_data.metadata', async () => {
+        vi.mocked(db.query.courses.findFirst).mockResolvedValue({
+            ...publishedCourse,
+            thumbnailUrl: 'cdn.example.com/thumb.png',
+        } as never);
 
         const res = await callCheckout({ courseId: 'course-1' });
 
@@ -320,7 +323,38 @@ describe('POST /api/stripe/checkout', () => {
         const createCall = (mockedStripe.checkout.sessions.create as ReturnType<typeof vi.fn>).mock.calls[0];
         const paymentId = createCall?.[0]?.metadata?.paymentId;
         expect(paymentId).toBeTruthy();
+        expect(createCall?.[0]?.payment_intent_data?.metadata).toMatchObject({
+            paymentId,
+            userId: 'user-1',
+            courseId: 'course-1',
+            type: 'course',
+        });
+        expect(createCall?.[0]?.line_items?.[0]?.price_data?.product_data?.images).toEqual([
+            'https://cdn.example.com/thumb.png',
+        ]);
         expect(createCall?.[1]).toEqual({ idempotencyKey: `checkout:${paymentId}` });
+    });
+
+    it('marks the pending local payment failed when Stripe session creation throws', async () => {
+        vi.mocked(db.query.courses.findFirst).mockResolvedValue(publishedCourse as never);
+        (mockedStripe.checkout.sessions.create as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('Stripe timeout'));
+
+        const res = await callCheckout({ courseId: 'course-1' });
+
+        expect(res.status).toBe(500);
+        expect(db.insert).toHaveBeenCalledTimes(1);
+        expect(mockDb.updateSetData).toEqual({ status: 'failed' });
+    });
+
+    it('blocks creating a duplicate Stripe checkout while a verifying payment exists for the same course', async () => {
+        vi.mocked(db.query.courses.findFirst).mockResolvedValue(publishedCourse as never);
+        mockDb.selectResults = [{ id: 'pay-verifying-1', status: 'verifying' }];
+
+        const res = await callCheckout({ courseId: 'course-1' });
+
+        expect(res.status).toBe(409);
+        expect(db.insert).not.toHaveBeenCalled();
+        expect(mockedStripe.checkout.sessions.create).not.toHaveBeenCalled();
     });
 
     it('does not create a payment or provider session after the reviewed price changes', async () => {
@@ -719,6 +753,16 @@ describe('POST /api/enroll', () => {
         expect(res.status).toBe(201);
     });
 
+    it('should enroll in a paid course with an active 0-THB promotion', async () => {
+        vi.mocked(db.query.courses.findFirst).mockResolvedValue({
+            ...promoCourse,
+            promoPrice: '0.00',
+        } as never);
+        vi.mocked(db.query.enrollments.findFirst).mockResolvedValue(null as never);
+        const res = await callEnroll({ courseId: 'course-1' });
+        expect(res.status).toBe(201);
+    });
+
     it('should reject if already enrolled', async () => {
         vi.mocked(db.query.courses.findFirst).mockResolvedValue({ ...publishedCourse, price: '0' } as never);
         vi.mocked(db.query.enrollments.findFirst).mockResolvedValue({ id: 'enroll-1' } as never);
@@ -816,32 +860,43 @@ describe('POST /api/enrollments', () => {
     });
 
     it('should reject a free published course with no lessons', async () => {
-        vi.mocked(db.select)
-            .mockReturnValueOnce({
-                from: vi.fn().mockReturnValue({
-                    where: vi.fn().mockReturnValue({
-                        limit: vi.fn().mockResolvedValue([{ ...publishedCourse, price: '0', lessons: undefined }]),
-                    }),
-                }),
-            } as never)
-            .mockReturnValueOnce({
-                from: vi.fn().mockReturnValue({
-                    where: vi.fn().mockReturnValue({
-                        limit: vi.fn().mockResolvedValue([]),
-                    }),
-                }),
-            } as never)
-            .mockReturnValueOnce({
-                from: vi.fn().mockReturnValue({
-                    where: vi.fn().mockResolvedValue([{ lessonCount: 0 }]),
-                }),
-            } as never);
+        vi.mocked(db.query.courses.findFirst).mockResolvedValue({ ...publishedCourse, price: '0', lessons: [] } as never);
+        vi.mocked(db.query.enrollments.findFirst).mockResolvedValue(null as never);
 
         const mod = await import('@/app/api/enrollments/route');
         const res = await mod.POST(makeJsonRequest('http://localhost:3000/api/enrollments', { courseId: 'course-1' }));
 
         expect(res.status).toBe(409);
         await expect(res.json()).resolves.toEqual({ error: 'COURSE_NOT_READY' });
+    });
+
+    it('should enroll in a paid course with an active 0-THB promotion (201, not 402)', async () => {
+        vi.mocked(db.query.courses.findFirst).mockResolvedValue({
+            ...promoCourse,
+            promoPrice: '0.00',
+        } as never);
+        vi.mocked(db.query.enrollments.findFirst).mockResolvedValue(null as never);
+
+        const mod = await import('@/app/api/enrollments/route');
+        const res = await mod.POST(makeJsonRequest('http://localhost:3000/api/enrollments', { courseId: 'course-1' }));
+
+        expect(res.status).toBe(201);
+        await expect(res.json()).resolves.toMatchObject({
+            course: { id: 'course-1', slug: 'test-course' },
+        });
+    });
+
+    it('should reject malformed JSON and unexpected extra fields on POST /api/enrollments', async () => {
+        const mod = await import('@/app/api/enrollments/route');
+        const badJsonRes = await mod.POST(new Request('http://localhost:3000/api/enrollments', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{bad-json',
+        }));
+        expect(badJsonRes.status).toBe(400);
+
+        const extraFieldRes = await mod.POST(makeJsonRequest('http://localhost:3000/api/enrollments', { courseId: 'course-1', extra: true }));
+        expect(extraFieldRes.status).toBe(400);
     });
 });
 
@@ -939,6 +994,12 @@ describe('POST /api/stripe/bundle-checkout', () => {
         const createCall = (mockedStripe.checkout.sessions.create as ReturnType<typeof vi.fn>).mock.calls[0];
         const paymentId = createCall?.[0]?.metadata?.paymentId;
         expect(paymentId).toBeTruthy();
+        expect(createCall?.[0]?.payment_intent_data?.metadata).toMatchObject({
+            paymentId,
+            userId: 'user-1',
+            bundleId: 'bundle-1',
+            type: 'bundle',
+        });
         expect(createCall?.[1]).toEqual({ idempotencyKey: `checkout:${paymentId}` });
         expect(db.insert).toHaveBeenCalled();
         expect(db.update).not.toHaveBeenCalled();

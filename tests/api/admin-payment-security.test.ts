@@ -5,6 +5,7 @@ const state = vi.hoisted(() => ({
   transactionSelectResults: [] as unknown[][],
   transactionAffectedRows: 1,
   transactionUpdateSetCalls: [] as Array<Record<string, unknown>>,
+  transactionInsertValues: [] as Array<Record<string, unknown>>,
   transactionUpdateError: null as Error | null,
   peerLockCalled: false,
 }));
@@ -17,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   transactionDelete: vi.fn(),
   transaction: vi.fn(),
   logAudit: vi.fn(),
+  getAuditContext: vi.fn(),
   sendEnrollmentEmail: vi.fn(),
   sendPaymentConfirmation: vi.fn(),
 }));
@@ -64,7 +66,22 @@ function transactionSelectChain() {
 
 vi.mock('@/lib/auth', () => ({ auth: mocks.auth }));
 vi.mock('@/lib/auth/helpers', () => ({ requireAdmin: mocks.requireAdmin }));
-vi.mock('@/lib/auditLog', () => ({ logAudit: mocks.logAudit }));
+vi.mock('@/lib/auditLog', () => ({
+  logAudit: mocks.logAudit,
+  getAuditContext: mocks.getAuditContext,
+  createAuditLogValues: (
+    params: Record<string, unknown>,
+    context: { ipAddress: string | null; userAgent: string | null },
+  ) => ({
+    id: 'test-audit-id',
+    entityId: null,
+    oldValue: null,
+    newValue: null,
+    ...params,
+    ipAddress: context.ipAddress,
+    userAgent: context.userAgent,
+  }),
+}));
 vi.mock('@/lib/notifications/email', () => ({
   sendEnrollmentEmail: mocks.sendEnrollmentEmail,
   sendPaymentConfirmation: mocks.sendPaymentConfirmation,
@@ -95,7 +112,12 @@ vi.mock('@/lib/db', () => ({
           };
         }),
       }),
-      insert: vi.fn().mockReturnValue({ values: vi.fn().mockResolvedValue(undefined) }),
+      insert: vi.fn().mockReturnValue({
+        values: vi.fn().mockImplementation((value: Record<string, unknown>) => {
+          state.transactionInsertValues.push(value);
+          return Promise.resolve(undefined);
+        }),
+      }),
       delete: mocks.transactionDelete.mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }),
       select: vi.fn(() => transactionSelectChain()),
       query: {
@@ -129,10 +151,12 @@ describe('admin payment mutation boundaries', () => {
     state.transactionSelectResults = [];
     state.transactionAffectedRows = 1;
     state.transactionUpdateSetCalls = [];
+    state.transactionInsertValues = [];
     state.transactionUpdateError = null;
     state.peerLockCalled = false;
     mocks.auth.mockResolvedValue(adminSession);
     mocks.requireAdmin.mockResolvedValue({ session: adminSession });
+    mocks.getAuditContext.mockResolvedValue({ ipAddress: '203.0.113.10', userAgent: 'AdminTest/1.0' });
     mocks.sendEnrollmentEmail.mockResolvedValue(undefined);
     mocks.sendPaymentConfirmation.mockResolvedValue(undefined);
   });
@@ -231,14 +255,14 @@ describe('admin payment mutation boundaries', () => {
     expect(mocks.transaction).not.toHaveBeenCalled();
   });
 
-  it('writes bulk reconciliation status and audit in one transaction', async () => {
+  it('writes bulk reconciliation status and audit in sorted paymentId order with audit context', async () => {
     const route = await import('@/app/api/admin/reconciliation/route');
     const request = new Request('http://localhost/api/admin/reconciliation', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         action: 'mark_failed',
-        paymentIds: ['pay-1'],
+        paymentIds: ['pay-2', 'pay-1', 'pay-2'],
         reason: 'batch review found no matching evidence',
       }),
     });
@@ -248,6 +272,11 @@ describe('admin payment mutation boundaries', () => {
     expect(response.status).toBe(200);
     expect(mocks.transaction).toHaveBeenCalledTimes(1);
     expect(mocks.dbUpdate).not.toHaveBeenCalled();
+    expect(state.transactionInsertValues.map((row) => row.entityId)).toEqual(['pay-1', 'pay-2']);
+    expect(state.transactionInsertValues[0]).toMatchObject({
+      ipAddress: '203.0.113.10',
+      userAgent: 'AdminTest/1.0',
+    });
   });
 
   it('does not allow hard deletion of an individual payment record', async () => {

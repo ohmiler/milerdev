@@ -7,7 +7,7 @@ import { desc, eq, asc } from 'drizzle-orm';
 import { getAuditContext } from '@/lib/auditLog';
 import { revalidateBundleCatalog } from '@/lib/content/revalidate';
 import { BundleMutationError, createBundleWithIntegrity } from '@/lib/commerce/bundle-mutation';
-import { adminBundleMutationSchema } from '@/lib/validations/bundle';
+import { adminBundleMutationSchema, sanitizeBundleSlug } from '@/lib/validations/bundle';
 import { logError } from '@/lib/error-handler';
 
 // GET /api/admin/bundles - List all bundles with their courses
@@ -76,13 +76,7 @@ export async function POST(request: Request) {
         }
         const { title, description, price, status, thumbnailUrl, slug: customSlug, courseIds } = parsed.data;
 
-        const slug = (customSlug || title)
-            .toLowerCase()
-            .replace(/[^a-z0-9ก-๙\s-]+/g, '')
-            .replace(/\s+/g, '-')
-            .replace(/-+/g, '-')
-            .replace(/^-|-$/g, '')
-            .substring(0, 100);
+        const slug = sanitizeBundleSlug(customSlug || title);
 
         const bundleId = createId();
 

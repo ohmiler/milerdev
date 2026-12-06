@@ -5,6 +5,24 @@ import { db } from '@/lib/db';
 import { payments, users, courses, bundles } from '@/lib/db/schema';
 import { desc, eq, sql, and, like, or } from 'drizzle-orm';
 
+const ALLOWED_PAYMENT_STATUSES = new Set([
+  'pending',
+  'verifying',
+  'completed',
+  'failed',
+  'refunded',
+] as const);
+
+const ALLOWED_PAYMENT_METHODS = new Set([
+  'stripe',
+  'promptpay',
+  'bank_transfer',
+] as const);
+
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&');
+}
+
 // GET /api/admin/payments - Get all payments with filters
 export async function GET(request: Request) {
   try {
@@ -14,7 +32,7 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status');
     const method = searchParams.get('method');
-    const search = searchParams.get('search');
+    const search = searchParams.get('search')?.trim();
     // One learner's payments, for the learner detail page.
     const userId = searchParams.get('userId');
     const page = Math.max(1, parseInt(searchParams.get('page') || '1') || 1);
@@ -23,10 +41,18 @@ export async function GET(request: Request) {
 
     // Build conditions
     const conditions = [];
-    if (status && status !== 'all') {
-      conditions.push(eq(payments.status, status as 'pending' | 'completed' | 'failed' | 'refunded'));
+    if (
+      status
+      && status !== 'all'
+      && ALLOWED_PAYMENT_STATUSES.has(status as 'pending' | 'verifying' | 'completed' | 'failed' | 'refunded')
+    ) {
+      conditions.push(eq(payments.status, status as 'pending' | 'verifying' | 'completed' | 'failed' | 'refunded'));
     }
-    if (method && method !== 'all') {
+    if (
+      method
+      && method !== 'all'
+      && ALLOWED_PAYMENT_METHODS.has(method as 'stripe' | 'promptpay' | 'bank_transfer')
+    ) {
       conditions.push(eq(payments.method, method as 'stripe' | 'promptpay' | 'bank_transfer'));
     }
     if (userId) {
@@ -34,11 +60,15 @@ export async function GET(request: Request) {
     }
 
     // Search filter applied after join
-    const searchConditions = search
+    const escapedSearch = search ? escapeLike(search) : '';
+    const searchConditions = escapedSearch
       ? or(
-          like(users.name, `%${search}%`),
-          like(users.email, `%${search}%`),
-          like(courses.title, `%${search}%`)
+          like(payments.id, `${escapedSearch}%`),
+          like(payments.itemTitle, `%${escapedSearch}%`),
+          like(users.name, `%${escapedSearch}%`),
+          like(users.email, `%${escapedSearch}%`),
+          like(courses.title, `%${escapedSearch}%`),
+          like(bundles.title, `%${escapedSearch}%`),
         )
       : undefined;
 
@@ -82,12 +112,14 @@ export async function GET(request: Request) {
         .from(payments)
         .leftJoin(users, eq(payments.userId, users.id))
         .leftJoin(courses, eq(payments.courseId, courses.id))
+        .leftJoin(bundles, eq(payments.bundleId, bundles.id))
         .where(whereCondition),
       // Get stats
       db
         .select({
           total: sql<number>`count(*)`,
           pending: sql<number>`sum(case when status = 'pending' then 1 else 0 end)`,
+          verifying: sql<number>`sum(case when status = 'verifying' then 1 else 0 end)`,
           completed: sql<number>`sum(case when status = 'completed' then 1 else 0 end)`,
           failed: sql<number>`sum(case when status = 'failed' then 1 else 0 end)`,
           refunded: sql<number>`sum(case when status = 'refunded' then 1 else 0 end)`,
@@ -110,6 +142,7 @@ export async function GET(request: Request) {
       stats: {
         total: stats?.total || 0,
         pending: stats?.pending || 0,
+        verifying: stats?.verifying || 0,
         completed: stats?.completed || 0,
         failed: stats?.failed || 0,
         refunded: stats?.refunded || 0,

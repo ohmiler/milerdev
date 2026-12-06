@@ -1,13 +1,12 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
-import { bundles, bundleCourses, courses } from '@/lib/db/schema';
+import { bundles, bundleCourses, courses, auditLogs } from '@/lib/db/schema';
 import { eq, asc } from 'drizzle-orm';
-import { logAudit } from '@/lib/auditLog';
+import { createAuditLogValues, getAuditContext } from '@/lib/auditLog';
 import { revalidateBundleCatalog } from '@/lib/content/revalidate';
-import { getAuditContext } from '@/lib/auditLog';
 import { BundleMutationError, updateBundleWithIntegrity } from '@/lib/commerce/bundle-mutation';
-import { adminBundleMutationSchema } from '@/lib/validations/bundle';
+import { adminBundleMutationSchema, sanitizeBundleSlug } from '@/lib/validations/bundle';
 import { logError } from '@/lib/error-handler';
 
 interface Props {
@@ -69,12 +68,14 @@ export async function PUT(request: Request, { params }: Props) {
         }
         const { title, description, price, status, thumbnailUrl, slug, courseIds } = parsed.data;
 
+        const sanitizedSlug = slug ? sanitizeBundleSlug(slug) : '';
+
         await updateBundleWithIntegrity({
             actorId: session.user.id,
             bundleId: id,
             input: {
                 title,
-                slug: slug || existing.slug,
+                slug: sanitizedSlug || existing.slug,
                 description: description || null,
                 price,
                 status,
@@ -99,7 +100,7 @@ export async function PUT(request: Request, { params }: Props) {
     }
 }
 
-// DELETE /api/admin/bundles/[id] - Delete bundle
+// DELETE /api/admin/bundles/[id] - Archive bundle (preserves historical payment/receipt integrity)
 export async function DELETE(_request: Request, { params }: Props) {
     try {
         const authResult = await requireAdmin();
@@ -107,14 +108,36 @@ export async function DELETE(_request: Request, { params }: Props) {
         const { session } = authResult;
 
         const { id } = await params;
-        const [existing] = await db.select({ title: bundles.title }).from(bundles).where(eq(bundles.id, id)).limit(1);
-        await db.delete(bundles).where(eq(bundles.id, id));
+        const [existing] = await db
+            .select({ id: bundles.id, title: bundles.title, status: bundles.status })
+            .from(bundles)
+            .where(eq(bundles.id, id))
+            .limit(1);
 
-        await logAudit({ userId: session.user.id, action: 'delete', entityType: 'bundle', entityId: id, oldValue: existing?.title || id });
+        if (!existing) {
+            return NextResponse.json({ error: 'ไม่พบ Bundle' }, { status: 404 });
+        }
+
+        const auditContext = await getAuditContext();
+        await db.transaction(async (tx) => {
+            await tx
+                .update(bundles)
+                .set({ status: 'archived', updatedAt: new Date() })
+                .where(eq(bundles.id, id));
+
+            await tx.insert(auditLogs).values(createAuditLogValues({
+                userId: session.user.id,
+                action: 'update',
+                entityType: 'bundle',
+                entityId: id,
+                oldValue: `status: ${existing.status}; title: ${existing.title}`,
+                newValue: 'status: archived',
+            }, auditContext));
+        });
 
         revalidateBundleCatalog();
 
-        return NextResponse.json({ message: 'ลบ Bundle สำเร็จ' });
+        return NextResponse.json({ message: 'เก็บชุดคอร์สเข้าคลังสำเร็จ' });
     } catch (error) {
         logError(error, { action: 'admin.bundles.id.delete_failed' });
         return NextResponse.json({ error: 'เกิดข้อผิดพลาด' }, { status: 500 });

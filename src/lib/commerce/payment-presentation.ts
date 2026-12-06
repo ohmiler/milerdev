@@ -30,6 +30,8 @@ export type PaymentPresentationSource =
       target: PaymentTarget;
       attempt: ServerPaymentAttempt | null;
       access: { enrolledCount: number; totalCount: number };
+      /** Explicit opt-in for legacy completed/refunded bundle receipts whose bundle row was deleted (`ON DELETE SET NULL`). */
+      historicalDeletedBundle?: boolean;
     }
   | {
       kind: 'cancelled-return';
@@ -109,9 +111,22 @@ const thbFormatter = new Intl.NumberFormat('th-TH', {
   maximumFractionDigits: 2,
 });
 
-function isExactTarget(attempt: ServerPaymentAttempt, target: PaymentTarget) {
+function isExactTarget(
+  attempt: ServerPaymentAttempt,
+  target: PaymentTarget,
+  historicalDeletedBundle = false,
+) {
   if (target.type === 'course') {
     return attempt.courseId === target.id && attempt.bundleId === null;
+  }
+  if (
+    historicalDeletedBundle
+    && target.id === ''
+    && attempt.bundleId === null
+    && attempt.courseId === null
+    && (attempt.status === 'completed' || attempt.status === 'refunded')
+  ) {
+    return true;
   }
   return attempt.bundleId === target.id && attempt.courseId === null;
 }
@@ -358,7 +373,7 @@ export function derivePaymentPresentation(
     || !source.expectedAttemptId
     || attempt.id !== source.expectedAttemptId
     || attempt.userId !== source.ownerId
-    || !isExactTarget(attempt, source.target)
+    || !isExactTarget(attempt, source.target, source.historicalDeletedBundle)
     || attempt.currency !== 'THB'
     || !PAYMENT_METHODS.includes(attempt.method)
     || !PAYMENT_STATUSES.includes(attempt.status)
