@@ -1,7 +1,8 @@
 import 'server-only';
 
 import { SITE_URL } from '@/lib/content/seo';
-import { isOptimizedCoverHost, resolveCoverImage } from '@/lib/courses/cover-image';
+import { resolveCoverImage } from '@/lib/courses/cover-image';
+import { isAllowedBunnyHost, type BunnyHostEnv } from '@/lib/media/bunny-hosts';
 
 const FETCH_TIMEOUT_MS = 5_000;
 const FONT_CACHE_TTL_MS = 10 * 60 * 1000;
@@ -205,29 +206,18 @@ function parseTrustedOrigin(rawUrl: string | undefined): string | null {
   }
 }
 
-function parseTrustedBunnyHost(rawUrl: string | undefined): string | null {
-  const trimmed = rawUrl?.trim();
-  if (!trimmed) return null;
-
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol !== 'https:' || !parsed.hostname) return null;
-    if (parsed.username || parsed.password || parsed.port) return null;
-    return parsed.hostname.toLowerCase();
-  } catch {
-    return null;
-  }
-}
-
 /**
  * Where to fetch a cover for the share image: strictly limited to local `/` paths and trusted
- * Bunny CDN / optimized cover hosts via the site's image optimizer so server-side fetch never hits
- * arbitrary or internal hosts.
+ * Bunny CDN (`BUNNY_CDN_URL` / `BUNNY_CDN_HOSTNAME`) or `lh3.googleusercontent.com` hosts via the
+ * site's image optimizer so server-side fetch never hits arbitrary or internal hosts.
  */
 export function shareImageCoverUrl(
   value: string,
   origin: string = SITE_URL,
-  bunnyCdnUrl: string | undefined = process.env.BUNNY_CDN_URL,
+  bunnyEnv: string | BunnyHostEnv | undefined = {
+    BUNNY_CDN_URL: process.env.BUNNY_CDN_URL,
+    BUNNY_CDN_HOSTNAME: process.env.BUNNY_CDN_HOSTNAME,
+  },
 ): string | null {
   const safeOrigin = parseTrustedOrigin(origin);
   if (!safeOrigin) return null;
@@ -258,10 +248,10 @@ export function shareImageCoverUrl(
   }
 
   const host = parsedCover.hostname.toLowerCase();
-  const configuredBunnyHost = parseTrustedBunnyHost(bunnyCdnUrl);
-  const isTrustedHost = configuredBunnyHost
-    ? host === configuredBunnyHost || host === 'lh3.googleusercontent.com'
-    : isOptimizedCoverHost(host);
+  const normalizedBunnyEnv: BunnyHostEnv = typeof bunnyEnv === 'string'
+    ? { BUNNY_CDN_URL: bunnyEnv }
+    : (bunnyEnv ?? {});
+  const isTrustedHost = host === 'lh3.googleusercontent.com' || isAllowedBunnyHost(host, normalizedBunnyEnv);
 
   if (!isTrustedHost) return null;
 

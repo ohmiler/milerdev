@@ -1,9 +1,11 @@
 import { z } from 'zod';
 import { imageUrlSchema } from '@/lib/validations/admin';
 
+const MAX_BUNDLE_PRICE = 99_999_999.99;
+
 const bundlePriceSchema = z.union([z.string(), z.number()])
   .transform((value) => Number(value))
-  .refine((value) => Number.isFinite(value) && value >= 0, 'Invalid price')
+  .refine((value) => Number.isFinite(value) && value >= 0 && value <= MAX_BUNDLE_PRICE, 'Invalid price')
   .transform((value) => value.toFixed(2));
 
 export const adminBundleMutationSchema = z.object({

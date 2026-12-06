@@ -137,14 +137,33 @@ describe('share image covers', () => {
     expect(url.searchParams.get('w')).toBe('384');
   });
 
-  it('restricts remote covers to exact BUNNY_CDN_URL host when configured', () => {
+  it('restricts remote covers to exact BUNNY_CDN_URL and BUNNY_CDN_HOSTNAME (supporting bare hostnames) and retains *.b-cdn.net for custom CDN domains', () => {
     expect(
-      shareImageCoverUrl('https://myzone.b-cdn.net/cover.png', 'https://milerdev.com', 'https://myzone.b-cdn.net'),
+      shareImageCoverUrl('https://myzone.b-cdn.net/cover.png', 'https://milerdev.com', 'myzone.b-cdn.net'),
     ).toContain('/_next/image?url=https%3A%2F%2Fmyzone.b-cdn.net%2Fcover.png');
 
     expect(
       shareImageCoverUrl('https://otherzone.b-cdn.net/cover.png', 'https://milerdev.com', 'https://myzone.b-cdn.net'),
     ).toBeNull();
+
+    expect(
+      shareImageCoverUrl('https://vz-stream.b-cdn.net/thumb.jpg', 'https://milerdev.com', {
+        BUNNY_CDN_URL: 'myzone.b-cdn.net',
+        BUNNY_CDN_HOSTNAME: 'vz-stream.b-cdn.net',
+      }),
+    ).toContain('/_next/image?url=https%3A%2F%2Fvz-stream.b-cdn.net%2Fthumb.jpg');
+
+    expect(
+      shareImageCoverUrl('https://legacy.b-cdn.net/cover.png', 'https://milerdev.com', {
+        BUNNY_CDN_URL: 'https://cdn.milerdev.com',
+      }),
+    ).toContain('/_next/image?url=https%3A%2F%2Flegacy.b-cdn.net%2Fcover.png');
+
+    expect(
+      shareImageCoverUrl('https://cdn.milerdev.com/cover.png', 'https://milerdev.com', {
+        BUNNY_CDN_URL: 'https://cdn.milerdev.com',
+      }),
+    ).toContain('/_next/image?url=https%3A%2F%2Fcdn.milerdev.com%2Fcover.png');
   });
 
   it('allows local site-relative paths and rejects arbitrary or internal external URLs (SSRF guard)', () => {

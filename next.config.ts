@@ -1,20 +1,5 @@
 import type { NextConfig } from "next";
-
-function resolveBunnyCdnHostname(rawUrl = process.env.BUNNY_CDN_URL): string {
-  const trimmed = rawUrl?.trim();
-  if (!trimmed) return '**.b-cdn.net';
-
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol === 'https:' && parsed.hostname) {
-      return parsed.hostname.toLowerCase();
-    }
-  } catch {
-    // Fall back to wildcard Bunny pull-zone domain when env is unset or invalid.
-  }
-
-  return '**.b-cdn.net';
-}
+import { resolveBunnyImageHostPatterns } from "./src/lib/media/bunny-hosts";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
@@ -66,10 +51,10 @@ const nextConfig: NextConfig = {
         protocol: 'https',
         hostname: 'lh3.googleusercontent.com',
       },
-      {
-        protocol: 'https',
-        hostname: resolveBunnyCdnHostname(),
-      },
+      ...resolveBunnyImageHostPatterns().map((hostname) => ({
+        protocol: 'https' as const,
+        hostname,
+      })),
     ],
   },
 };

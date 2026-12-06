@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const originalEnv = {
   NODE_ENV: process.env.NODE_ENV,
   BUNNY_CDN_URL: process.env.BUNNY_CDN_URL,
+  BUNNY_CDN_HOSTNAME: process.env.BUNNY_CDN_HOSTNAME,
 };
 
 function restoreEnv() {
@@ -11,12 +12,17 @@ function restoreEnv() {
 
   if (originalEnv.BUNNY_CDN_URL === undefined) delete process.env.BUNNY_CDN_URL;
   else process.env.BUNNY_CDN_URL = originalEnv.BUNNY_CDN_URL;
+
+  if (originalEnv.BUNNY_CDN_HOSTNAME === undefined) delete process.env.BUNNY_CDN_HOSTNAME;
+  else process.env.BUNNY_CDN_HOSTNAME = originalEnv.BUNNY_CDN_HOSTNAME;
 }
 
 describe('next.config.ts security hardening', () => {
   beforeEach(() => {
     vi.resetModules();
     restoreEnv();
+    delete process.env.BUNNY_CDN_URL;
+    delete process.env.BUNNY_CDN_HOSTNAME;
   });
 
   afterEach(() => {
@@ -24,7 +30,6 @@ describe('next.config.ts security hardening', () => {
   });
 
   it('disables X-Powered-By and sets bounded image optimizer limits', async () => {
-    delete process.env.BUNNY_CDN_URL;
     const { default: nextConfig } = await import('../../next.config');
 
     expect(nextConfig.poweredByHeader).toBe(false);
@@ -37,31 +42,53 @@ describe('next.config.ts security hardening', () => {
     ]);
   });
 
-  it('pins Bunny CDN remotePattern to exact BUNNY_CDN_URL hostname when configured', async () => {
-    process.env.BUNNY_CDN_URL = 'https://cdn-milerdev.b-cdn.net/assets';
-    const { default: nextConfig } = await import('../../next.config');
+  it('pins Bunny CDN remotePatterns to both BUNNY_CDN_URL and BUNNY_CDN_HOSTNAME (including bare hostnames, deduplicated)', async () => {
+    process.env.BUNNY_CDN_URL = 'cdn-milerdev.b-cdn.net';
+    process.env.BUNNY_CDN_HOSTNAME = 'vz-stream.b-cdn.net';
+    let mod = await import('../../next.config');
 
-    expect(nextConfig.images?.remotePatterns).toEqual([
+    expect(mod.default.images?.remotePatterns).toEqual([
+      { protocol: 'https', hostname: 'lh3.googleusercontent.com' },
+      { protocol: 'https', hostname: 'cdn-milerdev.b-cdn.net' },
+      { protocol: 'https', hostname: 'vz-stream.b-cdn.net' },
+    ]);
+
+    vi.resetModules();
+    process.env.BUNNY_CDN_URL = 'https://cdn-milerdev.b-cdn.net/assets';
+    process.env.BUNNY_CDN_HOSTNAME = 'cdn-milerdev.b-cdn.net';
+    mod = await import('../../next.config');
+
+    expect(mod.default.images?.remotePatterns).toEqual([
       { protocol: 'https', hostname: 'lh3.googleusercontent.com' },
       { protocol: 'https', hostname: 'cdn-milerdev.b-cdn.net' },
     ]);
   });
 
-  it('falls back to **.b-cdn.net when BUNNY_CDN_URL is invalid or non-HTTPS', async () => {
-    process.env.BUNNY_CDN_URL = 'http://insecure.b-cdn.net';
-    let mod = await import('../../next.config');
-    expect(mod.default.images?.remotePatterns).toContainEqual({
-      protocol: 'https',
-      hostname: '**.b-cdn.net',
-    });
+  it('retains **.b-cdn.net when BUNNY_CDN_URL is a custom non-b-cdn.net domain', async () => {
+    process.env.BUNNY_CDN_URL = 'https://cdn.milerdev.com';
+    const { default: nextConfig } = await import('../../next.config');
 
-    vi.resetModules();
-    process.env.BUNNY_CDN_URL = 'not-a-valid-url';
-    mod = await import('../../next.config');
-    expect(mod.default.images?.remotePatterns).toContainEqual({
-      protocol: 'https',
-      hostname: '**.b-cdn.net',
-    });
+    expect(nextConfig.images?.remotePatterns).toEqual([
+      { protocol: 'https', hostname: 'lh3.googleusercontent.com' },
+      { protocol: 'https', hostname: 'cdn.milerdev.com' },
+      { protocol: 'https', hostname: '**.b-cdn.net' },
+    ]);
+  });
+
+  it.each([
+    'http://insecure.b-cdn.net',
+    'https://user:pass@cdn.b-cdn.net',
+    'https://cdn.b-cdn.net:8443',
+    '*.b-cdn.net',
+    'not a valid host',
+  ])('falls back to **.b-cdn.net when BUNNY_CDN_URL is invalid (%s)', async (badValue) => {
+    process.env.BUNNY_CDN_URL = badValue;
+    const { default: nextConfig } = await import('../../next.config');
+
+    expect(nextConfig.images?.remotePatterns).toEqual([
+      { protocol: 'https', hostname: 'lh3.googleusercontent.com' },
+      { protocol: 'https', hostname: '**.b-cdn.net' },
+    ]);
   });
 
   it('returns fallback security headers for /(.*) and adds HSTS only in production', async () => {

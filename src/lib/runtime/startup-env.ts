@@ -1,3 +1,5 @@
+import { logEvent } from '@/lib/error-handler';
+
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 
 type EnvRecord = Readonly<Record<string, string | undefined>>;
@@ -24,7 +26,7 @@ function isValidHttpsUrl(rawValue: string | undefined): boolean {
 }
 
 /**
- * Determines whether startup should enforce production runtime secrets.
+ * Determines whether startup should enforce production runtime configuration checks.
  * Skips non-production runs, Next.js build phase, and loopback E2E/local servers.
  */
 export function shouldEnforceProductionEnv(env: EnvRecord = process.env): boolean {
@@ -41,54 +43,60 @@ export function shouldEnforceProductionEnv(env: EnvRecord = process.env): boolea
   return true;
 }
 
+const RECOMMENDED_PRODUCTION_VARS = [
+  ['NEXT_PUBLIC_APP_URL', 'runtime.env.next_public_app_url_missing'],
+  ['STRIPE_WEBHOOK_SECRET', 'runtime.env.stripe_webhook_secret_missing'],
+  ['SLIPOK_API_KEY', 'runtime.env.slipok_api_key_missing'],
+  ['SLIPOK_BRANCH_ID', 'runtime.env.slipok_branch_id_missing'],
+  ['BUNNY_STREAM_TOKEN_KEY', 'runtime.env.bunny_stream_token_key_missing'],
+] as const;
+
 /**
- * Fails fast on missing or invalid critical production environment variables.
- * Never includes environment variable values in any thrown error message.
+ * Validates critical production environment variables on startup.
+ *
+ * Hard-throws ONLY for guaranteed-fatal misconfigurations:
+ * - Missing AUTH_SECRET
+ * - Explicitly configured AUTH_URL / NEXTAUTH_URL / NEXT_PUBLIC_APP_URL that is not a valid https:// URL
+ *
+ * Emits structured warnings (never logging values) for missing fallback-supported or provider-specific
+ * variables so an unconfigured optional provider or fallback env cannot crash-loop the whole app on boot.
  */
 export function assertProductionStartupEnv(env: EnvRecord = process.env): void {
   if (!shouldEnforceProductionEnv(env)) return;
 
-  const problems: string[] = [];
+  const fatalProblems: string[] = [];
 
   if (!env.AUTH_SECRET?.trim()) {
-    problems.push('AUTH_SECRET (missing)');
+    fatalProblems.push('AUTH_SECRET (missing)');
   }
 
   const authUrl = env.AUTH_URL?.trim();
   const nextAuthUrl = env.NEXTAUTH_URL?.trim();
-  if (!authUrl && !nextAuthUrl) {
-    problems.push('NEXTAUTH_URL or AUTH_URL (missing)');
-  } else {
-    if (authUrl && !isValidHttpsUrl(authUrl)) {
-      problems.push('AUTH_URL (must be a valid https:// URL)');
-    }
-    if (nextAuthUrl && !isValidHttpsUrl(nextAuthUrl)) {
-      problems.push('NEXTAUTH_URL (must be a valid https:// URL)');
-    }
+  if (authUrl && !isValidHttpsUrl(authUrl)) {
+    fatalProblems.push('AUTH_URL (must be a valid https:// URL)');
+  }
+  if (nextAuthUrl && !isValidHttpsUrl(nextAuthUrl)) {
+    fatalProblems.push('NEXTAUTH_URL (must be a valid https:// URL)');
   }
 
-  if (!env.NEXT_PUBLIC_APP_URL?.trim()) {
-    problems.push('NEXT_PUBLIC_APP_URL (missing)');
-  } else if (!isValidHttpsUrl(env.NEXT_PUBLIC_APP_URL)) {
-    problems.push('NEXT_PUBLIC_APP_URL (must be a valid https:// URL)');
+  const appUrl = env.NEXT_PUBLIC_APP_URL?.trim();
+  if (appUrl && !isValidHttpsUrl(appUrl)) {
+    fatalProblems.push('NEXT_PUBLIC_APP_URL (must be a valid https:// URL)');
   }
 
-  const requiredSecrets = [
-    'STRIPE_WEBHOOK_SECRET',
-    'SLIPOK_API_KEY',
-    'SLIPOK_BRANCH_ID',
-    'BUNNY_STREAM_TOKEN_KEY',
-  ] as const;
-
-  for (const key of requiredSecrets) {
-    if (!env[key]?.trim()) {
-      problems.push(`${key} (missing)`);
-    }
-  }
-
-  if (problems.length > 0) {
+  if (fatalProblems.length > 0) {
     throw new Error(
-      `Missing or invalid required production environment configuration: ${problems.join(', ')}`,
+      `Missing or invalid required production environment configuration: ${fatalProblems.join(', ')}`,
     );
+  }
+
+  if (!authUrl && !nextAuthUrl) {
+    logEvent('runtime.env.auth_url_missing', 'warn');
+  }
+
+  for (const [key, eventName] of RECOMMENDED_PRODUCTION_VARS) {
+    if (!env[key]?.trim()) {
+      logEvent(eventName, 'warn');
+    }
   }
 }

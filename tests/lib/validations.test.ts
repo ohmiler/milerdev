@@ -49,8 +49,8 @@ describe('Admin Validation Schemas', () => {
             expect(createCourseSchema.safeParse({ title: 'Test', price: '' }).success).toBe(true);
         });
 
-        it.each([-1, '-100', 'abc', Number.NaN, Number.POSITIVE_INFINITY])(
-            'should reject invalid or negative course price %j',
+        it.each([-1, '-100', 'abc', 100_000_000, '999999999.99', Number.NaN, Number.POSITIVE_INFINITY])(
+            'should reject invalid, negative, or overflowing course price %j',
             (price) => {
                 const result = createCourseSchema.safeParse({ title: 'Test', price });
                 expect(result.success).toBe(false);
@@ -90,8 +90,8 @@ describe('Admin Validation Schemas', () => {
             expect(parsedNull.success && parsedNull.data.promoPrice).toBeNull();
         });
 
-        it.each([-1, '-50', 'abc', Number.NaN])(
-            'should reject invalid or negative promoPrice %j',
+        it.each([-1, '-50', 'abc', 100_000_000, Number.NaN])(
+            'should reject invalid, negative, or overflowing promoPrice %j',
             (promoPrice) => {
                 const result = updateCourseSchema.safeParse({ promoPrice });
                 expect(result.success).toBe(false);

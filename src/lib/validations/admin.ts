@@ -26,25 +26,27 @@ export const imageUrlSchema = (label: string) => z.string()
         return normalized;
     });
 
+const MAX_THB_PRICE = 99_999_999.99;
+
 const nonNegativePriceSchema = (label: string) => z.union([z.string(), z.number()])
     .transform((value, ctx) => {
         if (typeof value === 'string') {
             const trimmed = value.trim();
             if (trimmed === '') return 0;
             const parsed = Number(trimmed);
-            if (!Number.isFinite(parsed) || parsed < 0) {
+            if (!Number.isFinite(parsed) || parsed < 0 || parsed > MAX_THB_PRICE) {
                 ctx.addIssue({
                     code: 'custom',
-                    message: `${label}ต้องเป็นตัวเลขที่ไม่ติดลบ`,
+                    message: `${label}ต้องเป็นตัวเลขระหว่าง 0 ถึง 99,999,999.99 บาท`,
                 });
                 return z.NEVER;
             }
             return parsed;
         }
-        if (!Number.isFinite(value) || value < 0) {
+        if (!Number.isFinite(value) || value < 0 || value > MAX_THB_PRICE) {
             ctx.addIssue({
                 code: 'custom',
-                message: `${label}ต้องเป็นตัวเลขที่ไม่ติดลบ`,
+                message: `${label}ต้องเป็นตัวเลขระหว่าง 0 ถึง 99,999,999.99 บาท`,
             });
             return z.NEVER;
         }
@@ -58,19 +60,19 @@ const optionalNonNegativePriceSchema = (label: string) => z.union([z.string(), z
             const trimmed = value.trim();
             if (trimmed === '') return null;
             const parsed = Number(trimmed);
-            if (!Number.isFinite(parsed) || parsed < 0) {
+            if (!Number.isFinite(parsed) || parsed < 0 || parsed > MAX_THB_PRICE) {
                 ctx.addIssue({
                     code: 'custom',
-                    message: `${label}ต้องเป็นตัวเลขที่ไม่ติดลบ`,
+                    message: `${label}ต้องเป็นตัวเลขระหว่าง 0 ถึง 99,999,999.99 บาท`,
                 });
                 return z.NEVER;
             }
             return parsed;
         }
-        if (!Number.isFinite(value) || value < 0) {
+        if (!Number.isFinite(value) || value < 0 || value > MAX_THB_PRICE) {
             ctx.addIssue({
                 code: 'custom',
-                message: `${label}ต้องเป็นตัวเลขที่ไม่ติดลบ`,
+                message: `${label}ต้องเป็นตัวเลขระหว่าง 0 ถึง 99,999,999.99 บาท`,
             });
             return z.NEVER;
         }
