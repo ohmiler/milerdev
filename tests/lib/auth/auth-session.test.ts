@@ -349,6 +349,69 @@ describe('JWT session policy', () => {
         expect(result).toBeNull();
     });
 
+    it('rejects a token whose immutable sid has been explicitly revoked on sign-out', async () => {
+        const isSessionRevoked = vi.fn().mockResolvedValue(true);
+
+        const result = await applyJwtSessionPolicy({
+            token: token({ role: 'admin', sid: '22222222-2222-4222-8222-222222222222' }),
+            loadUserState: vi.fn().mockResolvedValue({
+                role: 'admin',
+                sessionVersion: 0,
+                deactivatedAt: null,
+            }),
+            isSessionRevoked,
+            now: () => FIXED_NOW_MS,
+        });
+
+        expect(isSessionRevoked).toHaveBeenCalledWith('22222222-2222-4222-8222-222222222222');
+        expect(result).toBeNull();
+    });
+
+    it('fails closed when the revoked-session lookup throws', async () => {
+        const isSessionRevoked = vi.fn().mockRejectedValue(new Error('database unavailable'));
+
+        const result = await applyJwtSessionPolicy({
+            token: token({ role: 'student', sid: '33333333-3333-4333-8333-333333333333' }),
+            loadUserState: vi.fn().mockResolvedValue({
+                role: 'student',
+                sessionVersion: 0,
+                deactivatedAt: null,
+            }),
+            isSessionRevoked,
+            now: () => FIXED_NOW_MS,
+        });
+
+        expect(isSessionRevoked).toHaveBeenCalledWith('33333333-3333-4333-8333-333333333333');
+        expect(result).toBeNull();
+    });
+
+    it('allows an unrevoked sid and skips lookup when backfilling a pre-rollout token without sid', async () => {
+        const isSessionRevoked = vi.fn().mockResolvedValue(false);
+        const loadUserState = vi.fn().mockResolvedValue({
+            role: 'student',
+            sessionVersion: 0,
+            deactivatedAt: null,
+        });
+
+        const active = await applyJwtSessionPolicy({
+            token: token({ role: 'student', sid: '44444444-4444-4444-8444-444444444444' }),
+            loadUserState,
+            isSessionRevoked,
+            now: () => FIXED_NOW_MS,
+        });
+        expect(active?.sid).toBe('44444444-4444-4444-8444-444444444444');
+        expect(isSessionRevoked).toHaveBeenCalledTimes(1);
+
+        const preRollout = await applyJwtSessionPolicy({
+            token: token({ role: 'student', sid: undefined, sessionIssuedAt: undefined, iat: FIXED_NOW_SECONDS - 60 }),
+            loadUserState,
+            isSessionRevoked,
+            now: () => FIXED_NOW_MS,
+        });
+        expect(preRollout?.sid).toMatch(UUID_REGEX);
+        expect(isSessionRevoked).toHaveBeenCalledTimes(1);
+    });
+
     it('exposes only the database-authorized identity and role to the session', () => {
         const session = {
             user: { id: '', role: '', name: 'Student' },

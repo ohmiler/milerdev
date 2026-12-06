@@ -8,6 +8,7 @@ import { verifyPassword } from "@/lib/auth/password-storage";
 import { and, eq } from "drizzle-orm";
 import { authorizeGoogleSignIn, createGoogleProvider, getGoogleLinkingRequestContext } from "@/lib/auth/google";
 import { applyJwtSessionPolicy, exposeAuthorizedSession } from "@/lib/auth/session";
+import { isSessionRevoked, revokeSessionToken } from "@/lib/auth/revoked-sessions";
 import { authorizeCredentials } from "@/lib/auth/credentials";
 import { consumeAuthRateLimit } from "@/lib/auth/rate-limit";
 import { resolveSafeAuthRedirect } from "@/lib/auth/safe-auth-return";
@@ -153,6 +154,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth((request) => ({
                 token,
                 user,
                 accountProvider: account?.provider,
+                isSessionRevoked,
                 loadUserState: async (userId) => db.query.users.findFirst({
                     where: eq(schema.users.id, userId),
                     columns: {
@@ -165,6 +167,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth((request) => ({
         },
         async session({ session, token }) {
             return exposeAuthorizedSession(session, token);
+        },
+    },
+    events: {
+        async signOut(message) {
+            if ("token" in message) {
+                await revokeSessionToken(message.token);
+            }
         },
     },
     pages: {

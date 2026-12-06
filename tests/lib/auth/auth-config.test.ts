@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
     getUserByAccount: vi.fn(),
     handleOAuth: vi.fn(),
     logError: vi.fn(),
+    isSessionRevoked: vi.fn(),
+    revokeSessionToken: vi.fn(),
 }));
 
 vi.unmock('@/lib/auth');
@@ -33,6 +35,10 @@ vi.mock('@/lib/db', () => ({ db: { query: {
     users: { findFirst: mocks.findUser }, accounts: { findFirst: mocks.findAccount },
 } } }));
 vi.mock('@/lib/auth/rate-limit', () => ({ consumeAuthRateLimit: vi.fn() }));
+vi.mock('@/lib/auth/revoked-sessions', () => ({
+    isSessionRevoked: mocks.isSessionRevoked,
+    revokeSessionToken: mocks.revokeSessionToken,
+}));
 vi.mock('@/lib/error-handler', () => ({ logError: mocks.logError }));
 vi.mock('../../../node_modules/@auth/core/lib/actions/callback/oauth/callback.js', () => ({ handleOAuth: mocks.handleOAuth }));
 
@@ -182,5 +188,34 @@ describe('auth configuration integration', () => {
             expect(action).toMatch(/^[a-z0-9_]+(\.[a-z0-9_]+)+$/);
             expect(action.length).toBeLessThanOrEqual(100);
         }
+    });
+
+    it('passes isSessionRevoked into callbacks.jwt and revokes token sid on events.signOut', async () => {
+        mocks.findUser.mockResolvedValue({ role: 'admin', sessionVersion: 1, deactivatedAt: null });
+        mocks.isSessionRevoked.mockResolvedValueOnce(true);
+        mocks.revokeSessionToken.mockResolvedValueOnce(true);
+
+        const config = mocks.configure!();
+        const jwtResult = await config.callbacks!.jwt!({
+            token: {
+                id: 'admin-1',
+                role: 'admin',
+                sessionVersion: 1,
+                sid: 'sid-signed-out',
+                sessionIssuedAt: Math.floor(Date.now() / 1000) - 30,
+            },
+        } as Parameters<NonNullable<NonNullable<NextAuthConfig['callbacks']>['jwt']>>[0]);
+        expect(mocks.isSessionRevoked).toHaveBeenCalledWith('sid-signed-out');
+        expect(jwtResult).toBeNull();
+
+        await config.events!.signOut!({
+            token: { id: 'admin-1', role: 'admin', sessionVersion: 1, sid: 'sid-signed-out' },
+        });
+        expect(mocks.revokeSessionToken).toHaveBeenCalledWith({
+            id: 'admin-1',
+            role: 'admin',
+            sessionVersion: 1,
+            sid: 'sid-signed-out',
+        });
     });
 });
