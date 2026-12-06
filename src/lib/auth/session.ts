@@ -19,6 +19,7 @@ type ApplyJwtSessionPolicyParams = {
     user?: User;
     accountProvider?: string;
     loadUserState: (userId: string) => Promise<AuthUserState | null | undefined>;
+    isSessionRevoked?: (sessionId: string) => Promise<boolean>;
     now?: () => number;
 };
 
@@ -44,10 +45,10 @@ function resolveExistingSessionIssuedAt(token: JWT): number | null {
     return Math.floor(rawIssuedAt);
 }
 
-function resolveExistingSessionId(token: JWT): string {
-    return typeof token.sid === 'string' && token.sid.trim().length > 0
-        ? token.sid
-        : randomUUID();
+function readExistingSessionId(token: JWT): string | null {
+    if (typeof token.sid !== 'string') return null;
+    const trimmed = token.sid.trim();
+    return trimmed.length > 0 ? trimmed : null;
 }
 
 /**
@@ -61,6 +62,7 @@ export async function applyJwtSessionPolicy({
     user,
     accountProvider,
     loadUserState,
+    isSessionRevoked,
     now = Date.now,
 }: ApplyJwtSessionPolicyParams): Promise<JWT | null> {
     const userId = user?.id ?? (typeof token.id === 'string' ? token.id : null);
@@ -110,7 +112,20 @@ export async function applyJwtSessionPolicy({
             return null;
         }
 
-        token.sid = resolveExistingSessionId(token);
+        const existingSid = readExistingSessionId(token);
+        if (existingSid && isSessionRevoked) {
+            let revoked: boolean;
+            try {
+                revoked = await isSessionRevoked(existingSid);
+            } catch {
+                return null;
+            }
+            if (revoked) {
+                return null;
+            }
+        }
+
+        token.sid = existingSid ?? randomUUID();
         token.sessionIssuedAt = issuedAt;
     }
 
