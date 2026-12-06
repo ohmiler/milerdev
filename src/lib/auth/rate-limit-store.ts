@@ -43,7 +43,7 @@ export async function consumeRateLimitBucket({
         const [bucket] = await transaction
             .select({
                 count: rateLimitBuckets.count,
-                resetTime: sql<string>`CAST(UNIX_TIMESTAMP(${rateLimitBuckets.resetAt}) * 1000 AS UNSIGNED)`,
+                resetTime: sql<string>`CAST(TIMESTAMPDIFF(MICROSECOND, '1970-01-01 00:00:00', ${rateLimitBuckets.resetAt}) / 1000 AS UNSIGNED)`,
             })
             .from(rateLimitBuckets)
             .where(eq(rateLimitBuckets.keyHash, keyHash))

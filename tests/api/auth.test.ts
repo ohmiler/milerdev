@@ -1,5 +1,7 @@
 import { createHash } from 'crypto';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { MySqlDialect } from 'drizzle-orm/mysql-core';
+import type { SQL } from 'drizzle-orm';
 
 // The reset route answers first and does the account work in after(). Queue that work here so a
 // test can check the answer alone and then run the work before asserting its effects.
@@ -70,6 +72,7 @@ const mockDbState = {
     selectResult: [] as unknown[],
     insertCalled: false,
     updateSet: null as Record<string, unknown> | null,
+    updateWhere: null as SQL | null,
     updateWhereArgs: [] as unknown[],
     updateAffectedRows: 1,
 };
@@ -93,7 +96,8 @@ vi.mock('@/lib/db', () => ({
             set: vi.fn().mockImplementation((data: Record<string, unknown>) => {
                 mockDbState.updateSet = data;
                 return {
-                    where: vi.fn().mockImplementation((condition: unknown) => {
+                    where: vi.fn().mockImplementation((condition: SQL) => {
+                        mockDbState.updateWhere = condition;
                         mockDbState.updateWhereArgs.push(condition);
                         return Promise.resolve([
                             { affectedRows: mockDbState.updateAffectedRows },
@@ -112,6 +116,7 @@ import { auth } from '@/lib/auth';
 import { sendPasswordResetEmail } from '@/lib/notifications/email';
 import { logError } from '@/lib/error-handler';
 import * as passwordStorage from '@/lib/auth/password-storage';
+import { PasswordSecurityError } from '@/lib/auth/password-errors';
 import { consumeAuthRateLimit } from '@/lib/auth/rate-limit';
 
 const mockedAuth = vi.mocked(auth);
@@ -135,12 +140,15 @@ describe('POST /api/auth/reset-password', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         afterTasks.length = 0;
+        mockedBcrypt.verifyPassword.mockReset();
+        mockedBcrypt.hashNewPassword.mockReset().mockResolvedValue('$argon2id$test-hash');
         mockDbState.selectResult = [];
         mockDbState.insertCalled = false;
         mockDbState.updateSet = null;
+        mockDbState.updateWhere = null;
         mockDbState.updateWhereArgs = [];
         mockDbState.updateAffectedRows = 1;
-        mockedRateLimit.mockResolvedValue({ success: true, remaining: 10, resetTime: Date.now() + 60000 });
+        mockedRateLimit.mockReset().mockResolvedValue({ success: true, remaining: 10, resetTime: Date.now() + 60000 });
     });
 
     async function callReset(body: Record<string, unknown>) {
@@ -397,12 +405,15 @@ describe('POST /api/auth/reset-password/confirm', () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
+        mockedBcrypt.verifyPassword.mockReset();
+        mockedBcrypt.hashNewPassword.mockReset().mockResolvedValue('$argon2id$test-hash');
         mockDbState.selectResult = [];
         mockDbState.insertCalled = false;
         mockDbState.updateSet = null;
+        mockDbState.updateWhere = null;
         mockDbState.updateWhereArgs = [];
         mockDbState.updateAffectedRows = 1;
-        mockedRateLimit.mockResolvedValue({ success: true, remaining: 10, resetTime: Date.now() + 60000 });
+        mockedRateLimit.mockReset().mockResolvedValue({ success: true, remaining: 10, resetTime: Date.now() + 60000 });
     });
 
     async function callResetConfirm(body: Record<string, unknown>) {
@@ -518,11 +529,14 @@ describe('POST /api/auth/reset-password/confirm', () => {
 describe('POST /api/auth/change-password', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        mockedBcrypt.verifyPassword.mockReset();
+        mockedBcrypt.hashNewPassword.mockReset().mockResolvedValue('$argon2id$test-hash');
         mockDbState.selectResult = [];
         mockDbState.insertCalled = false;
         mockDbState.updateSet = null;
+        mockDbState.updateWhere = null;
         mockDbState.updateAffectedRows = 1;
-        mockedRateLimit.mockResolvedValue({ success: true, remaining: 10, resetTime: Date.now() + 60000 });
+        mockedRateLimit.mockReset().mockResolvedValue({ success: true, remaining: 10, resetTime: Date.now() + 60000 });
     });
 
     async function callChangePassword(body: Record<string, unknown>) {
@@ -550,20 +564,52 @@ describe('POST /api/auth/change-password', () => {
         expect(data.error).toContain('ไม่ถูกต้อง');
     });
 
-    it('should reject if new password same as old', async () => {
+    it('should reject identical current and new password without calling verifyPassword', async () => {
         mockedAuth.mockResolvedValue({
             user: { id: 'user-1', role: 'student' },
             expires: new Date(Date.now() + 86400000).toISOString(),
         } as never);
-        mockDbState.selectResult = [{ id: 'user-1', passwordHash: '$2a$12$existing' }];
-        mockedBcrypt.verifyPassword
-            .mockResolvedValueOnce(true as never)  // current password correct
-            .mockResolvedValueOnce(true as never);  // new password same as old
+        mockDbState.selectResult = [{ id: 'user-1', passwordHash: '$2a$12$existing', deactivatedAt: null }];
 
         const res = await callChangePassword({ currentPassword: 'Old passphrase 1234!', newPassword: 'Old passphrase 1234!' });
         expect(res.status).toBe(400);
         const data = await res.json();
         expect(data.error).toContain('ไม่เหมือนรหัสผ่านเดิม');
+        expect(mockedBcrypt.verifyPassword).not.toHaveBeenCalled();
+        expect(mockedBcrypt.hashNewPassword).not.toHaveBeenCalled();
+    });
+
+    it('should reject if new password matches existing password hash even when raw strings differ', async () => {
+        mockedAuth.mockResolvedValue({
+            user: { id: 'user-1', role: 'student' },
+            expires: new Date(Date.now() + 86400000).toISOString(),
+        } as never);
+        mockDbState.selectResult = [{ id: 'user-1', passwordHash: '$2a$12$existing', deactivatedAt: null }];
+        mockedBcrypt.verifyPassword
+            .mockResolvedValueOnce(true as never)  // current password correct
+            .mockResolvedValueOnce(true as never);  // new password equivalent to old hash
+
+        const res = await callChangePassword({ currentPassword: 'Old passphrase 1234!', newPassword: 'Old passphrase 1234! (legacy suffix)' });
+        expect(res.status).toBe(400);
+        const data = await res.json();
+        expect(data.error).toContain('ไม่เหมือนรหัสผ่านเดิม');
+    });
+
+    it('screens newPassword before verifying currentPassword to prevent a non-destructive oracle', async () => {
+        mockedAuth.mockResolvedValue({
+            user: { id: 'user-1', role: 'student' },
+            expires: new Date(Date.now() + 86400000).toISOString(),
+        } as never);
+        mockDbState.selectResult = [{ id: 'user-1', passwordHash: '$2a$12$existing', deactivatedAt: null }];
+        mockedBcrypt.hashNewPassword.mockRejectedValueOnce(
+            new PasswordSecurityError('compromised', 'รหัสผ่านนี้พบในข้อมูลรั่วไหล กรุณาเลือกรหัสผ่านอื่น')
+        );
+
+        const res = await callChangePassword({ currentPassword: 'GuessCurrent123!', newPassword: 'passwordpassword' });
+        expect(res.status).toBe(400);
+        expect((await res.json()).error).toContain('รั่วไหล');
+        expect(mockedBcrypt.verifyPassword).not.toHaveBeenCalled();
+        expect(mockDbState.updateSet).toBeNull();
     });
 
     it('should change password and clear reset token', async () => {
@@ -571,7 +617,7 @@ describe('POST /api/auth/change-password', () => {
             user: { id: 'user-1', role: 'student' },
             expires: new Date(Date.now() + 86400000).toISOString(),
         } as never);
-        mockDbState.selectResult = [{ id: 'user-1', passwordHash: '$2a$12$existing' }];
+        mockDbState.selectResult = [{ id: 'user-1', passwordHash: '$2a$12$existing', deactivatedAt: null }];
         mockedBcrypt.verifyPassword
             .mockResolvedValueOnce(true as never)   // current password correct
             .mockResolvedValueOnce(false as never);  // new password different
@@ -583,6 +629,109 @@ describe('POST /api/auth/change-password', () => {
         expect(mockDbState.updateSet).toHaveProperty('resetExpires', null);
         expect(mockDbState.updateSet).toHaveProperty('passwordHash');
         expect(mockDbState.updateSet).toHaveProperty('sessionVersion');
+        expect(mockDbState.updateWhere).not.toBeNull();
+        expect(new MySqlDialect().sqlToQuery(mockDbState.updateWhere!).sql).toContain('`users`.`deactivated_at` is null');
+        expect(mockedRateLimit).toHaveBeenCalledWith({
+            namespace: 'change-pw-account',
+            identifier: 'user-1',
+            maxRequests: 10,
+            windowMs: 15 * 60_000,
+        });
+    });
+
+    it('should return 409 when conditional update loses race (e.g. concurrent deactivation)', async () => {
+        mockedAuth.mockResolvedValue({
+            user: { id: 'user-1', role: 'student' },
+            expires: new Date(Date.now() + 86400000).toISOString(),
+        } as never);
+        mockDbState.selectResult = [{ id: 'user-1', passwordHash: '$2a$12$existing', deactivatedAt: null }];
+        mockDbState.updateAffectedRows = 0;
+        mockedBcrypt.verifyPassword
+            .mockResolvedValueOnce(true as never)
+            .mockResolvedValueOnce(false as never);
+
+        const res = await callChangePassword({ currentPassword: 'Old passphrase 1234!', newPassword: 'New passphrase 1234!' });
+        expect(res.status).toBe(409);
+    });
+
+    it('should return 429 when per-account rate limit is exceeded even if per-IP limit succeeds', async () => {
+        mockedAuth.mockResolvedValue({
+            user: { id: 'user-1', role: 'student' },
+            expires: new Date(Date.now() + 86400000).toISOString(),
+        } as never);
+        mockedRateLimit
+            .mockResolvedValueOnce({ success: true, remaining: 4, resetTime: Date.now() + 60000 })
+            .mockResolvedValueOnce({ success: false, remaining: 0, resetTime: Date.now() + 900000 });
+
+        const res = await callChangePassword({ currentPassword: 'Old passphrase 1234!', newPassword: 'New passphrase 1234!' });
+        expect(res.status).toBe(429);
+        expect(mockedRateLimit).toHaveBeenNthCalledWith(2, {
+            namespace: 'change-pw-account',
+            identifier: 'user-1',
+            maxRequests: 10,
+            windowMs: 15 * 60_000,
+        });
+    });
+
+    it('should return 503 when per-account rate limiter is unavailable', async () => {
+        mockedAuth.mockResolvedValue({
+            user: { id: 'user-1', role: 'student' },
+            expires: new Date(Date.now() + 86400000).toISOString(),
+        } as never);
+        mockedRateLimit
+            .mockResolvedValueOnce({ success: true, remaining: 4, resetTime: Date.now() + 60000 })
+            .mockRejectedValueOnce(new Error('db unavailable'));
+
+        const res = await callChangePassword({ currentPassword: 'Old passphrase 1234!', newPassword: 'New passphrase 1234!' });
+        expect(res.status).toBe(503);
+    });
+
+    it('should return 400 on malformed JSON body', async () => {
+        mockedAuth.mockResolvedValue({
+            user: { id: 'user-1', role: 'student' },
+            expires: new Date(Date.now() + 86400000).toISOString(),
+        } as never);
+        const mod = await import('@/app/api/auth/change-password/route');
+        const res = await mod.POST(new Request('http://localhost:3000/api/auth/change-password', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{not-json',
+        }));
+
+        expect(res.status).toBe(400);
+        expect(mockedLogError).not.toHaveBeenCalled();
+    });
+
+    it('should reject a deactivated account with 409 without updating credentials', async () => {
+        mockedAuth.mockResolvedValue({
+            user: { id: 'user-1', role: 'student' },
+            expires: new Date(Date.now() + 86400000).toISOString(),
+        } as never);
+        mockDbState.selectResult = [{
+            id: 'user-1',
+            passwordHash: '$2a$12$existing',
+            deactivatedAt: new Date('2026-07-24T00:00:00.000Z'),
+        }];
+
+        const res = await callChangePassword({ currentPassword: 'Old passphrase 1234!', newPassword: 'New passphrase 1234!' });
+        expect(res.status).toBe(409);
+        expect(mockedBcrypt.hashNewPassword).not.toHaveBeenCalled();
+        expect(mockedBcrypt.verifyPassword).not.toHaveBeenCalled();
+        expect(mockDbState.updateSet).toBeNull();
+    });
+
+    it('should log unexpected server errors via structured logError', async () => {
+        const failure = new Error('hashing backend unavailable');
+        mockedAuth.mockResolvedValue({
+            user: { id: 'user-1', role: 'student' },
+            expires: new Date(Date.now() + 86400000).toISOString(),
+        } as never);
+        mockDbState.selectResult = [{ id: 'user-1', passwordHash: '$2a$12$existing', deactivatedAt: null }];
+        mockedBcrypt.hashNewPassword.mockRejectedValueOnce(failure);
+
+        const res = await callChangePassword({ currentPassword: 'Old passphrase 1234!', newPassword: 'New passphrase 1234!' });
+        expect(res.status).toBe(500);
+        expect(mockedLogError).toHaveBeenCalledWith(failure, { action: 'auth.change_password.handler_failed' });
     });
 
     it('should reject OAuth user (no passwordHash)', async () => {

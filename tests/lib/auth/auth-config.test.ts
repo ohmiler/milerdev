@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
     findAccount: vi.fn(),
     getUserByAccount: vi.fn(),
     handleOAuth: vi.fn(),
+    logError: vi.fn(),
 }));
 
 vi.unmock('@/lib/auth');
@@ -32,9 +33,10 @@ vi.mock('@/lib/db', () => ({ db: { query: {
     users: { findFirst: mocks.findUser }, accounts: { findFirst: mocks.findAccount },
 } } }));
 vi.mock('@/lib/auth/rate-limit', () => ({ consumeAuthRateLimit: vi.fn() }));
+vi.mock('@/lib/error-handler', () => ({ logError: mocks.logError }));
 vi.mock('../../../node_modules/@auth/core/lib/actions/callback/oauth/callback.js', () => ({ handleOAuth: mocks.handleOAuth }));
 
-import '@/lib/auth';
+import { logAuthError, normalizeAuthErrorType, shouldUseSecureAuthCookies } from '@/lib/auth';
 
 describe('auth configuration integration', () => {
     beforeEach(() => {
@@ -106,5 +108,79 @@ describe('auth configuration integration', () => {
             user: { id: 'user-1' },
             account: { provider: 'google', providerAccountId: 'owner-google', type: 'oidc' },
         })).resolves.toMatchObject({ id: 'user-1', sessionVersion: 3 });
+    });
+
+    it('enables secure cookies in production unless explicitly targeting local loopback HTTP', () => {
+        expect(shouldUseSecureAuthCookies({ NODE_ENV: 'development', AUTH_URL: 'https://milerdev.com' })).toBe(false);
+        expect(shouldUseSecureAuthCookies({ NODE_ENV: 'test', NEXTAUTH_URL: 'https://milerdev.com' })).toBe(false);
+        expect(shouldUseSecureAuthCookies({ NODE_ENV: 'production' })).toBe(true);
+        expect(shouldUseSecureAuthCookies({ NODE_ENV: 'production', NEXTAUTH_URL: 'https://milerdev.com' })).toBe(true);
+        expect(shouldUseSecureAuthCookies({ NODE_ENV: 'production', AUTH_URL: 'https://localhost:3000' })).toBe(true);
+        expect(shouldUseSecureAuthCookies({ NODE_ENV: 'production', NEXTAUTH_URL: 'http://127.0.0.1:3100' })).toBe(false);
+        expect(shouldUseSecureAuthCookies({ NODE_ENV: 'production', NEXTAUTH_URL: 'http://localhost:3000' })).toBe(false);
+        expect(shouldUseSecureAuthCookies({ NODE_ENV: 'production', AUTH_URL: 'http://127.0.0.1:3100' })).toBe(false);
+        expect(shouldUseSecureAuthCookies({ NODE_ENV: 'production', AUTH_URL: 'http://localhost.evil.test' })).toBe(true);
+        expect(shouldUseSecureAuthCookies({ NODE_ENV: 'production', AUTH_URL: 'http://127.0.0.1.evil.test' })).toBe(true);
+        expect(shouldUseSecureAuthCookies({ NODE_ENV: 'production', AUTH_URL: 'not-a-valid-url' })).toBe(true);
+    });
+
+    it('passes explicit useSecureCookies to NextAuth without renaming session cookies', () => {
+        vi.stubEnv('NODE_ENV', 'production');
+        vi.stubEnv('AUTH_URL', '');
+        vi.stubEnv('NEXTAUTH_URL', 'https://milerdev.com');
+        try {
+            const prodConfig = mocks.configure!();
+            expect(prodConfig.useSecureCookies).toBe(true);
+            expect(prodConfig.cookies).toBeUndefined();
+
+            vi.stubEnv('NEXTAUTH_URL', 'http://127.0.0.1:3100');
+            const localE2eConfig = mocks.configure!();
+            expect(localE2eConfig.useSecureCookies).toBe(false);
+        } finally {
+            vi.unstubAllEnvs();
+        }
+    });
+
+    it('routes unexpected auth errors through structured logError instead of raw console.error', () => {
+        const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        try {
+            const err = Object.assign(new Error('sensitive token=secret-123'), {
+                type: 'CallbackRouteError',
+            });
+
+            logAuthError(err);
+
+            expect(mocks.logError).toHaveBeenCalledWith(err, {
+                action: 'auth.callback_route_error_failed',
+            });
+            expect(consoleErrorSpy).not.toHaveBeenCalled();
+
+            vi.stubEnv('NODE_ENV', 'production');
+            const expected = Object.assign(new Error('bad password'), { type: 'CredentialsSignin' });
+            logAuthError(expected);
+            expect(mocks.logError).toHaveBeenCalledTimes(1);
+            expect(consoleWarnSpy).not.toHaveBeenCalled();
+            expect(consoleErrorSpy).not.toHaveBeenCalled();
+        } finally {
+            vi.unstubAllEnvs();
+            consoleErrorSpy.mockRestore();
+            consoleWarnSpy.mockRestore();
+        }
+    });
+
+    it('normalizes arbitrary auth error types into valid dot-style action labels', () => {
+        for (const rawType of [
+            'CallbackRouteError',
+            'JWTSessionError',
+            'OAuthAccountNotLinked',
+            'Weird Error: Type!!',
+            '',
+            'A'.repeat(120),
+        ]) {
+            const action = `auth.${normalizeAuthErrorType(rawType)}_failed`;
+            expect(action).toMatch(/^[a-z0-9_]+(\.[a-z0-9_]+)+$/);
+            expect(action.length).toBeLessThanOrEqual(100);
+        }
     });
 });

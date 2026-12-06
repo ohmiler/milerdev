@@ -14,11 +14,14 @@ export async function hashNewPassword(password: string): Promise<string> {
   });
 }
 
+export const MAX_VERIFY_PASSWORD_LENGTH = 4096;
+
 export async function verifyPassword(password: string, passwordHash: string): Promise<boolean> {
   try {
+    // Verification must not impose today's creation policy on existing hashes,
+    // but must cap oversized inputs before invoking Argon2id or legacy bcrypt.
+    if (password.length > MAX_VERIFY_PASSWORD_LENGTH) return false;
     if (passwordHash.startsWith('$argon2id$')) {
-      // Verification must not impose today's creation policy on existing hashes.
-      if (password.length > 4096) return false;
       return await argon2.verify(passwordHash, password.normalize('NFC'));
     }
     if (/^\$2[aby]\$/.test(passwordHash)) {

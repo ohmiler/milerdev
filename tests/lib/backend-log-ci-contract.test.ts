@@ -20,11 +20,15 @@ describe('backend production logging contract', () => {
         const progress = source('src/app/api/progress/route.ts');
         const webhook = source('src/app/api/stripe/webhook/route.ts');
         const bunny = source('src/lib/bunny/storage.ts');
+        const authConfig = source('src/lib/auth/index.ts');
 
         expect(progress).not.toMatch(/console\.log\([^\n]*(?:certificateCode|user\.id)/);
         expect(webhook).not.toMatch(/console\.(?:log|warn|error)\([^\n]*(?:event\.id|payment\.id|paymentId)/);
         expect(bunny).not.toContain('response.text()');
         expect(bunny).not.toContain('errorText');
+        expect(authConfig).toContain("import \"server-only\"");
+        expect(authConfig).toContain('logError(error');
+        expect(authConfig).not.toMatch(/console\.error\([^\n]*(?:error\.message|error\.stack)/);
     });
 });
 
@@ -40,13 +44,34 @@ function sourceFiles(dir: string): string[] {
  */
 const ROUTES_STILL_TO_CONVERT: string[] = [];
 
-describe('server error logging contract', () => {
-    const files = [...sourceFiles('src/app/api'), resolve(process.cwd(), 'src/app/sitemap.ts').replace(/\\/g, '/')]
-        .filter((file) => !ROUTES_STILL_TO_CONVERT.some((skip) => file.endsWith(skip)));
+const LIB_FILES_EXCLUDED_FROM_LOG_CONTRACT = [
+    '/src/lib/error-handler.ts',
+    '/src/lib/memory-diagnostics.ts',
+    '/src/lib/db/migrate.ts',
+];
 
-    it('never passes a raw error object to console.error in routes', () => {
+/**
+ * Library modules whose logError labels are being converted in a separate high-risk PR
+ * (PR #3A commerce hardening). Remove entries once converted; do not add new ones.
+ */
+const LIB_LABELS_STILL_TO_CONVERT: string[] = [];
+
+describe('server error logging contract', () => {
+    const routeFiles = [
+        ...sourceFiles('src/app/api'),
+        resolve(process.cwd(), 'src/app/sitemap.ts').replace(/\\/g, '/'),
+    ].filter((file) => !ROUTES_STILL_TO_CONVERT.some((skip) => file.endsWith(skip)));
+
+    const libFiles = sourceFiles('src/lib')
+        .filter((file) => !LIB_FILES_EXCLUDED_FROM_LOG_CONTRACT.some((skip) => file.endsWith(skip)));
+
+    const files = [...routeFiles, ...libFiles];
+    const labelCheckedFiles = files
+        .filter((file) => !LIB_LABELS_STILL_TO_CONVERT.some((skip) => file.endsWith(skip)));
+
+    it('never passes a raw error object, message, or stack to console.error in routes or server libs', () => {
         const offenders = files.filter((file) =>
-            /console\.error\([^)]*\b(?:error|err)\s*\)/.test(readFileSync(file, 'utf8')),
+            /console\.error\([^)]*\b(?:error|err)(?:\.(?:message|stack))?\b/.test(readFileSync(file, 'utf8')),
         );
 
         expect(offenders).toEqual([]);
@@ -54,7 +79,7 @@ describe('server error logging contract', () => {
 
     it('gives every logError a stable dot-style label of at most 100 characters', () => {
         const bad: string[] = [];
-        for (const file of files) {
+        for (const file of labelCheckedFiles) {
             const text = readFileSync(file, 'utf8');
             for (const match of text.matchAll(/logError\([^;]*?\{\s*action:\s*(['"])([^'"]*)\1/g)) {
                 const label = match[2];

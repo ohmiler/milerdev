@@ -3,6 +3,9 @@ import { getClientThrottleKey } from '@/lib/security/client-ip';
 
 type CredentialsInput = Partial<Record<'email' | 'password', unknown>>;
 
+// Match users.email varchar(255) and registration email validation limits.
+export const MAX_CREDENTIAL_EMAIL_LENGTH = 255;
+
 // Each email gets its own budget on top of the per-client one, so guessing one account's password
 // cannot be sped up by rotating client addresses. Every attempt counts, for every email, whether or
 // not the account exists, so the budget itself reveals nothing about which emails have accounts.
@@ -43,13 +46,17 @@ export async function authorizeCredentials(
     if (
         typeof credentials.email !== 'string'
         || credentials.email.length === 0
+        || credentials.email.length > MAX_CREDENTIAL_EMAIL_LENGTH * 2
         || typeof credentials.password !== 'string'
         || credentials.password.length === 0
     ) {
         return null;
     }
 
-    const normalizedEmail = credentials.email.toLowerCase().trim();
+    const normalizedEmail = credentials.email.trim().toLowerCase();
+    if (normalizedEmail.length === 0 || normalizedEmail.length > MAX_CREDENTIAL_EMAIL_LENGTH) {
+        return null;
+    }
     try {
         const clientLimit = await dependencies.consumeRateLimit({
             namespace: 'login',

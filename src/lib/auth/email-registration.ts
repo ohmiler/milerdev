@@ -1,7 +1,7 @@
 import 'server-only';
 import { createHash, randomBytes } from 'node:crypto';
 import { hashNewPassword } from '@/lib/auth/password-storage';
-import { and, eq, gt, lte } from 'drizzle-orm';
+import { and, eq, gt, lte, sql } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { emailRegistrations, users } from '@/lib/db/schema';
 import { sendRegistrationVerificationEmail } from '@/lib/notifications/email';
@@ -9,7 +9,32 @@ import { createAuthReturnHref, resolveSafeAuthReturn } from '@/lib/auth/safe-aut
 
 export const REGISTRATION_TTL_MS = 30 * 60 * 1000;
 export const REGISTRATION_ACCEPTED = { message: 'ตรวจสอบคำขอแล้ว', retryAfterSeconds: 60 };
+export const EXPIRED_REGISTRATION_CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
+export const EXPIRED_REGISTRATION_CLEANUP_BATCH_SIZE = 100;
 export const hashRegistrationToken = (token: string) => createHash('sha256').update(token).digest('hex');
+
+let nextExpiredCleanupAt = 0;
+
+function formatUtcDateTime(date: Date): string {
+    return date.toISOString().replace('T', ' ').replace('Z', '');
+}
+
+export async function cleanupExpiredEmailRegistrations(now: Date = new Date()): Promise<boolean> {
+    const nowMs = now.getTime();
+    if (!Number.isFinite(nowMs) || nowMs < nextExpiredCleanupAt) return false;
+
+    nextExpiredCleanupAt = nowMs + EXPIRED_REGISTRATION_CLEANUP_INTERVAL_MS;
+
+    const cutoff = formatUtcDateTime(now);
+    await db.execute(sql`
+        DELETE FROM ${emailRegistrations}
+        WHERE ${emailRegistrations.expiresAt} <= ${cutoff}
+        ORDER BY ${emailRegistrations.expiresAt} ASC
+        LIMIT ${EXPIRED_REGISTRATION_CLEANUP_BATCH_SIZE}
+    `);
+
+    return true;
+}
 
 export async function requestEmailRegistration(email: string, callbackUrl: unknown) {
     const [existing] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
@@ -29,6 +54,7 @@ export async function requestEmailRegistration(email: string, callbackUrl: unkno
         await db.delete(emailRegistrations).where(eq(emailRegistrations.tokenHash, tokenHash));
         console.error('[Registration] Verification email delivery failed');
     }
+    await cleanupExpiredEmailRegistrations().catch(() => undefined);
 }
 
 function isDuplicateEntry(error: unknown): boolean {

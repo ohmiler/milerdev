@@ -1,3 +1,4 @@
+import "server-only";
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
@@ -11,15 +12,48 @@ import { authorizeCredentials } from "@/lib/auth/credentials";
 import { consumeAuthRateLimit } from "@/lib/auth/rate-limit";
 import { resolveSafeAuthRedirect } from "@/lib/auth/safe-auth-return";
 import { restrictAccountLinking } from "@/lib/auth/account-linking";
+import { logError } from "@/lib/error-handler";
 
 const EXPECTED_AUTH_ERROR_TYPES = new Set(["CredentialsSignin", "MissingCSRF"]);
+
+function isLocalHttpUrl(rawUrl: string | undefined): boolean {
+    if (!rawUrl) return false;
+    try {
+        const parsed = new URL(rawUrl.trim());
+        return parsed.protocol === "http:"
+            && (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost");
+    } catch {
+        return false;
+    }
+}
+
+export function shouldUseSecureAuthCookies(
+    env: { NODE_ENV?: string; AUTH_URL?: string; NEXTAUTH_URL?: string } = process.env,
+): boolean {
+    if (env.NODE_ENV !== "production") {
+        return false;
+    }
+
+    return !isLocalHttpUrl(env.AUTH_URL) && !isLocalHttpUrl(env.NEXTAUTH_URL);
+}
 
 function getAuthErrorType(error: Error): string {
     const maybeTypedError = error as Error & { type?: unknown };
     return typeof maybeTypedError.type === "string" ? maybeTypedError.type : error.name;
 }
 
-function logAuthError(error: Error): void {
+export function normalizeAuthErrorType(type: string): string {
+    const normalized = type
+        .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+        .replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "_")
+        .replace(/^_+|_+$/g, "");
+
+    return (normalized || "unknown").slice(0, 64);
+}
+
+export function logAuthError(error: Error): void {
     const type = getAuthErrorType(error);
 
     if (EXPECTED_AUTH_ERROR_TYPES.has(type)) {
@@ -29,14 +63,12 @@ function logAuthError(error: Error): void {
         return;
     }
 
-    console.error(`[auth][error] ${type}: ${error.message}`);
-    if (error.stack) {
-        console.error(error.stack);
-    }
+    logError(error, { action: `auth.${normalizeAuthErrorType(type)}_failed` });
 }
 
 export const { handlers, signIn, signOut, auth } = NextAuth((request) => ({
     trustHost: true,
+    useSecureCookies: shouldUseSecureAuthCookies(),
     logger: {
         error: logAuthError,
     },
@@ -65,6 +97,15 @@ export const { handlers, signIn, signOut, auth } = NextAuth((request) => ({
                     consumeRateLimit: consumeAuthRateLimit,
                     findUserByEmail: async (email) => db.query.users.findFirst({
                         where: eq(schema.users.email, email),
+                        columns: {
+                            id: true,
+                            email: true,
+                            name: true,
+                            role: true,
+                            passwordHash: true,
+                            deactivatedAt: true,
+                            sessionVersion: true,
+                        },
                     }),
                     comparePassword: (password, passwordHash) => verifyPassword(
                         password,
