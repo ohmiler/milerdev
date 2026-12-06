@@ -31,7 +31,7 @@ const MANIFEST: Record<string, RouteClass> = {
     'contact/route.ts': 'public',
     'courses/[slug]/preview-video/route.ts': 'public',
     'courses/[slug]/reviews/route.ts': 'mixed',
-    'courses/route.ts': 'mixed',
+    'courses/route.ts': 'public',
     'enroll/route.ts': 'auth',
     'enrollments/check/route.ts': 'mixed',
     'enrollments/route.ts': 'auth',

@@ -75,7 +75,7 @@ const existingLesson = {
   sectionId: null,
   title: 'Original Lesson',
   content: '<p>Hello</p>',
-  videoUrl: 'https://video.example.com/1',
+  videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
   videoDuration: 180,
   orderIndex: 100,
   isFreePreview: false,
@@ -133,6 +133,9 @@ describe('POST /api/admin/courses/[id]/lessons validation', () => {
     ['decimal videoDuration', { title: 'Intro', videoDuration: 12.5 }],
     ['boolean videoDuration', { title: 'Intro', videoDuration: true }],
     ['overlong sectionId', { title: 'Intro', sectionId: 's'.repeat(37) }],
+    ['unsupported arbitrary videoUrl', { title: 'Intro', videoUrl: 'https://video.example.com/intro' }],
+    ['javascript videoUrl', { title: 'Intro', videoUrl: 'javascript:alert(1)' }],
+    ['overlong content (>100k)', { title: 'Intro', content: 'a'.repeat(100_001) }],
   ])('rejects %s with 400 without writing to the database', async (_label, payload) => {
     const res = await createLesson(
       jsonReq('http://localhost/api/admin/courses/course-1/lessons', 'POST', payload),
@@ -165,7 +168,7 @@ describe('POST /api/admin/courses/[id]/lessons validation', () => {
       jsonReq('http://localhost/api/admin/courses/course-1/lessons', 'POST', {
         title: '  Lesson 1  ',
         content: '<p>Hi</p><script>alert(1)</script>',
-        videoUrl: 'https://video.example.com/intro',
+        videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
         videoDuration: '300',
         isFreePreview: true,
       }),
@@ -178,7 +181,7 @@ describe('POST /api/admin/courses/[id]/lessons validation', () => {
       courseId: 'course-1',
       title: 'Lesson 1',
       content: '<p>Hi</p>',
-      videoUrl: 'https://video.example.com/intro',
+      videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
       videoDuration: 300,
       orderIndex: 3,
       isFreePreview: true,
@@ -224,6 +227,9 @@ describe('PUT & DELETE /api/admin/lessons/[lessonId]', () => {
     ['negative videoDuration', { videoDuration: -1 }],
     ['float videoDuration', { videoDuration: 9.5 }],
     ['negative orderIndex', { orderIndex: -1 }],
+    ['unsupported arbitrary videoUrl', { videoUrl: 'https://evil.example/embed' }],
+    ['javascript videoUrl', { videoUrl: 'javascript:alert(1)' }],
+    ['overlong content (>100k)', { content: 'a'.repeat(100_001) }],
   ])('rejects invalid PUT payload (%s) with 400 before updating', async (_label, payload) => {
     const res = await updateLesson(
       jsonReq('http://localhost/api/admin/lessons/lesson-1', 'PUT', payload),

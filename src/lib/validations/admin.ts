@@ -11,7 +11,7 @@ import { normalizePreviewVideoUrl } from '@/lib/video/preview-url';
 // Accepts exactly what course pages can display (see normalizeImageUrl): full http(s) URLs,
 // URLs that older uploads saved without a scheme, and site-relative paths. Saves the
 // normalized form, so a legacy value is repaired on the next save instead of blocking it.
-const imageUrlSchema = (label: string) => z.string()
+export const imageUrlSchema = (label: string) => z.string()
     .max(2000, `${label}ยาวเกิน 2,000 ตัวอักษร`)
     .transform((value, ctx) => {
         if (!value.trim()) return '';
@@ -26,11 +26,64 @@ const imageUrlSchema = (label: string) => z.string()
         return normalized;
     });
 
+const MAX_THB_PRICE = 99_999_999.99;
+
+const nonNegativePriceSchema = (label: string) => z.union([z.string(), z.number()])
+    .transform((value, ctx) => {
+        if (typeof value === 'string') {
+            const trimmed = value.trim();
+            if (trimmed === '') return 0;
+            const parsed = Number(trimmed);
+            if (!Number.isFinite(parsed) || parsed < 0 || parsed > MAX_THB_PRICE) {
+                ctx.addIssue({
+                    code: 'custom',
+                    message: `${label}ต้องเป็นตัวเลขระหว่าง 0 ถึง 99,999,999.99 บาท`,
+                });
+                return z.NEVER;
+            }
+            return parsed;
+        }
+        if (!Number.isFinite(value) || value < 0 || value > MAX_THB_PRICE) {
+            ctx.addIssue({
+                code: 'custom',
+                message: `${label}ต้องเป็นตัวเลขระหว่าง 0 ถึง 99,999,999.99 บาท`,
+            });
+            return z.NEVER;
+        }
+        return value;
+    });
+
+const optionalNonNegativePriceSchema = (label: string) => z.union([z.string(), z.number(), z.null()])
+    .transform((value, ctx) => {
+        if (value === null) return null;
+        if (typeof value === 'string') {
+            const trimmed = value.trim();
+            if (trimmed === '') return null;
+            const parsed = Number(trimmed);
+            if (!Number.isFinite(parsed) || parsed < 0 || parsed > MAX_THB_PRICE) {
+                ctx.addIssue({
+                    code: 'custom',
+                    message: `${label}ต้องเป็นตัวเลขระหว่าง 0 ถึง 99,999,999.99 บาท`,
+                });
+                return z.NEVER;
+            }
+            return parsed;
+        }
+        if (!Number.isFinite(value) || value < 0 || value > MAX_THB_PRICE) {
+            ctx.addIssue({
+                code: 'custom',
+                message: `${label}ต้องเป็นตัวเลขระหว่าง 0 ถึง 99,999,999.99 บาท`,
+            });
+            return z.NEVER;
+        }
+        return value;
+    });
+
 // Course validation
 export const createCourseSchema = z.object({
     title: z.string().min(1, 'กรุณาระบุชื่อคอร์ส').max(255, 'ชื่อคอร์สยาวเกิน 255 ตัวอักษร'),
     description: z.string().max(50000, 'คำอธิบายยาวเกิน 50,000 ตัวอักษร').optional().nullable(),
-    price: z.union([z.string(), z.number()]).optional(),
+    price: nonNegativePriceSchema('ราคาคอร์ส').optional(),
     status: z.enum(['draft', 'published', 'archived']).optional(),
     thumbnailUrl: imageUrlSchema('รูปภาพปก').optional().nullable(),
     slug: z.string().max(255, 'Slug ยาวเกิน 255 ตัวอักษร').optional().nullable(),
@@ -68,7 +121,7 @@ const previewVideoUrlSchema = z.string()
 
 export const updateCourseSchema = createCourseSchema.omit({ status: true }).partial().extend({
     previewVideoUrl: previewVideoUrlSchema.optional().nullable(),
-    promoPrice: z.union([z.string(), z.number()]).optional().nullable(),
+    promoPrice: optionalNonNegativePriceSchema('ราคาโปรโมชั่น').optional(),
     promoStartsAt: promoTimeSchema,
     promoEndsAt: promoTimeSchema,
     instructorId: z.string().min(1).max(36).optional().nullable(),
@@ -189,9 +242,9 @@ export const updatePaymentSchema = z.object({
 export const createBundleSchema = z.object({
     title: z.string().min(1, 'กรุณาระบุชื่อ Bundle').max(255),
     description: z.string().max(50000).optional().nullable(),
-    price: z.union([z.string(), z.number()]),
+    price: nonNegativePriceSchema('ราคา Bundle'),
     status: z.enum(['draft', 'published', 'archived']).optional(),
-    thumbnailUrl: z.string().max(2000).optional().nullable().or(z.literal('')),
+    thumbnailUrl: imageUrlSchema('รูปภาพปก Bundle').optional().nullable(),
     slug: z.string().max(255).optional().nullable(),
     courseIds: z.array(z.string()).min(2, 'Bundle ต้องมีอย่างน้อย 2 คอร์ส'),
 });
@@ -200,8 +253,12 @@ export const updateBundleSchema = createBundleSchema.partial();
 
 // Tag validation
 export const createTagSchema = z.object({
-    name: z.string().min(1, 'กรุณาระบุชื่อแท็ก').max(100).trim(),
-});
+    name: z
+        .string({ message: 'กรุณาระบุชื่อแท็ก' })
+        .trim()
+        .min(1, 'กรุณาระบุชื่อแท็ก')
+        .max(100, 'ชื่อแท็กต้องไม่เกิน 100 ตัวอักษร'),
+}).strict();
 
 /**
  * Helper to validate request body with a Zod schema.

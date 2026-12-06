@@ -205,8 +205,7 @@ export function resolveVideoEmbedUrl(
     return `https://iframe.mediadelivery.net/embed/${libraryId}/${trimmed}${autoplay ? '?autoplay=true' : ''}`;
   }
 
-  const explicitUrl = parseHttpUrl(trimmed, false);
-  return explicitUrl ? explicitUrl.toString() : null;
+  return null;
 }
 
 /**

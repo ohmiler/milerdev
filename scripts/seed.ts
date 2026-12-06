@@ -3,6 +3,7 @@ import mysql from 'mysql2/promise';
 import * as dotenv from 'dotenv';
 import { createId } from '@paralleldrive/cuid2';
 import { hashNewPassword } from '../src/lib/auth/password-storage';
+import { assertLocalDatabase } from './local-database-target';
 
 // Load .env.local only in development
 if (!process.env.DATABASE_URL) {
@@ -10,16 +11,15 @@ if (!process.env.DATABASE_URL) {
 }
 
 async function main() {
-    if (!process.env.DATABASE_URL) {
-        throw new Error('DATABASE_URL is not set');
-    }
+    assertLocalDatabase(process.env.DATABASE_URL, process.env.NODE_ENV, 'Database seed');
+    const databaseUrl = process.env.DATABASE_URL!;
 
     // Screen all initial credentials before any database operation.
     const adminPassword = await hashNewPassword(process.env.INITIAL_ADMIN_PASSWORD ?? '');
     const instructorPassword = await hashNewPassword(process.env.INITIAL_INSTRUCTOR_PASSWORD ?? '');
     const studentPassword = await hashNewPassword(process.env.INITIAL_STUDENT_PASSWORD ?? '');
 
-    const connection = await mysql.createConnection(process.env.DATABASE_URL);
+    const connection = await mysql.createConnection(databaseUrl);
     const db = drizzle(connection);
     const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
 

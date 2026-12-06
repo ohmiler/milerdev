@@ -1,10 +1,7 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { activeCourseColumns } from "@/lib/db/projections";
 import { courses, users, lessons, courseTags, tags } from "@/lib/db/schema";
 import { eq, desc, asc, and, count, like, gt, sql } from "drizzle-orm";
-import { createId } from "@paralleldrive/cuid2";
 import { checkRateLimit, getClientThrottleKey, rateLimits, rateLimitResponse } from "@/lib/security/rate-limit";
 import { logError } from '@/lib/error-handler';
 
@@ -178,60 +175,6 @@ export async function GET(request: Request) {
         logError(error, { action: 'courses.fetch_failed' });
         return NextResponse.json(
             { error: "Failed to fetch courses" },
-            { status: 500 }
-        );
-    }
-}
-
-// POST /api/courses - Create new course (Admin/Instructor only)
-export async function POST(request: Request) {
-    try {
-        const session = await auth();
-        if (!session?.user) {
-            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-        }
-
-        if (!["admin", "instructor"].includes(session.user.role)) {
-            return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-        }
-
-        const body = await request.json();
-        const { title, description, price, thumbnailUrl } = body;
-
-        // Generate slug from title
-        const slug = title
-            .toLowerCase()
-            .replace(/[^a-z0-9ก-๙]+/g, "-")
-            .replace(/^-|-$/g, "");
-
-        // Generate ID manually (MySQL doesn't support .returning())
-        const courseId = createId();
-        
-        await db
-            .insert(courses)
-            .values({
-                id: courseId,
-                title,
-                slug,
-                description,
-                price: String(parseFloat(price) || 0),
-                thumbnailUrl,
-                instructorId: session.user.id,
-                status: "draft",
-            });
-
-        // Fetch the created course
-        const [newCourse] = await db
-            .select(activeCourseColumns)
-            .from(courses)
-            .where(eq(courses.id, courseId))
-            .limit(1);
-
-        return NextResponse.json(newCourse, { status: 201 });
-    } catch (error) {
-        logError(error, { action: 'courses.create_failed' });
-        return NextResponse.json(
-            { error: "Failed to create course" },
             { status: 500 }
         );
     }

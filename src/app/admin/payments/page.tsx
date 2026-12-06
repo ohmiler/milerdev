@@ -39,6 +39,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { showToast } from '@/components/ui/Toast';
 import { loadErrorMessage, useLoad } from '@/lib/hooks/use-load';
+import { toSafeHttpsUrl } from '@/lib/url';
 
 interface Payment {
   id: string;
@@ -320,6 +321,7 @@ export default function AdminPaymentsPage() {
                     {payments.map((payment) => {
                       const statusOptions = getPaymentStatusOptions(payment);
                       const reconciliationHref = getReconciliationHref(payment);
+                      const safeSlipUrl = toSafeHttpsUrl(payment.slipUrl);
                       return (
                         <TableRow key={payment.id}>
                           <TableCell className="whitespace-normal max-md:col-span-2">
@@ -328,8 +330,8 @@ export default function AdminPaymentsPage() {
                           </TableCell>
                           <TableCell className="max-md:col-span-2" data-label="รายการ">
                             <div className="line-clamp-2 max-w-72 font-medium whitespace-normal [overflow-wrap:anywhere] max-md:max-w-none">{payment.bundleTitle || payment.courseTitle || payment.itemTitle || '-'}</div>
-                            {payment.slipUrl ? payment.slipUrl.startsWith('http') ? (
-                              <a href={payment.slipUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-link hover:underline">ดูหลักฐาน <ExternalLink className="size-3" aria-hidden /></a>
+                            {payment.slipUrl ? safeSlipUrl ? (
+                              <a href={safeSlipUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-link hover:underline">ดูหลักฐาน <ExternalLink className="size-3" aria-hidden /></a>
                             ) : <div className="mt-1 line-clamp-1 max-w-72 font-mono text-xs text-muted-foreground whitespace-normal [overflow-wrap:anywhere]" title={payment.slipUrl}>Ref: {payment.slipUrl}</div> : null}
                           </TableCell>
                           <TableCell className="text-right font-semibold tabular-nums" data-label="จำนวน">{formatCurrency(payment.amount)}</TableCell>

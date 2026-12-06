@@ -144,4 +144,35 @@ describe('email SMTP security boundary', () => {
         expect(mocks.logEvent).toHaveBeenCalledWith('email.provider.rejected', 'warn');
         expect(JSON.stringify(mocks.logEvent.mock.calls)).not.toContain('private body');
     });
+
+    it('strips CR/LF characters from email subjects for both SMTP and Resend', async () => {
+        const { sendContactNotification } = await import('@/lib/notifications/email');
+
+        await sendContactNotification({
+            name: 'Somchai',
+            email: 'student@example.test',
+            subject: 'การชำระเงิน\r\nBcc: attacker@evil.example\nInjected',
+            message: 'Hello MilerDev team',
+            clientIP: '203.0.113.10',
+        });
+
+        const smtpMessage = mocks.sendMail.mock.calls[0]?.[0] as { subject: string };
+        expect(smtpMessage.subject).not.toMatch(/[\r\n]/);
+        expect(smtpMessage.subject).toBe('[Contact] การชำระเงิน Bcc: attacker@evil.example Injected');
+
+        vi.resetModules();
+        process.env.RESEND_API_KEY = 'test-placeholder';
+        mocks.resendSend.mockResolvedValue({ data: { id: 'msg-1' }, error: null });
+        const { sendEnrollmentEmail } = await import('@/lib/notifications/email');
+
+        await sendEnrollmentEmail({
+            email: 'student@example.test',
+            name: 'Somchai',
+            courseName: 'Next.js\r\nReply-To: evil@example.com',
+            courseSlug: 'nextjs',
+        });
+
+        const resendPayload = mocks.resendSend.mock.calls[0]?.[0] as { subject: string };
+        expect(resendPayload.subject).not.toMatch(/[\r\n]/);
+    });
 });

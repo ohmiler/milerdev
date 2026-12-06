@@ -153,6 +153,8 @@ describe('POST /api/admin/bundles', () => {
     ['fewer than 2 courses', { title: 'Pack', price: 1000, status: 'draft', courseIds: ['c-1'] }],
     ['duplicate courseIds', { title: 'Pack', price: 1000, status: 'draft', courseIds: ['c-1', 'c-1'] }],
     ['negative price', { title: 'Pack', price: -50, status: 'draft', courseIds: ['c-1', 'c-2'] }],
+    ['javascript thumbnailUrl', { title: 'Pack', price: 1000, status: 'draft', thumbnailUrl: 'javascript:alert(1)', courseIds: ['c-1', 'c-2'] }],
+    ['data URI thumbnailUrl', { title: 'Pack', price: 1000, status: 'draft', thumbnailUrl: 'data:text/html,<script>alert(1)</script>', courseIds: ['c-1', 'c-2'] }],
     ['invalid status', { title: 'Pack', price: 1000, status: 'deleted', courseIds: ['c-1', 'c-2'] }],
     ['unknown extra field', { title: 'Pack', price: 1000, status: 'draft', courseIds: ['c-1', 'c-2'], extra: true }],
   ])('rejects %s with 400 without calling createBundleWithIntegrity', async (_label, payload) => {

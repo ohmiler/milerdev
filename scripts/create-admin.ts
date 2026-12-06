@@ -1,11 +1,16 @@
-import { hashNewPassword } from '../src/lib/auth/password-storage';
-import { db } from '../src/lib/db';
-import { users } from '../src/lib/db/schema';
 import dotenv from 'dotenv';
+import { hashNewPassword } from '../src/lib/auth/password-storage';
+import { users } from '../src/lib/db/schema';
+import { assertLocalDatabase } from './local-database-target';
 
-dotenv.config({ path: '.env.local' });
+if (!process.env.DATABASE_URL) {
+  dotenv.config({ path: '.env.local' });
+}
 
 async function createAdmin() {
+  assertLocalDatabase(process.env.DATABASE_URL, process.env.NODE_ENV, 'Admin creation');
+
+  const { db } = await import('../src/lib/db');
   const email = 'admin@milerdev.com';
   const password = process.env.INITIAL_ADMIN_PASSWORD ?? '';
   const name = 'Admin User';
@@ -35,4 +40,7 @@ async function createAdmin() {
   console.log(`📧 Email: ${email}`);
 }
 
-createAdmin().catch(() => { console.error('Admin creation failed'); process.exitCode = 1; });
+createAdmin().catch((error) => {
+  console.error(error instanceof Error ? error.message : 'Admin creation failed');
+  process.exitCode = 1;
+});

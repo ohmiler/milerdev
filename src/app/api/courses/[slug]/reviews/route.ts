@@ -9,6 +9,7 @@ import { createId } from '@paralleldrive/cuid2';
 import { checkRateLimit, getClientThrottleKey, rateLimits, rateLimitResponse } from '@/lib/security/rate-limit';
 import { stripHtml } from '@/lib/security/sanitize';
 import { getCourseReviewStats } from '@/lib/courses/review-stats';
+import { isDuplicateKeyError } from '@/lib/db/safe-insert';
 
 type RouteParams = { params: Promise<{ slug: string }> };
 
@@ -41,11 +42,11 @@ export async function GET(request: Request, { params }: RouteParams) {
     const filterRating = searchParams.get('rating');
     const offset = (page - 1) * limit;
 
-    // Find course by slug
+    // Find published course by slug
     const [course] = await db
       .select({ id: courses.id })
       .from(courses)
-      .where(eq(courses.slug, slug))
+      .where(and(eq(courses.slug, slug), eq(courses.status, 'published')))
       .limit(1);
 
     if (!course) {
@@ -213,6 +214,9 @@ export async function POST(request: Request, { params }: RouteParams) {
 
     return NextResponse.json({ review: newReview }, { status: 201 });
   } catch (error) {
+    if (isDuplicateKeyError(error)) {
+      return NextResponse.json({ error: 'คุณรีวิวคอร์สนี้แล้ว' }, { status: 409 });
+    }
     logError(error instanceof Error ? error : new Error(String(error)), { action: 'courses.slug.reviews.create_failed' });
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
