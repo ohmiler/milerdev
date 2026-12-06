@@ -56,7 +56,10 @@ export function parseBunnyHostname(rawValue: string | undefined): string | null 
  *   legacy `*.b-cdn.net` covers and `src/lib/courses/cover-image.ts` never disagree with `next.config.ts`.
  */
 export function resolveBunnyImageHostPatterns(
-  env: BunnyHostEnv = process.env,
+  env: BunnyHostEnv = {
+    BUNNY_CDN_URL: process.env.BUNNY_CDN_URL,
+    BUNNY_CDN_HOSTNAME: process.env.BUNNY_CDN_HOSTNAME,
+  },
 ): string[] {
   const configured = [
     parseBunnyHostname(env.BUNNY_CDN_URL),
@@ -77,7 +80,10 @@ export function resolveBunnyImageHostPatterns(
 /** Checks whether a cover/media hostname is allowed under the resolved Bunny host patterns. */
 export function isAllowedBunnyHost(
   hostname: string,
-  env: BunnyHostEnv = process.env,
+  env: BunnyHostEnv = {
+    BUNNY_CDN_URL: process.env.BUNNY_CDN_URL,
+    BUNNY_CDN_HOSTNAME: process.env.BUNNY_CDN_HOSTNAME,
+  },
 ): boolean {
   const normalized = hostname.toLowerCase();
   const patterns = resolveBunnyImageHostPatterns(env);
