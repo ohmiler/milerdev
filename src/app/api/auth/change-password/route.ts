@@ -1,17 +1,23 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { users } from '@/lib/db/schema';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { hashNewPassword, verifyPassword } from '@/lib/auth/password-storage';
 import { z } from 'zod';
 import { newPasswordSchema } from '@/lib/auth/password-validation';
 import { PasswordSecurityError } from '@/lib/auth/password-errors';
 import { auth } from '@/lib/auth';
+import { logError } from '@/lib/error-handler';
 import { getClientThrottleKey, rateLimits, rateLimitResponse } from '@/lib/security/rate-limit';
 import {
     authRateLimitUnavailableResponse,
     consumeAuthRateLimit,
 } from '@/lib/auth/rate-limit';
+
+const CHANGE_PASSWORD_ACCOUNT_LIMIT = {
+    maxRequests: 10,
+    windowMs: 15 * 60_000,
+};
 
 const changePasswordSchema = z.object({
     currentPassword: z.string().min(1, 'กรุณากรอกรหัสผ่านปัจจุบัน'),
@@ -28,23 +34,45 @@ export async function POST(request: Request) {
             );
         }
 
-        // Rate limiting
+        // Per-IP rate limiting
         const throttleKey = getClientThrottleKey(request);
-        const rateLimit = await consumeAuthRateLimit({
+        const ipRateLimit = await consumeAuthRateLimit({
             namespace: 'change-pw',
             identifier: throttleKey,
             ...rateLimits.auth,
         }).catch(() => null);
 
-        if (!rateLimit) {
+        if (!ipRateLimit) {
             return authRateLimitUnavailableResponse();
         }
 
-        if (!rateLimit.success) {
-            return rateLimitResponse(rateLimit.resetTime);
+        if (!ipRateLimit.success) {
+            return rateLimitResponse(ipRateLimit.resetTime);
         }
 
-        const body = await request.json();
+        // Per-account rate limiting
+        const accountRateLimit = await consumeAuthRateLimit({
+            namespace: 'change-pw-account',
+            identifier: session.user.id,
+            ...CHANGE_PASSWORD_ACCOUNT_LIMIT,
+        }).catch(() => null);
+
+        if (!accountRateLimit) {
+            return authRateLimitUnavailableResponse();
+        }
+
+        if (!accountRateLimit.success) {
+            return rateLimitResponse(accountRateLimit.resetTime);
+        }
+
+        const body = await request.json().catch(() => null);
+        if (!body || typeof body !== 'object' || Array.isArray(body)) {
+            return NextResponse.json(
+                { error: 'ข้อมูลคำขอไม่ถูกต้อง' },
+                { status: 400 }
+            );
+        }
+
         const validation = changePasswordSchema.safeParse(body);
 
         if (!validation.success) {
@@ -58,7 +86,11 @@ export async function POST(request: Request) {
 
         // Get user from DB
         const [user] = await db
-            .select()
+            .select({
+                id: users.id,
+                passwordHash: users.passwordHash,
+                deactivatedAt: users.deactivatedAt,
+            })
             .from(users)
             .where(eq(users.id, session.user.id))
             .limit(1);
@@ -70,6 +102,13 @@ export async function POST(request: Request) {
             );
         }
 
+        if (user.deactivatedAt) {
+            return NextResponse.json(
+                { error: 'บัญชีมีการเปลี่ยนแปลง กรุณาเข้าสู่ระบบแล้วลองใหม่' },
+                { status: 409 }
+            );
+        }
+
         // Check if user has a password (OAuth users may not)
         if (!user.passwordHash) {
             return NextResponse.json(
@@ -77,6 +116,20 @@ export async function POST(request: Request) {
                 { status: 400 }
             );
         }
+
+        // Reject identical inputs before touching the stored hash so callers cannot
+        // probe currentPassword non-destructively via same-password rejection.
+        if (currentPassword === newPassword) {
+            return NextResponse.json(
+                { error: 'รหัสผ่านใหม่ต้องไม่เหมือนรหัสผ่านเดิม' },
+                { status: 400 }
+            );
+        }
+
+        // Screen and hash newPassword (policy, blocklist, HIBP) before verifying
+        // currentPassword so HIBP/blocklist rejection cannot act as a non-destructive
+        // current-password oracle.
+        const newHash = await hashNewPassword(newPassword);
 
         // Verify current password
         const isValid = await verifyPassword(currentPassword, user.passwordHash);
@@ -87,7 +140,7 @@ export async function POST(request: Request) {
             );
         }
 
-        // Prevent using same password
+        // Prevent using an equivalent password (e.g. legacy bcrypt >72 bytes or Unicode form)
         const isSame = await verifyPassword(newPassword, user.passwordHash);
         if (isSame) {
             return NextResponse.json(
@@ -96,8 +149,6 @@ export async function POST(request: Request) {
             );
         }
 
-        // Hash and update
-        const newHash = await hashNewPassword(newPassword);
         const updateResult = await db
             .update(users)
             .set({
@@ -109,7 +160,8 @@ export async function POST(request: Request) {
             })
             .where(and(
                 eq(users.id, session.user.id),
-                eq(users.passwordHash, user.passwordHash)
+                eq(users.passwordHash, user.passwordHash),
+                isNull(users.deactivatedAt),
             ));
 
         if (updateResult[0]?.affectedRows !== 1) {
@@ -122,7 +174,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ message: 'เปลี่ยนรหัสผ่านสำเร็จ' });
     } catch (error) {
         if (error instanceof PasswordSecurityError) return NextResponse.json({ error: error.message }, { status: error.status });
-        console.error('Password change failed');
+        logError(error, { action: 'auth.change_password.handler_failed' });
         return NextResponse.json(
             { error: 'เกิดข้อผิดพลาด กรุณาลองใหม่' },
             { status: 500 }
