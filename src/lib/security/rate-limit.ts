@@ -29,18 +29,30 @@ export interface RateLimitResult {
 }
 
 export const DEFAULT_MAX_RATE_LIMIT_ENTRIES = 10_000;
+export const DEFAULT_MAX_RATE_LIMIT_ENTRIES_PER_NAMESPACE = 2_000;
 export const RATE_LIMIT_CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
 const DEFAULT_SWEEP_COOLDOWN_MS = 1_000;
+const DEFAULT_NAMESPACE = '__default__';
+
+function extractNamespace(identifier: string): string {
+    const separatorIndex = identifier.indexOf(':');
+    if (separatorIndex <= 0) return DEFAULT_NAMESPACE;
+    return identifier.slice(0, separatorIndex);
+}
 
 export class InMemoryRateLimitStore {
-    private readonly entries = new Map<string, RateLimitEntry>();
+    private readonly namespaces = new Map<string, Map<string, RateLimitEntry>>();
+    private readonly namespaceSweepAt = new Map<string, number>();
     private readonly maxEntries: number;
+    private readonly maxEntriesPerNamespace: number;
     private readonly sweepCooldownMs: number;
+    private totalEntries = 0;
     private lastSweepAt = -Infinity;
 
     constructor(
         maxEntries: number = DEFAULT_MAX_RATE_LIMIT_ENTRIES,
-        sweepCooldownMs: number = DEFAULT_SWEEP_COOLDOWN_MS
+        sweepCooldownMs: number = DEFAULT_SWEEP_COOLDOWN_MS,
+        maxEntriesPerNamespace: number = Math.min(maxEntries, DEFAULT_MAX_RATE_LIMIT_ENTRIES_PER_NAMESPACE)
     ) {
         if (!Number.isSafeInteger(maxEntries) || maxEntries <= 0) {
             throw new RangeError('maxEntries must be a positive safe integer');
@@ -48,31 +60,46 @@ export class InMemoryRateLimitStore {
         if (!Number.isFinite(sweepCooldownMs) || sweepCooldownMs < 0) {
             throw new RangeError('sweepCooldownMs must be a non-negative finite number');
         }
+        if (
+            !Number.isSafeInteger(maxEntriesPerNamespace)
+            || maxEntriesPerNamespace <= 0
+            || maxEntriesPerNamespace > maxEntries
+        ) {
+            throw new RangeError('maxEntriesPerNamespace must be a positive safe integer not exceeding maxEntries');
+        }
 
         this.maxEntries = maxEntries;
+        this.maxEntriesPerNamespace = maxEntriesPerNamespace;
         this.sweepCooldownMs = sweepCooldownMs;
     }
 
     get size(): number {
-        return this.entries.size;
+        return this.totalEntries;
     }
 
     get capacity(): number {
         return this.maxEntries;
     }
 
+    get namespaceCapacity(): number {
+        return this.maxEntriesPerNamespace;
+    }
+
+    namespaceSize(namespace: string): number {
+        return this.namespaces.get(namespace)?.size ?? 0;
+    }
+
     clear(): void {
-        this.entries.clear();
+        this.namespaces.clear();
+        this.namespaceSweepAt.clear();
+        this.totalEntries = 0;
         this.lastSweepAt = -Infinity;
     }
 
     pruneExpired(now: number = Date.now()): number {
         let removed = 0;
-        for (const [key, entry] of this.entries.entries()) {
-            if (entry.resetTime <= now) {
-                this.entries.delete(key);
-                removed++;
-            }
+        for (const [namespace, bucket] of this.namespaces.entries()) {
+            removed += this.pruneNamespaceBucket(namespace, bucket, now);
         }
         this.lastSweepAt = now;
         return removed;
@@ -83,22 +110,36 @@ export class InMemoryRateLimitStore {
         config: RateLimitConfig,
         now: number = Date.now()
     ): RateLimitResult {
-        const key = identifier;
-        const entry = this.entries.get(key);
+        const namespace = extractNamespace(identifier);
+        let bucket = this.namespaces.get(namespace);
+        const entry = bucket?.get(identifier);
 
         // If no entry exists or window has expired, create new entry
         if (!entry || entry.resetTime <= now) {
-            if (entry) {
-                this.entries.delete(key);
-            } else if (this.entries.size >= this.maxEntries) {
-                this.evictForInsert(now);
+            if (entry && bucket) {
+                bucket.delete(identifier);
+                this.totalEntries--;
+                if (bucket.size === 0) {
+                    this.namespaces.delete(namespace);
+                    this.namespaceSweepAt.delete(namespace);
+                    bucket = undefined;
+                }
+            } else {
+                this.evictForInsert(namespace, now);
+                bucket = this.namespaces.get(namespace);
+            }
+
+            if (!bucket) {
+                bucket = new Map<string, RateLimitEntry>();
+                this.namespaces.set(namespace, bucket);
             }
 
             const resetTime = now + config.windowMs;
-            this.entries.set(key, {
+            bucket.set(identifier, {
                 count: 1,
                 resetTime,
             });
+            this.totalEntries++;
             return {
                 success: true,
                 remaining: Math.max(0, config.maxRequests - 1),
@@ -125,15 +166,77 @@ export class InMemoryRateLimitStore {
         };
     }
 
-    private evictForInsert(now: number): void {
+    private pruneNamespaceBucket(
+        namespace: string,
+        bucket: Map<string, RateLimitEntry>,
+        now: number
+    ): number {
+        let removed = 0;
+        for (const [key, entry] of bucket.entries()) {
+            if (entry.resetTime <= now) {
+                bucket.delete(key);
+                this.totalEntries--;
+                removed++;
+            }
+        }
+        if (bucket.size === 0) {
+            this.namespaces.delete(namespace);
+            this.namespaceSweepAt.delete(namespace);
+        } else {
+            this.namespaceSweepAt.set(namespace, now);
+        }
+        return removed;
+    }
+
+    private evictOldestFromBucket(namespace: string, bucket: Map<string, RateLimitEntry>): boolean {
+        const oldestKey = bucket.keys().next().value;
+        if (oldestKey === undefined) return false;
+        bucket.delete(oldestKey);
+        this.totalEntries--;
+        if (bucket.size === 0) {
+            this.namespaces.delete(namespace);
+            this.namespaceSweepAt.delete(namespace);
+        }
+        return true;
+    }
+
+    private evictForInsert(namespace: string, now: number): void {
+        const bucket = this.namespaces.get(namespace);
+        if (bucket && bucket.size >= this.maxEntriesPerNamespace) {
+            const lastNamespaceSweep = this.namespaceSweepAt.get(namespace) ?? -Infinity;
+            if (now < lastNamespaceSweep || now - lastNamespaceSweep >= this.sweepCooldownMs) {
+                this.pruneNamespaceBucket(namespace, bucket, now);
+            }
+
+            const refreshedBucket = this.namespaces.get(namespace);
+            while (refreshedBucket && refreshedBucket.size >= this.maxEntriesPerNamespace) {
+                if (!this.evictOldestFromBucket(namespace, refreshedBucket)) break;
+            }
+        }
+
+        if (this.totalEntries < this.maxEntries) {
+            return;
+        }
+
         if (now < this.lastSweepAt || now - this.lastSweepAt >= this.sweepCooldownMs) {
             this.pruneExpired(now);
         }
 
-        while (this.entries.size >= this.maxEntries) {
-            const oldestKey = this.entries.keys().next().value;
-            if (oldestKey === undefined) break;
-            this.entries.delete(oldestKey);
+        // If total capacity is still full across namespaces, evict from the largest namespace
+        // so high-cardinality traffic cannot starve smaller sensitive namespaces.
+        while (this.totalEntries >= this.maxEntries) {
+            let largestNamespace: string | null = null;
+            let largestBucket: Map<string, RateLimitEntry> | null = null;
+
+            for (const [candidateNamespace, candidateBucket] of this.namespaces.entries()) {
+                if (!largestBucket || candidateBucket.size > largestBucket.size) {
+                    largestNamespace = candidateNamespace;
+                    largestBucket = candidateBucket;
+                }
+            }
+
+            if (!largestNamespace || !largestBucket) break;
+            if (!this.evictOldestFromBucket(largestNamespace, largestBucket)) break;
         }
     }
 }

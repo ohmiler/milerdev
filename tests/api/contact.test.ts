@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  checkRateLimit: vi.fn(),
+  consumeAuthRateLimit: vi.fn(),
+  authRateLimitUnavailableResponse: vi.fn(),
   getClientIP: vi.fn(),
   getClientThrottleKey: vi.fn(),
   rateLimitResponse: vi.fn(),
@@ -9,8 +10,12 @@ const mocks = vi.hoisted(() => ({
   logError: vi.fn(),
 }));
 
+vi.mock('@/lib/auth/rate-limit', () => ({
+  consumeAuthRateLimit: mocks.consumeAuthRateLimit,
+  authRateLimitUnavailableResponse: mocks.authRateLimitUnavailableResponse,
+}));
+
 vi.mock('@/lib/security/rate-limit', () => ({
-  checkRateLimit: mocks.checkRateLimit,
   getClientIP: mocks.getClientIP,
   getClientThrottleKey: mocks.getClientThrottleKey,
   rateLimitResponse: mocks.rateLimitResponse,
@@ -51,7 +56,17 @@ describe('POST /api/contact', () => {
     vi.clearAllMocks();
     mocks.getClientIP.mockReturnValue('203.0.113.42');
     mocks.getClientThrottleKey.mockReturnValue('203.0.113.42');
-    mocks.checkRateLimit.mockReturnValue({ success: true, resetTime: Date.now() + 60_000 });
+    mocks.consumeAuthRateLimit.mockResolvedValue({
+      success: true,
+      remaining: 2,
+      resetTime: Date.now() + 60_000,
+    });
+    mocks.authRateLimitUnavailableResponse.mockReturnValue(
+      new Response(JSON.stringify({ error: 'Service temporarily unavailable.' }), {
+        status: 503,
+        headers: { 'Retry-After': '60' },
+      }),
+    );
     mocks.rateLimitResponse.mockReturnValue(
       new Response(JSON.stringify({ error: 'Too many requests' }), { status: 429 }),
     );
@@ -87,12 +102,24 @@ describe('POST /api/contact', () => {
     expect(mocks.sendContactNotification).not.toHaveBeenCalled();
   });
 
-  it('accepts valid CONTACT_TOPICS submission and sends notification', async () => {
+  it('accepts valid CONTACT_TOPICS submission, enforces durable IP + global limits, and sends notification', async () => {
     const res = await postJson(validPayload());
     const body = await res.json();
 
     expect(res.status).toBe(200);
     expect(body).toEqual({ success: true });
+    expect(mocks.consumeAuthRateLimit).toHaveBeenNthCalledWith(1, {
+      namespace: 'contact',
+      identifier: '203.0.113.42',
+      maxRequests: 3,
+      windowMs: 10 * 60 * 1000,
+    });
+    expect(mocks.consumeAuthRateLimit).toHaveBeenNthCalledWith(2, {
+      namespace: 'contact-global',
+      identifier: 'all',
+      maxRequests: 30,
+      windowMs: 60 * 60 * 1000,
+    });
     expect(mocks.sendContactNotification).toHaveBeenCalledWith({
       name: 'Somchai Dev',
       email: 'somchai@example.com',
@@ -102,22 +129,69 @@ describe('POST /api/contact', () => {
     });
   });
 
-  it('silently drops honeypot and sub-3-second bot submissions without sending email', async () => {
+  it('accepts valid submissions when _timestamp is omitted', async () => {
+    const payload = validPayload();
+    const { _timestamp: _omitted, ...withoutTimestamp } = payload;
+    void _omitted;
+
+    const res = await postJson(withoutTimestamp);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ success: true });
+    expect(mocks.sendContactNotification).toHaveBeenCalledTimes(1);
+  });
+
+  it('silently drops honeypot and sub-3-second bot submissions without consuming global quota or sending email', async () => {
     const honeyRes = await postJson({ ...validPayload(), _honey: 'https://spam.example' });
     expect(honeyRes.status).toBe(200);
     expect(mocks.sendContactNotification).not.toHaveBeenCalled();
+    expect(mocks.consumeAuthRateLimit).toHaveBeenCalledTimes(1);
+
+    mocks.consumeAuthRateLimit.mockClear();
 
     const fastRes = await postJson({ ...validPayload(), _timestamp: Date.now() - 500 });
     expect(fastRes.status).toBe(200);
     expect(mocks.sendContactNotification).not.toHaveBeenCalled();
+    expect(mocks.consumeAuthRateLimit).toHaveBeenCalledTimes(1);
   });
 
-  it('returns 429 when rate limited', async () => {
-    mocks.checkRateLimit.mockReturnValueOnce({ success: false, resetTime: Date.now() + 60_000 });
+  it('returns 429 when per-IP durable rate limit is exceeded', async () => {
+    mocks.consumeAuthRateLimit.mockResolvedValueOnce({
+      success: false,
+      remaining: 0,
+      resetTime: Date.now() + 60_000,
+    });
 
     const res = await postJson(validPayload());
 
     expect(res.status).toBe(429);
+    expect(mocks.sendContactNotification).not.toHaveBeenCalled();
+  });
+
+  it('returns 429 when global circuit breaker is exceeded', async () => {
+    mocks.consumeAuthRateLimit
+      .mockResolvedValueOnce({ success: true, remaining: 2, resetTime: Date.now() + 60_000 })
+      .mockResolvedValueOnce({ success: false, remaining: 0, resetTime: Date.now() + 600_000 });
+
+    const res = await postJson(validPayload());
+
+    expect(res.status).toBe(429);
+    expect(mocks.sendContactNotification).not.toHaveBeenCalled();
+  });
+
+  it('fails closed with 503 when durable rate limiter is unavailable', async () => {
+    mocks.consumeAuthRateLimit.mockRejectedValueOnce(new Error('Auth rate limiter unavailable'));
+
+    const ipUnavailableRes = await postJson(validPayload());
+    expect(ipUnavailableRes.status).toBe(503);
+    expect(mocks.sendContactNotification).not.toHaveBeenCalled();
+
+    mocks.consumeAuthRateLimit
+      .mockResolvedValueOnce({ success: true, remaining: 2, resetTime: Date.now() + 60_000 })
+      .mockRejectedValueOnce(new Error('Auth rate limiter unavailable'));
+
+    const globalUnavailableRes = await postJson(validPayload());
+    expect(globalUnavailableRes.status).toBe(503);
     expect(mocks.sendContactNotification).not.toHaveBeenCalled();
   });
 });
