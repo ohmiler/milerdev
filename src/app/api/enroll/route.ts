@@ -2,23 +2,24 @@ import { NextResponse } from "next/server";
 import { logError } from '@/lib/error-handler';
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { enrollments, courses, payments } from "@/lib/db/schema";
+import { enrollments, courses } from "@/lib/db/schema";
 import { eq, and, isNull } from "drizzle-orm";
 import { sendEnrollmentEmail } from "@/lib/notifications/email";
 import { z } from "zod";
 import { checkRateLimit, rateLimits, rateLimitResponse } from "@/lib/security/rate-limit";
-import { safeInsertEnrollment } from "@/lib/db/safe-insert";
 import { COURSE_NOT_READY, requireCourseHasLessons } from "@/lib/courses/availability";
 import { fulfillFreeEnrollment } from '@/lib/commerce/free-enrollment-fulfillment';
 import { ACCESS_WITHDRAWN_MESSAGE } from '@/lib/learning/enrollment-access';
 
 // Validation schema
 const enrollSchema = z.object({
-    courseId: z.string().min(1, "Course ID is required"),
+    courseId: z.string().trim().min(1, "Course ID is required"),
+    // Accepted and ignored so callers attempting the retired paymentId path receive 402
+    // for paid courses rather than a generic 400, while unknown fields are rejected by .strict().
     paymentId: z.string().optional(),
-});
+}).strict();
 
-// POST /api/enroll - Enroll in a course
+// POST /api/enroll - Enroll in a free course
 export async function POST(request: Request) {
     try {
         const session = await auth();
@@ -31,17 +32,17 @@ export async function POST(request: Request) {
             return rateLimitResponse(rateLimit.resetTime);
         }
 
-        const body = await request.json();
+        const body = await request.json().catch(() => null);
         const validation = enrollSchema.safeParse(body);
         
         if (!validation.success) {
             return NextResponse.json(
-                { error: validation.error.issues[0].message },
+                { error: validation.error.issues[0]?.message || "Course ID is required" },
                 { status: 400 }
             );
         }
         
-        const { courseId, paymentId } = validation.data;
+        const { courseId } = validation.data;
 
         // Check if course exists
         const course = await db.query.courses.findFirst({
@@ -91,52 +92,26 @@ export async function POST(request: Request) {
         const isPromoActive = hasPromo && promoStartOk && promoEndOk;
         const coursePrice = isPromoActive ? parseFloat(course.promoPrice!.toString()) : originalPrice;
 
-        const isPaidFulfillmentAttempt = coursePrice > 0 && Boolean(paymentId);
-        if (!isPaidFulfillmentAttempt) {
-            try {
-                requireCourseHasLessons(course.lessons.length);
-            } catch {
-                return NextResponse.json({ error: COURSE_NOT_READY }, { status: 409 });
-            }
-        }
-
-        // If course is paid, verify payment
-        if (coursePrice > 0 && paymentId) {
-            const payment = await db.query.payments.findFirst({
-                where: and(
-                    eq(payments.id, paymentId),
-                    eq(payments.userId, session.user.id),
-                    eq(payments.courseId, courseId),
-                    eq(payments.status, "completed")
-                ),
-                columns: { id: true },
-            });
-
-            if (!payment) {
-                return NextResponse.json(
-                    { error: "Valid payment required" },
-                    { status: 402 }
-                );
-            }
-        } else if (coursePrice > 0) {
+        if (!Number.isFinite(coursePrice) || coursePrice > 0) {
             return NextResponse.json(
                 { error: "Payment required for this course" },
                 { status: 402 }
             );
         }
 
-        // Create enrollment (free course or paid with payment verification)
-        const freeFulfillment = coursePrice <= 0
-            ? await fulfillFreeEnrollment({ userId: session.user.id, courseIds: [courseId] })
-            : null;
-        const paidEnrollment = freeFulfillment
-            ? null
-            : await safeInsertEnrollment(session.user.id, courseId);
-        const created = freeFulfillment
-            ? freeFulfillment.created.length > 0
-            : Boolean(paidEnrollment?.created);
-        const enrollment = freeFulfillment?.created[0] ?? paidEnrollment?.enrollment;
-        if (!created) {
+        try {
+            requireCourseHasLessons(course.lessons.length);
+        } catch {
+            return NextResponse.json({ error: COURSE_NOT_READY }, { status: 409 });
+        }
+
+        // Create free enrollment
+        const freeFulfillment = await fulfillFreeEnrollment({
+            userId: session.user.id,
+            courseIds: [courseId],
+        });
+        const enrollment = freeFulfillment.created[0];
+        if (!enrollment) {
             return NextResponse.json(
                 { error: "Already enrolled in this course" },
                 { status: 400 }

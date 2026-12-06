@@ -1,13 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { dbTransaction, insertedRows, paymentState } = vi.hoisted(() => ({
+const { dbTransaction, insertedRows, updatedSets, paymentState, isDuplicateKeyError, updateError } = vi.hoisted(() => ({
   dbTransaction: vi.fn(),
   insertedRows: [] as Array<Record<string, unknown>>,
+  updatedSets: [] as Array<Record<string, unknown>>,
   paymentState: { status: 'verifying' as 'verifying' | 'completed' },
+  isDuplicateKeyError: vi.fn().mockReturnValue(false),
+  updateError: { current: null as Error | null },
 }));
 
 vi.mock('@/lib/db/safe-insert', () => ({
-  isDuplicateKeyError: vi.fn().mockReturnValue(false),
+  isDuplicateKeyError,
 }));
 vi.mock('@/lib/db', () => ({ db: { transaction: dbTransaction } }));
 
@@ -41,7 +44,16 @@ function transactionAdapter() {
       })),
     })),
     update: vi.fn(() => ({
-      set: vi.fn(() => ({ where: vi.fn().mockResolvedValue([{ affectedRows: 1 }]) })),
+      set: vi.fn((data: Record<string, unknown>) => {
+        updatedSets.push(data);
+        return {
+          where: vi.fn(() => (
+            updateError.current
+              ? Promise.reject(updateError.current)
+              : Promise.resolve([{ affectedRows: 1 }])
+          )),
+        };
+      }),
     })),
     insert: vi.fn(() => ({
       values: vi.fn(async (row: Record<string, unknown>) => {
@@ -55,7 +67,10 @@ describe('audited manual payment approval', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     insertedRows.length = 0;
+    updatedSets.length = 0;
     paymentState.status = 'verifying';
+    updateError.current = null;
+    isDuplicateKeyError.mockReturnValue(false);
     dbTransaction.mockImplementation(async (work) => work(transactionAdapter()));
   });
 
@@ -74,6 +89,71 @@ describe('audited manual payment approval', () => {
       entityId: 'payment-1',
     }));
     expect(insertedRows).not.toContainEqual(expect.objectContaining({ eventName: expect.anything() }));
+  });
+
+  it('persists trimmed promptpayTransRef when provided', async () => {
+    const result = await fulfillManualPayment({
+      paymentId: 'payment-1',
+      allowedMethod: 'promptpay',
+      actorId: 'admin-1',
+      reason: 'ตรวจสอบหลักฐานกับธนาคารแล้ว',
+      promptpayTransRef: '  SLIP-REF-123  ',
+    });
+
+    expect(result.status).toBe('fulfilled');
+    if (result.status === 'fulfilled') {
+      expect(result.payment.promptpayTransRef).toBe('SLIP-REF-123');
+    }
+    expect(updatedSets[0]).toMatchObject({
+      status: 'completed',
+      promptpayTransRef: 'SLIP-REF-123',
+    });
+  });
+
+  it('maps duplicate promptpayTransRef errors to DUPLICATE_SLIP_REFERENCE', async () => {
+    updateError.current = new Error('ER_DUP_ENTRY: uq_payments_promptpay_trans_ref');
+    isDuplicateKeyError.mockReturnValue(true);
+
+    const result = await fulfillManualPayment({
+      paymentId: 'payment-1',
+      actorId: 'admin-1',
+      reason: 'ตรวจสอบหลักฐานกับธนาคารแล้ว',
+      promptpayTransRef: 'SLIP-REF-DUP',
+    });
+
+    expect(result).toEqual({
+      status: 'rejected',
+      code: 'DUPLICATE_SLIP_REFERENCE',
+      retryable: false,
+    });
+    expect(insertedRows).toHaveLength(0);
+  });
+
+  it('rejects empty or overlong promptpayTransRef before starting a transaction', async () => {
+    const emptyResult = await fulfillManualPayment({
+      paymentId: 'payment-1',
+      actorId: 'admin-1',
+      reason: 'ตรวจสอบหลักฐานกับธนาคารแล้ว',
+      promptpayTransRef: '   ',
+    });
+    expect(emptyResult).toEqual({
+      status: 'rejected',
+      code: 'INVALID_SLIP_REFERENCE',
+      retryable: false,
+    });
+
+    const overlongResult = await fulfillManualPayment({
+      paymentId: 'payment-1',
+      actorId: 'admin-1',
+      reason: 'ตรวจสอบหลักฐานกับธนาคารแล้ว',
+      promptpayTransRef: 'x'.repeat(256),
+    });
+    expect(overlongResult).toEqual({
+      status: 'rejected',
+      code: 'INVALID_SLIP_REFERENCE',
+      retryable: false,
+    });
+    expect(dbTransaction).not.toHaveBeenCalled();
   });
 
   it('treats a retry of an already-completed payment as a no-op', async () => {

@@ -111,4 +111,160 @@ describe('Stripe checkout fulfillment', () => {
     expect(result).toEqual({ status: 'replayed' });
     expect(insertedRows).toHaveLength(0);
   });
+
+  it('repairs an already-completed bundle strictly from recorded grants without querying bundle_courses or appending grants', async () => {
+    const bundlePayment = {
+      ...payment(),
+      courseId: null,
+      bundleId: 'bundle-1',
+      status: 'completed' as const,
+      stripePaymentId: 'pi_bundle',
+    };
+    const bundleSession = {
+      metadata: {
+        paymentId: 'pay-1',
+        userId: 'user-1',
+        bundleId: 'bundle-1',
+        type: 'bundle',
+      },
+      payment_intent: 'pi_bundle',
+      payment_status: 'paid',
+      amount_total: 99_000,
+      currency: 'thb',
+    };
+
+    const innerJoinMock = vi.fn();
+    const onDuplicateKeyUpdateMock = vi.fn().mockResolvedValue(undefined);
+    let selectCall = 0;
+
+    dbTransaction.mockImplementationOnce(async (work) => work({
+      select: vi.fn(() => {
+        selectCall += 1;
+        if (selectCall === 1) {
+          return {
+            from: vi.fn(() => ({
+              where: vi.fn(() => ({
+                limit: vi.fn(() => Object.assign(Promise.resolve([bundlePayment]), {
+                  for: vi.fn().mockResolvedValue([bundlePayment]),
+                })),
+              })),
+            })),
+          };
+        }
+        // Call 2: grantedCourseIds(tx, payment.id)
+        return {
+          from: vi.fn(() => ({
+            where: vi.fn().mockResolvedValue([{ courseId: 'course-1' }, { courseId: 'course-2' }]),
+            innerJoin: innerJoinMock,
+          })),
+        };
+      }),
+      update: vi.fn(),
+      insert: vi.fn(() => ({
+        values: vi.fn((row: Record<string, unknown>) => {
+          insertedRows.push(row);
+          return Object.assign(Promise.resolve(undefined), {
+            onDuplicateKeyUpdate: onDuplicateKeyUpdateMock,
+          });
+        }),
+      })),
+    }));
+
+    const result = await fulfillStripeCheckoutSession({ session: bundleSession as never });
+
+    expect(result.status).toBe('already_fulfilled');
+    expect(innerJoinMock).not.toHaveBeenCalled();
+    expect(onDuplicateKeyUpdateMock).not.toHaveBeenCalled();
+    expect(insertedRows).toEqual([
+      { userId: 'user-1', courseId: 'course-1' },
+      { userId: 'user-1', courseId: 'course-2' },
+    ]);
+  });
+
+  it('preserves legacy fallback when an already-completed bundle has no recorded grants yet', async () => {
+    const bundlePayment = {
+      ...payment(),
+      courseId: null,
+      bundleId: 'bundle-1',
+      status: 'completed' as const,
+      stripePaymentId: 'pi_bundle_legacy',
+    };
+    const bundleSession = {
+      metadata: {
+        paymentId: 'pay-1',
+        userId: 'user-1',
+        bundleId: 'bundle-1',
+        type: 'bundle',
+      },
+      payment_intent: 'pi_bundle_legacy',
+      payment_status: 'paid',
+      amount_total: 99_000,
+      currency: 'thb',
+    };
+
+    const onDuplicateKeyUpdateMock = vi.fn().mockResolvedValue(undefined);
+    let selectCall = 0;
+
+    dbTransaction.mockImplementationOnce(async (work) => work({
+      select: vi.fn(() => {
+        selectCall += 1;
+        if (selectCall === 1) {
+          return {
+            from: vi.fn(() => ({
+              where: vi.fn(() => ({
+                limit: vi.fn(() => Object.assign(Promise.resolve([bundlePayment]), {
+                  for: vi.fn().mockResolvedValue([bundlePayment]),
+                })),
+              })),
+            })),
+          };
+        }
+        if (selectCall === 2) {
+          // grantedCourseIds returns empty for legacy pre-grants payment
+          return {
+            from: vi.fn(() => ({
+              where: vi.fn().mockResolvedValue([]),
+            })),
+          };
+        }
+        if (selectCall === 3) {
+          // fallback bundle_courses join
+          return {
+            from: vi.fn(() => ({
+              innerJoin: vi.fn(() => ({
+                where: vi.fn().mockResolvedValue([
+                  { courseId: 'course-1', courseSlug: 'course-one' },
+                  { courseId: 'course-2', courseSlug: 'course-two' },
+                ]),
+              })),
+            })),
+          };
+        }
+        // bundle lookup
+        return {
+          from: vi.fn(() => ({
+            where: vi.fn(() => ({
+              limit: vi.fn().mockResolvedValue([{ id: 'bundle-1', title: 'Legacy Bundle' }]),
+            })),
+          })),
+        };
+      }),
+      update: vi.fn(),
+      insert: vi.fn(() => ({
+        values: vi.fn((row: Record<string, unknown>) => {
+          insertedRows.push(row);
+          return Object.assign(Promise.resolve(undefined), {
+            onDuplicateKeyUpdate: onDuplicateKeyUpdateMock,
+          });
+        }),
+      })),
+    }));
+
+    const result = await fulfillStripeCheckoutSession({ session: bundleSession as never });
+
+    expect(result.status).toBe('already_fulfilled');
+    expect(onDuplicateKeyUpdateMock).toHaveBeenCalledTimes(1);
+    expect(insertedRows).toContainEqual({ userId: 'user-1', courseId: 'course-1' });
+    expect(insertedRows).toContainEqual({ userId: 'user-1', courseId: 'course-2' });
+  });
 });

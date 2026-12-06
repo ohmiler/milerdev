@@ -4,6 +4,9 @@ const state = vi.hoisted(() => ({
   selectResults: [] as unknown[],
   transactionSelectResults: [] as unknown[][],
   transactionAffectedRows: 1,
+  transactionUpdateSetCalls: [] as Array<Record<string, unknown>>,
+  transactionUpdateError: null as Error | null,
+  peerLockCalled: false,
 }));
 
 const mocks = vi.hoisted(() => ({
@@ -34,7 +37,21 @@ function selectChain() {
 function transactionSelectChain() {
   const results = state.transactionSelectResults.shift() ?? state.selectResults;
   const whereResult = Promise.resolve(results);
-  (whereResult as unknown as { limit: ReturnType<typeof vi.fn> }).limit = vi.fn().mockResolvedValue(results);
+  const forMock = vi.fn(() => {
+    state.peerLockCalled = true;
+    return Promise.resolve(results);
+  });
+  (whereResult as unknown as {
+    limit: ReturnType<typeof vi.fn>;
+    orderBy: ReturnType<typeof vi.fn>;
+    for: ReturnType<typeof vi.fn>;
+  }).limit = vi.fn().mockResolvedValue(results);
+  (whereResult as unknown as {
+    orderBy: ReturnType<typeof vi.fn>;
+  }).orderBy = vi.fn().mockReturnValue({ for: forMock });
+  (whereResult as unknown as {
+    for: ReturnType<typeof vi.fn>;
+  }).for = forMock;
   return {
     from: vi.fn().mockReturnValue({
       where: vi.fn().mockReturnValue(whereResult),
@@ -67,8 +84,15 @@ vi.mock('@/lib/db', () => ({
     },
     transaction: mocks.transaction.mockImplementation(async (callback) => callback({
       update: vi.fn().mockReturnValue({
-        set: vi.fn().mockReturnValue({
-          where: vi.fn().mockImplementation(() => Promise.resolve([{ affectedRows: state.transactionAffectedRows }])),
+        set: vi.fn().mockImplementation((data: Record<string, unknown>) => {
+          state.transactionUpdateSetCalls.push(data);
+          return {
+            where: vi.fn().mockImplementation(() => (
+              state.transactionUpdateError
+                ? Promise.reject(state.transactionUpdateError)
+                : Promise.resolve([{ affectedRows: state.transactionAffectedRows }])
+            )),
+          };
         }),
       }),
       insert: vi.fn().mockReturnValue({ values: vi.fn().mockResolvedValue(undefined) }),
@@ -104,6 +128,9 @@ describe('admin payment mutation boundaries', () => {
     state.selectResults = [promptPayPayment];
     state.transactionSelectResults = [];
     state.transactionAffectedRows = 1;
+    state.transactionUpdateSetCalls = [];
+    state.transactionUpdateError = null;
+    state.peerLockCalled = false;
     mocks.auth.mockResolvedValue(adminSession);
     mocks.requireAdmin.mockResolvedValue({ session: adminSession });
     mocks.sendEnrollmentEmail.mockResolvedValue(undefined);
@@ -264,8 +291,8 @@ describe('admin payment mutation boundaries', () => {
 
   it('preserves enrollment when another completed payment still grants access', async () => {
     state.selectResults = [{ ...promptPayPayment, status: 'completed' }];
-    // Recorded grants for this payment, then per course: direct, bundle and recorded-grant checks.
-    state.transactionSelectResults = [[], [{ count: 1 }], [{ count: 0 }], [{ count: 0 }]];
+    // Peer-payment lock, recorded grants for this payment, then per course: direct, bundle and recorded-grant checks.
+    state.transactionSelectResults = [[{ id: 'pay-1' }, { id: 'pay-2' }], [], [{ count: 1 }], [{ count: 0 }], [{ count: 0 }]];
     const route = await import('@/app/api/admin/payments/[id]/route');
     const request = new Request('http://localhost/api/admin/payments/pay-1', {
       method: 'PUT',
@@ -276,12 +303,13 @@ describe('admin payment mutation boundaries', () => {
     const response = await route.PUT(request, { params: Promise.resolve({ id: 'pay-1' }) });
 
     expect(response.status).toBe(200);
+    expect(state.peerLockCalled).toBe(true);
     expect(mocks.transactionDelete).not.toHaveBeenCalled();
   });
 
   it('revokes enrollment on refund when no other payment grants access', async () => {
     state.selectResults = [{ ...promptPayPayment, status: 'completed' }];
-    state.transactionSelectResults = [[], [{ count: 0 }], [{ count: 0 }], [{ count: 0 }]];
+    state.transactionSelectResults = [[{ id: 'pay-1' }], [], [{ count: 0 }], [{ count: 0 }], [{ count: 0 }]];
     const route = await import('@/app/api/admin/payments/[id]/route');
     const request = new Request('http://localhost/api/admin/payments/pay-1', {
       method: 'PUT',
@@ -292,6 +320,7 @@ describe('admin payment mutation boundaries', () => {
     const response = await route.PUT(request, { params: Promise.resolve({ id: 'pay-1' }) });
 
     expect(response.status).toBe(200);
+    expect(state.peerLockCalled).toBe(true);
     expect(mocks.transactionDelete).toHaveBeenCalledTimes(1);
   });
 
@@ -309,5 +338,100 @@ describe('admin payment mutation boundaries', () => {
 
     expect(response.status).toBe(409);
     expect(mocks.transactionDelete).not.toHaveBeenCalled();
+  });
+
+  it('persists optional trimmed promptpayTransRef when manually completing a non-Stripe payment', async () => {
+    state.selectResults = [{ ...promptPayPayment, method: 'bank_transfer', status: 'pending' }];
+    const route = await import('@/app/api/admin/payments/[id]/route');
+    const request = new Request('http://localhost/api/admin/payments/pay-1', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        status: 'completed',
+        reason: 'verified bank transfer statement',
+        promptpayTransRef: '  REF-BANK-001  ',
+      }),
+    });
+
+    const response = await route.PUT(request, { params: Promise.resolve({ id: 'pay-1' }) });
+
+    expect(response.status).toBe(200);
+    expect(state.transactionUpdateSetCalls[0]).toMatchObject({
+      status: 'completed',
+      promptpayTransRef: 'REF-BANK-001',
+    });
+  });
+
+  it('returns 409 DUPLICATE_SLIP_REFERENCE when manual completion hits a duplicate promptpayTransRef', async () => {
+    state.selectResults = [{ ...promptPayPayment, status: 'verifying' }];
+    state.transactionUpdateError = new Error('ER_DUP_ENTRY: Duplicate entry for uq_payments_promptpay_trans_ref');
+    const route = await import('@/app/api/admin/payments/[id]/route');
+    const request = new Request('http://localhost/api/admin/payments/pay-1', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        status: 'completed',
+        reason: 'verified slip against bank statement',
+        promptpayTransRef: 'REF-ALREADY-USED',
+      }),
+    });
+
+    const response = await route.PUT(request, { params: Promise.resolve({ id: 'pay-1' }) });
+    const body = await response.json();
+
+    expect(response.status).toBe(409);
+    expect(body).toEqual({ error: 'DUPLICATE_SLIP_REFERENCE' });
+  });
+
+  it('rejects promptpayTransRef on non-completed transitions, Stripe payments, or empty values', async () => {
+    const route = await import('@/app/api/admin/payments/[id]/route');
+
+    // Non-completed status with promptpayTransRef
+    state.selectResults = [{ ...promptPayPayment, status: 'verifying' }];
+    const failedRes = await route.PUT(
+      new Request('http://localhost/api/admin/payments/pay-1', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status: 'failed',
+          reason: 'invalid slip rejected',
+          promptpayTransRef: 'REF-123',
+        }),
+      }),
+      { params: Promise.resolve({ id: 'pay-1' }) },
+    );
+    expect(failedRes.status).toBe(400);
+
+    // Whitespace-only promptpayTransRef
+    const blankRes = await route.PUT(
+      new Request('http://localhost/api/admin/payments/pay-1', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status: 'completed',
+          reason: 'verified bank statement',
+          promptpayTransRef: '   ',
+        }),
+      }),
+      { params: Promise.resolve({ id: 'pay-1' }) },
+    );
+    expect(blankRes.status).toBe(400);
+
+    // Stripe payment with promptpayTransRef
+    state.selectResults = [{ ...promptPayPayment, method: 'stripe', status: 'pending' }];
+    const stripeRes = await route.PUT(
+      new Request('http://localhost/api/admin/payments/pay-1', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status: 'completed',
+          reason: 'manual stripe attempt',
+          promptpayTransRef: 'REF-123',
+        }),
+      }),
+      { params: Promise.resolve({ id: 'pay-1' }) },
+    );
+    expect(stripeRes.status).toBe(400);
+    expect(mocks.transaction).not.toHaveBeenCalled();
   });
 });
