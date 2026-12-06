@@ -1,7 +1,12 @@
+import { randomUUID } from 'node:crypto';
 import type { DefaultSession, Session, User } from 'next-auth';
 import type { JWT } from 'next-auth/jwt';
 
 const AUTH_ROLES = new Set(['student', 'instructor', 'admin']);
+const MAX_FUTURE_ISSUED_AT_SKEW_SECONDS = 60;
+
+export const ADMIN_MAX_SESSION_AGE_SECONDS = 24 * 60 * 60;
+export const MEMBER_MAX_SESSION_AGE_SECONDS = 30 * 24 * 60 * 60;
 
 export type AuthUserState = {
     role: string;
@@ -14,6 +19,7 @@ type ApplyJwtSessionPolicyParams = {
     user?: User;
     accountProvider?: string;
     loadUserState: (userId: string) => Promise<AuthUserState | null | undefined>;
+    now?: () => number;
 };
 
 function isValidUserState(state: AuthUserState | null | undefined): state is AuthUserState {
@@ -30,6 +36,20 @@ function getTokenSessionVersion(token: JWT): number {
         : 0;
 }
 
+function resolveExistingSessionIssuedAt(token: JWT): number | null {
+    const rawIssuedAt = token.sessionIssuedAt !== undefined ? token.sessionIssuedAt : token.iat;
+    if (typeof rawIssuedAt !== 'number' || !Number.isFinite(rawIssuedAt) || rawIssuedAt <= 0) {
+        return null;
+    }
+    return Math.floor(rawIssuedAt);
+}
+
+function resolveExistingSessionId(token: JWT): string {
+    return typeof token.sid === 'string' && token.sid.trim().length > 0
+        ? token.sid
+        : randomUUID();
+}
+
 /**
  * Bind the encrypted JWT to current database authorization state.
  *
@@ -41,9 +61,15 @@ export async function applyJwtSessionPolicy({
     user,
     accountProvider,
     loadUserState,
+    now = Date.now,
 }: ApplyJwtSessionPolicyParams): Promise<JWT | null> {
     const userId = user?.id ?? (typeof token.id === 'string' ? token.id : null);
     if (!userId) return null;
+
+    const nowMs = now();
+    if (!Number.isFinite(nowMs)) return null;
+    const nowSeconds = Math.floor(nowMs / 1000);
+    if (!Number.isSafeInteger(nowSeconds) || nowSeconds <= 0) return null;
 
     let currentState: AuthUserState | null | undefined;
     try {
@@ -66,6 +92,26 @@ export async function applyJwtSessionPolicy({
     // version zero. Once credentials rotate to version one, they are rejected.
     if (!user && getTokenSessionVersion(token) !== currentState.sessionVersion) {
         return null;
+    }
+
+    if (user) {
+        token.sid = randomUUID();
+        token.sessionIssuedAt = nowSeconds;
+    } else {
+        const issuedAt = resolveExistingSessionIssuedAt(token);
+        if (issuedAt === null) {
+            return null;
+        }
+
+        const maxAge = currentState.role === 'admin'
+            ? ADMIN_MAX_SESSION_AGE_SECONDS
+            : MEMBER_MAX_SESSION_AGE_SECONDS;
+        if (nowSeconds - issuedAt >= maxAge || issuedAt > nowSeconds + MAX_FUTURE_ISSUED_AT_SKEW_SECONDS) {
+            return null;
+        }
+
+        token.sid = resolveExistingSessionId(token);
+        token.sessionIssuedAt = issuedAt;
     }
 
     token.id = userId;
