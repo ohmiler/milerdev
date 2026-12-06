@@ -21,8 +21,6 @@ const payment = () => ({
   userId: 'student-1',
   courseId: 'course-1',
   bundleId: null,
-  couponId: null,
-  attributedExposureId: null,
   amount: '990.00',
   currency: 'THB',
   method: 'promptpay',

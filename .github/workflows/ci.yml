@@ -26,7 +26,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: '22'
+          node-version-file: '.nvmrc'
           cache: 'npm'
 
       - name: Install dependencies
@@ -69,7 +69,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: '22'
+          node-version-file: '.nvmrc'
           cache: 'npm'
 
       # Next.js keeps Turbopack's build work in .next/cache; restoring it starts the build warm.
@@ -112,7 +112,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: '22'
+          node-version-file: '.nvmrc'
           cache: 'npm'
 
       - name: Install dependencies
@@ -170,7 +170,7 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: '22'
+          node-version-file: '.nvmrc'
           cache: 'npm'
 
       # The journey server builds the app with its own environment, so it keeps its own cache.
@@ -217,7 +217,7 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         run: npm run db:fixtures:e2e
 
-      - name: Verify email registration transactions on isolated MySQL
+      - name: Run MySQL integration tests on isolated MySQL
         if: steps.scope.outputs.run == 'true'
         run: npx vitest run --config vitest.mysql.config.ts
 
