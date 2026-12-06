@@ -1,8 +1,28 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { googleFontCssUrl, readFontFileUrl } from '@/lib/sale/share-image';
+import {
+  clearShareImageCaches,
+  getCachedOgImageResponse,
+  googleFontCssUrl,
+  isTrustedGoogleFontUrl,
+  loadGoogleFont,
+  MAX_COVER_BYTES,
+  parseThemeColors,
+  readFontFileUrl,
+  shareImageCoverUrl,
+  toImageDataUri,
+} from '@/lib/sale/share-image';
 
 describe('share image font', () => {
+  beforeEach(() => {
+    clearShareImageCaches();
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('asks Google Fonts for only the characters the picture uses', () => {
     const url = new URL(googleFontCssUrl('Anuphan', 700, 'ลด 50% ลด'));
 
@@ -17,38 +37,235 @@ describe('share image font', () => {
     expect(readFontFileUrl(css)).toBe('https://fonts.gstatic.com/l/font?kit=abc');
     expect(readFontFileUrl("src: url(https://fonts.gstatic.com/x.woff2) format('woff2');")).toBeNull();
   });
+
+  it('allows only HTTPS fonts.gstatic.com URLs without credentials or custom ports', () => {
+    expect(isTrustedGoogleFontUrl('https://fonts.gstatic.com/l/font?kit=abc')).toBe(true);
+    expect(isTrustedGoogleFontUrl('http://fonts.gstatic.com/l/font?kit=abc')).toBe(false);
+    expect(isTrustedGoogleFontUrl('https://evil.example/font.ttf')).toBe(false);
+    expect(isTrustedGoogleFontUrl('https://fonts.gstatic.com.evil.example/font.ttf')).toBe(false);
+    expect(isTrustedGoogleFontUrl('https://fonts.gstatic.com:8443/font.ttf')).toBe(false);
+    expect(isTrustedGoogleFontUrl('https://user:pass@fonts.gstatic.com/font.ttf')).toBe(false);
+  });
+
+  it('rejects untrusted font URLs parsed from CSS and fetches with redirect: error + timeout', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(
+        "@font-face { src: url(https://169.254.169.254/latest/meta-data) format('truetype'); }",
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(loadGoogleFont('Anuphan', 600, 'abc')).rejects.toThrow('fonts.gstatic.com');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
+      redirect: 'error',
+      signal: expect.any(AbortSignal),
+    });
+  });
+
+  it('caches loaded Google Fonts in memory and coalesces concurrent requests', async () => {
+    const fontPayload = new Uint8Array([0x00, 0x01, 0x00, 0x00]);
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith('https://fonts.googleapis.com/')) {
+        return new Response(
+          "@font-face { src: url(https://fonts.gstatic.com/l/font?kit=ok) format('truetype'); }",
+          { status: 200 },
+        );
+      }
+      return new Response(fontPayload, { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const [first, second] = await Promise.all([
+      loadGoogleFont('Anuphan', 700, 'MilerDev'),
+      loadGoogleFont('Anuphan', 700, 'veDreMil'),
+    ]);
+    const third = await loadGoogleFont('Anuphan', 700, 'MilerDev');
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(new Uint8Array(first)).toEqual(fontPayload);
+    expect(new Uint8Array(second)).toEqual(fontPayload);
+    expect(new Uint8Array(third)).toEqual(fontPayload);
+    expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({
+      redirect: 'error',
+      signal: expect.any(AbortSignal),
+    });
+  });
 });
 
 describe('share image colours', () => {
   it('takes the page, text, navy, discount and link colours from the theme tokens in globals.css', async () => {
     const { readFileSync } = await import('node:fs');
-    const { parseThemeColors } = await import('@/lib/sale/share-image');
     const colors = parseThemeColors(readFileSync('src/app/globals.css', 'utf8'));
 
-    expect(colors).toEqual({ background: '#ffffff', ink: '#0f172a', muted: '#475569', navy: '#0b1526', navyRaised: '#13223b', discount: '#c2410c', discountOnNavy: '#fdba74', linkOnNavy: '#38bdf8' });
+    expect(colors).toEqual({
+      background: '#ffffff',
+      ink: '#0f172a',
+      muted: '#475569',
+      navy: '#0b1526',
+      navyRaised: '#13223b',
+      discount: '#c2410c',
+      discountOnNavy: '#fdba74',
+      linkOnNavy: '#38bdf8',
+    });
   });
 
-  it('refuses a theme without the tokens it needs', async () => {
-    const { parseThemeColors } = await import('@/lib/sale/share-image');
+  it('refuses a theme without the tokens it needs', () => {
     expect(() => parseThemeColors('--navy: #000000;')).toThrow('--discount');
     expect(() => parseThemeColors('--discount: #111111; --discount: #222222; --color-background: #ffffff;')).toThrow('--color-text-primary');
   });
 });
 
 describe('share image covers', () => {
-  it('sends a cover on an optimizer host through the site\'s image optimizer at a small width', async () => {
-    const { shareImageCoverUrl } = await import('@/lib/sale/share-image');
-    const url = new URL(shareImageCoverUrl('https://milerdev.b-cdn.net/courses/html.png', 'https://milerdev.com')!);
+  beforeEach(() => {
+    clearShareImageCaches();
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('sends a cover on an allowlisted CDN host through the site image optimizer at a small width', () => {
+    const url = new URL(shareImageCoverUrl('https://milerdev.b-cdn.net/courses/html.png', 'https://milerdev.com', undefined)!);
 
     expect(url.origin + url.pathname).toBe('https://milerdev.com/_next/image');
     expect(url.searchParams.get('url')).toBe('https://milerdev.b-cdn.net/courses/html.png');
     expect(url.searchParams.get('w')).toBe('384');
   });
 
-  it('fetches any other cover as it is, and has nothing to fetch without one', async () => {
-    const { shareImageCoverUrl } = await import('@/lib/sale/share-image');
+  it('restricts remote covers to exact BUNNY_CDN_URL host when configured', () => {
+    expect(
+      shareImageCoverUrl('https://myzone.b-cdn.net/cover.png', 'https://milerdev.com', 'https://myzone.b-cdn.net'),
+    ).toContain('/_next/image?url=https%3A%2F%2Fmyzone.b-cdn.net%2Fcover.png');
 
-    expect(shareImageCoverUrl('https://example.com/cover.png', 'https://milerdev.com')).toBe('https://example.com/cover.png');
-    expect(shareImageCoverUrl('', 'https://milerdev.com')).toBeNull();
+    expect(
+      shareImageCoverUrl('https://otherzone.b-cdn.net/cover.png', 'https://milerdev.com', 'https://myzone.b-cdn.net'),
+    ).toBeNull();
+  });
+
+  it('allows local site-relative paths and rejects arbitrary or internal external URLs (SSRF guard)', () => {
+    expect(shareImageCoverUrl('/images/cover.png', 'https://milerdev.com', undefined)).toBe(
+      'https://milerdev.com/_next/image?url=%2Fimages%2Fcover.png&w=384&q=75',
+    );
+    expect(shareImageCoverUrl('/images/cover.png?v=2', 'https://milerdev.com', undefined)).toBe(
+      'https://milerdev.com/images/cover.png?v=2',
+    );
+
+    expect(shareImageCoverUrl('https://example.com/cover.png', 'https://milerdev.com', undefined)).toBeNull();
+    expect(shareImageCoverUrl('http://127.0.0.1:8080/internal.png', 'https://milerdev.com', undefined)).toBeNull();
+    expect(shareImageCoverUrl('https://169.254.169.254/latest/meta-data', 'https://milerdev.com', undefined)).toBeNull();
+    expect(shareImageCoverUrl('http://milerdev.b-cdn.net/courses/html.png', 'https://milerdev.com', undefined)).toBeNull();
+    expect(shareImageCoverUrl('', 'https://milerdev.com', undefined)).toBeNull();
+  });
+
+  it('rejects disallowed covers before calling fetch', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(toImageDataUri('https://example.com/ssrf.png')).rejects.toThrow('Cover has no allowed address');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects oversized covers via Content-Length pre-check without reading body', async () => {
+    const readSpy = vi.fn();
+    const cancelSpy = vi.fn().mockResolvedValue(undefined);
+    const stream = new ReadableStream<Uint8Array>(
+      {
+        pull() {
+          readSpy();
+        },
+        cancel() {
+          return cancelSpy();
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const getReaderSpy = vi.spyOn(stream, 'getReader');
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(stream, {
+        status: 200,
+        headers: {
+          'content-type': 'image/png',
+          'content-length': String(MAX_COVER_BYTES + 1),
+        },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(toImageDataUri('/images/cover.png')).rejects.toThrow('Cover too large');
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
+      redirect: 'error',
+      signal: expect.any(AbortSignal),
+    });
+    expect(getReaderSpy).not.toHaveBeenCalled();
+    expect(readSpy).not.toHaveBeenCalled();
+    expect(cancelSpy).toHaveBeenCalled();
+  });
+
+  it('aborts streaming covers immediately once streamed bytes exceed MAX_COVER_BYTES', async () => {
+    let chunksPulled = 0;
+    const cancelSpy = vi.fn().mockResolvedValue(undefined);
+    const chunk = new Uint8Array(600_000);
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        chunksPulled += 1;
+        controller.enqueue(chunk);
+      },
+      cancel() {
+        return cancelSpy();
+      },
+    });
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(stream, {
+        status: 200,
+        headers: { 'content-type': 'image/png' },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(toImageDataUri('/images/cover.png')).rejects.toThrow('Cover too large');
+    expect(chunksPulled).toBeLessThanOrEqual(4);
+    expect(cancelSpy).toHaveBeenCalled();
+  });
+
+  it('inlines valid cover images as base64 data URIs', async () => {
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(pngBytes, {
+        status: 200,
+        headers: { 'content-type': 'image/png; charset=binary' },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const uri = await toImageDataUri('/images/cover.png');
+    expect(uri).toBe(`data:image/png;base64,${Buffer.from(pngBytes).toString('base64')}`);
+  });
+});
+
+describe('OG image buffer cache', () => {
+  beforeEach(() => {
+    clearShareImageCaches();
+  });
+
+  it('reuses rendered PNG buffers across repeated and concurrent requests', async () => {
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const render = vi.fn(async () => new Response(pngBytes, { status: 200, headers: { 'Content-Type': 'image/png' } }));
+
+    const [first, second] = await Promise.all([
+      getCachedOgImageResponse('og:sale', render, { cacheControl: 'public, max-age=3600' }),
+      getCachedOgImageResponse('og:sale', render, { cacheControl: 'public, max-age=3600' }),
+    ]);
+    const third = await getCachedOgImageResponse('og:sale', render, { cacheControl: 'public, max-age=3600' });
+
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(first.headers.get('Content-Type')).toBe('image/png');
+    expect(first.headers.get('Cache-Control')).toBe('public, max-age=3600');
+    expect(new Uint8Array(await first.arrayBuffer())).toEqual(pngBytes);
+    expect(new Uint8Array(await second.arrayBuffer())).toEqual(pngBytes);
+    expect(new Uint8Array(await third.arrayBuffer())).toEqual(pngBytes);
   });
 });
