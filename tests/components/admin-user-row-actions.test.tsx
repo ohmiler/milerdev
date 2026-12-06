@@ -59,4 +59,22 @@ describe('AdminUserRowActions', () => {
     renderActions('active', true);
     expect((screen.getByRole('button', { name: 'จัดการเพิ่มเติม: ผู้เรียน ทดสอบ' }) as HTMLButtonElement).disabled).toBe(true);
   });
+
+  it('omits the password reset action when onResetPassword is not provided (e.g. self or admin rows)', async () => {
+    const user = userEvent.setup();
+    render(
+      <AdminUserRowActions
+        user={{ id: 'admin-1', name: 'ผู้ดูแล ระบบ', email: 'admin@example.com', lifecycleStatus: 'active' }}
+        pending={false}
+        onEdit={vi.fn()}
+        onLifecycle={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'จัดการเพิ่มเติม: ผู้ดูแล ระบบ' }));
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).queryByRole('menuitem', { name: 'ตั้งรหัสผ่านใหม่' })).toBeNull();
+    expect(within(menu).getByRole('menuitem', { name: 'ดูประวัติผู้เรียน' })).toBeTruthy();
+    expect(within(menu).getByRole('menuitem', { name: 'ปิดใช้งานบัญชี' })).toBeTruthy();
+  });
 });
