@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
     buildDbPoolConfig,
+    buildDbSslConfig,
     DEFAULT_DB_CONNECT_TIMEOUT_MS,
     DEFAULT_DB_KEEP_ALIVE_INITIAL_DELAY_MS,
     DEFAULT_DB_POOL_LIMIT,
@@ -96,5 +97,25 @@ describe('buildDbPoolConfig', () => {
         expect(config.connectionLimit).toBe(MAX_DB_POOL_LIMIT);
         expect(config.queueLimit).toBe(MAX_DB_POOL_QUEUE_LIMIT);
         expect(config.connectTimeout).toBe(MAX_DB_CONNECT_TIMEOUT_MS);
+    });
+
+    it('omits ssl by default and enables TLS only when DB_SSL=require', () => {
+        expect(buildDbSslConfig({ NODE_ENV: 'test' })).toBeUndefined();
+        expect(buildDbSslConfig({ NODE_ENV: 'test', DB_SSL: 'disable' })).toBeUndefined();
+        expect(buildDbPoolConfig({ NODE_ENV: 'test' })).not.toHaveProperty('ssl');
+
+        const required = buildDbPoolConfig({
+            NODE_ENV: 'test',
+            DATABASE_URL: 'mysql://user:pass@db.example:3306/milerdev',
+            DB_SSL: 'require',
+        });
+        expect(required.ssl).toEqual({ rejectUnauthorized: true });
+
+        const allowSelfSigned = buildDbPoolConfig({
+            NODE_ENV: 'test',
+            DB_SSL: 'require',
+            DB_SSL_REJECT_UNAUTHORIZED: 'false',
+        });
+        expect(allowSelfSigned.ssl).toEqual({ rejectUnauthorized: false });
     });
 });

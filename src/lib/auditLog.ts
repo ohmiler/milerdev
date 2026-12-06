@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { db } from '@/lib/db';
 import { auditLogs } from '@/lib/db/schema';
 import { createId } from '@paralleldrive/cuid2';

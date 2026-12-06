@@ -72,6 +72,7 @@ describe('bunny storage', () => {
                         AccessKey: 'test-storage-key',
                         'Content-Type': 'application/octet-stream',
                     }),
+                    signal: expect.any(AbortSignal),
                 })
             );
         });
@@ -86,16 +87,26 @@ describe('bunny storage', () => {
             }
         );
 
-        it('sanitizes folder names and falls back to media when stripped empty', async () => {
+        it('accepts allowlisted folders ("courses", "bundles") and defaults to "courses"', async () => {
             fetchMock.mockResolvedValue(new Response(null, { status: 201 }));
 
             const file = new File([new Uint8Array([1, 2, 3])], 'a.png', { type: 'image/png' });
-            const traversal = await uploadToBunny(file, '../../etc');
-            expect(traversal.filePath).toMatch(/^etc\/[a-z0-9]+\.png$/);
+            const defaultUpload = await uploadToBunny(file);
+            expect(defaultUpload.filePath).toMatch(/^courses\/[a-z0-9]+\.png$/);
 
-            const empty = await uploadToBunny(file, '../..///');
-            expect(empty.filePath).toMatch(/^media\/[a-z0-9]+\.png$/);
+            const bundleUpload = await uploadToBunny(file, 'bundles');
+            expect(bundleUpload.filePath).toMatch(/^bundles\/[a-z0-9]+\.png$/);
         });
+
+        it.each(['../../etc', '../..///', 'media', 'blog_covers', 'avatars', ''])(
+            'rejects non-allowlisted folder "%s" without calling Bunny',
+            async (badFolder) => {
+                const file = new File([new Uint8Array([1, 2, 3])], 'a.png', { type: 'image/png' });
+
+                await expect(uploadToBunny(file, badFolder)).rejects.toThrow('Unsupported upload folder');
+                expect(fetchMock).not.toHaveBeenCalled();
+            }
+        );
 
         it('throws and logs event when Bunny Storage returns non-OK', async () => {
             fetchMock.mockResolvedValue(new Response(null, { status: 502 }));
@@ -118,6 +129,7 @@ describe('bunny storage', () => {
                 expect.objectContaining({
                     method: 'DELETE',
                     headers: { AccessKey: 'test-storage-key' },
+                    signal: expect.any(AbortSignal),
                 })
             );
         });

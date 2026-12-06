@@ -7,6 +7,15 @@ import { db } from '@/lib/db';
 import { certificates, courses, enrollments } from '@/lib/db/schema';
 import { logError } from '@/lib/error-handler';
 
+// Bounded hyphenated uppercase code format covering CERT-XXXX-XXXX plus legacy/E2E codes while
+// rejecting scanner junk, path traversal, SQL-probe strings, and oversized tokens before DB lookup.
+export const CERTIFICATE_CODE_LOOKUP_RE = /^[A-Z0-9]{2,12}(?:-[A-Z0-9]{2,16}){1,4}$/;
+
+export function normalizeCertificateLookupCode(code: string): string | null {
+  const normalized = code.trim().toUpperCase();
+  return CERTIFICATE_CODE_LOOKUP_RE.test(normalized) ? normalized : null;
+}
+
 type OwnerEnrollmentFact = {
   courseId: string;
   courseTitle: string;
@@ -238,7 +247,10 @@ export async function getPublicCertificateVerification(
   code: string,
   store: CertificateProjectionStore = databaseProjectionStore,
 ): Promise<PublicCertificateVerification> {
-  const certificate = await store.readPublic(code);
+  const normalizedCode = normalizeCertificateLookupCode(code);
+  if (!normalizedCode) return { kind: 'not_found' };
+
+  const certificate = await store.readPublic(normalizedCode);
   if (!certificate) return { kind: 'not_found' };
 
   return {

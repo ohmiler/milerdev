@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
-import { auth } from '@/lib/auth';
+import { requireAdmin } from '@/lib/auth/helpers';
 import { MAX_RECONCILIATION_RETRIES } from '@/lib/commerce/reconciliation';
 import { db } from '@/lib/db';
 import { auditLogs, bundleCourses, enrollments, payments, users } from '@/lib/db/schema';
@@ -15,10 +15,8 @@ export async function GET(
     { params }: { params: Promise<{ paymentId: string }> },
 ) {
     try {
-        const session = await auth();
-        if (!session?.user || session.user.role !== 'admin') {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-        }
+        const authResult = await requireAdmin();
+        if (authResult instanceof NextResponse) return authResult;
 
         const { paymentId } = await params;
         const [payment] = await db

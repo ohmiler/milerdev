@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { and, asc, eq, gte, like, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { auth } from '@/lib/auth';
+import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
 import { auditLogs, payments, users, courses, bundles } from '@/lib/db/schema';
 import { logError } from '@/lib/error-handler';
@@ -39,10 +39,8 @@ function getAffectedRows(result: unknown): number | null {
 // GET /api/admin/reconciliation - List payments needing reconciliation
 export async function GET(request: Request) {
     try {
-        const session = await auth();
-        if (!session?.user || session.user.role !== 'admin') {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-        }
+        const authResult = await requireAdmin();
+        if (authResult instanceof NextResponse) return authResult;
 
         const { searchParams } = new URL(request.url);
         const parsedQuery = reconciliationQuerySchema.safeParse(Object.fromEntries(searchParams));
@@ -140,10 +138,9 @@ export async function GET(request: Request) {
 // POST /api/admin/reconciliation - Bulk action on payments
 export async function POST(request: Request) {
     try {
-        const session = await auth();
-        if (!session?.user || session.user.role !== 'admin') {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-        }
+        const authResult = await requireAdmin();
+        if (authResult instanceof NextResponse) return authResult;
+        const { session } = authResult;
 
         const parsedBody = bulkReconciliationSchema.safeParse(
             await request.json().catch(() => null),

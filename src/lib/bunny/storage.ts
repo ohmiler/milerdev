@@ -1,5 +1,15 @@
+import 'server-only';
+
 import { createId } from '@paralleldrive/cuid2';
 import { logError, logEvent } from '@/lib/error-handler';
+
+export const ALLOWED_UPLOAD_FOLDERS = new Set(['courses', 'bundles'] as const);
+export type AllowedUploadFolder = 'courses' | 'bundles';
+export const BUNNY_STORAGE_TIMEOUT_MS = 15_000;
+
+export function isAllowedUploadFolder(folder: string): folder is AllowedUploadFolder {
+    return ALLOWED_UPLOAD_FOLDERS.has(folder as AllowedUploadFolder);
+}
 
 function getConfig() {
     const storageApiKey = process.env.BUNNY_STORAGE_API_KEY;
@@ -53,20 +63,22 @@ function isSafeStoragePath(storagePath: string): boolean {
  */
 export async function uploadToBunny(
     file: File,
-    folder: string = 'media'
+    folder: string = 'courses'
 ): Promise<{ url: string; filePath: string; fileName: string }> {
     const ext = MIME_TO_EXTENSION[file.type];
     if (!ext) {
         throw new Error('Unsupported file type');
     }
 
+    const normalizedFolder = folder.trim();
+    if (!isAllowedUploadFolder(normalizedFolder)) {
+        throw new Error('Unsupported upload folder');
+    }
+
     const { storageApiKey, storageZone, regionHost, normalizedCdnUrl } = getConfig();
 
-    // Defense-in-depth: sanitize folder to prevent path traversal
-    const safeFolder = folder.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 50) || 'media';
-
     const fileName = `${createId()}.${ext}`;
-    const filePath = `${safeFolder}/${fileName}`;
+    const filePath = `${normalizedFolder}/${fileName}`;
 
     const fileBuffer = await file.arrayBuffer();
 
@@ -79,6 +91,7 @@ export async function uploadToBunny(
                 'Content-Type': 'application/octet-stream',
             },
             body: fileBuffer,
+            signal: AbortSignal.timeout(BUNNY_STORAGE_TIMEOUT_MS),
         }
     );
 
@@ -121,6 +134,7 @@ export async function deleteFromBunny(urlOrPath: string): Promise<boolean> {
                 headers: {
                     AccessKey: storageApiKey,
                 },
+                signal: AbortSignal.timeout(BUNNY_STORAGE_TIMEOUT_MS),
             }
         );
 

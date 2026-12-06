@@ -7,9 +7,13 @@ const mocks = vi.hoisted(() => ({
     logError: vi.fn(),
 }));
 
-vi.mock('@/lib/bunny/storage', () => ({
-    uploadToBunny: mocks.uploadToBunny,
-}));
+vi.mock('@/lib/bunny/storage', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('@/lib/bunny/storage')>();
+    return {
+        ...actual,
+        uploadToBunny: mocks.uploadToBunny,
+    };
+});
 
 vi.mock('@/lib/security/rate-limit', async (importOriginal) => {
     const actual = await importOriginal<typeof import('@/lib/security/rate-limit')>();
@@ -94,14 +98,14 @@ describe('POST /api/upload', () => {
     });
 
     it.each([
-        ['image/jpeg', VALID_SIGNATURES.jpeg, 'photo.jpg'],
-        ['image/png', VALID_SIGNATURES.png, 'banner.png'],
-        ['image/gif', VALID_SIGNATURES.gif87a, 'anim87.gif'],
-        ['image/gif', VALID_SIGNATURES.gif89a, 'anim89.gif'],
-        ['image/webp', VALID_SIGNATURES.webp, 'thumb.webp'],
-    ])('accepts valid %s with matching magic bytes', async (mimeType, bytes, name) => {
+        ['image/jpeg', VALID_SIGNATURES.jpeg, 'photo.jpg', 'courses'],
+        ['image/png', VALID_SIGNATURES.png, 'banner.png', 'bundles'],
+        ['image/gif', VALID_SIGNATURES.gif87a, 'anim87.gif', 'courses'],
+        ['image/gif', VALID_SIGNATURES.gif89a, 'anim89.gif', 'bundles'],
+        ['image/webp', VALID_SIGNATURES.webp, 'thumb.webp', undefined],
+    ])('accepts valid %s with matching magic bytes', async (mimeType, bytes, name, folder) => {
         const file = new File([bytes], name, { type: mimeType });
-        const res = await POST(makeUploadRequest(file, 'blog_covers'));
+        const res = await POST(makeUploadRequest(file, folder));
         const body = await res.json();
 
         expect(res.status).toBe(200);
@@ -110,8 +114,19 @@ describe('POST /api/upload', () => {
             url: 'https://cdn.example.com/courses/cuid123.png',
             fileName: 'cuid123.png',
         });
-        expect(mocks.uploadToBunny).toHaveBeenCalledWith(expect.any(File), 'blog_covers');
+        expect(mocks.uploadToBunny).toHaveBeenCalledWith(expect.any(File), folder ?? 'courses');
     });
+
+    it.each(['blog_covers', '../../etc', '../courses', 'avatars', 'media', 'courses/nested'])(
+        'rejects non-allowlisted folder "%s" with 400',
+        async (folder) => {
+            const file = new File([VALID_SIGNATURES.png], 'ok.png', { type: 'image/png' });
+            const res = await POST(makeUploadRequest(file, folder));
+
+            expect(res.status).toBe(400);
+            expect(mocks.uploadToBunny).not.toHaveBeenCalled();
+        }
+    );
 
     it('rejects missing file with 400', async () => {
         const res = await POST(makeUploadRequest());

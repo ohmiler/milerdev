@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 import { logError } from '@/lib/error-handler';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
@@ -6,6 +7,10 @@ import { enrollments, courses, users } from '@/lib/db/schema';
 import { eq, notInArray } from 'drizzle-orm';
 import { logAudit } from '@/lib/auditLog';
 import { grantCourseAccessByAdmin } from '@/lib/learning/enrollment-access';
+
+const enrollUserCourseSchema = z.object({
+  courseId: z.string().trim().min(1).max(36),
+}).strict();
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -101,12 +106,13 @@ export async function POST(request: Request, { params }: RouteParams) {
     const { session } = authResult;
 
     const { id } = await params;
-    const body = await request.json();
-    const { courseId } = body;
-
-    if (!courseId) {
+    const parsedBody = enrollUserCourseSchema.safeParse(
+      await request.json().catch(() => null),
+    );
+    if (!parsedBody.success) {
       return NextResponse.json({ error: 'กรุณาเลือกคอร์ส' }, { status: 400 });
     }
+    const { courseId } = parsedBody.data;
 
     // Verify user exists
     const [user] = await db.select({ id: users.id }).from(users).where(eq(users.id, id)).limit(1);

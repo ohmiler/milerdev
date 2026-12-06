@@ -66,4 +66,32 @@ describe('getPublicCertificateVerification', () => {
     expect(serialized).not.toContain('userId');
     expect(serialized).not.toContain('revokedReason');
   });
+
+  it.each([
+    '',
+    '   ',
+    'NOHYPHEN',
+    '../etc/passwd',
+    'CERT_ABCD_2345',
+    "' OR 1=1--",
+    'CERT-A-B',
+    'CERT-AAAA-BBBB-CCCC-DDDD-EEEE',
+    `CERT-${'A'.repeat(40)}`,
+  ])('returns not_found for malformed code %j without querying the store', async (badCode) => {
+    const store = storeFor(publicFact);
+
+    const result = await getPublicCertificateVerification(badCode, store);
+
+    expect(result).toEqual({ kind: 'not_found' });
+    expect(store.readPublic).not.toHaveBeenCalled();
+  });
+
+  it('normalizes lowercase and padded codes before reading the store', async () => {
+    const store = storeFor(publicFact);
+
+    const result = await getPublicCertificateVerification('  cert-abcd-2345  ', store);
+
+    expect(store.readPublic).toHaveBeenCalledWith('CERT-ABCD-2345');
+    expect(result.kind).toBe('active');
+  });
 });

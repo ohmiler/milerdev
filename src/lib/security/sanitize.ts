@@ -76,6 +76,8 @@ function hastToHtml(node: HastNode): string {
   return '';
 }
 
+const SAFE_DATA_LANGUAGE_RE = /^[a-z0-9_+-]{1,40}$/i;
+
 /**
  * Re-highlight <pre><code> blocks in an HTML string using lowlight (server-side).
  * Tiptap's getHTML() does not include hljs spans, so we process them here.
@@ -95,7 +97,8 @@ export function highlightCodeBlocks(html: string): string {
           ? lowlight.highlight(lang, code)
           : lowlight.highlightAuto(code);
         const highlighted = hastToHtml(tree as HastNode);
-        const langAttr = lang ? ` data-language="${lang}"` : '';
+        const safeLang = lang && SAFE_DATA_LANGUAGE_RE.test(lang) ? lang : undefined;
+        const langAttr = safeLang ? ` data-language="${safeLang}"` : '';
         return `<pre${langAttr}><code>${highlighted}</code></pre>`;
       } catch {
         return _match;
@@ -140,6 +143,24 @@ export function getExcerpt(html: string, maxLength: number = 200): string {
     return text.slice(0, maxLength).trimEnd() + '...';
 }
 
+// Highlight.js v11 emits `hljs-*` token classes plus a fixed set of sub-scope suffixes.
+// TipTap stores `<code class="language-*">` before server-side highlightCodeBlocks() runs.
+export const RICH_CONTENT_ALLOWED_CLASSES: sanitizeHtml.IOptions['allowedClasses'] = {
+    code: [/^hljs-[a-z0-9_-]+$/, /^language-[a-z0-9_+-]+$/i],
+    span: [/^hljs-[a-z0-9_-]+$/, 'function_', 'class_', 'language_', 'constant_', 'inherited__'],
+};
+
+export const enforceSafeAnchorTarget: sanitizeHtml.Transformer = (tagName, attribs) => {
+    const nextAttribs = { ...attribs };
+    if (nextAttribs.target?.toLowerCase() === '_blank') {
+        nextAttribs.target = '_blank';
+        nextAttribs.rel = 'noopener noreferrer';
+    } else {
+        delete nextAttribs.target;
+    }
+    return { tagName, attribs: nextAttribs };
+};
+
 /**
  * Sanitize HTML allowing safe tags for rich content display.
  */
@@ -158,10 +179,17 @@ export function sanitizeRichContent(html: string): string {
         allowedAttributes: {
             'a': ['href', 'target', 'rel'],
             'img': ['src', 'alt', 'width', 'height'],
-            'pre': ['class', 'data-language'],
-            '*': ['class'],
+            'pre': ['data-language'],
         },
+        allowedClasses: RICH_CONTENT_ALLOWED_CLASSES,
         allowedSchemes: ['http', 'https', 'mailto'],
+        allowedSchemesByTag: {
+            img: ['http', 'https'],
+        },
+        allowProtocolRelative: false,
+        transformTags: {
+            a: enforceSafeAnchorTarget,
+        },
     });
 }
 
