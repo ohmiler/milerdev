@@ -9,6 +9,7 @@ import { sendEnrollmentEmail, sendPaymentConfirmation } from '@/lib/notification
 import { fulfillManualPayment } from '@/lib/commerce/payment-fulfillment';
 import { MAX_RECONCILIATION_RETRIES } from '@/lib/commerce/reconciliation';
 import { logError } from '@/lib/error-handler';
+import { runAfterResponse } from '@/lib/runtime/background-task';
 
 const reconciliationActionSchema = z.object({
   action: z.enum(['approve', 'reject']),
@@ -113,9 +114,10 @@ export async function POST(
       return NextResponse.json({ error: result.code }, { status });
     }
 
-    sendApprovalMessages(payment).catch((error) => {
-      logError(error, { action: 'admin.reconciliation.payment_id.retry.email_failed' });
-    });
+    runAfterResponse(
+      () => sendApprovalMessages(payment),
+      'admin.reconciliation.payment_id.retry.email_failed',
+    );
 
     return NextResponse.json({
       success: true,

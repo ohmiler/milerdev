@@ -7,6 +7,7 @@ import { stripe } from '@/lib/commerce/stripe';
 import { fulfillStripeCheckoutSession } from '@/lib/commerce/payment-fulfillment';
 import { loadPaymentRecord } from '@/lib/commerce/payment-records';
 import { derivePaymentPresentation, type PaymentTarget } from '@/lib/commerce/payment-presentation';
+import { logError } from '@/lib/error-handler';
 
 export type LearningStart = { href: string; label: string };
 
@@ -53,8 +54,9 @@ export async function loadPaymentReturn(userId: string, type: 'course' | 'bundle
       if (result.status === 'rejected') return unconfirmed;
     }
     return await loadPaymentRecord(userId, metadata.paymentId) ?? unconfirmed;
-  } catch {
-    // Provider errors can contain sensitive request details. Never expose or log them here.
+  } catch (error) {
+    // logError redacts provider payloads in production while preserving observability.
+    logError(error, { action: 'commerce.payment_return.stripe_failed' });
     return unconfirmed;
   }
 }

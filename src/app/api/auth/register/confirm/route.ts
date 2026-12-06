@@ -5,6 +5,7 @@ import { authRateLimitUnavailableResponse, consumeAuthRateLimit } from '@/lib/au
 import { completeEmailRegistration } from '@/lib/auth/email-registration';
 import { newPasswordSchema } from '@/lib/auth/password-validation';
 import { PasswordSecurityError } from '@/lib/auth/password-errors';
+import { logError } from '@/lib/error-handler';
 
 const schema = z.object({
     token: z.string().regex(/^[a-f0-9]{64}$/),
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ message: 'ยืนยันอีเมลและสร้างบัญชีแล้ว', ...result });
     } catch (error) {
         if (error instanceof PasswordSecurityError) return NextResponse.json({ error: error.message }, { status: error.status });
-        console.error('[Registration] Confirmation failed');
+        logError(error, { action: 'auth.registration.confirm_failed' });
         return NextResponse.json({ error: 'เกิดข้อผิดพลาด กรุณาลองใหม่' }, { status: 500 });
     }
 }

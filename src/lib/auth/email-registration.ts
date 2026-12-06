@@ -6,6 +6,7 @@ import { db } from '@/lib/db';
 import { emailRegistrations, users } from '@/lib/db/schema';
 import { sendRegistrationVerificationEmail } from '@/lib/notifications/email';
 import { createAuthReturnHref, resolveSafeAuthReturn } from '@/lib/auth/safe-auth-return';
+import { logEvent } from '@/lib/error-handler';
 
 export const REGISTRATION_TTL_MS = 30 * 60 * 1000;
 export const REGISTRATION_ACCEPTED = { message: 'ตรวจสอบคำขอแล้ว', retryAfterSeconds: 60 };
@@ -52,7 +53,7 @@ export async function requestEmailRegistration(email: string, callbackUrl: unkno
     const sent = await sendRegistrationVerificationEmail({ email, token, returnTo }).catch(() => false);
     if (!sent) {
         await db.delete(emailRegistrations).where(eq(emailRegistrations.tokenHash, tokenHash));
-        console.error('[Registration] Verification email delivery failed');
+        logEvent('auth.registration.email_delivery_failed', 'error');
     }
     await cleanupExpiredEmailRegistrations().catch(() => undefined);
 }

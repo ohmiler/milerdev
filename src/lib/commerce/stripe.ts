@@ -10,6 +10,8 @@ export function getStripe(): Stripe {
             // Pinned so an SDK upgrade never changes the API version silently; move it on purpose.
             apiVersion: '2026-11-18.endive',
             typescript: true,
+            timeout: 15_000,
+            maxNetworkRetries: 1,
         });
     }
     return _stripe;

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import * as Sentry from '@sentry/nextjs';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -24,6 +25,7 @@ export default function LearnError({
   const courseHref = slug ? `/courses/${slug}` : '/courses';
 
   useEffect(() => {
+    Sentry.captureException(error);
     console.error('Learning workspace error:', error);
   }, [error]);
 

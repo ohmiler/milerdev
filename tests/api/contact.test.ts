@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   rateLimitResponse: vi.fn(),
   sendContactNotification: vi.fn(),
   logError: vi.fn(),
+  logEvent: vi.fn(),
 }));
 
 vi.mock('@/lib/auth/rate-limit', () => ({
@@ -27,10 +28,11 @@ vi.mock('@/lib/notifications/email', () => ({
 
 vi.mock('@/lib/error-handler', () => ({
   logError: mocks.logError,
+  logEvent: mocks.logEvent,
 }));
 
 import { POST } from '@/app/api/contact/route';
-import { CONTACT_TOPICS } from '@/lib/content/contact';
+import { CONTACT_EMAIL, CONTACT_TOPICS } from '@/lib/content/contact';
 
 function postJson(body: unknown) {
   return POST(
@@ -193,5 +195,16 @@ describe('POST /api/contact', () => {
     const globalUnavailableRes = await postJson(validPayload());
     expect(globalUnavailableRes.status).toBe(503);
     expect(mocks.sendContactNotification).not.toHaveBeenCalled();
+  });
+
+  it('returns 503 with fallback email when sendContactNotification fails so the form preserves input', async () => {
+    mocks.sendContactNotification.mockResolvedValueOnce(false);
+
+    const res = await postJson(validPayload());
+    const body = await res.json();
+
+    expect(res.status).toBe(503);
+    expect(body.error).toContain(CONTACT_EMAIL);
+    expect(mocks.logEvent).toHaveBeenCalledWith('contact.delivery_failed', 'error');
   });
 });

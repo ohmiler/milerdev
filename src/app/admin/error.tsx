@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import * as Sentry from '@sentry/nextjs';
 import Link from 'next/link';
 import { RotateCcw } from 'lucide-react';
 import { AdminErrorState } from '@/components/admin/ui/AdminOperations';
@@ -15,6 +16,7 @@ export default function AdminError({
   retry: () => void;
 }) {
   useEffect(() => {
+    Sentry.captureException(error);
     console.error('Admin page error:', error);
   }, [error]);
 

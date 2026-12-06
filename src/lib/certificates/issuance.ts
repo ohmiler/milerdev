@@ -9,7 +9,8 @@ import { activeCertificateColumns, type ActiveCertificate } from '@/lib/db/proje
 import { certificates, courses, enrollments, users } from '@/lib/db/schema';
 import { isDuplicateKeyError } from '@/lib/db/safe-insert';
 import { sendCertificateEmail } from '@/lib/notifications/email';
-import { logError } from '@/lib/error-handler';
+import { logEvent } from '@/lib/error-handler';
+import { runAfterResponse } from '@/lib/runtime/background-task';
 
 export class CertificateNotFoundError extends Error {
   readonly entity: 'user' | 'course';
@@ -149,15 +150,18 @@ async function issueCertificateWithAuthority(
   if (outcome.kind === 'issued') {
     const { certificate, delivery } = outcome;
     if (delivery.email) {
-      void sendCertificateEmail({
-        email: delivery.email,
-        name: delivery.name || 'ผู้เรียน',
-        courseName: delivery.courseTitle,
-        certificateCode: certificate.certificateCode,
-      }).catch((error) => logError(
-        error instanceof Error ? error : new Error(String(error)),
-        { action: 'certificate.email.failed' },
-      ));
+      const recipientEmail = delivery.email;
+      runAfterResponse(async () => {
+        const sent = await sendCertificateEmail({
+          email: recipientEmail,
+          name: delivery.name || 'ผู้เรียน',
+          courseName: delivery.courseTitle,
+          certificateCode: certificate.certificateCode,
+        });
+        if (sent === false) {
+          logEvent('certificate.email_delivery_incomplete', 'warn');
+        }
+      }, 'certificate.email.failed');
     }
   }
 

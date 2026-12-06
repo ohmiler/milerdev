@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 import { resolveBunnyImageHostPatterns } from "./src/lib/media/bunny-hosts";
 
 const nextConfig: NextConfig = {
@@ -59,4 +60,25 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+const hasSentryUploadConfig = Boolean(
+  process.env.SENTRY_AUTH_TOKEN?.trim()
+  && process.env.SENTRY_ORG?.trim()
+  && process.env.SENTRY_PROJECT?.trim(),
+);
+
+const sentryConfig: NextConfig = withSentryConfig(nextConfig, {
+  silent: !process.env.CI,
+  telemetry: false,
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  sourcemaps: {
+    disable: !hasSentryUploadConfig,
+    deleteSourcemapsAfterUpload: true,
+  },
+  routeManifestInjection: {
+    exclude: [/^\/admin(?:\/|$)/],
+  },
+});
+
+export default sentryConfig;

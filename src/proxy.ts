@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 import { getClientThrottleKeyFromHeaders } from '@/lib/security/client-ip';
+import { parseSentryDsnOrigin } from '@/lib/observability/sentry-scrub';
 import {
     DEFAULT_MAX_RATE_LIMIT_ENTRIES,
     DEFAULT_MAX_RATE_LIMIT_ENTRIES_PER_NAMESPACE,
@@ -18,6 +19,8 @@ const ADMIN_RATE_LIMIT = { maxRequests: 60, windowMs: RATE_LIMIT_WINDOW_MS } as 
 const LOGIN_RATE_LIMIT = { maxRequests: 10, windowMs: RATE_LIMIT_WINDOW_MS } as const;
 const OG_IMAGE_RATE_LIMIT = { maxRequests: 20, windowMs: RATE_LIMIT_WINDOW_MS } as const;
 const SERVER_ACTION_HEADER = 'next-action';
+const REQUEST_ID_HEADER = 'x-request-id';
+const SAFE_REQUEST_ID_PATTERN = /^[a-zA-Z0-9._-]{8,64}$/;
 const GENERIC_AUTH_SIGNIN_PATH = '/api/auth/signin';
 const API_CONTENT_SECURITY_POLICY = "default-src 'none'; frame-ancestors 'none'";
 const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -182,6 +185,14 @@ function isBodylessRequest(request: NextRequest): boolean {
     return !contentLength || contentLength === '0';
 }
 
+function resolveRequestId(request: NextRequest): string {
+    const incoming = request.headers.get(REQUEST_ID_HEADER)?.trim();
+    if (incoming && SAFE_REQUEST_ID_PATTERN.test(incoming)) {
+        return incoming;
+    }
+    return crypto.randomUUID();
+}
+
 function buildDocumentContentSecurityPolicy(
     isProduction: boolean,
     includeUpgradeInsecureRequests: boolean
@@ -192,6 +203,10 @@ function buildDocumentContentSecurityPolicy(
     const imgSrc = isProduction
         ? "img-src 'self' data: blob: https:"
         : "img-src 'self' data: blob: https: http:";
+    const sentryOrigin = parseSentryDsnOrigin(process.env.NEXT_PUBLIC_SENTRY_DSN);
+    const connectSrc = sentryOrigin
+        ? `connect-src 'self' https://api.stripe.com ${sentryOrigin}`
+        : "connect-src 'self' https://api.stripe.com";
 
     return [
         "default-src 'self'",
@@ -199,7 +214,7 @@ function buildDocumentContentSecurityPolicy(
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         imgSrc,
         "font-src 'self' https://fonts.gstatic.com",
-        "connect-src 'self' https://api.stripe.com",
+        connectSrc,
         "frame-src 'self' https://js.stripe.com https://iframe.mediadelivery.net https://video.bunnycdn.com https://www.youtube-nocookie.com https://player.vimeo.com",
         "frame-ancestors 'self'",
         "object-src 'none'",
@@ -234,13 +249,15 @@ function appendVaryHeader(headers: Headers, token: string): void {
 function applySecurityHeaders(
     request: NextRequest,
     pathname: string,
-    response: NextResponse
+    response: NextResponse,
+    requestId?: string
 ): NextResponse {
     const isProduction = process.env.NODE_ENV === 'production';
 
     Object.entries(baseSecurityHeaders).forEach(([key, value]) => {
         response.headers.set(key, value);
     });
+    response.headers.set(REQUEST_ID_HEADER, requestId ?? resolveRequestId(request));
 
     if (isDocumentRequest(request, pathname)) {
         response.headers.set(
@@ -409,7 +426,15 @@ export function proxy(request: NextRequest) {
         }
     }
 
-    const response = NextResponse.next();
+    const requestId = resolveRequestId(request);
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set(REQUEST_ID_HEADER, requestId);
+
+    const response = NextResponse.next({
+        request: {
+            headers: requestHeaders,
+        },
+    });
 
     if (isPrivateAuthenticatedApiRead(request, pathname)) {
         if (!response.headers.has('Cache-Control')) {
@@ -418,7 +443,7 @@ export function proxy(request: NextRequest) {
         appendVaryHeader(response.headers, 'Cookie');
     }
 
-    return applySecurityHeaders(request, pathname, response);
+    return applySecurityHeaders(request, pathname, response, requestId);
 }
 
 // Configure which paths the proxy runs on:

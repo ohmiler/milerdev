@@ -4,8 +4,13 @@ import { NextResponse } from 'next/server';
 
 import { auth } from '@/lib/auth';
 import { isDuplicateKeyError } from '@/lib/db/safe-insert';
-import { sendEnrollmentEmail, sendPaymentConfirmation } from '@/lib/notifications/email';
-import { logError } from '@/lib/error-handler';
+import {
+  sendEnrollmentEmail,
+  sendPaymentConfirmation,
+  sendVerifyingSlipAlert,
+} from '@/lib/notifications/email';
+import { logError, logEvent } from '@/lib/error-handler';
+import { runAfterResponse } from '@/lib/runtime/background-task';
 import { decimalToMinorUnits } from '@/lib/commerce/payment-fulfillment';
 import {
   claimPromptPayIntent,
@@ -155,14 +160,30 @@ export async function handlePromptPaySlip(
           signal: controller.signal,
         },
       );
-      slipResult = await response.json();
+      const contentType = response.headers.get('content-type')?.toLowerCase() ?? '';
+      if (!response.ok || contentType.includes('text/html')) {
+        throw new Error(`SLIPOK_HTTP_${response.status}`);
+      }
+      const parsedPayload = await response.json();
+      if (!parsedPayload || typeof parsedPayload !== 'object') {
+        throw new Error('SLIPOK_INVALID_PAYLOAD');
+      }
+      slipResult = parsedPayload as typeof slipResult;
     } catch (error) {
-      if (!(error instanceof DOMException && error.name === 'AbortError')) {
+      const isTimeout = error instanceof DOMException && error.name === 'AbortError';
+      if (isTimeout) {
+        logEvent('commerce.promptpay.slip_timeout_verifying', 'warn');
+        runAfterResponse(
+          () => sendVerifyingSlipAlert({ paymentId, targetType }),
+          'commerce.promptpay.verifying_alert_failed',
+        );
+      } else {
+        logError(error, { action: 'commerce.promptpay.provider_failed' });
         await releasePromptPayIntent(paymentId);
       }
       return NextResponse.json({
         success: false,
-        error: error instanceof DOMException && error.name === 'AbortError'
+        error: isTimeout
           ? 'การตรวจสอบใช้เวลานานเกินไป ระบบจะเก็บรายการไว้เพื่อตรวจสอบ'
           : 'ไม่สามารถเชื่อมต่อระบบตรวจสอบสลิปได้ กรุณาลองใหม่',
       }, { status: 503 });
@@ -215,24 +236,29 @@ export async function handlePromptPaySlip(
 
     if (session.user.email && session.user.name && fulfilled.status === 'fulfilled' && fulfilled.emailDetails) {
       const details = fulfilled.emailDetails;
-      Promise.all([
-        sendPaymentConfirmation({
-          email: session.user.email,
-          name: session.user.name,
-          courseName: details.courseCount ? `${details.title} (ชุดคอร์ส)` : details.title,
-          amount: Number(fulfilled.payment.amount),
-          paymentId,
-        }),
-        sendEnrollmentEmail({
-          email: session.user.email,
-          name: session.user.name,
-          courseName: details.courseCount ? `${details.title} (${details.courseCount} คอร์ส)` : details.title,
-          courseSlug: details.firstCourseSlug,
-        }),
-      ]).catch((error) => logError(
-        error instanceof Error ? error : new Error(String(error)),
-        { action: 'commerce.promptpay.email_failed' },
-      ));
+      const recipientEmail = session.user.email;
+      const recipientName = session.user.name;
+      const amount = Number(fulfilled.payment.amount);
+      runAfterResponse(async () => {
+        const [confirmationSent, enrollmentSent] = await Promise.all([
+          sendPaymentConfirmation({
+            email: recipientEmail,
+            name: recipientName,
+            courseName: details.courseCount ? `${details.title} (ชุดคอร์ส)` : details.title,
+            amount,
+            paymentId,
+          }),
+          sendEnrollmentEmail({
+            email: recipientEmail,
+            name: recipientName,
+            courseName: details.courseCount ? `${details.title} (${details.courseCount} คอร์ส)` : details.title,
+            courseSlug: details.firstCourseSlug,
+          }),
+        ]);
+        if (!confirmationSent || !enrollmentSent) {
+          logEvent('commerce.promptpay.email_delivery_incomplete', 'warn');
+        }
+      }, 'commerce.promptpay.email_failed');
     }
 
     return NextResponse.json({

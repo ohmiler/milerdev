@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { logError } from '@/lib/error-handler';
+import { logError, logEvent } from '@/lib/error-handler';
+import { runAfterResponse } from '@/lib/runtime/background-task';
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { enrollments, courses } from "@/lib/db/schema";
@@ -120,12 +121,19 @@ export async function POST(request: Request) {
 
         // Send enrollment email (non-blocking)
         if (session.user.email && session.user.name) {
-            sendEnrollmentEmail({
-                email: session.user.email,
-                name: session.user.name,
-                courseName: course.title,
-                courseSlug: course.slug,
-            }).catch((err) => logError(err instanceof Error ? err : new Error(String(err)), { action: 'enroll.email_failed' }));
+            const recipientEmail = session.user.email;
+            const recipientName = session.user.name;
+            runAfterResponse(async () => {
+                const sent = await sendEnrollmentEmail({
+                    email: recipientEmail,
+                    name: recipientName,
+                    courseName: course.title,
+                    courseSlug: course.slug,
+                });
+                if (sent === false) {
+                    logEvent('enroll.email_delivery_incomplete', 'warn');
+                }
+            }, 'enroll.email_failed');
         }
 
         return NextResponse.json(enrollment, { status: 201 });

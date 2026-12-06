@@ -7,10 +7,11 @@ vi.mock('@/lib/security/rate-limit', () => ({
   rateLimitResponse: vi.fn(),
 }));
 vi.mock('@/lib/notifications/email', () => ({
-  sendEnrollmentEmail: vi.fn(() => Promise.resolve()),
-  sendPaymentConfirmation: vi.fn(() => Promise.resolve()),
+  sendEnrollmentEmail: vi.fn(() => Promise.resolve(true)),
+  sendPaymentConfirmation: vi.fn(() => Promise.resolve(true)),
+  sendVerifyingSlipAlert: vi.fn(() => Promise.resolve(true)),
 }));
-vi.mock('@/lib/error-handler', () => ({ logError: vi.fn() }));
+vi.mock('@/lib/error-handler', () => ({ logError: vi.fn(), logEvent: vi.fn() }));
 vi.mock('@/lib/commerce/promptpay-fulfillment', () => ({
   claimPromptPayIntent: vi.fn(),
   fulfillPromptPayIntent: vi.fn(),
@@ -18,7 +19,8 @@ vi.mock('@/lib/commerce/promptpay-fulfillment', () => ({
 }));
 
 import { auth } from '@/lib/auth';
-import { logError } from '@/lib/error-handler';
+import { logError, logEvent } from '@/lib/error-handler';
+import { sendVerifyingSlipAlert } from '@/lib/notifications/email';
 import {
   claimPromptPayIntent,
   fulfillPromptPayIntent,
@@ -404,6 +406,45 @@ describe('PromptPay slip receiver and transfer time', () => {
     expect(response.status).toBe(400);
     expect(releasePromptPayIntent).toHaveBeenCalledWith('payment-1');
     expect(fulfillPromptPayIntent).not.toHaveBeenCalled();
+    provider.mockRestore();
+  });
+
+  it('releases the intent and logs an error when SlipOK returns a non-OK HTML error page', async () => {
+    claimed('payment-1');
+    const provider = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response('<html>502 Bad Gateway</html>', {
+        status: 502,
+        headers: { 'content-type': 'text/html' },
+      }),
+    );
+
+    const { POST } = await import('@/app/api/slip/verify/route');
+    const response = await POST(slipRequest('payment-1'));
+
+    expect(response.status).toBe(503);
+    expect(releasePromptPayIntent).toHaveBeenCalledWith('payment-1');
+    expect(logError).toHaveBeenCalledWith(expect.any(Error), { action: 'commerce.promptpay.provider_failed' });
+    provider.mockRestore();
+  });
+
+  it('keeps the intent in verifying, logs a warning, and alerts operators on SlipOK timeout', async () => {
+    claimed('payment-1');
+    const provider = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(
+      new DOMException('The operation was aborted', 'AbortError'),
+    );
+
+    const { POST } = await import('@/app/api/slip/verify/route');
+    const response = await POST(slipRequest('payment-1'));
+
+    expect(response.status).toBe(503);
+    expect(releasePromptPayIntent).not.toHaveBeenCalled();
+    expect(logEvent).toHaveBeenCalledWith('commerce.promptpay.slip_timeout_verifying', 'warn');
+    await vi.waitFor(() => {
+      expect(sendVerifyingSlipAlert).toHaveBeenCalledWith({
+        paymentId: 'payment-1',
+        targetType: 'course',
+      });
+    });
     provider.mockRestore();
   });
 });

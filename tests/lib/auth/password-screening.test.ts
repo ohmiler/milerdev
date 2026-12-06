@@ -1,10 +1,14 @@
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const logEventMock = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/error-handler', () => ({ logEvent: logEventMock }));
+
 import { assertPasswordNotCompromised } from '@/lib/auth/password-screening';
 const password = 'a unique synthetic passphrase';
 const digest = createHash('sha1').update(password).digest('hex').toUpperCase();
 const fetchMock = vi.fn();
-beforeEach(() => { fetchMock.mockReset(); vi.stubGlobal('fetch', fetchMock); });
+beforeEach(() => { fetchMock.mockReset(); logEventMock.mockReset(); vi.stubGlobal('fetch', fetchMock); });
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 describe('Pwned Passwords range screening', () => {
   it('sends only the prefix with padding, never a password, full digest or identity', async () => {
@@ -47,5 +51,16 @@ describe('Pwned Passwords range screening', () => {
     const check = expect(assertPasswordNotCompromised(password)).rejects.toMatchObject({ status: 503 });
     await vi.advanceTimersByTimeAsync(5000);
     await check;
+    expect(logEventMock).toHaveBeenCalledWith('auth.hibp.unavailable', 'warn');
+  });
+
+  it('retries once on a transient upstream 503 and succeeds when the retry returns a clean response', async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response('Service Unavailable', { status: 503 }))
+      .mockResolvedValueOnce(new Response(`${digest.slice(5)}:0\r\n`));
+
+    await expect(assertPasswordNotCompromised(password)).resolves.toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(logEventMock).not.toHaveBeenCalled();
   });
 });

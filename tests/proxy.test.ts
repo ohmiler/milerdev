@@ -313,6 +313,36 @@ describe('proxy', () => {
                 expect(response.headers.get('x-xss-protection')).toBeNull();
             }
         });
+
+        it('emits x-request-id on every response, preserves safe caller IDs, and appends exact NEXT_PUBLIC_SENTRY_DSN origin to connect-src when configured', async () => {
+            vi.stubEnv('NODE_ENV', 'production');
+            vi.stubEnv('NEXT_PUBLIC_SENTRY_DSN', 'https://pub@o999.ingest.us.sentry.io/42');
+            const { proxy } = await loadProxy();
+
+            const echoed = proxy(
+                makeRequest('/courses', {
+                    method: 'GET',
+                    headers: {
+                        accept: 'text/html',
+                        'x-request-id': 'req_valid_123456',
+                    },
+                })
+            );
+            expect(echoed.headers.get('x-request-id')).toBe('req_valid_123456');
+            const directives = parseCspDirectives(echoed.headers.get('content-security-policy')!);
+            expect(directives['connect-src']).toContain('https://o999.ingest.us.sentry.io');
+
+            const generated = proxy(
+                makeRequest('/api/health', {
+                    method: 'GET',
+                    headers: { 'x-request-id': 'bad header with spaces!' },
+                })
+            );
+            const requestId = generated.headers.get('x-request-id');
+            expect(requestId).toBeTruthy();
+            expect(requestId).not.toContain('bad');
+            expect(requestId).toMatch(/^[a-zA-Z0-9._-]{8,64}$/);
+        });
     });
 
     describe('OG image rate limiting', () => {

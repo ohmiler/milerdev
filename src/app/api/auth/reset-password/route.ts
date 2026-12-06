@@ -11,7 +11,7 @@ import {
     consumeAuthRateLimit,
 } from '@/lib/auth/rate-limit';
 import { resolveSafeAuthReturn, type SafeAuthReturnPath } from '@/lib/auth/safe-auth-return';
-import { logError } from '@/lib/error-handler';
+import { logError, logEvent } from '@/lib/error-handler';
 
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
 const DUPLICATE_RESET_SUPPRESSION_MS = 5 * 60 * 1000;
@@ -86,8 +86,8 @@ export async function POST(request: Request) {
         }));
 
         return NextResponse.json(RESET_REQUEST_ACCEPTED);
-    } catch {
-        console.error('Password reset request failed');
+    } catch (error) {
+        logError(error, { action: 'auth.reset.handler_failed' });
         return NextResponse.json(
             { error: 'เกิดข้อผิดพลาด กรุณาลองใหม่' },
             { status: 500 }
@@ -170,7 +170,7 @@ async function issuePasswordReset(email: string, returnTo: SafeAuthReturnPath): 
                     eq(users.resetToken, resetTokenHash)
                 ));
 
-            console.error('[Reset] Password reset email delivery failed');
+            logEvent('auth.reset.email_delivery_failed', 'error');
         }
     }
 }

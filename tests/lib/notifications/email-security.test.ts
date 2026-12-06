@@ -70,6 +70,9 @@ describe('email SMTP security boundary', () => {
             host: 'smtp.example.test',
             port: 587,
             secure: false,
+            connectionTimeout: 10_000,
+            greetingTimeout: 10_000,
+            socketTimeout: 10_000,
             auth: {
                 user: 'mailer@example.test',
                 pass: 'test-password',

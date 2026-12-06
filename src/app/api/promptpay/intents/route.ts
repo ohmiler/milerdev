@@ -206,7 +206,8 @@ export async function GET(request: Request) {
     const result = await loadPromptPayPresentation(session.user.id, parsed.data);
     if (!result) return NextResponse.json({ error: 'ไม่พบรายการ' }, { status: 404 });
     return NextResponse.json(result, { headers: { 'Cache-Control': 'private, no-store' } });
-  } catch {
+  } catch (error) {
+    logError(error, { action: 'promptpay.intents.status_failed' });
     return NextResponse.json({ error: 'ยังตรวจสอบสถานะไม่ได้' }, { status: 503 });
   }
 }

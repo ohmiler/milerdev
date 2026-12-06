@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import * as Sentry from '@sentry/nextjs';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { CircleAlert, RotateCcw } from 'lucide-react';
@@ -27,6 +28,7 @@ export default function DashboardError({
   const current = resolveAccountSection(pathname);
 
   useEffect(() => {
+    Sentry.captureException(error);
     console.error('Dashboard route error:', error);
   }, [error]);
 

@@ -43,6 +43,7 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@paralleldrive/cuid2": "^3.3.0",
+    "@sentry/nextjs": "^11.23.0",
     "@tiptap/extension-code-block-lowlight": "^3.35.1",
     "@tiptap/extension-link": "^3.35.1",
     "@tiptap/pm": "^3.35.1",

@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { CONTACT_TOPICS } from '@/lib/content/contact';
+import { CONTACT_EMAIL, CONTACT_TOPICS } from '@/lib/content/contact';
 import { authRateLimitUnavailableResponse, consumeAuthRateLimit } from '@/lib/auth/rate-limit';
 import { getClientIP, getClientThrottleKey, rateLimitResponse } from '@/lib/security/rate-limit';
 import { sendContactNotification } from '@/lib/notifications/email';
-import { logError } from '@/lib/error-handler';
+import { logError, logEvent } from '@/lib/error-handler';
 
 const CONTACT_IP_RATE_LIMIT = {
     namespace: 'contact',
@@ -81,7 +81,16 @@ export async function POST(request: Request) {
         }
 
         // Send email to admin via Resend (or SMTP fallback)
-        await sendContactNotification({ name, email, subject, message, clientIP });
+        const sent = await sendContactNotification({ name, email, subject, message, clientIP });
+        if (!sent) {
+            logEvent('contact.delivery_failed', 'error');
+            return NextResponse.json(
+                {
+                    error: `ระบบส่งข้อความขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้ง หรือติดต่อโดยตรงที่ ${CONTACT_EMAIL}`,
+                },
+                { status: 503 },
+            );
+        }
 
         return NextResponse.json({ success: true });
     } catch (error) {

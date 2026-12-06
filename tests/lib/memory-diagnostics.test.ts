@@ -20,6 +20,8 @@ describe('memory diagnostics', () => {
             memoryUsage,
             ['Timeout', 'TCPSocketWrap', 'Timeout']
         )).toEqual({
+            timestamp: expect.any(String),
+            level: 'info',
             event: 'runtime_memory',
             rssMb: 256,
             heapUsedMb: 64,

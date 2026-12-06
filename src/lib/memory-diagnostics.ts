@@ -6,6 +6,8 @@ type DiagnosticState = { started: boolean };
 type TimerHandle = { unref?: () => void };
 
 export type MemoryDiagnosticSnapshot = {
+    timestamp: string;
+    level: 'info';
     event: 'runtime_memory';
     rssMb: number;
     heapUsedMb: number;
@@ -44,6 +46,8 @@ export function createMemoryDiagnosticSnapshot(
         : []
 ): MemoryDiagnosticSnapshot {
     return {
+        timestamp: new Date().toISOString(),
+        level: 'info',
         event: 'runtime_memory',
         rssMb: toMb(memoryUsage.rss),
         heapUsedMb: toMb(memoryUsage.heapUsed),

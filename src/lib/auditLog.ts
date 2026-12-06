@@ -5,6 +5,7 @@ import { auditLogs } from '@/lib/db/schema';
 import { createId } from '@paralleldrive/cuid2';
 import { headers } from 'next/headers';
 import { getClientIPFromHeaders } from '@/lib/security/rate-limit';
+import { logError } from '@/lib/error-handler';
 
 export interface AuditLogParams {
   userId: string;
@@ -70,7 +71,7 @@ export async function logAudit({
       oldValue,
       newValue,
     }, context));
-  } catch {
-    console.error('Failed to write audit log');
+  } catch (error) {
+    logError(error, { action: 'audit_log.write_failed' });
   }
 }

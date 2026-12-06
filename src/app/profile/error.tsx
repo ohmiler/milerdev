@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import * as Sentry from '@sentry/nextjs';
 import Link from 'next/link';
 import { CircleAlert, RotateCcw } from 'lucide-react';
 import LearnerAccountShell from '@/components/account/LearnerAccountShell';
@@ -15,6 +16,7 @@ export default function ProfileError({
   retry: () => void;
 }) {
   useEffect(() => {
+    Sentry.captureException(error);
     console.error('Profile route error:', error);
   }, [error]);
 

@@ -4,6 +4,7 @@ import Stripe from 'stripe';
 import { stripe } from '@/lib/commerce/stripe';
 import { sendEnrollmentEmail, sendPaymentConfirmation } from '@/lib/notifications/email';
 import { logError, logEvent } from '@/lib/error-handler';
+import { runAfterResponse } from '@/lib/runtime/background-task';
 import { fulfillStripeCheckoutSession } from '@/lib/commerce/payment-fulfillment';
 import { loadPaymentRecipient } from '@/lib/commerce/payment-recipient';
 import {
@@ -151,10 +152,11 @@ export async function POST(request: Request) {
 
     // Emails go to the account that owns the payment, never to customer_details: the payer types
     // that email and name at Checkout, so it could be anyone's address and any text.
-    void loadPaymentRecipient(payment.userId).then((recipient) => {
+    runAfterResponse(async () => {
+      const recipient = await loadPaymentRecipient(payment.userId);
       if (!recipient) return;
       const name = recipient.name || 'Customer';
-      return Promise.all([
+      const [confirmationSent, enrollmentSent] = await Promise.all([
         sendPaymentConfirmation({
           email: recipient.email,
           name,
@@ -169,10 +171,10 @@ export async function POST(request: Request) {
           courseSlug: details.firstCourseSlug,
         }),
       ]);
-    }).catch((error) => logError(
-      error instanceof Error ? error : new Error(String(error)),
-      { action: 'stripe.webhook.email_failed' },
-    ));
+      if (confirmationSent === false || enrollmentSent === false) {
+        logEvent('stripe.webhook.email_delivery_incomplete', 'warn');
+      }
+    }, 'stripe.webhook.email_failed');
   }
 
   logEvent(`stripe.webhook.fulfilled.${result.status}`);

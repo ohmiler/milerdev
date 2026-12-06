@@ -25,6 +25,9 @@ function getTransporter(): Transporter | null {
             host: process.env.SMTP_HOST || 'smtp.gmail.com',
             port: parseInt(process.env.SMTP_PORT || '587'),
             secure: process.env.SMTP_SECURE === 'true',
+            connectionTimeout: EMAIL_TIMEOUT_MS,
+            greetingTimeout: EMAIL_TIMEOUT_MS,
+            socketTimeout: EMAIL_TIMEOUT_MS,
             auth: {
                 user: process.env.SMTP_USER,
                 pass: process.env.SMTP_PASS,
@@ -33,6 +36,9 @@ function getTransporter(): Transporter | null {
     }
     return _transporter;
 }
+
+const EMAIL_TIMEOUT_MS = 10_000;
+const EMAIL_RETRY_DELAY_MS = 300;
 
 const EMAIL_FROM = process.env.SMTP_FROM || 'MilerDev <noreply@milerdev.com>';
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://milerdev.com';
@@ -164,8 +170,28 @@ function noticeBox(message: string, tone: 'info' | 'danger' = 'info'): string {
 // =====================
 // SEND EMAIL HELPER
 // =====================
-function sanitizeEmailSubject(subject: string): string {
-    return subject.replace(/[\r\n]+/g, ' ').trim();
+function sanitizeEmailHeaderValue(value: string): string {
+    return value.replace(/[\r\n]+/g, ' ').trim();
+}
+
+function isTransientResendError(error: unknown): boolean {
+    if (!error || typeof error !== 'object') return false;
+    const statusCode = 'statusCode' in error ? Number((error as { statusCode?: unknown }).statusCode) : NaN;
+    return Number.isFinite(statusCode) && (statusCode >= 500 || statusCode === 429);
+}
+
+async function withEmailTimeout<T>(operation: () => Promise<T>): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+        return await Promise.race([
+            operation(),
+            new Promise<never>((_resolve, reject) => {
+                timer = setTimeout(() => reject(new Error('EMAIL_SEND_TIMEOUT')), EMAIL_TIMEOUT_MS);
+            }),
+        ]);
+    } finally {
+        if (timer) clearTimeout(timer);
+    }
 }
 
 async function sendEmail(
@@ -174,63 +200,112 @@ async function sendEmail(
     html: string,
     options?: { text?: string; replyTo?: string; priority?: 'high' | 'normal' },
 ): Promise<boolean> {
-    const safeSubject = sanitizeEmailSubject(subject);
-    try {
-        // Try Resend first (HTTP API — works on Railway)
-        const resend = getResend();
-        if (resend) {
-            const result = await resend.emails.send({
+    const safeSubject = sanitizeEmailHeaderValue(subject);
+    const safeReplyTo = options?.replyTo ? sanitizeEmailHeaderValue(options.replyTo) : undefined;
+    const resend = getResend();
+    const transporter = resend ? null : getTransporter();
+
+    if (!resend && !transporter) {
+        logEvent('email.provider.unavailable', 'warn');
+        return false;
+    }
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+            if (resend) {
+                const result = await withEmailTimeout(() => resend.emails.send({
+                    from: EMAIL_FROM,
+                    to,
+                    subject: safeSubject,
+                    html,
+                    ...(options?.text && { text: options.text }),
+                    ...(safeReplyTo && { replyTo: safeReplyTo }),
+                    ...(options?.priority === 'high' && {
+                        headers: {
+                            'X-Priority': '1',
+                            'X-MSMail-Priority': 'High',
+                            'Importance': 'high',
+                        },
+                    }),
+                }));
+                if (result.error) {
+                    if (attempt === 0 && isTransientResendError(result.error)) {
+                        await new Promise((resolve) => setTimeout(resolve, EMAIL_RETRY_DELAY_MS));
+                        continue;
+                    }
+                    logEvent('email.provider.rejected', 'warn');
+                    return false;
+                }
+                logEvent('email.resend.sent');
+                return true;
+            }
+
+            await withEmailTimeout(() => transporter!.sendMail({
                 from: EMAIL_FROM,
                 to,
                 subject: safeSubject,
                 html,
                 ...(options?.text && { text: options.text }),
-                ...(options?.replyTo && { replyTo: options.replyTo }),
+                ...(safeReplyTo && { replyTo: safeReplyTo }),
                 ...(options?.priority === 'high' && {
+                    priority: 'high',
                     headers: {
                         'X-Priority': '1',
                         'X-MSMail-Priority': 'High',
                         'Importance': 'high',
                     },
                 }),
-            });
-            if (result.error) {
-                logEvent('email.provider.rejected', 'warn');
-                return false;
-            }
-            logEvent('email.resend.sent');
+            }));
+            logEvent('email.smtp.sent');
             return true;
-        }
-
-        // Fallback to nodemailer (local dev)
-        const transporter = getTransporter();
-        if (!transporter) {
-            logEvent('email.provider.unavailable', 'warn');
+        } catch {
+            if (attempt === 0) {
+                await new Promise((resolve) => setTimeout(resolve, EMAIL_RETRY_DELAY_MS));
+                continue;
+            }
+            // Provider errors can contain recipients, message bodies or tokens.
+            logError(new Error('Email delivery failed'), { action: 'email.send.failed' });
             return false;
         }
-        await transporter.sendMail({
-            from: EMAIL_FROM,
-            to,
-            subject: safeSubject,
-            html,
-            ...(options?.text && { text: options.text }),
-            ...(options?.replyTo && { replyTo: options.replyTo }),
-            ...(options?.priority === 'high' && {
-                priority: 'high',
-                headers: {
-                    'X-Priority': '1',
-                    'X-MSMail-Priority': 'High',
-                    'Importance': 'high',
-                },
-            }),
-        });
-        logEvent('email.smtp.sent');
-        return true;
-    } catch {
-        // Provider errors can contain recipients, message bodies or tokens.
-        logError(new Error('Email delivery failed'), { action: 'email.send.failed' });
-        return false;
     }
+
+    return false;
+}
+
+export async function sendVerifyingSlipAlert({
+    paymentId,
+    targetType,
+}: {
+    paymentId: string;
+    targetType: 'course' | 'bundle';
+}): Promise<boolean> {
+    const adminEmail = process.env.CONTACT_EMAIL || CONTACT_EMAIL;
+    const reconciliationUrl = `${APP_URL}/admin/payments?tab=reconciliation`;
+    const safePaymentId = escapeHtml(paymentId);
+    const label = targetType === 'bundle' ? 'ชุดคอร์ส (Bundle)' : 'คอร์สเรียน';
+
+    const html = emailLayout(
+        `
+      <h2 style="color:${COLORS.ink};font-size:20px;line-height:1.35;margin:0 0 12px;font-weight:700;">แจ้งเตือน: รายการ PromptPay รอตรวจสอบ (SlipOK Timeout)</h2>
+      <p style="color:${COLORS.secondary};font-size:14px;line-height:1.7;margin:0 0 16px;">การตรวจสอบสลิปอัตโนมัติหมดเวลา ระบบจึงคงรายการไว้ในสถานะ <strong>verifying</strong> เพื่อรอแอดมินตรวจสอบและอนุมัติในคิว Reconciliation</p>
+      ${infoBox([
+          { label: 'Payment ID', value: `<span style="font-family:${MONO_STACK};">${safePaymentId}</span>` },
+          { label: 'ประเภทสินค้า', value: label },
+      ])}
+      <div style="margin-top:20px;">${button('เปิดคิวตรวจสอบการชำระเงิน', reconciliationUrl, COLORS.primary)}</div>
+    `,
+        `รายการ PromptPay รอตรวจสอบ: ${paymentId}`,
+    );
+
+    return sendEmail(
+        adminEmail,
+        `[Alert] PromptPay slip verifying timeout (${paymentId})`,
+        html,
+        {
+            text: `PromptPay slip verification timed out and remains in verifying state.\nPayment ID: ${paymentId}\nType: ${targetType}\nReconciliation queue: ${reconciliationUrl}`,
+            priority: 'high',
+        },
+    );
 }
 
 // =====================

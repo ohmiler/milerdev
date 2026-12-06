@@ -8,7 +8,8 @@ import { sendEnrollmentEmail } from '@/lib/notifications/email';
 import { checkRateLimit, rateLimits, rateLimitResponse } from '@/lib/security/rate-limit';
 import { fulfillFreeEnrollment } from '@/lib/commerce/free-enrollment-fulfillment';
 import { COURSE_NOT_READY, requireCourseHasLessons } from '@/lib/courses/availability';
-import { logError } from '@/lib/error-handler';
+import { logError, logEvent } from '@/lib/error-handler';
+import { runAfterResponse } from '@/lib/runtime/background-task';
 import { ACCESS_WITHDRAWN_MESSAGE } from '@/lib/learning/enrollment-access';
 
 // GET /api/enrollments - Get user's enrollments
@@ -130,12 +131,19 @@ export async function POST(request: Request) {
 
     // Send enrollment email (non-blocking)
     if (session.user.email) {
-      sendEnrollmentEmail({
-        email: session.user.email,
-        name: session.user.name || 'ผู้เรียน',
-        courseName: course.title,
-        courseSlug: course.slug,
-      }).catch((err) => logError(err, { action: 'enrollments.email_failed' }));
+      const recipientEmail = session.user.email;
+      const recipientName = session.user.name || 'ผู้เรียน';
+      runAfterResponse(async () => {
+        const sent = await sendEnrollmentEmail({
+          email: recipientEmail,
+          name: recipientName,
+          courseName: course.title,
+          courseSlug: course.slug,
+        });
+        if (sent === false) {
+          logEvent('enrollments.email_delivery_incomplete', 'warn');
+        }
+      }, 'enrollments.email_failed');
     }
 
     return NextResponse.json(

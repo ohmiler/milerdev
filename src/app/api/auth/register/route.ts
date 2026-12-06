@@ -41,8 +41,8 @@ export async function POST(request: Request) {
             logError(error, { action: 'auth.registration.request_failed' });
         }));
         return NextResponse.json(REGISTRATION_ACCEPTED);
-    } catch {
-        console.error('[Registration] Request failed');
+    } catch (error) {
+        logError(error, { action: 'auth.registration.handler_failed' });
         return NextResponse.json({ error: 'เกิดข้อผิดพลาด กรุณาลองใหม่' }, { status: 500 });
     }
 }

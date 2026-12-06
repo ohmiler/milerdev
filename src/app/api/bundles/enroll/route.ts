@@ -9,7 +9,8 @@ import { checkRateLimit, rateLimits, rateLimitResponse } from '@/lib/security/ra
 import { requirePublishedBundleCourses, requireReadyBundleCourses } from '@/lib/commerce/bundle-commerce';
 import { fulfillFreeEnrollment } from '@/lib/commerce/free-enrollment-fulfillment';
 import { BUNDLE_ACCESS_WITHDRAWN_MESSAGE } from '@/lib/learning/enrollment-access';
-import { logError } from '@/lib/error-handler';
+import { logError, logEvent } from '@/lib/error-handler';
+import { runAfterResponse } from '@/lib/runtime/background-task';
 
 const bundleEnrollSchema = z.object({
     bundleId: z.string().trim().min(1, 'Bundle ID is required'),
@@ -124,12 +125,21 @@ export async function POST(request: Request) {
 
         // Send enrollment email for all new courses (non-blocking)
         if (session.user.email && session.user.name && enrolled.length > 0) {
-            sendEnrollmentEmail({
-                email: session.user.email,
-                name: session.user.name,
-                courseName: `${bundle.title} (${enrolled.length} คอร์ส)`,
-                courseSlug: bCourses[0].courseSlug,
-            }).catch((err) => logError(err, { action: 'bundles.enroll.email_failed' }));
+            const recipientEmail = session.user.email;
+            const recipientName = session.user.name;
+            const courseName = `${bundle.title} (${enrolled.length} คอร์ส)`;
+            const courseSlug = bCourses[0].courseSlug;
+            runAfterResponse(async () => {
+                const sent = await sendEnrollmentEmail({
+                    email: recipientEmail,
+                    name: recipientName,
+                    courseName,
+                    courseSlug,
+                });
+                if (sent === false) {
+                    logEvent('bundles.enroll.email_delivery_incomplete', 'warn');
+                }
+            }, 'bundles.enroll.email_failed');
         }
 
         return NextResponse.json({
