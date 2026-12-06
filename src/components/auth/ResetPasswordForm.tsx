@@ -1,28 +1,31 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { getAuthPublicError } from '@/lib/auth/public-error';
 import { getPasswordPolicyError } from '@/lib/auth/password-policy';
 import { AuthError, AuthField, AuthFootnote, PasswordInput, RecoveryState } from './AuthFormLayout';
 import PasswordPolicyFeedback from './PasswordPolicyFeedback';
 
+const isSafeSitePath = (value: string | null): value is string =>
+  typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') && !value.includes('\\');
+
 export default function ResetPasswordForm({
-  token,
   forgotPasswordHref,
   loginHref,
   successLoginHref,
 }: {
-  token: string | null;
   forgotPasswordHref: string;
   loginHref: string;
   successLoginHref: string;
 }) {
   const passwordRef = useRef<HTMLInputElement>(null);
   const confirmPasswordRef = useRef<HTMLInputElement>(null);
+  const [token, setToken] = useState<string | null>(null);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -33,9 +36,29 @@ export default function ResetPasswordForm({
   const [error, setError] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [confirmPasswordError, setConfirmPasswordError] = useState('');
+  const initialized = useRef(false);
+
+  useEffect(() => {
+    if (initialized.current) return;
+    initialized.current = true;
+    const hashParams = new URLSearchParams(window.location.hash.slice(1));
+    const searchParams = new URLSearchParams(window.location.search);
+    // Prefer fragment tokens; fall back to query tokens for already-sent emails during rollout.
+    const value = hashParams.get('token') || searchParams.get('token') || '';
+    const nextSearch = new URLSearchParams();
+    const callbackUrl = searchParams.get('callbackUrl');
+    if (isSafeSitePath(callbackUrl)) {
+      nextSearch.set('callbackUrl', callbackUrl);
+    }
+    const cleanQuery = nextSearch.toString();
+    // Keep the bearer link out of later history entries and request URLs.
+    window.history.replaceState(null, '', `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}`);
+    setToken(/^[a-f0-9]{64}$/.test(value) ? value : '');
+  }, []);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (loading || !token) return;
     setError('');
 
     const nextPasswordError = getPasswordPolicyError(password);
@@ -63,11 +86,15 @@ export default function ResetPasswordForm({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token, newPassword: password }),
       });
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
 
       if (response.ok) {
+        setToken('');
+        setPassword('');
+        setConfirmPassword('');
         setSuccess(true);
       } else if (data.kind === 'invalid_or_expired_link') {
+        setToken('');
         setInvalidLink(true);
       } else {
         setError(getAuthPublicError(response.status, data));
@@ -79,9 +106,9 @@ export default function ResetPasswordForm({
     }
   };
 
-  if (!token) {
+  if (success) {
     return (
-      <RecoveryState tone={'error'} title={'ลิงก์ไม่สมบูรณ์'} actions={<><Button asChild><Link href={forgotPasswordHref}>ขอลิงก์ใหม่</Link></Button><Button variant={'outline'} asChild><Link href={loginHref}>กลับไปหน้าเข้าสู่ระบบ</Link></Button></>}><p>กรุณาขอลิงก์ตั้งรหัสผ่านใหม่</p></RecoveryState>
+      <RecoveryState tone={'success'} title={'ตั้งรหัสผ่านใหม่แล้ว'} actions={<Button asChild><Link href={successLoginHref}>ไปหน้าเข้าสู่ระบบ</Link></Button>}><p>เพื่อความปลอดภัย กรุณาเข้าสู่ระบบอีกครั้ง</p></RecoveryState>
     );
   }
 
@@ -91,9 +118,25 @@ export default function ResetPasswordForm({
     );
   }
 
-  if (success) {
+  if (token === null) {
     return (
-      <RecoveryState tone={'success'} title={'ตั้งรหัสผ่านใหม่แล้ว'} actions={<Button asChild><Link href={successLoginHref}>ไปหน้าเข้าสู่ระบบ</Link></Button>}><p>เพื่อความปลอดภัย กรุณาเข้าสู่ระบบอีกครั้ง</p></RecoveryState>
+      <div role="status" aria-live="polite" aria-busy="true" className="flex flex-col gap-5">
+        <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
+          <Spinner className="size-4 shrink-0" aria-hidden="true" />
+          <span>กำลังเตรียมแบบฟอร์ม...</span>
+        </div>
+        <div aria-hidden="true" className="flex flex-col gap-4">
+          <Skeleton className="h-11 w-full" />
+          <Skeleton className="h-11 w-full" />
+          <Skeleton className="h-11 w-full" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!token) {
+    return (
+      <RecoveryState tone={'error'} title={'ลิงก์ไม่สมบูรณ์'} actions={<><Button asChild><Link href={forgotPasswordHref}>ขอลิงก์ใหม่</Link></Button><Button variant={'outline'} asChild><Link href={loginHref}>กลับไปหน้าเข้าสู่ระบบ</Link></Button></>}><p>กรุณาขอลิงก์ตั้งรหัสผ่านใหม่</p></RecoveryState>
     );
   }
 

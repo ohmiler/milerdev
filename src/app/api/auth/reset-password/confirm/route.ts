@@ -15,7 +15,7 @@ import { newPasswordSchema } from '@/lib/auth/password-validation';
 import { PasswordSecurityError } from '@/lib/auth/password-errors';
 
 const confirmResetSchema = z.object({
-    token: z.string().min(1, 'Token ไม่ถูกต้อง'),
+    token: z.string().regex(/^[a-f0-9]{64}$/, 'Token ไม่ถูกต้อง'),
     newPassword: newPasswordSchema,
 });
 
@@ -47,12 +47,12 @@ export async function POST(request: Request) {
             return rateLimitResponse(rateLimit.resetTime);
         }
 
-        const body = await request.json();
+        const body = await request.json().catch(() => null);
         const validation = confirmResetSchema.safeParse(body);
 
         if (!validation.success) {
             return NextResponse.json(
-                { error: validation.error.issues[0].message },
+                { error: validation.error.issues[0]?.message || 'ข้อมูลไม่ถูกต้อง' },
                 { status: 400 }
             );
         }

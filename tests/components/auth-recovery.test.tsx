@@ -20,10 +20,13 @@ describe('account recovery UI contracts', () => {
   });
 
   it('keeps Reset Password static-shell friendly and treats the token as opaque request data', () => {
+    const layout = readSource('src/app/reset-password/layout.tsx');
     const page = readSource('src/app/reset-password/page.tsx');
     const source = readSource('src/components/auth/ResetPasswordForm.tsx');
 
+    expect(layout).toContain("referrer: 'no-referrer'");
     expect(page).not.toContain('use client');
+    expect(page).not.toContain('token');
     expect(page).toContain('<ResetPasswordForm');
     expect(source).toContain("fetch('/api/auth/reset-password/confirm'");
     expect(source).toContain('JSON.stringify({ token, newPassword: password })');
