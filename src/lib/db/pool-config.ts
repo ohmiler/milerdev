@@ -21,6 +21,18 @@ function parseOptionalPositiveInt(raw: string | undefined, max: number): number 
     return Math.min(parsed, max);
 }
 
+export function buildDbSslConfig(
+    env: NodeJS.ProcessEnv = process.env
+): mysql.SslOptions | undefined {
+    if (env.DB_SSL?.trim().toLowerCase() !== 'require') {
+        return undefined;
+    }
+
+    return {
+        rejectUnauthorized: env.DB_SSL_REJECT_UNAUTHORIZED?.trim().toLowerCase() !== 'false',
+    };
+}
+
 export function buildDbPoolConfig(
     env: NodeJS.ProcessEnv = process.env
 ): mysql.PoolOptions {
@@ -37,6 +49,8 @@ export function buildDbPoolConfig(
         parseOptionalPositiveInt(env.DB_CONNECT_TIMEOUT_MS, MAX_DB_CONNECT_TIMEOUT_MS)
         ?? DEFAULT_DB_CONNECT_TIMEOUT_MS;
 
+    const ssl = buildDbSslConfig(env);
+
     return {
         uri: env.DATABASE_URL,
         connectionLimit,
@@ -45,5 +59,6 @@ export function buildDbPoolConfig(
         connectTimeout,
         enableKeepAlive: true,
         keepAliveInitialDelay: DEFAULT_DB_KEEP_ALIVE_INITIAL_DELAY_MS,
+        ...(ssl ? { ssl } : {}),
     };
 }
