@@ -36,7 +36,7 @@ export default function GlobalError({
       >
         <title>เกิดข้อผิดพลาด | MilerDev</title>
         <main className="w-full max-w-lg rounded-2xl border border-border bg-card p-8 shadow-sm">
-          <p className="mb-2 text-xs font-semibold tracking-wider uppercase text-muted-foreground">
+          <p className="mb-2 text-sm font-semibold tracking-wider uppercase text-muted-foreground">
             ERR · MilerDev
           </p>
           <h1 className="mb-3 text-2xl font-bold leading-snug text-foreground">
