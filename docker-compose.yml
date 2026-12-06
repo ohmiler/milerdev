@@ -1,18 +1,18 @@
 services:
   mysql:
-    # Matches the MySQL 9 major version used in CI and Railway production.
-    image: mysql:9
+    # Pinned to the current MySQL 9 minor release matching CI and Railway production.
+    image: mysql:9.7
     container_name: milerdev-mysql
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: root
       MYSQL_DATABASE: milerdev
     ports:
-      - "3307:3306"
+      - "127.0.0.1:3307:3306"
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_ROOT_PASSWORD mysqladmin ping -h localhost -uroot"]
       interval: 10s
       timeout: 5s
       retries: 5
