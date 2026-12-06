@@ -164,12 +164,17 @@ function noticeBox(message: string, tone: 'info' | 'danger' = 'info'): string {
 // =====================
 // SEND EMAIL HELPER
 // =====================
+function sanitizeEmailSubject(subject: string): string {
+    return subject.replace(/[\r\n]+/g, ' ').trim();
+}
+
 async function sendEmail(
     to: string,
     subject: string,
     html: string,
     options?: { text?: string; replyTo?: string; priority?: 'high' | 'normal' },
 ): Promise<boolean> {
+    const safeSubject = sanitizeEmailSubject(subject);
     try {
         // Try Resend first (HTTP API — works on Railway)
         const resend = getResend();
@@ -177,7 +182,7 @@ async function sendEmail(
             const result = await resend.emails.send({
                 from: EMAIL_FROM,
                 to,
-                subject,
+                subject: safeSubject,
                 html,
                 ...(options?.text && { text: options.text }),
                 ...(options?.replyTo && { replyTo: options.replyTo }),
@@ -206,7 +211,7 @@ async function sendEmail(
         await transporter.sendMail({
             from: EMAIL_FROM,
             to,
-            subject,
+            subject: safeSubject,
             html,
             ...(options?.text && { text: options.text }),
             ...(options?.replyTo && { replyTo: options.replyTo }),
