@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { logError } from '@/lib/error-handler';
+import { logAudit } from '@/lib/auditLog';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
 import { payments, enrollments, users, courses } from '@/lib/db/schema';
@@ -12,18 +13,22 @@ const EXPORT_BATCH_SIZE = 250;
 function buildBatchedCsvStream<T>(
   header: string,
   fetchBatch: (offset: number, limit: number) => Promise<T[]>,
-  mapRow: (row: T) => string
+  mapRow: (row: T) => string,
+  action: string,
 ): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
+  let headerSent = false;
+  let offset = 0;
 
   return new ReadableStream<Uint8Array>({
-    async start(controller) {
-      controller.enqueue(encoder.encode('\uFEFF'));
-      controller.enqueue(encoder.encode(header));
+    async pull(controller) {
+      try {
+        if (!headerSent) {
+          controller.enqueue(encoder.encode('\uFEFF'));
+          controller.enqueue(encoder.encode(header));
+          headerSent = true;
+        }
 
-      let offset = 0;
-
-      while (true) {
         const rows = await fetchBatch(offset, EXPORT_BATCH_SIZE);
         if (rows.length === 0) {
           controller.close();
@@ -37,8 +42,10 @@ function buildBatchedCsvStream<T>(
         offset += rows.length;
         if (rows.length < EXPORT_BATCH_SIZE) {
           controller.close();
-          return;
         }
+      } catch (error) {
+        logError(error instanceof Error ? error : new Error(String(error)), { action });
+        controller.error(error);
       }
     },
   });
@@ -50,6 +57,7 @@ export async function GET(request: Request) {
     const authResult = await requireAdmin();
 
     if (authResult instanceof NextResponse) return authResult;
+    const { session } = authResult;
 
     const { searchParams } = new URL(request.url);
     const type = searchParams.get('type') || 'payments';
@@ -87,7 +95,8 @@ export async function GET(request: Request) {
               .orderBy(desc(payments.createdAt))
               .limit(limit)
               .offset(offset),
-          (row) => `${csvCell(row.id)},${csvCell(row.amount)},${csvCell(row.status)},${csvCell(row.method)},${csvCell(row.createdAt?.toISOString())},${csvCell(row.userName)},${csvCell(row.userEmail)},${csvCell(row.courseTitle)}\n`
+          (row) => `${csvCell(row.id)},${csvCell(row.amount)},${csvCell(row.status)},${csvCell(row.method)},${csvCell(row.createdAt?.toISOString())},${csvCell(row.userName)},${csvCell(row.userEmail)},${csvCell(row.courseTitle)}\n`,
+          'admin.reports.export.stream_failed',
         );
         filename = `payments-report-${new Date().toISOString().split('T')[0]}.csv`;
         break;
@@ -115,7 +124,8 @@ export async function GET(request: Request) {
               .orderBy(desc(enrollments.enrolledAt))
               .limit(limit)
               .offset(offset),
-          (row) => `${csvCell(row.id)},${csvCell(row.enrolledAt?.toISOString())},${row.progressPercent || 0},${csvCell(row.completedAt?.toISOString())},${csvCell(row.userName)},${csvCell(row.userEmail)},${csvCell(row.courseTitle)},${csvCell(row.revokedAt?.toISOString())}\n`
+          (row) => `${csvCell(row.id)},${csvCell(row.enrolledAt?.toISOString())},${row.progressPercent || 0},${csvCell(row.completedAt?.toISOString())},${csvCell(row.userName)},${csvCell(row.userEmail)},${csvCell(row.courseTitle)},${csvCell(row.revokedAt?.toISOString())}\n`,
+          'admin.reports.export.stream_failed',
         );
         filename = `enrollments-report-${new Date().toISOString().split('T')[0]}.csv`;
         break;
@@ -149,7 +159,8 @@ export async function GET(request: Request) {
               .orderBy(desc(users.createdAt))
               .limit(limit)
               .offset(offset),
-          (row) => `${csvCell(row.id)},${csvCell(row.name)},${csvCell(row.email)},${csvCell(row.role)},${csvCell(row.createdAt?.toISOString())},${enrollmentCountMap.get(row.id) || 0}\n`
+          (row) => `${csvCell(row.id)},${csvCell(row.name)},${csvCell(row.email)},${csvCell(row.role)},${csvCell(row.createdAt?.toISOString())},${enrollmentCountMap.get(row.id) || 0}\n`,
+          'admin.reports.export.stream_failed',
         );
         filename = `users-report-${new Date().toISOString().split('T')[0]}.csv`;
         break;
@@ -195,7 +206,8 @@ export async function GET(request: Request) {
               .orderBy(desc(courses.createdAt))
               .limit(limit)
               .offset(offset),
-          (row) => `${csvCell(row.id)},${csvCell(row.title)},${csvCell(row.price)},${csvCell(row.status)},${csvCell(row.createdAt?.toISOString())},${enrollmentCountMap.get(row.id) || 0},${revenueMap.get(row.id) || 0}\n`
+          (row) => `${csvCell(row.id)},${csvCell(row.title)},${csvCell(row.price)},${csvCell(row.status)},${csvCell(row.createdAt?.toISOString())},${enrollmentCountMap.get(row.id) || 0},${revenueMap.get(row.id) || 0}\n`,
+          'admin.reports.export.stream_failed',
         );
         filename = `courses-report-${new Date().toISOString().split('T')[0]}.csv`;
         break;
@@ -217,7 +229,8 @@ export async function GET(request: Request) {
               .orderBy(sql`DATE_FORMAT(created_at, '%Y-%m')`)
               .limit(limit)
               .offset(offset),
-          (row) => `${row.month},${row.revenue},${row.transactions}\n`
+          (row) => `${row.month},${row.revenue},${row.transactions}\n`,
+          'admin.reports.export.stream_failed',
         );
         filename = `monthly-revenue-${new Date().toISOString().split('T')[0]}.csv`;
         break;
@@ -230,6 +243,13 @@ export async function GET(request: Request) {
     if (!csvStream) {
       return NextResponse.json({ error: 'ไม่สามารถส่งออกข้อมูลได้' }, { status: 500 });
     }
+
+    await logAudit({
+      userId: session.user.id,
+      action: 'create',
+      entityType: 'reports_export',
+      newValue: `type=${type},period=${period}`,
+    });
 
     return new Response(csvStream, {
       headers: {

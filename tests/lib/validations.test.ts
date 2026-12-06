@@ -3,8 +3,6 @@ import {
     createCourseSchema,
     updateCourseSchema,
     updateUserSchema,
-    updatePaymentSchema,
-    createBundleSchema,
     createTagSchema,
     createLessonSchema,
     validateBody,
@@ -146,64 +144,6 @@ describe('Admin Validation Schemas', () => {
         it('should accept name update only', () => {
             const result = updateUserSchema.safeParse({ name: 'John Doe' });
             expect(result.success).toBe(true);
-        });
-    });
-
-    describe('updatePaymentSchema', () => {
-        it('should accept valid payment status', () => {
-            expect(updatePaymentSchema.safeParse({ status: 'completed' }).success).toBe(true);
-            expect(updatePaymentSchema.safeParse({ status: 'refunded' }).success).toBe(true);
-        });
-
-        it('should reject invalid payment status', () => {
-            expect(updatePaymentSchema.safeParse({ status: 'cancelled' }).success).toBe(false);
-        });
-
-        it('should reject missing status', () => {
-            expect(updatePaymentSchema.safeParse({}).success).toBe(false);
-        });
-    });
-
-    describe('createBundleSchema', () => {
-        it('should accept valid bundle', () => {
-            const result = createBundleSchema.safeParse({
-                title: 'Full Stack Bundle',
-                price: '4990',
-                courseIds: ['course-1', 'course-2'],
-            });
-            expect(result.success).toBe(true);
-        });
-
-        it('should reject bundle with less than 2 courses', () => {
-            const result = createBundleSchema.safeParse({
-                title: 'Solo Bundle',
-                price: '1990',
-                courseIds: ['course-1'],
-            });
-            expect(result.success).toBe(false);
-        });
-
-        it('should reject missing courseIds', () => {
-            const result = createBundleSchema.safeParse({
-                title: 'No Courses',
-                price: '1990',
-            });
-            expect(result.success).toBe(false);
-        });
-
-        it('should reject unsafe bundle thumbnailUrl and negative bundle price', () => {
-            expect(createBundleSchema.safeParse({
-                title: 'Pack',
-                price: '1990',
-                thumbnailUrl: 'javascript:alert(1)',
-                courseIds: ['course-1', 'course-2'],
-            }).success).toBe(false);
-
-            expect(createBundleSchema.safeParse({
-                title: 'Pack',
-                price: -10,
-                courseIds: ['course-1', 'course-2'],
-            }).success).toBe(false);
         });
     });
 

@@ -176,6 +176,24 @@ describe('POST /api/upload', () => {
         expect(mocks.uploadToBunny).not.toHaveBeenCalled();
     });
 
+    it('rejects oversized Content-Length with 413 before buffering multipart formData', async () => {
+        const req = new Request('http://localhost:3000/api/upload', {
+            method: 'POST',
+            headers: {
+                'content-type': 'multipart/form-data; boundary=----boundary',
+                'content-length': String(11 * 1024 * 1024 + 1),
+            },
+            body: '',
+        });
+        const formDataSpy = vi.spyOn(req, 'formData');
+
+        const res = await POST(req);
+
+        expect(res.status).toBe(413);
+        expect(formDataSpy).not.toHaveBeenCalled();
+        expect(mocks.uploadToBunny).not.toHaveBeenCalled();
+    });
+
     it('logs structured error and returns 500 when uploadToBunny throws', async () => {
         mocks.uploadToBunny.mockRejectedValue(new Error('Bunny down'));
         const file = new File([VALID_SIGNATURES.png], 'ok.png', { type: 'image/png' });

@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 import { logError } from '@/lib/error-handler';
+import { logAudit } from '@/lib/auditLog';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
 import { enrollments, users } from '@/lib/db/schema';
@@ -8,22 +10,27 @@ import { adminUserLifecycleFilterSchema } from '@/lib/validations/admin';
 import { csvCell } from '@/lib/security/csv';
 
 const EXPORT_BATCH_SIZE = 250;
+const adminUserRoleFilterSchema = z.enum(['all', 'admin', 'instructor', 'student']);
 
 function buildBatchedCsvStream<T>(
   header: string,
   fetchBatch: (offset: number, limit: number) => Promise<T[]>,
-  mapRow: (row: T) => string
+  mapRow: (row: T) => string,
+  action: string,
 ): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
+  let headerSent = false;
+  let offset = 0;
 
   return new ReadableStream<Uint8Array>({
-    async start(controller) {
-      controller.enqueue(encoder.encode('\uFEFF'));
-      controller.enqueue(encoder.encode(header));
+    async pull(controller) {
+      try {
+        if (!headerSent) {
+          controller.enqueue(encoder.encode('\uFEFF'));
+          controller.enqueue(encoder.encode(header));
+          headerSent = true;
+        }
 
-      let offset = 0;
-
-      while (true) {
         const rows = await fetchBatch(offset, EXPORT_BATCH_SIZE);
         if (rows.length === 0) {
           controller.close();
@@ -37,8 +44,10 @@ function buildBatchedCsvStream<T>(
         offset += rows.length;
         if (rows.length < EXPORT_BATCH_SIZE) {
           controller.close();
-          return;
         }
+      } catch (error) {
+        logError(error instanceof Error ? error : new Error(String(error)), { action });
+        controller.error(error);
       }
     },
   });
@@ -49,9 +58,16 @@ export async function GET(request: Request) {
   try {
     const authResult = await requireAdmin();
     if (authResult instanceof NextResponse) return authResult;
+    const { session } = authResult;
 
     const { searchParams } = new URL(request.url);
-    const role = searchParams.get('role');
+    const roleResult = adminUserRoleFilterSchema.safeParse(searchParams.get('role') || 'all');
+    if (!roleResult.success) {
+      return NextResponse.json(
+        { error: 'ตัวกรองบทบาทผู้ใช้ไม่ถูกต้อง', code: 'INVALID_FILTER' },
+        { status: 400 },
+      );
+    }
     const statusResult = adminUserLifecycleFilterSchema.safeParse(searchParams.get('status') || 'all');
     if (!statusResult.success) {
       return NextResponse.json(
@@ -61,8 +77,8 @@ export async function GET(request: Request) {
     }
 
     const conditions = [];
-    if (role && role !== 'all') {
-      conditions.push(eq(users.role, role as 'admin' | 'instructor' | 'student'));
+    if (roleResult.data !== 'all') {
+      conditions.push(eq(users.role, roleResult.data));
     }
     if (statusResult.data === 'active') {
       conditions.push(isNull(users.deactivatedAt));
@@ -106,8 +122,16 @@ export async function GET(request: Request) {
         const lifecycleStatus = user.deactivatedAt === null ? 'active' : 'inactive';
         const deactivatedAt = user.deactivatedAt ? new Date(user.deactivatedAt).toISOString() : '';
         return `${csvCell(user.id)},${csvCell(user.name)},${csvCell(user.email)},${csvCell(user.role)},${csvCell(verified)},${csvCell(createdAt)},${Number(user.enrollmentCount || 0)},${lifecycleStatus},${csvCell(deactivatedAt)}\n`;
-      }
+      },
+      'admin.users.export.stream_failed',
     );
+
+    await logAudit({
+      userId: session.user.id,
+      action: 'create',
+      entityType: 'users_export',
+      newValue: `role=${roleResult.data},status=${statusResult.data}`,
+    });
 
     const filename = `users-export-${new Date().toISOString().split('T')[0]}.csv`;
 

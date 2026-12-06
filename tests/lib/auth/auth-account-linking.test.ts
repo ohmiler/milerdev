@@ -111,4 +111,24 @@ describe('Auth.js Google linking boundary', () => {
         await expect(adapter.linkAccount!(account)).rejects.toThrow('database unavailable');
         await expect(adapter.linkAccount!(account)).rejects.toMatchObject({ type: 'OAuthAccountNotLinked' });
     });
+
+    it('strips unused OAuth bearer and identity tokens before persisting an account link', async () => {
+        const state = setup();
+        const created = await state.adapter.createUser!(existing);
+        await state.adapter.linkAccount!({
+            ...identity,
+            userId: created.id,
+            access_token: 'ya29.secret-access-token',
+            refresh_token: '1//secret-refresh-token',
+            id_token: 'eyJhbGciOiJSUzI1NiJ9.secret',
+            session_state: 'session-secret',
+        });
+
+        expect(state.writes).toHaveLength(1);
+        expect(state.writes[0]).toMatchObject({ ...identity, userId: created.id });
+        expect(state.writes[0].access_token).toBeUndefined();
+        expect(state.writes[0].refresh_token).toBeUndefined();
+        expect(state.writes[0].id_token).toBeUndefined();
+        expect(state.writes[0].session_state).toBeUndefined();
+    });
 });

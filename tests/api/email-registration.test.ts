@@ -41,8 +41,11 @@ describe('email registration HTTP boundary', () => {
         expect(mocks.request).toHaveBeenCalledWith('new@example.test', '/courses');
         expect(mocks.complete).not.toHaveBeenCalled();
         expect(await response.json()).toEqual({ message: 'ตรวจสอบคำขอแล้ว', retryAfterSeconds: 60 });
-        expect(mocks.limit.mock.calls[1][0].identifier).not.toContain('@');
-        expect(mocks.limit).toHaveBeenCalledTimes(3);
+        expect(mocks.limit.mock.calls[3][0].identifier).not.toContain('@');
+        expect(mocks.limit).toHaveBeenCalledTimes(6);
+        expect(mocks.limit).toHaveBeenNthCalledWith(2, expect.objectContaining({ namespace: 'register-ip-hour', maxRequests: 15 }));
+        expect(mocks.limit).toHaveBeenNthCalledWith(3, expect.objectContaining({ namespace: 'register-ip-day', maxRequests: 50 }));
+        expect(mocks.limit).toHaveBeenNthCalledWith(6, expect.objectContaining({ namespace: 'register-global-hour', identifier: 'all', maxRequests: 120 }));
     });
     it('answers before the registration work runs, so its time does not depend on the account', async () => {
         // A request that never finishes stands in for a slow email provider.
@@ -67,10 +70,27 @@ describe('email registration HTTP boundary', () => {
     });
 
     it('returns the same neutral contract for email throttling without sending again', async () => {
-        mocks.limit.mockResolvedValueOnce({ success: true }).mockResolvedValueOnce({ success: false });
+        mocks.limit
+            .mockResolvedValueOnce({ success: true })
+            .mockResolvedValueOnce({ success: true })
+            .mockResolvedValueOnce({ success: true })
+            .mockResolvedValueOnce({ success: false });
         const response = await requestRegistration(request({ email: 'new@example.test' }));
         expect(response.status).toBe(200);
         expect(await response.json()).toEqual({ message: 'ตรวจสอบคำขอแล้ว', retryAfterSeconds: 60 });
+        expect(mocks.request).not.toHaveBeenCalled();
+    });
+
+    it('rejects requests with 429 when global registration circuit breaker trips', async () => {
+        mocks.limit
+            .mockResolvedValueOnce({ success: true })
+            .mockResolvedValueOnce({ success: true })
+            .mockResolvedValueOnce({ success: true })
+            .mockResolvedValueOnce({ success: true })
+            .mockResolvedValueOnce({ success: true })
+            .mockResolvedValueOnce({ success: false, resetTime: Date.now() + 60_000 });
+        const response = await requestRegistration(request({ email: 'new@example.test' }));
+        expect(response.status).toBe(429);
         expect(mocks.request).not.toHaveBeenCalled();
     });
     it.each([requestRegistration, confirmRegistration])('fails closed if rate limiting is unavailable', async (handler) => {

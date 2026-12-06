@@ -23,6 +23,12 @@ describe('profile ownership and validation', () => {
   it.each([{}, { name: '  ' }, { name: 'a' }, { name: 'a'.repeat(101) }, { name: 'Name', role: 'admin' }])('rejects invalid mutation %j without writes', async (body) => {
     expect((await PUT(request(body))).status).toBe(400); expect(mocks.update).not.toHaveBeenCalled();
   });
+  it('returns 400 on malformed JSON without logging a 500 error', async () => {
+    const res = await PUT(new Request('http://localhost/api/profile', { method: 'PUT', body: '{bad-json' }));
+    expect(res.status).toBe(400);
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.logError).not.toHaveBeenCalled();
+  });
   it('normalizes the name and scopes the only write to the authenticated owner', async () => {
     const response = await PUT(request({ name: '  ผู้เรียน ทดสอบ  ' }));
     expect(response.status).toBe(200); expect(await response.json()).toMatchObject({ user: { name: 'ผู้เรียน ทดสอบ' } });

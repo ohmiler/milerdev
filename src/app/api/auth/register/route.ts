@@ -13,11 +13,19 @@ const schema = z.object({
 
 export async function POST(request: Request) {
     try {
-        const ipLimit = await consumeAuthRateLimit({
-            namespace: 'register', identifier: getClientThrottleKey(request), ...rateLimits.auth,
-        }).catch(() => null);
-        if (!ipLimit) return authRateLimitUnavailableResponse();
-        if (!ipLimit.success) return rateLimitResponse(ipLimit.resetTime);
+        const throttleKey = getClientThrottleKey(request);
+        for (const limit of [
+            { namespace: 'register', ...rateLimits.auth },
+            { namespace: 'register-ip-hour', maxRequests: 15, windowMs: 60 * 60 * 1000 },
+            { namespace: 'register-ip-day', maxRequests: 50, windowMs: 24 * 60 * 60 * 1000 },
+        ]) {
+            const ipLimit = await consumeAuthRateLimit({
+                ...limit,
+                identifier: throttleKey,
+            }).catch(() => null);
+            if (!ipLimit) return authRateLimitUnavailableResponse();
+            if (!ipLimit.success) return rateLimitResponse(ipLimit.resetTime);
+        }
         const validation = schema.safeParse(await request.json().catch(() => null));
         if (!validation.success) return NextResponse.json({ error: 'กรุณากรอกอีเมลให้ถูกต้อง' }, { status: 400 });
         const email = validation.data.email.toLowerCase();
@@ -31,6 +39,15 @@ export async function POST(request: Request) {
             if (!result) return authRateLimitUnavailableResponse();
             if (!result.success) return NextResponse.json(REGISTRATION_ACCEPTED);
         }
+        // Global circuit breaker — cap total registration emails across all IPs to protect Resend quota.
+        const globalLimit = await consumeAuthRateLimit({
+            namespace: 'register-global-hour',
+            identifier: 'all',
+            maxRequests: 120,
+            windowMs: 3_600_000,
+        }).catch(() => null);
+        if (!globalLimit) return authRateLimitUnavailableResponse();
+        if (!globalLimit.success) return rateLimitResponse(globalLimit.resetTime);
         // Ignore password/name/role from old clients: the mailbox holder must
         // choose fresh credentials when redeeming the emailed token.
         // The work depends on whether the email already has an account: a new address waits for
