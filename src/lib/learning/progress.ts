@@ -1,7 +1,7 @@
 import 'server-only';
 
 import { createId } from '@paralleldrive/cuid2';
-import { and, count, eq } from 'drizzle-orm';
+import { and, asc, count, eq, isNull } from 'drizzle-orm';
 
 import { ensureCompletedCertificate } from '@/lib/certificates/issuance';
 import { db } from '@/lib/db';
@@ -62,6 +62,85 @@ export function derivePersistedLearningProgress(
     watchTimeSeconds,
     changed: completed !== current.completed || watchTimeSeconds !== current.watchTimeSeconds,
   };
+}
+
+type DatabaseTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * Recalculates `progressPercent` (and optionally sets `completedAt` when all remaining
+ * lessons are complete) for every active enrollment of `courseId` inside an existing
+ * lesson mutation transaction.
+ */
+export async function recalculateCourseEnrollments(
+  tx: DatabaseTransaction,
+  courseId: string,
+  options: { markCompletedWhenFull: boolean },
+): Promise<void> {
+  const activeEnrollments = await tx
+    .select({
+      id: enrollments.id,
+      userId: enrollments.userId,
+      progressPercent: enrollments.progressPercent,
+      completedAt: enrollments.completedAt,
+    })
+    .from(enrollments)
+    .where(and(
+      eq(enrollments.courseId, courseId),
+      isNull(enrollments.revokedAt),
+    ))
+    .orderBy(asc(enrollments.id))
+    .for('update');
+
+  if (activeEnrollments.length === 0) return;
+
+  const [[totalRow], completedRows] = await Promise.all([
+    tx
+      .select({ totalLessons: count() })
+      .from(lessons)
+      .where(eq(lessons.courseId, courseId)),
+    tx
+      .select({
+        userId: lessonProgress.userId,
+        completedLessons: count(),
+      })
+      .from(lessonProgress)
+      .innerJoin(lessons, eq(lessonProgress.lessonId, lessons.id))
+      .where(and(
+        eq(lessons.courseId, courseId),
+        eq(lessonProgress.completed, true),
+      ))
+      .groupBy(lessonProgress.userId)
+      .for('share'),
+  ]);
+
+  const totalLessons = Number(totalRow?.totalLessons ?? 0);
+  const completedByUser = new Map(
+    completedRows.map((row) => [row.userId, Number(row.completedLessons ?? 0)]),
+  );
+  const now = new Date();
+
+  for (const enrollment of activeEnrollments) {
+    const completedLessons = completedByUser.get(enrollment.userId) ?? 0;
+    const { progressPercent, courseCompleted } = calculateCourseProgress(
+      completedLessons,
+      totalLessons,
+    );
+    const nextCompletedAt = options.markCompletedWhenFull && courseCompleted
+      ? (enrollment.completedAt ?? now)
+      : enrollment.completedAt;
+
+    const currentProgress = enrollment.progressPercent ?? 0;
+    const completedChanged = (enrollment.completedAt?.getTime() ?? null) !== (nextCompletedAt?.getTime() ?? null);
+    if (currentProgress === progressPercent && !completedChanged) continue;
+
+    await tx
+      .update(enrollments)
+      .set({
+        progressPercent,
+        ...(completedChanged ? { completedAt: nextCompletedAt } : {}),
+      })
+      .where(eq(enrollments.id, enrollment.id));
+  }
 }
 
 export async function retryLearningProgressTransaction<T>(

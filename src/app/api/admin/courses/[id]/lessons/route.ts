@@ -8,6 +8,7 @@ import { createId } from '@paralleldrive/cuid2';
 import { logAudit } from '@/lib/auditLog';
 import { createLessonInSection } from '@/lib/courses/course-structure-store';
 import { revalidateCoursePagesById } from '@/lib/courses/revalidate';
+import { recalculateCourseEnrollments } from '@/lib/learning/progress';
 import { sanitizeRichContent } from '@/lib/security/sanitize';
 import { normalizePreviewVideoUrl } from '@/lib/video/preview-url';
 import { logError } from '@/lib/error-handler';
@@ -141,27 +142,33 @@ export async function POST(request: Request, { params }: RouteParams) {
       return NextResponse.json({ message: 'สร้างบทเรียนสำเร็จ', lessonId }, { status: 201 });
     }
 
-    // Get current max order index
-    const existingLessons = await db
-      .select({ orderIndex: lessons.orderIndex })
-      .from(lessons)
-      .where(eq(lessons.courseId, courseId))
-      .orderBy(asc(lessons.orderIndex));
+    await db.transaction(async (tx) => {
+      // Get current max order index
+      const existingLessons = await tx
+        .select({ orderIndex: lessons.orderIndex })
+        .from(lessons)
+        .where(eq(lessons.courseId, courseId))
+        .orderBy(asc(lessons.orderIndex));
 
-    const maxOrder = existingLessons.length > 0 
-      ? Math.max(...existingLessons.map(l => l.orderIndex || 0)) + 1 
-      : 0;
+      const maxOrder = existingLessons.length > 0
+        ? Math.max(...existingLessons.map(l => l.orderIndex || 0)) + 1
+        : 0;
 
-    await db.insert(lessons).values({
-      id: lessonId,
-      courseId,
-      title,
-      content: safeContent || null,
-      videoUrl: videoUrl || null,
-      videoDuration: safeDuration,
-      orderIndex: orderIndex !== undefined ? orderIndex : maxOrder,
-      isFreePreview: isFreePreview ?? false,
-      createdAt: new Date(),
+      await tx.insert(lessons).values({
+        id: lessonId,
+        courseId,
+        title,
+        content: safeContent || null,
+        videoUrl: videoUrl || null,
+        videoDuration: safeDuration,
+        orderIndex: orderIndex !== undefined ? orderIndex : maxOrder,
+        isFreePreview: isFreePreview ?? false,
+        createdAt: new Date(),
+      });
+
+      await recalculateCourseEnrollments(tx, courseId, {
+        markCompletedWhenFull: false,
+      });
     });
 
     await logAudit({ userId: session.user.id, action: 'create', entityType: 'lesson', entityId: lessonId, newValue: title });

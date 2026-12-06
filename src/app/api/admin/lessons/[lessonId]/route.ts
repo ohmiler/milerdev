@@ -2,10 +2,11 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
-import { courseSections, lessons } from '@/lib/db/schema';
-import { asc, eq } from 'drizzle-orm';
+import { courses, courseSections, lessons } from '@/lib/db/schema';
+import { asc, count, eq } from 'drizzle-orm';
 import { logAudit } from '@/lib/auditLog';
 import { revalidateCoursePagesById } from '@/lib/courses/revalidate';
+import { recalculateCourseEnrollments } from '@/lib/learning/progress';
 import { sanitizeRichContent } from '@/lib/security/sanitize';
 import { normalizePreviewVideoUrl } from '@/lib/video/preview-url';
 import { logError } from '@/lib/error-handler';
@@ -186,22 +187,67 @@ export async function DELETE(request: Request, { params }: RouteParams) {
 
     const { lessonId } = await params;
 
-    // Check if lesson exists
-    const [existingLesson] = await db
-      .select()
-      .from(lessons)
-      .where(eq(lessons.id, lessonId))
-      .limit(1);
+    const outcome = await db.transaction(async (tx) => {
+      const [existingLesson] = await tx
+        .select({
+          id: lessons.id,
+          courseId: lessons.courseId,
+          title: lessons.title,
+        })
+        .from(lessons)
+        .where(eq(lessons.id, lessonId))
+        .limit(1)
+        .for('update');
 
-    if (!existingLesson) {
+      if (!existingLesson) {
+        return { kind: 'not_found' as const };
+      }
+
+      const [course] = await tx
+        .select({ id: courses.id, status: courses.status })
+        .from(courses)
+        .where(eq(courses.id, existingLesson.courseId))
+        .limit(1)
+        .for('update');
+
+      const [lessonCountRow] = await tx
+        .select({ lessonCount: count() })
+        .from(lessons)
+        .where(eq(lessons.courseId, existingLesson.courseId));
+
+      if (course?.status === 'published' && Number(lessonCountRow?.lessonCount ?? 0) <= 1) {
+        return { kind: 'last_lesson_published' as const };
+      }
+
+      await tx.delete(lessons).where(eq(lessons.id, lessonId));
+      await recalculateCourseEnrollments(tx, existingLesson.courseId, {
+        markCompletedWhenFull: true,
+      });
+
+      return { kind: 'deleted' as const, lesson: existingLesson };
+    });
+
+    if (outcome.kind === 'not_found') {
       return NextResponse.json({ error: 'ไม่พบบทเรียน' }, { status: 404 });
     }
+    if (outcome.kind === 'last_lesson_published') {
+      return NextResponse.json(
+        {
+          error: 'ไม่สามารถลบบทเรียนสุดท้ายของคอร์สที่เผยแพร่อยู่ได้',
+          code: 'LAST_LESSON_PUBLISHED_COURSE',
+        },
+        { status: 409 },
+      );
+    }
 
-    // Delete lesson
-    await db.delete(lessons).where(eq(lessons.id, lessonId));
-
-    await logAudit({ userId: session.user.id, action: 'delete', entityType: 'lesson', entityId: lessonId, oldValue: existingLesson.title });
-    await revalidateCoursePagesById(existingLesson.courseId);
+    await logAudit({
+      userId: session.user.id,
+      action: 'delete',
+      entityType: 'lesson',
+      entityId: lessonId,
+      oldValue: outcome.lesson.title,
+    });
+    await revalidateCoursePagesById(outcome.lesson.courseId);
 
     return NextResponse.json({ message: 'ลบบทเรียนสำเร็จ' });
   } catch (error) {

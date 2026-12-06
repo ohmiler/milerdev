@@ -5,6 +5,7 @@ import { and, asc, eq } from 'drizzle-orm';
 
 import { db } from '@/lib/db';
 import { courseSections, lessons } from '@/lib/db/schema';
+import { recalculateCourseEnrollments } from '@/lib/learning/progress';
 import {
   planCourseStructure,
   readCourseStructure,
@@ -116,6 +117,7 @@ export function createLessonInSection(
     const result = planCourseStructure(withCreated, readCourseStructure(withCreated));
     if (!result.ok) return { ok: false, status: 409, error: result.error };
     await applyPlan(tx, withCreated, result.plan);
+    await recalculateCourseEnrollments(tx, courseId, { markCompletedWhenFull: false });
     return { ok: true };
   });
 }

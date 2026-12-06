@@ -21,12 +21,15 @@ vi.mock('@/lib/courses/course-structure-store', () => ({
   saveCourseStructure: vi.fn().mockResolvedValue({ ok: true }),
   createLessonInSection: vi.fn(),
 }));
+vi.mock('@/lib/learning/progress', () => ({
+  recalculateCourseEnrollments: vi.fn(),
+}));
 vi.mock('@/lib/security/sanitize', () => ({ sanitizeRichContent: (value: string) => value }));
 vi.mock('@/lib/db', () => {
   // Each select() resolves to the next queued result, with or without a trailing limit().
   const select = () => {
     const chain: Record<string, unknown> = {};
-    for (const method of ['from', 'where', 'orderBy', 'limit']) chain[method] = () => chain;
+    for (const method of ['from', 'where', 'orderBy', 'limit', 'for']) chain[method] = () => chain;
     chain.then = (resolve: (rows: unknown[]) => unknown) => resolve(mocks.selectResults.shift() ?? []);
     return chain;
   };
@@ -35,7 +38,14 @@ vi.mock('@/lib/db', () => {
     set: () => ({ where: async () => undefined }),
     where: async () => undefined,
   });
-  return { db: { select, insert: write, update: write, delete: write } };
+  const dbObj = {
+    select,
+    insert: write,
+    update: write,
+    delete: write,
+    transaction: async <T>(fn: (tx: unknown) => Promise<T>) => fn(dbObj),
+  };
+  return { db: dbObj };
 });
 
 import { POST as createLesson } from '@/app/api/admin/courses/[id]/lessons/route';
@@ -154,7 +164,7 @@ describe('admin course edits purge cached public pages', () => {
     expect(revalidated()).toContain('/courses/old-slug');
 
     mocks.revalidatePath.mockClear();
-    mocks.selectResults.push([lesson], [{ slug: 'old-slug' }]);
+    mocks.selectResults.push([lesson], [{ id: 'course-a', status: 'published' }], [{ lessonCount: 2 }], [{ slug: 'old-slug' }]);
     expect((await deleteLesson(json('DELETE', {}), params)).status).toBe(200);
     expect(revalidated()).toContain('/courses/old-slug');
   });
