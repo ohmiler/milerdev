@@ -1,7 +1,7 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useId, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useId, useMemo, useRef, useState } from 'react';
 import { BookOpen, Lock } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -35,8 +35,8 @@ const INITIAL_SHOW = 10;
 const CHAPTER_INITIAL_SHOW = 8;
 
 export default function CourseLessonList({ lessons, courseSlug, isEnrolled = false }: CourseLessonListProps) {
-  const router = useRouter();
   const [showModal, setShowModal] = useState(false);
+  const lockedTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [openChapters, setOpenChapters] = useState<ReadonlySet<string>>(new Set());
   const [expandedAccordions, setExpandedAccordions] = useState<string[] | null>(null);
@@ -65,12 +65,9 @@ export default function CourseLessonList({ lessons, courseSlug, isEnrolled = fal
     : showAll ? indexedLessons : indexedLessons.slice(0, INITIAL_SHOW);
   const hasMore = !filterActive && !chapters && lessons.length > INITIAL_SHOW;
 
-  const handleLessonClick = (lesson: Lesson) => {
-    if (lesson.isFreePreview || isEnrolled) {
-      router.push(`/courses/${courseSlug}/learn/${lesson.id}`);
-    } else {
-      setShowModal(true);
-    }
+  const handleLockedLessonClick = (trigger: HTMLButtonElement) => {
+    lockedTriggerRef.current = trigger;
+    setShowModal(true);
   };
 
   const handleToggleAllChapters = () => {
@@ -87,26 +84,41 @@ export default function CourseLessonList({ lessons, courseSlug, isEnrolled = fal
 
   const renderLesson = ({ lesson, index }: { lesson: Lesson; index: number }) => {
     const clock = formatLessonClock(lesson.videoDuration);
+    const canOpen = Boolean(lesson.isFreePreview || isEnrolled);
+    const rowContent = (
+      <>
+        {/* The name comes from this content, so the visible text stays inside it (WCAG 2.5.3). */}
+        <span className="text-caption text-muted-foreground tabular-nums"><span className="sr-only">บทที่</span>{' '}{String(index + 1).padStart(2, '0')}</span>{' '}
+        <span className="min-w-0 text-sm leading-6 font-medium wrap-anywhere sm:text-base">{lesson.title}</span>{' '}
+        <span className="text-caption text-muted-foreground tabular-nums">{clock}</span>{' '}
+        {lesson.isFreePreview ? (
+          <Badge variant="green">ดูฟรี</Badge>
+        ) : isEnrolled ? (
+          <Badge variant="outline">เปิดบทเรียน</Badge>
+        ) : (
+          <span className="inline-flex text-muted-foreground"><Lock className="size-4" aria-hidden="true" /><span className="sr-only">ต้องลงทะเบียนเรียนก่อน</span></span>
+        )}
+      </>
+    );
+    const rowClassName = 'grid h-auto min-h-14 w-full grid-cols-[2rem_minmax(0,1fr)_auto_auto] items-center justify-normal gap-3 rounded-none px-5 py-3 text-left whitespace-normal focus-visible:ring-inset sm:px-6';
     return (
       <li key={lesson.id} value={index + 1}>
-        <Button
-          type="button"
-          variant="ghost"
-          className="grid h-auto min-h-14 w-full grid-cols-[2rem_minmax(0,1fr)_auto_auto] items-center justify-normal gap-3 rounded-none px-5 py-3 text-left whitespace-normal focus-visible:ring-inset sm:px-6"
-          onClick={() => handleLessonClick(lesson)}
-        >
-          {/* The name comes from this content, so the visible text stays inside it (WCAG 2.5.3). */}
-          <span className="text-caption text-muted-foreground tabular-nums"><span className="sr-only">บทที่</span>{' '}{String(index + 1).padStart(2, '0')}</span>{' '}
-          <span className="min-w-0 text-sm leading-6 font-medium wrap-anywhere sm:text-base">{lesson.title}</span>{' '}
-          <span className="text-caption text-muted-foreground tabular-nums">{clock}</span>{' '}
-          {lesson.isFreePreview ? (
-            <Badge variant="green">ดูฟรี</Badge>
-          ) : isEnrolled ? (
-            <Badge variant="outline">เปิดบทเรียน</Badge>
-          ) : (
-            <span className="inline-flex text-muted-foreground"><Lock className="size-4" aria-hidden="true" /><span className="sr-only">ต้องลงทะเบียนเรียนก่อน</span></span>
-          )}
-        </Button>
+        {canOpen ? (
+          <Button asChild variant="ghost" className={rowClassName}>
+            <Link href={`/courses/${courseSlug}/learn/${lesson.id}`}>
+              {rowContent}
+            </Link>
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="ghost"
+            className={rowClassName}
+            onClick={(event) => handleLockedLessonClick(event.currentTarget)}
+          >
+            {rowContent}
+          </Button>
+        )}
       </li>
     );
   };
@@ -204,7 +216,7 @@ export default function CourseLessonList({ lessons, courseSlug, isEnrolled = fal
         </Button>
       )}
 
-      <Modal isOpen={showModal} onClose={() => setShowModal(false)} type="warning" title="ลงทะเบียนเรียนเพื่อเปิดบทนี้" buttonText="ยังไม่ตอนนี้" action={<Button asChild><a href="#course-action" onClick={() => setShowModal(false)}>ดูราคาและวิธีเข้าเรียน</a></Button>}>
+      <Modal isOpen={showModal} onClose={() => setShowModal(false)} returnFocusRef={lockedTriggerRef} type="warning" title="ลงทะเบียนเรียนเพื่อเปิดบทนี้" buttonText="ยังไม่ตอนนี้" action={<Button asChild><a href="#course-action" onClick={() => setShowModal(false)}>ดูราคาและวิธีเข้าเรียน</a></Button>}>
         บทเรียนนี้เปิดสำหรับผู้เรียนที่ลงทะเบียนคอร์สแล้ว คุณสามารถดูบทเรียนทดลองที่เปิดให้ดูก่อนตัดสินใจได้
       </Modal>
     </div>

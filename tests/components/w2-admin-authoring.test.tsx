@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -354,13 +356,14 @@ describe('W2.4b RichTextEditor toolbar a11y, Undo/Redo, styles, and link URL val
     expect(wrapper.className).toContain('focus-within:ring-2');
     expect(wrapper.className).toContain('focus-within:ring-ring');
 
-    // Styles use Design System v2 variables without raw hex colors or Fira Code
-    const styleEl = container.querySelector('style');
-    expect(styleEl?.textContent).toContain('var(--font-code)');
-    expect(styleEl?.textContent).toContain('var(--navy)');
-    expect(styleEl?.textContent).toContain('font-size: 0.8125rem;');
-    expect(styleEl?.textContent).not.toContain('Fira Code');
-    expect(styleEl?.textContent).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    // Styles live in a static stylesheet using Design System v2 variables without raw hex colors or Fira Code
+    expect(container.querySelector('style')).toBeNull();
+    const editorCss = readFileSync(resolve(process.cwd(), 'src/components/admin/rich-text-editor.css'), 'utf8');
+    expect(editorCss).toContain('var(--font-code)');
+    expect(editorCss).toContain('var(--navy)');
+    expect(editorCss).toContain('font-size: 0.8125rem;');
+    expect(editorCss).not.toContain('Fira Code');
+    expect(editorCss).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
 
     // Link dialog rejects javascript: URL and keeps dialog open with Thai error
     await user.click(within(toolbar).getByRole('button', { name: 'เพิ่มหรือแก้ไขลิงก์' }));

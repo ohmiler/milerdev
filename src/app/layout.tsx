@@ -32,7 +32,7 @@ const jetbrainsMono = JetBrains_Mono({
   preload: false,
 });
 
-const siteDescription = 'เรียนเขียนโปรแกรมออนไลน์ภาษาไทยกับ MilerDev เข้าใจแนวคิด ลงมือสร้างโปรเจกต์จริง ดูเนื้อหา ราคา และบททดลองฟรีก่อนสมัคร เรียนต่อได้ทุกเวลา';
+const siteDescription = 'เรียนเขียนโปรแกรมออนไลน์ภาษาไทยกับ MilerDev เข้าใจแนวคิด ลงมือสร้างโปรเจกต์จริง ดูเนื้อหา ราคา และบทเรียนทดลองฟรีก่อนลงทะเบียนเรียน เรียนต่อได้ทุกเวลา';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -65,9 +65,6 @@ export const metadata: Metadata = {
     title: 'คอร์สเขียนโปรแกรมออนไลน์ภาษาไทย | MilerDev',
     description: siteDescription,
     images: ['/og-image.png'],
-  },
-  alternates: {
-    canonical: '/',
   },
   robots: {
     index: true,

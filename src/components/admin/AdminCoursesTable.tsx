@@ -34,6 +34,8 @@ import { showToast } from '@/components/ui/Toast';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { transitionAdminCourse } from '@/lib/courses/admin-lifecycle-client';
 import type { CourseLifecycleAction, CourseStatus } from '@/lib/courses/lifecycle';
+import { formatThaiShortDate, formatTHB } from '@/lib/format';
+import { normalizeImageUrl } from '@/lib/url';
 
 export interface Course {
   id: string;
@@ -58,28 +60,17 @@ interface AdminCoursesTableProps {
 const PER_PAGE_OPTIONS = [10, 25, 50];
 
 export function normalizeCourseUrl(url: string | null): string | null {
-  if (!url || url.trim() === '') return null;
-  if (url.startsWith('http')) return url;
-  return `https://${url}`;
+  return normalizeImageUrl(url);
 }
 
 export function formatCourseDate(value: Date | string | null) {
-  if (!value) return '-';
-  return new Date(value).toLocaleDateString('th-TH', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
+  return formatThaiShortDate(value);
 }
 
 export function formatCoursePrice(value: string | number | null) {
   const amount = Number(value || 0);
   if (amount === 0) return 'ฟรี';
-  return new Intl.NumberFormat('th-TH', {
-    style: 'currency',
-    currency: 'THB',
-    maximumFractionDigits: 0,
-  }).format(amount);
+  return formatTHB(amount);
 }
 
 export function isCoursePromoActive(course: Course, now = new Date()) {

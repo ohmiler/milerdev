@@ -4,7 +4,7 @@ import { ArrowLeft, Save } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import { AdminConfirmActionDialog } from '@/components/admin/ui/AdminConfirmActionDialog';
 import {
@@ -27,6 +27,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { showToast } from '@/components/ui/Toast';
 import { formatLessonPosition } from '@/lib/courses/lesson-position';
+import { parseDurationInput } from '@/lib/format';
 import { loadErrorMessage, useLoad } from '@/lib/hooks/use-load';
 
 const RichTextEditor = dynamic(() => import('@/components/admin/RichTextEditor'), {
@@ -140,19 +141,16 @@ export default function EditLessonPage() {
   const readyCount = checklist.filter((item) => item.ready).length;
   const readinessPercent = Math.round((readyCount / checklist.length) * 100);
 
+  const savingRef = useRef(false);
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!lessonId) return;
+    if (!lessonId || savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     setSaveError('');
     try {
-      let durationInSeconds = 0;
-      if (formData.videoDuration.includes(':')) {
-        const [minutes, seconds] = formData.videoDuration.split(':');
-        durationInSeconds = (parseInt(minutes, 10) || 0) * 60 + (parseInt(seconds, 10) || 0);
-      } else {
-        durationInSeconds = Math.round(parseFloat(formData.videoDuration) * 60) || 0;
-      }
+      const durationInSeconds = parseDurationInput(formData.videoDuration);
       const response = await fetch(`/api/admin/lessons/${lessonId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -166,6 +164,7 @@ export default function EditLessonPage() {
     } catch (caughtError) {
       setSaveError(caughtError instanceof Error ? caughtError.message : 'บันทึกบทเรียนไม่สำเร็จ กรุณาลองใหม่');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -209,7 +208,7 @@ export default function EditLessonPage() {
             <FieldGroup>
               <Field><FieldLabel htmlFor="lesson-video">แหล่งวิดีโอ</FieldLabel><Input id="lesson-video" value={formData.videoUrl} onChange={(event) => setFormData((previous) => ({ ...previous, videoUrl: event.target.value }))} placeholder="Bunny Video GUID หรือ Embed URL" /><FieldDescription>รองรับแหล่งวิดีโอที่ตัวเล่นวิดีโอของคอร์สใช้งานอยู่</FieldDescription></Field>
               <div className="grid gap-5 sm:grid-cols-2">
-                <Field><FieldLabel htmlFor="lesson-duration">ความยาว (นาที)</FieldLabel><Input id="lesson-duration" value={formData.videoDuration} onChange={(event) => { if (/^[0-9:]*$/.test(event.target.value)) setFormData((previous) => ({ ...previous, videoDuration: event.target.value })); }} placeholder="10:30" /><FieldDescription>รูปแบบ นาที:วินาที เช่น 10:30</FieldDescription></Field>
+                <Field><FieldLabel htmlFor="lesson-duration">ความยาว (นาที)</FieldLabel><Input id="lesson-duration" value={formData.videoDuration} onChange={(event) => { if (/^[0-9:.]*$/.test(event.target.value)) setFormData((previous) => ({ ...previous, videoDuration: event.target.value })); }} placeholder="10:30 หรือ 1:05:30" /><FieldDescription>รูปแบบ นาที:วินาที หรือ ชม.:นาที:วินาที เช่น 10:30, 1:05:30</FieldDescription></Field>
                 <Field orientation="horizontal" className="rounded-xl border p-4"><div className="flex-1"><FieldLabel htmlFor="lesson-preview">บทเรียนทดลอง</FieldLabel><FieldDescription>เปิดให้ดูได้ก่อนลงทะเบียนเรียน</FieldDescription></div><Switch id="lesson-preview" checked={formData.isFreePreview} onCheckedChange={(checked) => setFormData((previous) => ({ ...previous, isFreePreview: checked }))} /></Field>
               </div>
             </FieldGroup>

@@ -4,10 +4,28 @@ import Link from 'next/link';
 import LegalDocument, { LegalSection } from '@/components/content/LegalDocument';
 import Footer from '@/components/layout/Footer';
 import Navbar from '@/components/layout/Navbar';
+import { DEFAULT_OG_IMAGE } from '@/lib/content/seo';
+
+const privacyTitle = 'นโยบายความเป็นส่วนตัว';
+const privacyDescription = 'รายละเอียดการเก็บ ใช้ แบ่งปัน และดูแลข้อมูลส่วนตัวของสมาชิก MilerDev';
 
 export const metadata: Metadata = {
-  title: 'นโยบายความเป็นส่วนตัว',
-  description: 'รายละเอียดการเก็บ ใช้ แบ่งปัน และดูแลข้อมูลส่วนตัวของผู้ใช้ MilerDev',
+  title: privacyTitle,
+  description: privacyDescription,
+  alternates: { canonical: '/privacy' },
+  openGraph: {
+    title: privacyTitle,
+    description: privacyDescription,
+    url: '/privacy',
+    siteName: 'MilerDev',
+    images: [DEFAULT_OG_IMAGE],
+  },
+  twitter: {
+    card: 'summary',
+    title: `${privacyTitle} | MilerDev`,
+    description: privacyDescription,
+    images: [DEFAULT_OG_IMAGE.url],
+  },
 };
 
 const sections = [

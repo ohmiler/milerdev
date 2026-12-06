@@ -10,6 +10,7 @@ import {
   type AdminTone,
 } from '@/components/admin/ui/AdminOperations';
 import { Button } from '@/components/ui/button';
+import { formatThaiDateTime, formatTHB } from '@/lib/format';
 
 export type AdminDashboardData = {
   generatedAt: Date;
@@ -62,11 +63,7 @@ export type AdminDashboardData = {
 };
 
 function formatCurrency(amount: number | string) {
-  return new Intl.NumberFormat('th-TH', {
-    style: 'currency',
-    currency: 'THB',
-    maximumFractionDigits: 0,
-  }).format(Number(amount || 0));
+  return formatTHB(amount);
 }
 
 function formatNumber(value: number) {
@@ -74,13 +71,7 @@ function formatNumber(value: number) {
 }
 
 function formatDateTime(value: Date | string | null) {
-  if (!value) return 'ไม่ทราบเวลา';
-  return new Date(value).toLocaleString('th-TH', {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  return formatThaiDateTime(value);
 }
 
 function paymentStatus(status: string): { label: string; tone: AdminTone } {

@@ -35,6 +35,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { formatThaiShortDate } from '@/lib/format';
 import { normalizeImageUrl } from '@/lib/url';
 
 export interface CourseEnrollmentRecord {
@@ -70,12 +71,7 @@ export function normalizeCourseEnrollmentPage(value: string | undefined) {
 }
 
 function formatDate(value: Date | string | null) {
-  if (!value) return '-';
-  return new Date(value).toLocaleDateString('th-TH', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
+  return formatThaiShortDate(value);
 }
 
 function getInitial(name: string | null, email: string) {

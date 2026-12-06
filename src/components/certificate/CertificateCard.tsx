@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Download, Printer, Share2 } from 'lucide-react';
 import { absoluteUrl } from '@/lib/content/seo';
+import { formatThaiDate } from '@/lib/format';
 import styles from './CertificateArtifact.module.css';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -48,12 +49,8 @@ export default function CertificateCard({ cert }: { cert: CertificateData }) {
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
   const isRevoked = Boolean(cert.revokedAt);
 
-  const completedDate = new Date(cert.completedAt).toLocaleDateString('th-TH', {
-    year: 'numeric', month: 'long', day: 'numeric',
-  });
-  const issuedDate = cert.issuedAt
-    ? new Date(cert.issuedAt).toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' })
-    : completedDate;
+  const completedDate = formatThaiDate(cert.completedAt);
+  const issuedDate = cert.issuedAt ? formatThaiDate(cert.issuedAt) : completedDate;
 
   async function handleDownload() {
     if (!cardRef.current || downloadBusy.current) return;

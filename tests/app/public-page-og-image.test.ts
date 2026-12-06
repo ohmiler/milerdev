@@ -4,8 +4,8 @@ import { metadata as aboutMetadata } from '@/app/about/page';
 import { metadata as coursesMetadata } from '@/app/courses/layout';
 import { metadata as contactMetadata } from '@/app/contact/layout';
 import { metadata as faqMetadata } from '@/app/faq/layout';
-import { metadata as privacyMetadata } from '@/app/privacy/layout';
-import { metadata as termsMetadata } from '@/app/terms/layout';
+import { metadata as privacyMetadata } from '@/app/privacy/page';
+import { metadata as termsMetadata } from '@/app/terms/page';
 import { DEFAULT_OG_IMAGE } from '@/lib/content/seo';
 
 describe('public page social images', () => {

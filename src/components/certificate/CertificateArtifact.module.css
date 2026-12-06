@@ -329,13 +329,14 @@
   font-size: 3.75rem;
 }
 
-@page {
+@page certificate-landscape {
   size: landscape;
   margin: 12mm;
 }
 
 @media print {
   .certificateDocument {
+    page: certificate-landscape;
     border-radius: 12px;
     box-shadow: none;
     break-inside: avoid;

@@ -73,6 +73,7 @@ import {
   readCourseStructure,
   type CourseStructure,
 } from '@/lib/courses/course-structure';
+import { parseDurationInput } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 export interface Lesson {
@@ -131,12 +132,7 @@ export function formatLessonDuration(totalSeconds: number | null) {
 }
 
 export function parseLessonDuration(value: string) {
-  if (value.includes(':')) {
-    const [minutes, seconds] = value.split(':');
-    return (Number.parseInt(minutes, 10) || 0) * 60 + (Number.parseInt(seconds, 10) || 0);
-  }
-
-  return Math.round(Number.parseFloat(value) * 60) || 0;
+  return parseDurationInput(value);
 }
 
 export function getLessonHealth(lesson: Lesson) {
@@ -437,11 +433,11 @@ function SortableItem({
                   type="text"
                   value={videoDuration}
                   onChange={(event) => {
-                    if (/^[0-9:]*$/.test(event.target.value)) {
+                    if (/^[0-9:.]*$/.test(event.target.value)) {
                       setVideoDuration(event.target.value);
                     }
                   }}
-                  placeholder="10:30"
+                  placeholder="10:30 หรือ 1:05:30"
                 />
               </Field>
             </div>

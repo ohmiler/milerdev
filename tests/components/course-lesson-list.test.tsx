@@ -26,15 +26,14 @@ describe('course curriculum', () => {
     await user.click(screen.getByRole('button', { name: /ดูเฉพาะ.*บทฟรี/ }));
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
     // The name comes from the visible content (WCAG 2.5.3): position, title, duration, state.
-    const lastPreview = screen.getByRole('button', { name: /^บทที่ 12 หัวข้อ 12 .*ดูฟรี$/ });
+    const lastPreview = screen.getByRole('link', { name: /^บทที่ 12 หัวข้อ 12 .*ดูฟรี$/ });
     expect(lastPreview.hasAttribute('aria-label')).toBe(false);
+    expect(lastPreview.getAttribute('href')).toBe('/courses/react/learn/lesson-12');
     expect(screen.queryByRole('button', { name: /ดูอีก/ })).toBeNull();
-    await user.click(lastPreview);
-    expect(push).toHaveBeenCalledWith('/courses/react/learn/lesson-12');
     await user.click(screen.getByRole('button', { name: /ดูเฉพาะ.*บทฟรี/ }));
     expect(screen.getAllByRole('listitem')).toHaveLength(10);
     await user.click(screen.getByRole('button', { name: /^บทที่ 01 หัวข้อ 1 .*ต้องลงทะเบียนเรียนก่อน$/ }));
-    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).not.toHaveBeenCalled();
     const modalAction = screen.getByRole('link', { name: 'ดูราคาและวิธีเข้าเรียน' });
     expect(modalAction.getAttribute('href')).toBe('#course-action');
   });
@@ -44,8 +43,8 @@ describe('course curriculum', () => {
     render(<CourseLessonList lessons={lessons} courseSlug="react" courseId="course-one" isEnrolled />);
     await user.click(screen.getByRole('button', { name: 'ดูอีก 2 บทเรียน' }));
     expect(screen.getAllByRole('listitem')).toHaveLength(12);
-    await user.click(screen.getByRole('button', { name: /^บทที่ 11 หัวข้อ 11 .*เปิดบทเรียน$/ }));
-    expect(push).toHaveBeenLastCalledWith('/courses/react/learn/lesson-11');
+    const enrolledLesson = screen.getByRole('link', { name: /^บทที่ 11 หัวข้อ 11 .*เปิดบทเรียน$/ });
+    expect(enrolledLesson.getAttribute('href')).toBe('/courses/react/learn/lesson-11');
     await user.click(screen.getByRole('button', { name: 'ย่อรายการบทเรียน' }));
     expect(screen.getAllByRole('listitem')).toHaveLength(10);
   });

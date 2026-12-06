@@ -30,7 +30,7 @@ export default function HomeLessonPreview({ preview }: { preview: HomeFreeLesson
           <SectionHeader
             id="home-lesson-title"
             eyebrow="ดูก่อนจ่าย"
-            title="เปิดบทเรียนจริงได้เลย ไม่ต้องสมัคร"
+            title="เปิดบทเรียนจริงได้เลย ไม่ต้องสมัครสมาชิก"
             description={`บทเรียนทดลองของ ${preview.courseTitle} เปิดให้ดูฟรี เห็นวิธีสอน เสียง และโค้ดจริงก่อนตัดสินใจ`}
           />
           <ul className="mt-7 flex flex-col border-t">

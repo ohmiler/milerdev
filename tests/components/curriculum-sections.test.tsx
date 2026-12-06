@@ -60,6 +60,6 @@ describe('curriculum sections', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(9);
     await user.click(screen.getByRole('button', { name: 'ดูอีก 13 บทในหมวดนี้' }));
     expect(screen.getAllByRole('listitem')).toHaveLength(22);
-    expect(screen.getByRole('button', { name: /^บทที่ 22 บทที่ 22 / })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^บทที่ 22 บทที่ 22 / })).toBeTruthy();
   });
 });

@@ -18,7 +18,7 @@ import { auth } from '@/lib/auth';
 import { toNavbarSession } from '@/lib/navigation-model';
 import { deriveBundleDetailFacts, getPublishedBundleDetail, readOwnedBundleCourseIds } from '@/lib/bundles/bundle-detail';
 import { getExcerpt } from '@/lib/security/sanitize';
-import { absoluteUrl, DEFAULT_OG_IMAGE, serializeJsonLd, SITE_URL } from '@/lib/content/seo';
+import { absoluteUrl, DEFAULT_OG_IMAGE, resolveAbsoluteImageUrl, serializeJsonLd, SITE_URL } from '@/lib/content/seo';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -28,12 +28,6 @@ export const dynamic = 'force-dynamic';
 interface Props {
   searchParams?: Promise<{ payment?: string | string[] }>;
   params: Promise<{ slug: string }>;
-}
-
-function normalizeUrl(url: string | null): string | null {
-  if (!url || url.trim() === '') return null;
-  if (url.startsWith('http')) return url;
-  return `https://${url}`;
 }
 
 const readBundleDetail = cache((slug: string) => getPublishedBundleDetail(slug));
@@ -47,7 +41,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const description = bundle.description
     ? getExcerpt(bundle.description, 160)
     : `รวม ${decisionFacts.evidence.courseCount} คอร์สในชุดเดียว ${decisionFacts.price.comparison.label}`;
-  const thumbnailUrl = normalizeUrl(bundle.thumbnailUrl);
+  const thumbnailUrl = resolveAbsoluteImageUrl(bundle.thumbnailUrl);
 
   return {
     title: bundle.title,
@@ -87,7 +81,7 @@ export default async function BundleDetailPage({ params, searchParams }: Props) 
   const bundleDescription = bundle.description
     ? getExcerpt(bundle.description, 160)
     : `รวม ${decisionFacts.evidence.courseCount} คอร์สในชุดเดียว ${decisionFacts.price.comparison.label}`;
-  const bundleThumbnailUrl = normalizeUrl(bundle.thumbnailUrl);
+  const bundleThumbnailUrl = resolveAbsoluteImageUrl(bundle.thumbnailUrl);
   const productJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'Product',
@@ -96,7 +90,7 @@ export default async function BundleDetailPage({ params, searchParams }: Props) 
     url: absoluteUrl(`/bundles/${slug}`),
     inLanguage: 'th-TH',
     category: 'ชุดคอร์สออนไลน์',
-    ...(bundleThumbnailUrl && { image: bundleThumbnailUrl }),
+    image: bundleThumbnailUrl ?? absoluteUrl(DEFAULT_OG_IMAGE.url),
     brand: { '@id': `${SITE_URL}/#organization` },
     offers: {
       '@type': 'Offer',
@@ -105,7 +99,7 @@ export default async function BundleDetailPage({ params, searchParams }: Props) 
       availability: decisionFacts.readiness === 'ready' ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
       url: absoluteUrl(`/bundles/${slug}`),
     },
-    hasPart: decisionFacts.courses.map((course) => ({
+    isRelatedTo: decisionFacts.courses.map((course) => ({
       '@type': 'Course',
       name: course.title,
       url: absoluteUrl(`/courses/${course.slug}`),

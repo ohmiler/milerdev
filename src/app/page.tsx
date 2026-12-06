@@ -1,5 +1,12 @@
+import type { Metadata } from 'next';
 import MainContent from '@/components/layout/MainContent';
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  alternates: {
+    canonical: '/',
+  },
+};
 
 import { cache, Suspense } from 'react';
 import Image from 'next/image';

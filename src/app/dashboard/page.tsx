@@ -31,8 +31,8 @@ import { readNavbarSession } from '@/lib/navbar-session';
 import { cn } from '@/lib/utils';
 
 export const metadata: Metadata = {
-  title: 'แดชบอร์ด',
-  description: 'ติดตามความก้าวหน้าและจัดการคอร์สเรียนของคุณ',
+  title: 'การเรียนของฉัน',
+  description: 'ติดตามความคืบหน้าและจัดการคอร์สเรียนของคุณ',
 };
 
 export const dynamic = 'force-dynamic';

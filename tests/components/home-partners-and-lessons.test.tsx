@@ -33,7 +33,7 @@ describe('Home lesson preview', () => {
 
   it('links every free lesson with its length and starts the first', () => {
     render(<HomeLessonPreview preview={preview} />);
-    const section = screen.getByRole('region', { name: 'เปิดบทเรียนจริงได้เลย ไม่ต้องสมัคร' });
+    const section = screen.getByRole('region', { name: 'เปิดบทเรียนจริงได้เลย ไม่ต้องสมัครสมาชิก' });
 
     expect(within(section).getByText(/บทเรียนทดลองของ HTML CSS Masterful/)).toBeTruthy();
     expect(within(section).getByRole('link', { name: /Introduction\s*1:09\s*ดูฟรี/ }).getAttribute('href')).toBe('/courses/html-css-masterful/learn/l1');

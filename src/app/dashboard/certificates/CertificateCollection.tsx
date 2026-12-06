@@ -27,9 +27,10 @@ import {
 } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import { formatThaiDate } from '@/lib/format';
 
 function formatDate(date: string) {
-  return new Date(date).toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' });
+  return formatThaiDate(date);
 }
 
 function describeCertificateSummary(summary: OwnerCertificateCollection['summary']): string | null {
