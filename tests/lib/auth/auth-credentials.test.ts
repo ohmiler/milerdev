@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { ACCOUNT_LOGIN_LIMIT, authorizeCredentials, NO_ACCOUNT_PASSWORD_HASH } from '@/lib/auth/credentials';
+import { ACCOUNT_LOGIN_LIMIT, authorizeCredentials, MAX_CREDENTIAL_EMAIL_LENGTH, NO_ACCOUNT_PASSWORD_HASH } from '@/lib/auth/credentials';
 import { verifyPassword } from '@/lib/auth/password-storage';
 import { applyJwtSessionPolicy } from '@/lib/auth/session';
 import type { JWT } from 'next-auth/jwt';
@@ -60,7 +60,12 @@ describe('credentials authorization rate-limit boundary', () => {
             token: {} as JWT, user: user!, accountProvider: 'credentials', loadUserState,
         })).resolves.toBeNull();
         await expect(applyJwtSessionPolicy({
-            token: { id: 'user-1', sessionVersion: 2 } as JWT, loadUserState,
+            token: {
+                id: 'user-1',
+                sessionVersion: 2,
+                sessionIssuedAt: Math.floor(Date.now() / 1000),
+            } as JWT,
+            loadUserState,
         })).resolves.toBeNull();
 
         dependencies.findUserByEmail.mockResolvedValue({
@@ -88,6 +93,42 @@ describe('credentials authorization rate-limit boundary', () => {
         )).resolves.toBeNull();
         expect(dependencies.consumeRateLimit).not.toHaveBeenCalled();
         expect(dependencies.findUserByEmail).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        '   ',
+        `${'a'.repeat(MAX_CREDENTIAL_EMAIL_LENGTH - 12)}@example.test`,
+        `${'a'.repeat(10_000)}@example.test`,
+    ])('rejects whitespace-only or oversized emails before rate-limit, DB, or hashing', async (email) => {
+        const dependencies = createDependencies();
+
+        await expect(authorizeCredentials(
+            { email, password: 'Password1' },
+            request,
+            dependencies,
+        )).resolves.toBeNull();
+        expect(dependencies.consumeRateLimit).not.toHaveBeenCalled();
+        expect(dependencies.findUserByEmail).not.toHaveBeenCalled();
+        expect(dependencies.comparePassword).not.toHaveBeenCalled();
+    });
+
+    it('accepts an email right at the 255-character limit', async () => {
+        const dependencies = createDependencies();
+        const maxEmail = `${'a'.repeat(MAX_CREDENTIAL_EMAIL_LENGTH - 13)}@example.test`;
+        expect(maxEmail.length).toBe(MAX_CREDENTIAL_EMAIL_LENGTH);
+        dependencies.findUserByEmail.mockResolvedValue({
+            ...(await dependencies.findUserByEmail()),
+            email: maxEmail,
+        });
+
+        const result = await authorizeCredentials(
+            { email: ` ${maxEmail} `, password: 'Password1' },
+            request,
+            dependencies,
+        );
+
+        expect(result?.email).toBe(maxEmail);
+        expect(dependencies.findUserByEmail).toHaveBeenCalledWith(maxEmail);
     });
 
     it('checks the shared IP bucket before user lookup and bcrypt', async () => {

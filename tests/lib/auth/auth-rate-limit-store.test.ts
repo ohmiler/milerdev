@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MySqlDialect } from 'drizzle-orm/mysql-core';
+import type { SQL } from 'drizzle-orm';
 
 const mocks = vi.hoisted(() => {
     const onDuplicateKeyUpdate = vi.fn().mockResolvedValue(undefined);
@@ -47,7 +49,7 @@ describe('MySQL auth rate-limit store', () => {
         }]);
     });
 
-    it('updates and reads the exact bucket inside one locking transaction', async () => {
+    it('updates and reads the exact bucket inside one locking transaction using UTC-invariant resetTime SQL', async () => {
         const result = await consumeRateLimitBucket({
             keyHash: 'a'.repeat(64),
             windowMs: 60_000,
@@ -58,6 +60,12 @@ describe('MySQL auth rate-limit store', () => {
         expect(mocks.insert).toHaveBeenCalledOnce();
         expect(mocks.onDuplicateKeyUpdate).toHaveBeenCalledOnce();
         expect(mocks.forUpdate).toHaveBeenCalledWith('update');
+
+        const selectedFields = mocks.select.mock.calls[0]?.[0] as { resetTime: SQL };
+        const renderedSql = new MySqlDialect().sqlToQuery(selectedFields.resetTime).sql;
+        expect(renderedSql).toContain("TIMESTAMPDIFF(MICROSECOND, '1970-01-01 00:00:00'");
+        expect(renderedSql).toContain('/ 1000');
+        expect(renderedSql).not.toContain('UNIX_TIMESTAMP');
     });
 
     it('fails closed when the locked row cannot be read', async () => {

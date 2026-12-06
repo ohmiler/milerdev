@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import bcrypt from 'bcryptjs';
-import { hashNewPassword, verifyPassword } from '@/lib/auth/password-storage';
+import { hashNewPassword, MAX_VERIFY_PASSWORD_LENGTH, verifyPassword } from '@/lib/auth/password-storage';
 import { assertPasswordNotCompromised } from '@/lib/auth/password-screening';
 import { PasswordSecurityError } from '@/lib/auth/password-errors';
 vi.mock('@/lib/auth/password-screening', () => ({ assertPasswordNotCompromised: vi.fn() }));
@@ -58,5 +58,18 @@ describe('password storage boundary', () => {
   });
   it.each(['', '$argon2id$malformed', '$2b$12$malformed', '$unknown$'])('fails closed for invalid stored formats', async (stored) => {
     expect(await verifyPassword('a valid long passphrase', stored)).toBe(false);
+  });
+  it('caps oversized passwords at 4096 characters before calling legacy bcrypt.compare', async () => {
+    const stored = await bcrypt.hash('a'.repeat(72), 4);
+    const compareSpy = vi.spyOn(bcrypt, 'compare');
+    try {
+      expect(await verifyPassword('a'.repeat(MAX_VERIFY_PASSWORD_LENGTH + 1), stored)).toBe(false);
+      expect(compareSpy).not.toHaveBeenCalled();
+
+      expect(await verifyPassword('a'.repeat(MAX_VERIFY_PASSWORD_LENGTH), stored)).toBe(true);
+      expect(compareSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      compareSpy.mockRestore();
+    }
   });
 });
