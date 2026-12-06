@@ -154,6 +154,8 @@ describe('Admin user lifecycle data contracts', () => {
         const csv = await response.text();
 
         expect(response.status).toBe(200);
+        expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+        expect(response.headers.get('Vary')).toBe('Cookie');
         expect(csv).toContain('lifecycle_status,deactivated_at');
         expect(csv).toContain('inactive,2026-07-19T00:00:00.000Z');
     });

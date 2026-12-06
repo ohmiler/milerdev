@@ -223,11 +223,59 @@ describe('Rate Limiter', () => {
             expect(store.check('long', { maxRequests: 5, windowMs: 10_000 }, 1_500).remaining).toBe(3);
         });
 
+        it('isolates capacity per namespace so high-cardinality traffic cannot evict sensitive buckets', () => {
+            const store = new InMemoryRateLimitStore(10, 0, 3);
+            const limit = { maxRequests: 1, windowMs: 60_000 };
+            const now = 1_000;
+
+            // Exhaust sensitive buckets across different namespaces
+            expect(store.check('slip:user-1', limit, now).success).toBe(true);
+            expect(store.check('slip:user-1', limit, now).success).toBe(false);
+            expect(store.check('enroll:user-2', limit, now).success).toBe(true);
+            expect(store.check('enroll:user-2', limit, now).success).toBe(false);
+            expect(store.check('contact:203.0.113.5', limit, now).success).toBe(true);
+            expect(store.check('contact:203.0.113.5', limit, now).success).toBe(false);
+
+            // Flood public courses namespace with 50 distinct IPs
+            for (let i = 0; i < 50; i++) {
+                store.check(`courses:198.51.100.${i}`, limit, now);
+                expect(store.namespaceSize('courses')).toBeLessThanOrEqual(3);
+                expect(store.size).toBeLessThanOrEqual(10);
+            }
+
+            // Sensitive buckets remain intact and still rate-limited
+            expect(store.check('slip:user-1', limit, now).success).toBe(false);
+            expect(store.check('enroll:user-2', limit, now).success).toBe(false);
+            expect(store.check('contact:203.0.113.5', limit, now).success).toBe(false);
+            expect(store.namespaceSize('courses')).toBe(3);
+        });
+
+        it('evicts from the largest namespace when total capacity is reached across namespaces', () => {
+            const store = new InMemoryRateLimitStore(5, 0, 4);
+            const limit = { maxRequests: 1, windowMs: 60_000 };
+            const now = 1_000;
+
+            store.check('slip:user-1', limit, now);
+            store.check('courses:ip-1', limit, now);
+            store.check('courses:ip-2', limit, now);
+            store.check('courses:ip-3', limit, now);
+            store.check('courses:ip-4', limit, now);
+            expect(store.size).toBe(5);
+
+            // Adding a new namespace entry exceeds total capacity (5) and must evict from courses (size 4), not slip (size 1)
+            store.check('enroll:user-2', limit, now);
+            expect(store.size).toBe(5);
+            expect(store.namespaceSize('courses')).toBe(3);
+            expect(store.check('slip:user-1', limit, now).success).toBe(false);
+        });
+
         it('rejects invalid constructor arguments', () => {
             expect(() => new InMemoryRateLimitStore(0)).toThrow(RangeError);
             expect(() => new InMemoryRateLimitStore(-1)).toThrow(RangeError);
             expect(() => new InMemoryRateLimitStore(1.5)).toThrow(RangeError);
             expect(() => new InMemoryRateLimitStore(10, -1)).toThrow(RangeError);
+            expect(() => new InMemoryRateLimitStore(10, 0, 0)).toThrow(RangeError);
+            expect(() => new InMemoryRateLimitStore(10, 0, 11)).toThrow(RangeError);
         });
     });
 
