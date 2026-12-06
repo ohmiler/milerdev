@@ -189,12 +189,6 @@ const paymentStatus = async (paymentId: string) =>
 const paymentAuditRows = (paymentId: string) =>
   db.select().from(auditLogs).where(and(eq(auditLogs.entityType, 'payment'), eq(auditLogs.entityId, paymentId)));
 
-function isDeadlockError(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
-  const candidate = error as { code?: string; cause?: { code?: string } };
-  return candidate.cause?.code === 'ER_LOCK_DEADLOCK' || candidate.code === 'ER_LOCK_DEADLOCK';
-}
-
 beforeAll(async () => {
   // Deliberately refuse owner databases and non-loopback connections.
   const target = new URL(process.env.DATABASE_URL ?? 'invalid');
@@ -356,7 +350,7 @@ describe('Stripe charge.refunded on real MySQL', () => {
     expect(await paymentAuditRows(paymentId)).toHaveLength(1);
   });
 
-  it('serializes concurrent full refunds for two payments covering the same course without leaving orphan access', async () => {
+  it('serializes concurrent full refunds for two payments covering the same course with zero deadlocks and no orphan access', async () => {
     const userId = await seedStudent();
     const courseId = await seedCourse('c1');
     const otherCourse = await seedCourse('c2');
@@ -366,30 +360,18 @@ describe('Stripe charge.refunded on real MySQL', () => {
     const directEvent = makeEvent('charge.refunded', 'conc-direct');
     const bundleEvent = makeEvent('charge.refunded', 'conc-bundle');
 
-    const tasks = [
-      () => handleRefund({
+    const results = await Promise.all([
+      handleRefund({
         charge: makeCharge(direct.paymentIntentId),
         event: directEvent,
       }),
-      () => handleRefund({
+      handleRefund({
         charge: makeCharge(bundle.paymentIntentId, { amount: 149_000, amount_refunded: 149_000 }),
         event: bundleEvent,
       }),
-    ];
+    ]);
 
-    const settled = await Promise.allSettled(tasks.map((run) => run()));
-    for (let i = 0; i < settled.length; i++) {
-      const outcome = settled[i];
-      if (outcome.status === 'rejected') {
-        expect(isDeadlockError(outcome.reason)).toBe(true);
-        // Simulate Stripe redelivery after HTTP 500 on deadlock.
-        const retry = await tasks[i]();
-        expect(retry.status).toBe('refunded');
-      } else {
-        expect(outcome.value.status).toBe('refunded');
-      }
-    }
-
+    expect(results.map((r) => r.status)).toEqual(['refunded', 'refunded']);
     expect(await paymentStatus(direct.paymentId)).toBe('refunded');
     expect(await paymentStatus(bundle.paymentId)).toBe('refunded');
     expect(await enrollmentRows(userId, courseId)).toHaveLength(0);

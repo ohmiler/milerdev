@@ -1,7 +1,7 @@
 import 'server-only';
 
 import Stripe from 'stripe';
-import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, ne, or, sql } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { activePaymentColumns, type ActivePayment } from '@/lib/db/projections';
 import {
@@ -10,6 +10,7 @@ import {
   enrollments,
   payments,
   stripeEvents,
+  users,
 } from '@/lib/db/schema';
 import { isDuplicateKeyError } from '@/lib/db/safe-insert';
 import { grantedCourseIds, hasOtherRecordedGrant } from '@/lib/commerce/payment-grants';
@@ -71,18 +72,73 @@ function isFullRefundCharge(charge: Stripe.Charge): boolean {
   );
 }
 
-async function lockPeerCompletedPayments(
-  tx: DatabaseTransaction,
-  userId: string,
-): Promise<void> {
-  // Serialize concurrent refunds/disputes for the same user so two simultaneous revocations
-  // cannot each see the other payment as still completed and leave access behind.
-  await tx
-    .select({ id: payments.id })
+/**
+ * Non-locking pre-lookup outside the transaction so we never run an unindexed
+ * `FOR UPDATE` scan on `payments.stripe_payment_id` and never open an InnoDB
+ * `REPEATABLE READ` snapshot before the row locks are acquired.
+ */
+async function findStripePaymentCandidate(
+  paymentIntentId: string,
+): Promise<{ id: string; userId: string | null } | null> {
+  const [candidate] = await db
+    .select({ id: payments.id, userId: payments.userId })
     .from(payments)
-    .where(and(eq(payments.userId, userId), eq(payments.status, 'completed')))
-    .orderBy(asc(payments.id))
-    .for('update');
+    .where(and(eq(payments.stripePaymentId, paymentIntentId), eq(payments.method, 'stripe')))
+    .limit(1);
+  return candidate ?? null;
+}
+
+/**
+ * Acquires locks in a strict deadlock-free total order:
+ * 1. Parent `users` row (when `userId` is non-null), serializing concurrent refunds/disputes
+ *    for the same user with zero AB-BA deadlocks across payments.
+ * 2. Target payment + all peer completed payments in one deterministic PK-ordered query
+ *    (`ORDER BY id ASC FOR UPDATE`), or strict PK lock when `userId` is null.
+ */
+async function lockTargetPaymentAndPeers(
+  tx: DatabaseTransaction,
+  candidate: { id: string; userId: string | null },
+  paymentIntentId: string,
+): Promise<ActivePayment | null> {
+  let payment: ActivePayment | undefined;
+
+  if (candidate.userId) {
+    await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.id, candidate.userId))
+      .limit(1)
+      .for('update');
+
+    const lockedPayments = await tx
+      .select(activePaymentColumns)
+      .from(payments)
+      .where(and(
+        eq(payments.userId, candidate.userId),
+        or(eq(payments.status, 'completed'), eq(payments.id, candidate.id)),
+      ))
+      .orderBy(asc(payments.id))
+      .for('update');
+
+    payment = lockedPayments.find((row) => row.id === candidate.id);
+  }
+
+  if (!payment) {
+    // Deleted user (userId is null) or user was deleted between pre-lookup and lock.
+    const [byId] = await tx
+      .select(activePaymentColumns)
+      .from(payments)
+      .where(eq(payments.id, candidate.id))
+      .limit(1)
+      .for('update');
+    payment = byId;
+  }
+
+  if (!payment || payment.method !== 'stripe' || payment.stripePaymentId !== paymentIntentId) {
+    return null;
+  }
+
+  return payment;
 }
 
 async function collectPaymentCourseIds(
@@ -228,16 +284,15 @@ export async function handleStripeChargeRefunded({
     throw new Error('Invalid Stripe event identity');
   }
 
+  const candidate = await findStripePaymentCandidate(paymentIntentId);
+  if (!candidate) {
+    return { status: 'payment_not_found' };
+  }
+
   let eventRecorded = false;
   try {
     return await db.transaction(async (tx) => {
-      const [payment] = await tx
-        .select(activePaymentColumns)
-        .from(payments)
-        .where(and(eq(payments.stripePaymentId, paymentIntentId), eq(payments.method, 'stripe')))
-        .limit(1)
-        .for('update');
-
+      const payment = await lockTargetPaymentAndPeers(tx, candidate, paymentIntentId);
       if (!payment) {
         return { status: 'payment_not_found' as const };
       }
@@ -252,10 +307,6 @@ export async function handleStripeChargeRefunded({
 
       if (payment.status !== 'completed') {
         return { status: 'already_handled' as const };
-      }
-
-      if (payment.userId) {
-        await lockPeerCompletedPayments(tx, payment.userId);
       }
 
       const updateResult = await tx
@@ -312,16 +363,15 @@ export async function handleStripeChargeDisputeCreated({
     throw new Error('Invalid Stripe event identity');
   }
 
+  const candidate = await findStripePaymentCandidate(paymentIntentId);
+  if (!candidate) {
+    return { status: 'payment_not_found' };
+  }
+
   let eventRecorded = false;
   try {
     return await db.transaction(async (tx) => {
-      const [payment] = await tx
-        .select(activePaymentColumns)
-        .from(payments)
-        .where(and(eq(payments.stripePaymentId, paymentIntentId), eq(payments.method, 'stripe')))
-        .limit(1)
-        .for('update');
-
+      const payment = await lockTargetPaymentAndPeers(tx, candidate, paymentIntentId);
       if (!payment) {
         return { status: 'payment_not_found' as const };
       }
@@ -336,10 +386,6 @@ export async function handleStripeChargeDisputeCreated({
 
       if (payment.status !== 'completed' && payment.status !== 'refunded') {
         return { status: 'already_handled' as const };
-      }
-
-      if (payment.userId) {
-        await lockPeerCompletedPayments(tx, payment.userId);
       }
 
       const previousStatus = payment.status;

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type Stripe from 'stripe';
 
 const mocks = vi.hoisted(() => ({
+  dbSelect: vi.fn(),
   dbTransaction: vi.fn(),
   isDuplicateKeyError: vi.fn(),
   grantedCourseIds: vi.fn(),
@@ -9,7 +10,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/db', () => ({
-  db: { transaction: mocks.dbTransaction },
+  db: {
+    select: mocks.dbSelect,
+    transaction: mocks.dbTransaction,
+  },
 }));
 vi.mock('@/lib/db/safe-insert', () => ({
   isDuplicateKeyError: mocks.isDuplicateKeyError,
@@ -25,6 +29,7 @@ import {
   enrollments,
   payments,
   stripeEvents,
+  users,
 } from '@/lib/db/schema';
 import {
   handleStripeChargeDisputeCreated,
@@ -93,6 +98,7 @@ function makeDispute(overrides: Partial<Stripe.Dispute> = {}): Stripe.Dispute {
 
 interface MockTxOptions {
   payment: PaymentRow | null;
+  candidate?: { id: string; userId: string | null } | null;
   bundleCourseIds?: string[];
   directEntitlementCounts?: number[];
   bundleEntitlementCounts?: number[];
@@ -101,22 +107,52 @@ interface MockTxOptions {
   enrollmentAffectedRows?: number;
 }
 
+function setupPreLookup(candidate: { id: string; userId: string | null } | null) {
+  mocks.dbSelect.mockReturnValue({
+    from: vi.fn(() => ({
+      where: vi.fn(() => ({
+        limit: vi.fn(async () => (candidate ? [candidate] : [])),
+      })),
+    })),
+  });
+}
+
 function createMockTx(options: MockTxOptions) {
   const inserted: Array<{ table: unknown; values: Record<string, unknown> }> = [];
   const updated: Array<{ table: unknown; values: Record<string, unknown> }> = [];
   const deletedTables: unknown[] = [];
-  const forUpdateCalls: string[] = [];
+  const lockOrder: string[] = [];
   let directIdx = 0;
   let bundleIdx = 0;
+
+  const candidate = options.candidate !== undefined
+    ? options.candidate
+    : options.payment
+      ? { id: options.payment.id, userId: options.payment.userId }
+      : null;
+  setupPreLookup(candidate);
 
   const tx = {
     select: vi.fn((projection?: Record<string, unknown>) => ({
       from: vi.fn((table: unknown) => {
+        if (table === users) {
+          return {
+            where: vi.fn(() => ({
+              limit: vi.fn(() => ({
+                for: vi.fn(async (mode: string) => {
+                  lockOrder.push(`users:${mode}`);
+                  return candidate?.userId ? [{ id: candidate.userId }] : [];
+                }),
+              })),
+            })),
+          };
+        }
+
         if (table === payments) {
-          // 1. Target payment lookup uses activePaymentColumns + .limit(1).for('update')
-          // 2. Peer lock uses { id: payments.id } + .orderBy(...).for('update')
-          // 3. Direct entitlement count uses { count: sql`count(*)` } + .where(...)
-          // 4. Bundle entitlement count uses { count: sql`count(*)` } + .innerJoin(...).where(...)
+          // 1. User-scoped target+peers lock: .where(...).orderBy(...).for('update')
+          // 2. Null-user PK lock fallback: .where(...).limit(1).for('update')
+          // 3. Direct entitlement count: .where(...)
+          // 4. Bundle entitlement count: .innerJoin(...).where(...)
           return {
             where: vi.fn(() => {
               if (projection && 'count' in projection) {
@@ -124,16 +160,16 @@ function createMockTx(options: MockTxOptions) {
                 return Promise.resolve([{ count }]);
               }
               return {
-                limit: vi.fn(() => ({
-                  for: vi.fn(async (mode: string) => {
-                    forUpdateCalls.push(`target:${mode}`);
-                    return options.payment ? [options.payment] : [];
-                  }),
-                })),
                 orderBy: vi.fn(() => ({
                   for: vi.fn(async (mode: string) => {
-                    forUpdateCalls.push(`peers:${mode}`);
-                    return options.payment ? [{ id: options.payment.id }] : [];
+                    lockOrder.push(`payments_ordered:${mode}`);
+                    return options.payment && options.payment.userId ? [options.payment] : [];
+                  }),
+                })),
+                limit: vi.fn(() => ({
+                  for: vi.fn(async (mode: string) => {
+                    lockOrder.push(`payments_pk:${mode}`);
+                    return options.payment ? [options.payment] : [];
                   }),
                 })),
               };
@@ -188,7 +224,7 @@ function createMockTx(options: MockTxOptions) {
     })),
   };
 
-  return { tx, inserted, updated, deletedTables, forUpdateCalls };
+  return { tx, inserted, updated, deletedTables, lockOrder };
 }
 
 describe('handleStripeChargeRefunded', () => {
@@ -199,7 +235,7 @@ describe('handleStripeChargeRefunded', () => {
     mocks.hasOtherRecordedGrant.mockResolvedValue(false);
   });
 
-  it('ignores partial refunds without opening a transaction or revoking access', async () => {
+  it('ignores partial refunds without querying or opening a transaction', async () => {
     const partialCases: Array<Partial<Stripe.Charge>> = [
       { refunded: false, amount: 99_000, amount_refunded: 50_000 },
       { refunded: true, amount: 99_000, amount_refunded: 50_000 },
@@ -216,6 +252,7 @@ describe('handleStripeChargeRefunded', () => {
       expect(result).toEqual({ status: 'ignored_partial_refund' });
     }
 
+    expect(mocks.dbSelect).not.toHaveBeenCalled();
     expect(mocks.dbTransaction).not.toHaveBeenCalled();
   });
 
@@ -228,12 +265,12 @@ describe('handleStripeChargeRefunded', () => {
       expect(result).toEqual({ status: 'ignored_no_payment_intent' });
     }
 
+    expect(mocks.dbSelect).not.toHaveBeenCalled();
     expect(mocks.dbTransaction).not.toHaveBeenCalled();
   });
 
-  it('returns payment_not_found without writing stripeEvents or auditLogs when no payment matches', async () => {
-    const harness = createMockTx({ payment: null });
-    mocks.dbTransaction.mockImplementation(async (fn) => fn(harness.tx));
+  it('returns payment_not_found without opening a locking transaction when no payment matches', async () => {
+    createMockTx({ payment: null });
 
     const result = await handleStripeChargeRefunded({
       charge: makeCharge(),
@@ -241,13 +278,11 @@ describe('handleStripeChargeRefunded', () => {
     });
 
     expect(result).toEqual({ status: 'payment_not_found' });
-    expect(harness.forUpdateCalls).toEqual(['target:update']);
-    expect(harness.inserted).toHaveLength(0);
-    expect(harness.updated).toHaveLength(0);
-    expect(harness.deletedTables).toHaveLength(0);
+    expect(mocks.dbSelect).toHaveBeenCalledTimes(1);
+    expect(mocks.dbTransaction).not.toHaveBeenCalled();
   });
 
-  it('revokes single-course enrollment, locks peer payments, records stripe event, and writes audit log on full refund', async () => {
+  it('locks user then PK-ordered payments, revokes single-course enrollment, records event, and writes audit log on full refund', async () => {
     const harness = createMockTx({ payment: makePayment() });
     mocks.dbTransaction.mockImplementation(async (fn) => fn(harness.tx));
 
@@ -261,7 +296,7 @@ describe('handleStripeChargeRefunded', () => {
       paymentId: 'pay-1',
       revokedCourseIds: ['course-1'],
     });
-    expect(harness.forUpdateCalls).toEqual(['target:update', 'peers:update']);
+    expect(harness.lockOrder).toEqual(['users:update', 'payments_ordered:update']);
     expect(harness.inserted).toContainEqual({
       table: stripeEvents,
       values: expect.objectContaining({
@@ -350,7 +385,7 @@ describe('handleStripeChargeRefunded', () => {
     expect(harness.deletedTables).toHaveLength(0);
   });
 
-  it('transitions payment and writes audit log even when userId is null (deleted user)', async () => {
+  it('locks strictly by PK and transitions payment when userId is null (deleted user)', async () => {
     const harness = createMockTx({ payment: makePayment({ userId: null }) });
     mocks.dbTransaction.mockImplementation(async (fn) => fn(harness.tx));
 
@@ -364,10 +399,31 @@ describe('handleStripeChargeRefunded', () => {
       paymentId: 'pay-1',
       revokedCourseIds: [],
     });
-    expect(harness.forUpdateCalls).toEqual(['target:update']);
+    expect(harness.lockOrder).toEqual(['payments_pk:update']);
     expect(harness.updated).toEqual([{ table: payments, values: { status: 'refunded' } }]);
     expect(harness.deletedTables).toHaveLength(0);
     expect(harness.inserted.some((entry) => entry.table === auditLogs)).toBe(true);
+  });
+
+  it('falls back to PK lock if user was deleted between pre-lookup and transaction lock', async () => {
+    const harness = createMockTx({
+      candidate: { id: 'pay-1', userId: 'user-1' },
+      payment: makePayment({ userId: null }),
+    });
+    mocks.dbTransaction.mockImplementation(async (fn) => fn(harness.tx));
+
+    const result = await handleStripeChargeRefunded({
+      charge: makeCharge(),
+      event: { id: 'evt_deleted_user_race', type: 'charge.refunded' },
+    });
+
+    expect(result).toEqual({
+      status: 'refunded',
+      paymentId: 'pay-1',
+      revokedCourseIds: [],
+    });
+    expect(harness.lockOrder).toEqual(['users:update', 'payments_ordered:update', 'payments_pk:update']);
+    expect(harness.updated).toEqual([{ table: payments, values: { status: 'refunded' } }]);
   });
 });
 
@@ -386,10 +442,11 @@ describe('handleStripeChargeDisputeCreated', () => {
     });
 
     expect(result).toEqual({ status: 'ignored_no_payment_intent' });
+    expect(mocks.dbSelect).not.toHaveBeenCalled();
     expect(mocks.dbTransaction).not.toHaveBeenCalled();
   });
 
-  it('transitions completed payment to refunded, sets revokedAt instead of deleting enrollment, and writes audit log', async () => {
+  it('locks user then PK-ordered payments, transitions payment to refunded, sets revokedAt, and writes audit log', async () => {
     const harness = createMockTx({ payment: makePayment() });
     mocks.dbTransaction.mockImplementation(async (fn) => fn(harness.tx));
 
@@ -403,7 +460,7 @@ describe('handleStripeChargeDisputeCreated', () => {
       paymentId: 'pay-1',
       revokedCourseIds: ['course-1'],
     });
-    expect(harness.forUpdateCalls).toEqual(['target:update', 'peers:update']);
+    expect(harness.lockOrder).toEqual(['users:update', 'payments_ordered:update']);
     expect(harness.deletedTables).toHaveLength(0);
     expect(harness.updated).toEqual([
       { table: payments, values: { status: 'refunded' } },
