@@ -1,5 +1,6 @@
 'use client';
 
+import './globals.css';
 import { useEffect } from 'react';
 
 export default function GlobalError({
@@ -30,105 +31,35 @@ export default function GlobalError({
   return (
     <html lang="th">
       <body
-        style={{
-          margin: 0,
-          minHeight: '100vh',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '24px',
-          backgroundColor: '#f6f8fb',
-          color: '#0f172a',
-          fontFamily: "'IBM Plex Sans Thai', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif",
-        }}
+        data-theme="light"
+        className="flex min-h-screen items-center justify-center bg-background p-6 text-foreground antialiased"
       >
         <title>เกิดข้อผิดพลาด | MilerDev</title>
-        <main
-          style={{
-            width: '100%',
-            maxWidth: '520px',
-            backgroundColor: '#ffffff',
-            border: '1px solid #e2e8f0',
-            borderRadius: '16px',
-            padding: '32px 28px',
-            boxShadow: '0 8px 24px rgba(15, 23, 42, 0.06)',
-          }}
-        >
-          <p
-            style={{
-              margin: '0 0 8px',
-              fontSize: '12px',
-              fontWeight: 600,
-              letterSpacing: '0.08em',
-              textTransform: 'uppercase',
-              color: '#475569',
-            }}
-          >
+        <main className="w-full max-w-lg rounded-2xl border border-border bg-card p-8 shadow-sm">
+          <p className="mb-2 text-xs font-semibold tracking-wider uppercase text-muted-foreground">
             ERR · MilerDev
           </p>
-          <h1
-            style={{
-              margin: '0 0 12px',
-              fontSize: '24px',
-              lineHeight: 1.35,
-              fontWeight: 700,
-              color: '#0f172a',
-            }}
-          >
+          <h1 className="mb-3 text-2xl font-bold leading-snug text-foreground">
             เกิดข้อผิดพลาดที่ไม่คาดคิด
           </h1>
-          <p
-            style={{
-              margin: '0 0 16px',
-              fontSize: '15px',
-              lineHeight: 1.7,
-              color: '#475569',
-            }}
-          >
+          <p className="mb-4 text-base leading-relaxed text-muted-foreground">
             หน้านี้ไม่สามารถแสดงผลต่อได้ในขณะนี้ กรุณาลองโหลดใหม่อีกครั้ง หรือกลับไปที่หน้าแรก
           </p>
-          <p
-            style={{
-              margin: '0 0 24px',
-              fontSize: '13px',
-              lineHeight: 1.6,
-              color: '#64748b',
-            }}
-          >
+          <p className="mb-6 text-sm leading-relaxed text-muted-foreground">
             รายละเอียดทางเทคนิคถูกเก็บไว้สำหรับการตรวจสอบและจะไม่แสดงบนหน้านี้
           </p>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
+          <div className="flex flex-wrap gap-3">
             <button
               type="button"
               onClick={handleRetry}
-              style={{
-                padding: '10px 20px',
-                borderRadius: '10px',
-                border: 'none',
-                backgroundColor: '#0062cc',
-                color: '#ffffff',
-                fontSize: '14px',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
+              className="inline-flex cursor-pointer items-center justify-center rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
             >
               ลองใหม่อีกครั้ง
             </button>
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- global-error replaces RootLayout so a full document load recovers cleanly */}
             <a
               href="/"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                padding: '10px 20px',
-                borderRadius: '10px',
-                border: '1px solid #cbd5e1',
-                backgroundColor: '#ffffff',
-                color: '#0f172a',
-                fontSize: '14px',
-                fontWeight: 600,
-                textDecoration: 'none',
-              }}
+              className="inline-flex items-center justify-center rounded-lg border border-border bg-background px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
             >
               กลับหน้าแรก
             </a>

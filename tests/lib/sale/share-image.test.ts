@@ -66,7 +66,8 @@ describe('share image font', () => {
 
   it('caches loaded Google Fonts in memory and coalesces concurrent requests', async () => {
     const fontPayload = new Uint8Array([0x00, 0x01, 0x00, 0x00]);
-    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
+      void _init;
       const url = String(input);
       if (url.startsWith('https://fonts.googleapis.com/')) {
         return new Response(

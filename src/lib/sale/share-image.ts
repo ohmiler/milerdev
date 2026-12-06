@@ -177,7 +177,8 @@ export async function loadGoogleFont(family: string, weight: number, text: strin
     if (!fontResponse.ok) throw new Error(`Font file failed: ${fontResponse.status}`);
 
     const fontBytes = await readResponseBytesWithLimit(fontResponse, MAX_FONT_FILE_BYTES, 'Font file');
-    const arrayBuffer = fontBytes.buffer.slice(fontBytes.byteOffset, fontBytes.byteOffset + fontBytes.byteLength);
+    const arrayBuffer = new ArrayBuffer(fontBytes.byteLength);
+    new Uint8Array(arrayBuffer).set(fontBytes);
     fontCache.set(cacheKey, arrayBuffer, FONT_CACHE_TTL_MS);
     return arrayBuffer;
   })();
