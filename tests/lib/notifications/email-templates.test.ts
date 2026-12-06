@@ -126,4 +126,22 @@ describe('Design System v2 transactional email templates', () => {
         expect(payload.html).toContain('#0062cc');
         expect(payload.text).toContain('#token=' + 'c'.repeat(64));
     });
+
+    it('emits password reset link with fragment token in HTML and plain-text templates', async () => {
+        const { sendPasswordResetEmail } = await import('@/lib/notifications/email');
+        const token = 'd'.repeat(64);
+
+        await sendPasswordResetEmail({
+            email: 'buyer@example.test',
+            name: 'สมชาย',
+            resetToken: token,
+            returnTo: resolveSafeAuthReturn('/courses/react').pathname,
+        });
+
+        const payload = mocks.resendSend.mock.calls[0][0] as { html: string; text: string };
+        expect(payload.html).toContain(`/reset-password?callbackUrl=%2Fcourses%2Freact#token=${token}`);
+        expect(payload.text).toContain(`/reset-password?callbackUrl=%2Fcourses%2Freact#token=${token}`);
+        expect(payload.html).not.toContain('?token=');
+        expect(payload.text).not.toContain('?token=');
+    });
 });

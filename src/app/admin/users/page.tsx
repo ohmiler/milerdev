@@ -4,6 +4,7 @@ import { getPasswordPolicyError } from '@/lib/auth/password-policy';
 
 import { CircleAlert, Eye, EyeOff, FileDown, Search, Users } from 'lucide-react';
 import Link from 'next/link';
+import { useSession } from 'next-auth/react';
 import { useEffect, useState } from 'react';
 
 import { AdminUserLifecycleBadge } from '@/components/admin/AdminUserLifecycleControls';
@@ -82,6 +83,7 @@ interface Pagination {
 }
 
 export default function AdminUsersPage() {
+  const currentUserId = useSession()?.data?.user?.id;
   const [users, setUsers] = useState<User[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [pagination, setPagination] = useState<Pagination | null>(null);
@@ -201,7 +203,12 @@ export default function AdminUsersPage() {
   };
 
   const handleResetPassword = async () => {
-    if (!passwordResetUser || Boolean(getPasswordPolicyError(newPassword))) return;
+    if (
+      !passwordResetUser
+      || passwordResetUser.role === 'admin'
+      || passwordResetUser.id === currentUserId
+      || Boolean(getPasswordPolicyError(newPassword))
+    ) return;
     setResettingPassword(true);
     try {
       const response = await fetch(`/api/admin/users/${passwordResetUser.id}/reset-password`, {
@@ -454,7 +461,11 @@ export default function AdminUsersPage() {
                         user={user}
                         pending={updating === user.id}
                         onEdit={() => handleEdit(user)}
-                        onResetPassword={() => { setPasswordResetUser(user); setNewPassword(''); setShowPassword(false); }}
+                        onResetPassword={
+                          user.id !== currentUserId && user.role !== 'admin'
+                            ? () => { setPasswordResetUser(user); setNewPassword(''); setShowPassword(false); }
+                            : undefined
+                        }
                         onLifecycle={() => handleLifecycleRequest(user)}
                       />
                     </TableCell>

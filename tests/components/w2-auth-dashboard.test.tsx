@@ -208,9 +208,9 @@ describe('W2.3b Auth flows polish', () => {
 
     cleanup();
 
+    window.history.replaceState(null, '', `/reset-password#token=${'a'.repeat(64)}`);
     render(
       <ResetPasswordForm
-        token="opaque-token"
         forgotPasswordHref="/forgot-password"
         loginHref="/login"
         successLoginHref="/login?reason=password-reset"

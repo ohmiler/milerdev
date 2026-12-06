@@ -3,7 +3,7 @@ import { logError } from '@/lib/error-handler';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
 import { users } from '@/lib/db/schema';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { hashNewPassword } from '@/lib/auth/password-storage';
 import { newPasswordSchema } from '@/lib/auth/password-validation';
 import { PasswordSecurityError } from '@/lib/auth/password-errors';
@@ -22,20 +22,42 @@ export async function POST(request: Request, { params }: RouteParams) {
     const { session } = authResult;
 
     const { id } = await params;
-    const body = await request.json();
+    if (id === session.user.id) {
+      return NextResponse.json(
+        {
+          error: 'ไม่สามารถรีเซ็ตรหัสผ่านบัญชีตัวเองจากหน้านี้ได้ กรุณาใช้หน้าเปลี่ยนรหัสผ่านในโปรไฟล์',
+          code: 'SELF_ACTION',
+        },
+        { status: 400 },
+      );
+    }
+
+    const body = await request.json().catch(() => null);
     const validation = z.object({ newPassword: newPasswordSchema }).safeParse(body);
-    if (!validation.success) return NextResponse.json({ error: validation.error.issues[0].message }, { status: 400 });
+    if (!validation.success) {
+      return NextResponse.json(
+        { error: validation.error.issues[0]?.message || 'รหัสผ่านใหม่ไม่ถูกต้อง' },
+        { status: 400 },
+      );
+    }
     const { newPassword } = validation.data;
 
     // Check if user exists
     const [user] = await db
-      .select({ id: users.id, deactivatedAt: users.deactivatedAt })
+      .select({ id: users.id, role: users.role, deactivatedAt: users.deactivatedAt })
       .from(users)
       .where(eq(users.id, id))
       .limit(1);
 
     if (!user) {
       return NextResponse.json({ error: 'ไม่พบผู้ใช้' }, { status: 404 });
+    }
+
+    if (user.role === 'admin') {
+      return NextResponse.json(
+        { error: 'ไม่อนุญาตให้รีเซ็ตรหัสผ่านของบัญชีผู้ดูแลระบบอื่นโดยตรง กรุณาให้เจ้าตัวใช้ระบบกู้รหัสผ่านทางอีเมล' },
+        { status: 403 },
+      );
     }
 
     // Hash and update password
@@ -49,7 +71,7 @@ export async function POST(request: Request, { params }: RouteParams) {
         sessionVersion: sql`${users.sessionVersion} + 1`,
         updatedAt: new Date(),
       })
-      .where(eq(users.id, id));
+      .where(and(eq(users.id, id), ne(users.role, 'admin')));
 
     if (updateResult[0]?.affectedRows !== 1) {
       return NextResponse.json(

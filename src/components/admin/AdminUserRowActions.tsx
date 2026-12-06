@@ -28,7 +28,7 @@ export function AdminUserRowActions({
   user: { id: string; name: string | null; email: string; lifecycleStatus: AdminUserLifecycleStatus };
   pending: boolean;
   onEdit: () => void;
-  onResetPassword: () => void;
+  onResetPassword?: () => void;
   onLifecycle: () => void;
 }) {
   const lifecycle = getLifecyclePresentation(user.lifecycleStatus);
@@ -49,7 +49,9 @@ export function AdminUserRowActions({
           <DropdownMenuItem asChild>
             <Link href={`/admin/users/${user.id}`}><UserRound aria-hidden="true" />ดูประวัติผู้เรียน</Link>
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={onResetPassword}><KeyRound aria-hidden="true" />ตั้งรหัสผ่านใหม่</DropdownMenuItem>
+          {onResetPassword ? (
+            <DropdownMenuItem onSelect={onResetPassword}><KeyRound aria-hidden="true" />ตั้งรหัสผ่านใหม่</DropdownMenuItem>
+          ) : null}
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant={lifecycle.action === 'deactivate' ? 'destructive' : 'default'}

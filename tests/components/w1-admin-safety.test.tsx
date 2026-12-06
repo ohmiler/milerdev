@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const navMock = vi.hoisted(() => ({
@@ -11,6 +12,14 @@ const navMock = vi.hoisted(() => ({
   params: { id: 'course-1' },
 }));
 const toastMock = vi.hoisted(() => ({ showToast: vi.fn() }));
+const sessionMock = vi.hoisted(() => ({
+  data: { user: { id: 'admin-self', role: 'admin' } },
+  status: 'authenticated',
+}));
+
+vi.mock('next-auth/react', () => ({
+  useSession: () => sessionMock,
+}));
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
@@ -175,6 +184,56 @@ describe('W1.5 Admin high-risk guards and error handling', () => {
       // Modal stays open and displays the server error instead of dismissing into a transient toast.
       expect(await within(dialog).findByText('ต้องมีผู้ดูแลที่ใช้งานได้อย่างน้อยหนึ่งบัญชี')).toBeTruthy();
       expect(screen.getByRole('alertdialog')).toBeTruthy();
+    });
+
+    it('hides the password reset menu action for self and admin rows while keeping it for students and instructors', async () => {
+      const user = userEvent.setup();
+      const rows = [
+        ...sampleUsers,
+        {
+          id: 'admin-self',
+          name: 'แอดมิน ตัวเอง',
+          email: 'self@example.com',
+          role: 'admin' as const,
+          createdAt: '2026-01-02T00:00:00.000Z',
+          enrollmentCount: 0,
+          lifecycleStatus: 'active' as const,
+          deactivatedAt: null,
+        },
+        {
+          id: 'instructor-1',
+          name: 'ผู้สอน หลัก',
+          email: 'instructor@example.com',
+          role: 'instructor' as const,
+          createdAt: '2026-01-03T00:00:00.000Z',
+          enrollmentCount: 1,
+          lifecycleStatus: 'active' as const,
+          deactivatedAt: null,
+        },
+      ];
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({
+        users: rows,
+        stats: { total: 4, active: 3, inactive: 1, admins: 2, instructors: 1, students: 1 },
+        pagination: { page: 1, limit: 20, total: 4, totalPages: 1 },
+      })));
+
+      render(<AdminUsersPage />);
+      await screen.findByText('สมชาย นักเรียน');
+
+      await user.click(screen.getByRole('button', { name: 'จัดการเพิ่มเติม: สมชาย นักเรียน' }));
+      expect(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'ตั้งรหัสผ่านใหม่' })).toBeTruthy();
+      await user.keyboard('{Escape}');
+
+      await user.click(screen.getByRole('button', { name: 'จัดการเพิ่มเติม: ผู้สอน หลัก' }));
+      expect(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'ตั้งรหัสผ่านใหม่' })).toBeTruthy();
+      await user.keyboard('{Escape}');
+
+      await user.click(screen.getByRole('button', { name: 'จัดการเพิ่มเติม: แอดมิน หลัก' }));
+      expect(within(await screen.findByRole('menu')).queryByRole('menuitem', { name: 'ตั้งรหัสผ่านใหม่' })).toBeNull();
+      await user.keyboard('{Escape}');
+
+      await user.click(screen.getByRole('button', { name: 'จัดการเพิ่มเติม: แอดมิน ตัวเอง' }));
+      expect(within(await screen.findByRole('menu')).queryByRole('menuitem', { name: 'ตั้งรหัสผ่านใหม่' })).toBeNull();
     });
   });
 

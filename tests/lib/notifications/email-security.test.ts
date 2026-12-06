@@ -131,6 +131,28 @@ describe('email SMTP security boundary', () => {
         expect(html).toContain('callbackUrl=%2Fcourses');
     });
 
+    it('puts password reset tokens in the fragment and keeps callbackUrl in the query string', async () => {
+        const { sendPasswordResetEmail } = await import('@/lib/notifications/email');
+        const { resolveSafeAuthReturn } = await import('@/lib/auth/safe-auth-return');
+        const token = 'f'.repeat(64);
+
+        await sendPasswordResetEmail({
+            email: 'owner@example.test',
+            name: 'Owner',
+            resetToken: token,
+            returnTo: resolveSafeAuthReturn('/courses/nextjs').pathname,
+        });
+
+        const message = mocks.sendMail.mock.calls[0][0] as { html: string; text: string };
+        const expectedPath = `/reset-password?callbackUrl=%2Fcourses%2Fnextjs#token=${token}`;
+        expect(message.html).toContain(expectedPath);
+        expect(message.text).toContain(expectedPath);
+        expect(message.html).not.toContain('?token=');
+        expect(message.html).not.toContain('&token=');
+        expect(message.text).not.toContain('?token=');
+        expect(message.text).not.toContain('&token=');
+    });
+
     it('recognizes Resend resolved errors without logging provider payloads', async () => {
         process.env.RESEND_API_KEY = 'test-placeholder';
         mocks.resendSend.mockResolvedValue({ data: null, error: { message: 'private body' } });
