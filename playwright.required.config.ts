@@ -37,6 +37,8 @@ export default defineConfig({
       NEXT_TELEMETRY_DISABLED: '1',
       STRIPE_SECRET_KEY: 'sk_test_required_e2e_placeholder',
       RESEND_API_KEY: 're_required_email_verification_placeholder',
+      BUNNY_LIBRARY_ID: '123',
+      BUNNY_STREAM_TOKEN_KEY: 'bunny_stream_token_required_e2e_placeholder',
       NODE_OPTIONS: serverNodeOptions,
     },
   },
