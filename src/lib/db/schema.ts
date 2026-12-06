@@ -27,6 +27,7 @@ export const users = mysqlTable('users', {
     updatedAt: datetime('updated_at').$defaultFn(() => new Date()),
 }, (table) => [
     index('idx_users_deactivated_at').on(table.deactivatedAt),
+    index('idx_users_role_deactivated_at').on(table.role, table.deactivatedAt),
     index('idx_users_reset_token').on(table.resetToken),
     index('idx_users_created_at').on(table.createdAt),
 ]);
@@ -157,6 +158,7 @@ export const lessons = mysqlTable('lessons', {
     createdAt: datetime('created_at').$defaultFn(() => new Date()),
 }, (table) => [
     index('idx_lessons_course_id').on(table.courseId),
+    index('idx_lessons_course_order').on(table.courseId, table.orderIndex),
     index('idx_lessons_section_id').on(table.sectionId),
 ]);
 
@@ -212,7 +214,6 @@ export const lessonProgress = mysqlTable('lesson_progress', {
     lastWatchedAt: datetime('last_watched_at'),
 }, (table) => [
     uniqueIndex('uq_lesson_progress_user_lesson').on(table.userId, table.lessonId),
-    index('idx_lesson_progress_user_id').on(table.userId),
     index('idx_lesson_progress_lesson_id').on(table.lessonId),
 ]);
 
@@ -248,6 +249,10 @@ export const payments = mysqlTable('payments', {
     createdAt: datetime('created_at').$defaultFn(() => new Date()),
 }, (table) => [
     index('idx_payments_user_id').on(table.userId),
+    index('idx_payments_user_created_at').on(table.userId, table.createdAt),
+    index('idx_payments_user_status').on(table.userId, table.status),
+    index('idx_payments_method_status_created_at').on(table.method, table.status, table.createdAt),
+    index('idx_payments_status_created_at').on(table.status, table.createdAt),
     index('idx_payments_created_at').on(table.createdAt),
     index('idx_payments_status').on(table.status),
     uniqueIndex('uq_payments_promptpay_trans_ref').on(table.promptpayTransRef),
@@ -472,8 +477,8 @@ export const certificates = mysqlTable('certificates', {
     revokedAt: datetime('revoked_at'),
     revokedReason: text('revoked_reason'),
 }, (table) => [
-    index('idx_certificates_user_id').on(table.userId),
     uniqueIndex('uq_certificates_user_course').on(table.userId, table.courseId),
+    index('idx_certificates_issued_at').on(table.issuedAt),
 ]);
 
 export const certificatesRelations = relations(certificates, ({ one }) => ({
