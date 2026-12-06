@@ -22,6 +22,7 @@
     "check:admin-text": "node scripts/check-admin-mojibake.mjs",
     "db:generate": "drizzle-kit generate",
     "db:preflight:oauth-accounts": "tsx scripts/check-oauth-account-duplicates.ts",
+    "db:preflight:security-indexes": "tsx scripts/check-security-index-duplicates.ts",
     "db:migrate": "tsx src/lib/db/migrate.ts",
     "db:migrate:local": "tsx src/lib/db/migrate.ts",
     "db:fixtures:e2e": "tsx scripts/create-e2e-fixtures.ts",

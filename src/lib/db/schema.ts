@@ -251,6 +251,7 @@ export const payments = mysqlTable('payments', {
     index('idx_payments_created_at').on(table.createdAt),
     index('idx_payments_status').on(table.status),
     uniqueIndex('uq_payments_promptpay_trans_ref').on(table.promptpayTransRef),
+    uniqueIndex('uq_payments_stripe_payment_id').on(table.stripePaymentId),
 ]);
 
 export const paymentsRelations = relations(payments, ({ one, many }) => ({
@@ -293,6 +294,19 @@ export const rateLimitBuckets = mysqlTable('rate_limit_buckets', {
     resetAt: datetime('reset_at', { fsp: 3 }).notNull(),
 }, (table) => [
     index('idx_rate_limit_buckets_reset_at').on(table.resetAt),
+]);
+
+// =====================
+// REVOKED SESSIONS TABLE
+// =====================
+export const revokedSessions = mysqlTable('revoked_sessions', {
+    sessionId: varchar('session_id', { length: 64 }).primaryKey(),
+    userId: varchar('user_id', { length: 128 }).notNull(),
+    expiresAt: datetime('expires_at', { mode: 'date', fsp: 3 }).notNull(),
+    revokedAt: datetime('revoked_at', { mode: 'date', fsp: 3 }).notNull(),
+}, (table) => [
+    index('idx_revoked_sessions_expires_at').on(table.expiresAt),
+    index('idx_revoked_sessions_user_id').on(table.userId),
 ]);
 
 // =====================
@@ -390,6 +404,7 @@ export const reviews = mysqlTable('reviews', {
     updatedAt: datetime('updated_at').$defaultFn(() => new Date()),
 }, (table) => [
     index('idx_reviews_course_hidden').on(table.courseId, table.isHidden),
+    uniqueIndex('uq_reviews_user_course').on(table.userId, table.courseId),
 ]);
 
 export const reviewsRelations = relations(reviews, ({ one }) => ({
@@ -458,6 +473,7 @@ export const certificates = mysqlTable('certificates', {
     revokedReason: text('revoked_reason'),
 }, (table) => [
     index('idx_certificates_user_id').on(table.userId),
+    uniqueIndex('uq_certificates_user_course').on(table.userId, table.courseId),
 ]);
 
 export const certificatesRelations = relations(certificates, ({ one }) => ({
@@ -503,3 +519,5 @@ export type NewBundle = typeof bundles.$inferInsert;
 export type BundleCourse = typeof bundleCourses.$inferSelect;
 export type NewBundleCourse = typeof bundleCourses.$inferInsert;
 export type RateLimitBucket = typeof rateLimitBuckets.$inferSelect;
+export type RevokedSession = typeof revokedSessions.$inferSelect;
+export type NewRevokedSession = typeof revokedSessions.$inferInsert;
