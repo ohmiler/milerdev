@@ -30,13 +30,21 @@ describe('resolveCoverImage', () => {
     expect(resolveCoverImage('not a url')).toBeNull();
   });
 
+  it('resizes Google avatars from lh3.googleusercontent.com only', () => {
+    expect(resolveCoverImage('https://lh3.googleusercontent.com/a/avatar'))
+      .toEqual({ src: 'https://lh3.googleusercontent.com/a/avatar', optimized: true });
+    expect(resolveCoverImage('https://lh4.googleusercontent.com/a/avatar')?.optimized).toBe(false);
+    expect(resolveCoverImage('https://media.bunny.net/cover.png')?.optimized).toBe(false);
+    expect(resolveCoverImage('https://api.slipok.com/slip.png')?.optimized).toBe(false);
+  });
+
   it('only optimizes hosts that next.config.ts lets the image optimizer fetch', () => {
     const allowed = (nextConfig.images?.remotePatterns ?? [])
       .filter((pattern) => !(pattern instanceof URL) && pattern.protocol === 'https')
       .map((pattern) => (pattern as { hostname: string }).hostname);
 
     for (const host of OPTIMIZED_COVER_HOSTS) {
-      expect(allowed).toContain(`**.${host}`);
+      expect(allowed.includes(host) || allowed.includes(`**.${host}`)).toBe(true);
     }
   });
 });
