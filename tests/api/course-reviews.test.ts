@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   selectResults: [] as unknown[][],
   whereArgs: [] as unknown[],
   insertedValues: [] as unknown[],
+  insertError: null as unknown,
 }));
 
 vi.mock('@/lib/auth', () => ({ auth: mocks.auth }));
@@ -44,6 +45,11 @@ vi.mock('@/lib/db', () => {
   };
   const insert = () => ({
     values: async (val: unknown) => {
+      if (mocks.insertError) {
+        const err = mocks.insertError;
+        mocks.insertError = null;
+        throw err;
+      }
       mocks.insertedValues.push(val);
     },
   });
@@ -83,12 +89,13 @@ describe('GET /api/courses/[slug]/reviews', () => {
     });
   });
 
-  it('returns 404 when the course does not exist', async () => {
+  it('returns 404 when the course does not exist or is unpublished', async () => {
     mocks.selectResults.push([]);
 
     const res = await GET(new Request('http://localhost/api/courses/missing/reviews'), routeParams);
 
     expect(res.status).toBe(404);
+    expect(collectBoundParams(mocks.whereArgs[0])).toEqual(['nextjs-course', 'published']);
   });
 
   it('applies a valid rating filter between 1 and 5', async () => {
@@ -248,5 +255,23 @@ describe('POST /api/courses/[slug]/reviews', () => {
 
     expect(res.status).toBe(409);
     expect(mocks.insertedValues).toHaveLength(0);
+  });
+
+  it('maps a concurrent duplicate-key insert error to HTTP 409', async () => {
+    mocks.selectResults.push(
+      [{ id: 'course-1' }],
+      [{ id: 'enroll-1' }],
+      [],
+      [{ name: 'Nida' }],
+    );
+    const driverErr = Object.assign(new Error("Duplicate entry 'user-1-course-1'"), { code: 'ER_DUP_ENTRY' });
+    mocks.insertError = new Error('Failed query', { cause: driverErr });
+
+    const res = await post({ rating: 5, comment: 'Concurrent submit' });
+    const body = await res.json();
+
+    expect(res.status).toBe(409);
+    expect(body).toEqual({ error: 'คุณรีวิวคอร์สนี้แล้ว' });
+    expect(mocks.logError).not.toHaveBeenCalled();
   });
 });
