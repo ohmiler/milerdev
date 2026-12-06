@@ -94,10 +94,13 @@ describe('preview video URL parsing and normalization', () => {
     'javascript:alert(1)',
     'data:text/html,<h1>hi</h1>',
     'not a url',
+    'https://evil.example/embed/phishing',
+    'http://127.0.0.1:8080/internal',
     'https://www.youtube.com/channel/UC123',
     'https://vimeo.com/channels/staffpicks',
-  ])('returns null instead of embedding unsafe or unparseable URL %s', (input) => {
+  ])('returns null instead of embedding unsafe, arbitrary, or unparseable URL %s', (input) => {
     expect(resolveVideoEmbedUrl(input, undefined, true)).toBeNull();
+    expect(resolveVideoEmbedUrl(input, '592809', true)).toBeNull();
   });
 
   it.each([

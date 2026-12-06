@@ -7,6 +7,7 @@ import { asc, eq } from 'drizzle-orm';
 import { logAudit } from '@/lib/auditLog';
 import { revalidateCoursePagesById } from '@/lib/courses/revalidate';
 import { sanitizeRichContent } from '@/lib/security/sanitize';
+import { normalizePreviewVideoUrl } from '@/lib/video/preview-url';
 import { logError } from '@/lib/error-handler';
 
 interface RouteParams {
@@ -32,6 +33,24 @@ const videoDurationSchema = z.preprocess(
     .optional(),
 );
 
+const lessonVideoUrlSchema = z
+  .string()
+  .trim()
+  .max(2048, 'ลิงก์วิดีโอยาวเกิน 2,048 ตัวอักษร')
+  .transform((value, ctx) => {
+    if (!value) return '';
+    const normalized = normalizePreviewVideoUrl(value);
+    if (!normalized) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'ลิงก์วิดีโอต้องเป็นลิงก์ของ Bunny.net, YouTube หรือ Vimeo ที่ถูกต้อง',
+      });
+      return z.NEVER;
+    }
+    return normalized;
+  })
+  .nullish();
+
 const updateLessonSchema = z.object({
   title: z
     .string({ message: 'กรุณาระบุชื่อบทเรียน' })
@@ -39,8 +58,8 @@ const updateLessonSchema = z.object({
     .min(1, 'กรุณาระบุชื่อบทเรียน')
     .max(255, 'ชื่อบทเรียนต้องไม่เกิน 255 ตัวอักษร')
     .optional(),
-  content: z.string().nullish(),
-  videoUrl: z.string().trim().max(2048).nullish(),
+  content: z.string().max(100_000, 'เนื้อหาบทเรียนต้องไม่เกิน 100,000 ตัวอักษร').nullish(),
+  videoUrl: lessonVideoUrlSchema,
   videoDuration: videoDurationSchema,
   orderIndex: z.number().int().min(0).optional(),
   isFreePreview: z.boolean().optional(),
