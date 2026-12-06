@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
+import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
 import { bundles, bundleCourses, courses } from '@/lib/db/schema';
 import { eq, asc } from 'drizzle-orm';
@@ -17,10 +17,8 @@ interface Props {
 // GET /api/admin/bundles/[id] - Get single bundle
 export async function GET(_request: Request, { params }: Props) {
     try {
-        const session = await auth();
-        if (!session?.user || session.user.role !== 'admin') {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-        }
+        const authResult = await requireAdmin();
+        if (authResult instanceof NextResponse) return authResult;
 
         const { id } = await params;
         const [bundle] = await db.select().from(bundles).where(eq(bundles.id, id)).limit(1);
@@ -54,10 +52,9 @@ export async function GET(_request: Request, { params }: Props) {
 // PUT /api/admin/bundles/[id] - Update bundle
 export async function PUT(request: Request, { params }: Props) {
     try {
-        const session = await auth();
-        if (!session?.user || session.user.role !== 'admin') {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-        }
+        const authResult = await requireAdmin();
+        if (authResult instanceof NextResponse) return authResult;
+        const { session } = authResult;
 
         const { id } = await params;
         const [existing] = await db.select().from(bundles).where(eq(bundles.id, id)).limit(1);
@@ -66,7 +63,7 @@ export async function PUT(request: Request, { params }: Props) {
             return NextResponse.json({ error: 'ไม่พบ Bundle' }, { status: 404 });
         }
 
-        const parsed = adminBundleMutationSchema.safeParse(await request.json());
+        const parsed = adminBundleMutationSchema.safeParse(await request.json().catch(() => null));
         if (!parsed.success) {
             return NextResponse.json({ error: 'Invalid bundle data' }, { status: 400 });
         }
@@ -105,10 +102,9 @@ export async function PUT(request: Request, { params }: Props) {
 // DELETE /api/admin/bundles/[id] - Delete bundle
 export async function DELETE(_request: Request, { params }: Props) {
     try {
-        const session = await auth();
-        if (!session?.user || session.user.role !== 'admin') {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-        }
+        const authResult = await requireAdmin();
+        if (authResult instanceof NextResponse) return authResult;
+        const { session } = authResult;
 
         const { id } = await params;
         const [existing] = await db.select({ title: bundles.title }).from(bundles).where(eq(bundles.id, id)).limit(1);

@@ -24,7 +24,20 @@ const DEPRECATED_COLUMNS = [
   'attributed_exposure_id',
 ] as const;
 
-const PROTECTED_TABLES = ['courses', 'payments', 'certificates'] as const;
+const PROTECTED_TABLES = ['courses', 'payments', 'certificates', 'users'] as const;
+
+/**
+ * KNOWN INTERNAL AUTH CREDENTIAL READERS: these 4 files read auth-secret columns
+ * (passwordHash/resetToken/sessionVersion) on `users` without serializing the row in responses.
+ * Keep this list pinned so no other route or helper can introduce unqualified `SELECT *` on `users`,
+ * and shrink this set as those auth modules move to explicit column projections.
+ */
+const USERS_UNQUALIFIED_READ_ALLOWLIST = new Set([
+  'lib/auth/index.ts',
+  'app/api/auth/change-password/route.ts',
+  'app/api/auth/reset-password/route.ts',
+  'app/api/auth/reset-password/confirm/route.ts',
+]);
 
 function walkTsFiles(dir: string): string[] {
   const results: string[] = [];
@@ -136,7 +149,7 @@ describe('Zero-downtime column-drop readiness', () => {
     expect(offending).toEqual([]);
   });
 
-  it('has no unqualified selects or relational queries on courses, payments, or certificates', () => {
+  it('has no unqualified selects or relational queries on courses, payments, certificates, or users', () => {
     const files = walkTsFiles(SRC_ROOT);
     const offending: string[] = [];
 
@@ -145,7 +158,12 @@ describe('Zero-downtime column-drop readiness', () => {
       const content = fs.readFileSync(file, 'utf8');
       const violations = findUnqualifiedSelectViolations(content);
       for (const violation of violations) {
-        offending.push(`${rel}: ${violation}`);
+        const isAllowedAuthUsersRead =
+          USERS_UNQUALIFIED_READ_ALLOWLIST.has(rel)
+          && /\busers\b/.test(violation);
+        if (!isAllowedAuthUsersRead) {
+          offending.push(`${rel}: ${violation}`);
+        }
       }
     }
 
@@ -154,17 +172,23 @@ describe('Zero-downtime column-drop readiness', () => {
 
   it('detects unqualified queries in violation snippets', () => {
     expect(findUnqualifiedSelectViolations('db.select().from(courses)')).toHaveLength(1);
+    expect(findUnqualifiedSelectViolations('db.select().from(users)')).toHaveLength(1);
     expect(findUnqualifiedSelectViolations('db.select({ course: courses }).from(enrollments)')).toHaveLength(1);
+    expect(findUnqualifiedSelectViolations('db.select({ user: users }).from(enrollments)')).toHaveLength(1);
     expect(findUnqualifiedSelectViolations('db.select({ enrollment: enrollments, course: courses }).from(enrollments)')).toHaveLength(1);
     expect(findUnqualifiedSelectViolations('db.select({ courses }).from(courses)')).toHaveLength(1);
+    expect(findUnqualifiedSelectViolations('db.select({ users }).from(users)')).toHaveLength(1);
     expect(findUnqualifiedSelectViolations('db.select({ course: { id: courses.id }, orderIndex: bundleCourses.orderIndex }).from(bundleCourses)')).toEqual([]);
+    expect(findUnqualifiedSelectViolations('db.select({ id: users.id, name: users.name }).from(users)')).toEqual([]);
     expect(findUnqualifiedSelectViolations('db.query.payments.findFirst()')).toHaveLength(1);
     expect(findUnqualifiedSelectViolations('db.query.payments.findFirst({ where: eq(payments.id, id) })')).toHaveLength(1);
+    expect(findUnqualifiedSelectViolations('db.query.users.findFirst({ where: eq(users.id, id) })')).toHaveLength(1);
     expect(
       findUnqualifiedSelectViolations(
         'db.query.courses.findFirst({ where: eq(courses.id, id), with: { lessons: { columns: { id: true } } } })',
       ),
     ).toHaveLength(1);
     expect(findUnqualifiedSelectViolations('db.query.payments.findFirst({ where: eq(payments.id, id), columns: { id: true } })')).toEqual([]);
+    expect(findUnqualifiedSelectViolations('db.query.users.findFirst({ where: eq(users.id, id), columns: { id: true } })')).toEqual([]);
   });
 });

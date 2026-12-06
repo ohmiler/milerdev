@@ -11,6 +11,9 @@ const mocks = vi.hoisted(() => ({
     logAudit: vi.fn(),
     issueCertificate: vi.fn(),
     found: [] as unknown[],
+    selectQueue: [] as unknown[][],
+    lastLimit: null as number | null,
+    lastOffset: null as number | null,
     updates: [] as Array<Record<string, unknown>>,
     deletes: 0,
 }));
@@ -24,7 +27,27 @@ vi.mock('@/lib/certificates/issuance', async (importOriginal) => {
 });
 vi.mock('@/lib/db', () => ({
     db: {
-        select: () => ({ from: () => ({ where: () => ({ limit: async () => mocks.found }) }) }),
+        select: () => {
+            const chain: Record<string, unknown> = {
+                from: () => chain,
+                leftJoin: () => chain,
+                where: () => chain,
+                orderBy: () => chain,
+                limit: (value: number) => {
+                    mocks.lastLimit = value;
+                    return chain;
+                },
+                offset: (value: number) => {
+                    mocks.lastOffset = value;
+                    return chain;
+                },
+                then: (resolve: (rows: unknown[]) => unknown) => {
+                    const next = mocks.selectQueue.length > 0 ? mocks.selectQueue.shift()! : mocks.found;
+                    return resolve(next);
+                },
+            };
+            return chain;
+        },
         update: () => ({
             set: (values: Record<string, unknown>) => ({
                 where: async () => { mocks.updates.push(values); },
@@ -34,7 +57,7 @@ vi.mock('@/lib/db', () => ({
     },
 }));
 
-import { POST } from '@/app/api/admin/certificates/route';
+import { GET, POST } from '@/app/api/admin/certificates/route';
 import { DELETE, PUT } from '@/app/api/admin/certificates/[id]/route';
 
 const params = { params: Promise.resolve({ id: 'cert-1' }) };
@@ -48,9 +71,41 @@ describe('admin certificate records', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         mocks.found = [{ id: 'cert-1', revokedAt: null }];
+        mocks.selectQueue = [];
+        mocks.lastLimit = null;
+        mocks.lastOffset = null;
         mocks.updates = [];
         mocks.deletes = 0;
         mocks.requireAdmin.mockResolvedValue({ session: { user: { id: 'admin-a', role: 'admin' } } });
+    });
+
+    it('lists certificates with default bounded pagination (page 1, limit 50) and returns pagination metadata', async () => {
+        mocks.selectQueue = [
+            [{ id: 'cert-1', certificateCode: 'CERT-ABCD-2345' }],
+            [{ count: 75 }],
+        ];
+
+        const res = await GET(new Request('http://localhost/api/admin/certificates?userId=user-1'));
+        const body = await res.json();
+
+        expect(res.status).toBe(200);
+        expect(mocks.lastLimit).toBe(50);
+        expect(mocks.lastOffset).toBe(0);
+        expect(body.certificates).toHaveLength(1);
+        expect(body.pagination).toEqual({ page: 1, limit: 50, total: 75, totalPages: 2 });
+    });
+
+    it('supports explicit page and limit up to 100 and rejects out-of-bounds query params', async () => {
+        mocks.selectQueue = [[], [{ count: 0 }]];
+        const okRes = await GET(new Request('http://localhost/api/admin/certificates?page=2&limit=100&status=active'));
+        expect(okRes.status).toBe(200);
+        expect(mocks.lastLimit).toBe(100);
+        expect(mocks.lastOffset).toBe(100);
+
+        for (const badQuery of ['?page=0', '?page=abc', '?limit=0', '?limit=101', '?status=deleted']) {
+            const badRes = await GET(new Request(`http://localhost/api/admin/certificates${badQuery}`));
+            expect(badRes.status).toBe(400);
+        }
     });
 
     it('revokes with a reason and audits who did it', async () => {
@@ -71,8 +126,15 @@ describe('admin certificate records', () => {
         expect(mocks.logAudit).toHaveBeenCalledWith(expect.objectContaining({ newValue: 'restored' }));
     });
 
-    it('changes nothing for an unknown action or an unknown certificate', async () => {
+    it('changes nothing for an unknown action, malformed JSON, extra fields, or an unknown certificate', async () => {
         expect((await put({ action: 'reissue' })).status).toBe(400);
+        expect((await put({ action: 'restore', reason: 'unexpected' })).status).toBe(400);
+        expect((await put({ action: 'revoke', reason: 'x'.repeat(501) })).status).toBe(400);
+        expect((await PUT(new Request('http://localhost/api/admin/certificates/cert-1', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{bad-json',
+        }), params)).status).toBe(400);
         mocks.found = [];
         expect((await put({ action: 'revoke' })).status).toBe(404);
 
@@ -100,8 +162,14 @@ describe('admin certificate records', () => {
         expect(mocks.logAudit).not.toHaveBeenCalled();
     });
 
-    it('requires a learner and a course before issuing', async () => {
-        for (const body of [{}, { userId: 'user-a' }, { courseId: 'course-a' }]) {
+    it('requires strict valid learner and course IDs before issuing', async () => {
+        for (const body of [
+            {},
+            { userId: 'user-a' },
+            { courseId: 'course-a' },
+            { userId: '   ', courseId: 'course-a' },
+            { userId: 'user-a', courseId: 'course-a', extra: true },
+        ]) {
             const res = await POST(new Request('http://localhost/api/admin/certificates', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -109,6 +177,12 @@ describe('admin certificate records', () => {
             }));
             expect(res.status).toBe(400);
         }
+        const badJson = await POST(new Request('http://localhost/api/admin/certificates', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{bad-json',
+        }));
+        expect(badJson.status).toBe(400);
         expect(mocks.issueCertificate).not.toHaveBeenCalled();
     });
 });

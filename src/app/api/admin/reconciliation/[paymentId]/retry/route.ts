@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { auth } from '@/lib/auth';
+import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
 import { activePaymentColumns, type ActivePayment } from '@/lib/db/projections';
 import { auditLogs, courses, payments, users } from '@/lib/db/schema';
@@ -30,10 +30,9 @@ export async function POST(
   { params }: { params: Promise<{ paymentId: string }> },
 ) {
   try {
-    const session = await auth();
-    if (!session?.user || session.user.role !== 'admin') {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const authResult = await requireAdmin();
+    if (authResult instanceof NextResponse) return authResult;
+    const { session } = authResult;
 
     const parsedBody = reconciliationActionSchema.safeParse(
       await request.json().catch(() => null),

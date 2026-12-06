@@ -32,7 +32,8 @@ const MANIFEST: Record<string, RouteClass> = {
     'courses/[slug]/preview-video/route.ts': 'public',
     'courses/[slug]/reviews/route.ts': 'mixed',
     'courses/route.ts': 'public',
-    'enroll/route.ts': 'auth',
+    // POST requires a signed-in session (401); GET returns { enrolled: false } for anonymous visitors.
+    'enroll/route.ts': 'mixed',
     'enrollments/check/route.ts': 'mixed',
     'enrollments/route.ts': 'auth',
     'health/route.ts': 'public',
@@ -64,17 +65,10 @@ const ADMIN_ROUTES = [
 for (const r of ADMIN_ROUTES) MANIFEST[`admin/${r}/route.ts`] = 'admin';
 
 /**
- * KNOWN DEVIATION: these admin handlers check the role inline and answer 401 (not 403) to a
- * signed-in non-admin. Pinned on purpose; when one is moved to requireAdmin() the test will
- * fail and the entry must be removed, which is how this list is meant to shrink.
+ * All admin handlers now use requireAdmin() and answer 403 to signed-in non-admin users.
+ * Keep this set empty so inline-401 regressions cannot creep back in.
  */
-const STUDENT_GETS_401 = new Set([
-    'admin/bundles/[id]/route.ts',
-    'admin/bundles/route.ts',
-    'admin/reconciliation/[paymentId]/retry/route.ts',
-    'admin/reconciliation/[paymentId]/route.ts',
-    'admin/reconciliation/route.ts',
-]);
+const STUDENT_GETS_401 = new Set<string>([]);
 
 const routeModules = import.meta.glob('../../src/app/api/**/route.ts') as Record<
     string,
@@ -131,8 +125,47 @@ describe('route policy inventory', () => {
         expect(wrong).toEqual([]);
     });
 
-    it('keeps the known 401 deviations limited to admin routes', () => {
+    it('keeps the known 401 deviations limited to admin routes and empty', () => {
         for (const r of STUDENT_GETS_401) expect(MANIFEST[r]).toBe('admin');
+        expect(STUDENT_GETS_401.size).toBe(0);
+    });
+});
+
+describe('authenticated route handlers deny unauthenticated callers', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    const authKeys = Object.keys(routeModules)
+        .sort()
+        .filter((k) => MANIFEST[relRoute(k)] === 'auth');
+
+    it('covers all auth-classified routes', () => {
+        expect(authKeys.length).toBeGreaterThan(0);
+    });
+
+    for (const key of authKeys) {
+        const rel = relRoute(key);
+        for (const method of METHODS) {
+            it(`${method} ${rel}`, async () => {
+                const mod = await routeModules[key]();
+                if (!mod[method]) return;
+
+                mockedAuth.mockResolvedValue(null);
+                const anonymous = await call(key, method);
+                expect(anonymous?.status, 'no session').toBe(401);
+            });
+        }
+    }
+
+    it('POST enroll/route.ts requires auth (401) while GET enroll/route.ts returns { enrolled: false }', async () => {
+        mockedAuth.mockResolvedValue(null);
+        const postRes = await call('../../src/app/api/enroll/route.ts', 'POST');
+        expect(postRes?.status).toBe(401);
+
+        const getRes = await call('../../src/app/api/enroll/route.ts', 'GET');
+        expect(getRes?.status).toBe(200);
+        await expect(getRes?.json()).resolves.toEqual({ enrolled: false });
     });
 });
 

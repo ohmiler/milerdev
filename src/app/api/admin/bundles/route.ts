@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
+import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
 import { bundles, bundleCourses, courses } from '@/lib/db/schema';
 import { createId } from '@paralleldrive/cuid2';
@@ -13,10 +13,8 @@ import { logError } from '@/lib/error-handler';
 // GET /api/admin/bundles - List all bundles with their courses
 export async function GET() {
     try {
-        const session = await auth();
-        if (!session?.user || session.user.role !== 'admin') {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-        }
+        const authResult = await requireAdmin();
+        if (authResult instanceof NextResponse) return authResult;
 
         const allBundles = await db
             .select()
@@ -68,12 +66,11 @@ export async function GET() {
 // POST /api/admin/bundles - Create new bundle
 export async function POST(request: Request) {
     try {
-        const session = await auth();
-        if (!session?.user || session.user.role !== 'admin') {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-        }
+        const authResult = await requireAdmin();
+        if (authResult instanceof NextResponse) return authResult;
+        const { session } = authResult;
 
-        const parsed = adminBundleMutationSchema.safeParse(await request.json());
+        const parsed = adminBundleMutationSchema.safeParse(await request.json().catch(() => null));
         if (!parsed.success) {
             return NextResponse.json({ error: 'Invalid bundle data' }, { status: 400 });
         }

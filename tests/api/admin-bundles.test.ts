@@ -68,12 +68,12 @@ describe('GET /api/admin/bundles', () => {
     mocks.auth.mockResolvedValue(adminSession);
   });
 
-  it('returns 401 for unauthenticated and non-admin requests', async () => {
+  it('returns 401 for unauthenticated and 403 for non-admin requests', async () => {
     mocks.auth.mockResolvedValueOnce(null);
     expect((await GET()).status).toBe(401);
 
     mocks.auth.mockResolvedValueOnce(studentSession);
-    expect((await GET()).status).toBe(401);
+    expect((await GET()).status).toBe(403);
   });
 
   it('returns bundles enriched with course counts, original price totals, and discount percentage', async () => {
@@ -131,7 +131,7 @@ describe('POST /api/admin/bundles', () => {
     mocks.createBundleWithIntegrity.mockResolvedValue({ bundleId: 'bundle-new' });
   });
 
-  it('returns 401 for unauthenticated and non-admin requests', async () => {
+  it('returns 401 for unauthenticated and 403 for non-admin requests', async () => {
     const payload = {
       title: 'Pack',
       price: 1990,
@@ -143,7 +143,7 @@ describe('POST /api/admin/bundles', () => {
     expect((await POST(jsonPost(payload))).status).toBe(401);
 
     mocks.auth.mockResolvedValueOnce(studentSession);
-    expect((await POST(jsonPost(payload))).status).toBe(401);
+    expect((await POST(jsonPost(payload))).status).toBe(403);
     expect(mocks.createBundleWithIntegrity).not.toHaveBeenCalled();
   });
 

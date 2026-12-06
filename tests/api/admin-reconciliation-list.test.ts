@@ -55,7 +55,7 @@ describe('GET /api/admin/reconciliation', () => {
 
   it('rejects anyone who is not an admin', async () => {
     mocks.auth.mockResolvedValue({ user: { id: 'u1', role: 'student' } });
-    expect((await get()).status).toBe(401);
+    expect((await get()).status).toBe(403);
 
     mocks.auth.mockResolvedValue(null);
     expect((await get()).status).toBe(401);

@@ -1,10 +1,23 @@
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 import { logError } from '@/lib/error-handler';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
 import { enrollments, users } from '@/lib/db/schema';
 import { desc, sql, eq, like, and, or, gte, lte, isNull, isNotNull } from 'drizzle-orm';
 import { adminUserLifecycleFilterSchema } from '@/lib/validations/admin';
+
+const adminUsersQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).max(100_000).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  role: z.enum(['all', 'admin', 'instructor', 'student']).default('all'),
+  status: adminUserLifecycleFilterSchema.default('all'),
+  search: z.string().trim().max(200).optional(),
+  sortBy: z.enum(['createdAt', 'name', 'email', 'role', 'enrollmentCount']).default('createdAt'),
+  sortOrder: z.enum(['asc', 'desc']).default('desc'),
+  dateFrom: z.string().trim().refine((value) => !Number.isNaN(Date.parse(value)), 'Invalid dateFrom').optional(),
+  dateTo: z.string().trim().refine((value) => !Number.isNaN(Date.parse(value)), 'Invalid dateTo').optional(),
+});
 
 // GET /api/admin/users - Get all users with stats and advanced filtering
 export async function GET(request: Request) {
@@ -13,29 +26,35 @@ export async function GET(request: Request) {
     if (authResult instanceof NextResponse) return authResult;
 
     const { searchParams } = new URL(request.url);
-    const page = Math.max(1, parseInt(searchParams.get('page') || '1') || 1);
-    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '20') || 20));
-    const role = searchParams.get('role');
-    const statusResult = adminUserLifecycleFilterSchema.safeParse(searchParams.get('status') || 'all');
-    if (!statusResult.success) {
+    const parsedQuery = adminUsersQuerySchema.safeParse({
+      page: searchParams.get('page') || undefined,
+      limit: searchParams.get('limit') || undefined,
+      role: searchParams.get('role') || undefined,
+      status: searchParams.get('status') || undefined,
+      search: searchParams.get('search') || undefined,
+      sortBy: searchParams.get('sortBy') || undefined,
+      sortOrder: searchParams.get('sortOrder') || undefined,
+      dateFrom: searchParams.get('dateFrom') || undefined,
+      dateTo: searchParams.get('dateTo') || undefined,
+    });
+    if (!parsedQuery.success) {
+      const isStatusError = parsedQuery.error.issues.some((issue) => issue.path[0] === 'status');
       return NextResponse.json(
-        { error: 'ตัวกรองสถานะบัญชีไม่ถูกต้อง', code: 'INVALID_FILTER' },
+        {
+          error: isStatusError ? 'ตัวกรองสถานะบัญชีไม่ถูกต้อง' : 'พารามิเตอร์ไม่ถูกต้อง',
+          code: 'INVALID_FILTER',
+        },
         { status: 400 },
       );
     }
-    const status = statusResult.data;
-    const search = searchParams.get('search');
-    const sortBy = searchParams.get('sortBy') || 'createdAt';
-    const sortOrder = searchParams.get('sortOrder') || 'desc';
-    const dateFrom = searchParams.get('dateFrom');
-    const dateTo = searchParams.get('dateTo');
+    const { page, limit, role, status, search, sortBy, sortOrder, dateFrom, dateTo } = parsedQuery.data;
     const offset = (page - 1) * limit;
 
     // Build conditions
     const conditions = [];
     
-    if (role && role !== 'all') {
-      conditions.push(eq(users.role, role as 'admin' | 'instructor' | 'student'));
+    if (role !== 'all') {
+      conditions.push(eq(users.role, role));
     }
 
     if (status === 'active') {

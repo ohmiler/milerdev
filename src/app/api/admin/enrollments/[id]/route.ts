@@ -1,10 +1,19 @@
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 import { logError } from '@/lib/error-handler';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
 import { enrollments } from '@/lib/db/schema';
 import { and, eq, isNull } from 'drizzle-orm';
 import { logAudit } from '@/lib/auditLog';
+
+const updateEnrollmentSchema = z.object({
+  progressPercent: z.number().int().min(0).max(100).optional(),
+  completedAt: z.union([z.iso.datetime({ offset: true }), z.null()]).optional(),
+}).strict().refine(
+  (value) => value.progressPercent !== undefined || value.completedAt !== undefined,
+  'กรุณาระบุข้อมูลที่ต้องการแก้ไข',
+);
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -46,8 +55,15 @@ export async function PUT(request: Request, { params }: RouteParams) {
     const { session } = authResult;
 
     const { id } = await params;
-    const body = await request.json();
-    const { progressPercent, completedAt } = body;
+    const body = await request.json().catch(() => null);
+    const parsed = updateEnrollmentSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: 'ข้อมูลการลงทะเบียนไม่ถูกต้อง' },
+        { status: 400 },
+      );
+    }
+    const { progressPercent, completedAt } = parsed.data;
 
     // Check if enrollment exists
     const [existingEnrollment] = await db
