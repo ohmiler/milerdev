@@ -5,21 +5,37 @@ import { useSession } from 'next-auth/react';
 import { useEffect, useRef, useState } from 'react';
 import { FeedbackState, PendingButton } from '@/components/status/FeedbackState';
 import { Button } from '@/components/ui/button';
-import { Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { CONTACT_TOPICS } from '@/lib/content/contact';
 
 type SubmitStatus = 'idle' | 'success' | 'error';
 
+type FieldErrors = Partial<Record<'name' | 'email' | 'subject' | 'message', string>>;
+
 const emptyForm = { name: '', email: '', subject: '', message: '' };
+
+function validateContactForm(form: typeof emptyForm): FieldErrors {
+  const errors: FieldErrors = {};
+  if (form.name.trim().length < 2) errors.name = 'กรุณากรอกชื่ออย่างน้อย 2 ตัวอักษร';
+  const email = form.email.trim();
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'กรุณากรอกอีเมลให้ถูกต้อง';
+  if (!CONTACT_TOPICS.includes(form.subject as (typeof CONTACT_TOPICS)[number])) {
+    errors.subject = 'กรุณาเลือกเรื่องที่ต้องการติดต่อ';
+  }
+  if (form.message.trim().length < 10) errors.message = 'กรุณากรอกรายละเอียดอย่างน้อย 10 ตัวอักษร';
+  return errors;
+}
 
 export default function ContactForm() {
   const [formData, setFormData] = useState(emptyForm);
   const [honey, setHoney] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitBusyRef = useRef(false);
   const [submitStatus, setSubmitStatus] = useState<SubmitStatus>('idle');
   const [errorMessage, setErrorMessage] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   // When the form appeared, for the server's too-fast-to-be-human check. Set after mount: reading the clock is not pure.
   const formLoadTime = useRef(0);
   useEffect(() => {
@@ -41,11 +57,21 @@ export default function ContactForm() {
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (isSubmitting) return;
+    if (submitBusyRef.current) return;
 
+    const validationErrors = validateContactForm(formData);
+    if (Object.keys(validationErrors).length > 0) {
+      setFieldErrors(validationErrors);
+      setSubmitStatus('idle');
+      setErrorMessage('');
+      return;
+    }
+
+    submitBusyRef.current = true;
     setIsSubmitting(true);
     setSubmitStatus('idle');
     setErrorMessage('');
+    setFieldErrors({});
 
     try {
       const response = await fetch('/api/contact', {
@@ -68,6 +94,7 @@ export default function ContactForm() {
       setErrorMessage('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง');
       setSubmitStatus('error');
     } finally {
+      submitBusyRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -91,7 +118,7 @@ export default function ContactForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className={'flex flex-col gap-5'} aria-busy={isSubmitting}>
+    <form onSubmit={handleSubmit} noValidate className={'flex flex-col gap-5'} aria-busy={isSubmitting}>
       <span className={'sr-only'} role={'status'} aria-live={'polite'}>
         {isSubmitting ? 'กำลังส่งข้อความ กรุณารอสักครู่' : ''}
       </span>
@@ -109,13 +136,15 @@ export default function ContactForm() {
 
       <FieldGroup className={'gap-5'}>
         <div className={'grid gap-5 sm:grid-cols-2'}>
-          <Field>
+          <Field data-invalid={Boolean(fieldErrors.name) || undefined}>
             <FieldLabel htmlFor={'contact-name'}>ชื่อ</FieldLabel>
-            <Input id={'contact-name'} name={'name'} type={'text'} required minLength={2} maxLength={100} autoComplete={'name'} value={formData.name} onChange={(event) => setFormData({ ...formData, name: event.target.value })} placeholder={'ชื่อที่ใช้ติดต่อ'} />
+            <Input id={'contact-name'} name={'name'} type={'text'} required minLength={2} maxLength={100} autoComplete={'name'} aria-invalid={Boolean(fieldErrors.name) || undefined} value={formData.name} onChange={(event) => { setFormData({ ...formData, name: event.target.value }); setFieldErrors((prev) => ({ ...prev, name: undefined })); }} placeholder={'ชื่อที่ใช้ติดต่อ'} />
+            {fieldErrors.name ? <FieldError>{fieldErrors.name}</FieldError> : null}
           </Field>
-          <Field>
+          <Field data-invalid={Boolean(fieldErrors.email) || undefined}>
             <FieldLabel htmlFor={'contact-email'}>อีเมล</FieldLabel>
-            <Input id={'contact-email'} name={'email'} type={'email'} required maxLength={255} autoComplete={'email'} value={formData.email} onChange={(event) => setFormData({ ...formData, email: event.target.value })} placeholder={'name@example.com'} />
+            <Input id={'contact-email'} name={'email'} type={'email'} required maxLength={255} autoComplete={'email'} aria-invalid={Boolean(fieldErrors.email) || undefined} value={formData.email} onChange={(event) => { setFormData({ ...formData, email: event.target.value }); setFieldErrors((prev) => ({ ...prev, email: undefined })); }} placeholder={'name@example.com'} />
+            {fieldErrors.email ? <FieldError>{fieldErrors.email}</FieldError> : null}
           </Field>
         </div>
 
@@ -133,13 +162,14 @@ export default function ContactForm() {
                   value={topic}
                   required
                   checked={formData.subject === topic}
-                  onChange={() => setFormData({ ...formData, subject: topic })}
+                  onChange={() => { setFormData({ ...formData, subject: topic }); setFieldErrors((prev) => ({ ...prev, subject: undefined })); }}
                   className={'size-4 shrink-0 accent-primary'}
                 />
                 {topic}
               </label>
             ))}
           </div>
+          {fieldErrors.subject ? <FieldError className={'mt-2'}>{fieldErrors.subject}</FieldError> : null}
           {formData.subject === 'การชำระเงิน' ? (
             <p className={'mt-3 text-sm leading-6 text-muted-foreground'}>
               {member ? (
@@ -153,10 +183,10 @@ export default function ContactForm() {
           ) : null}
         </FieldSet>
 
-        <Field>
+        <Field data-invalid={Boolean(fieldErrors.message) || undefined}>
           <FieldLabel htmlFor={'contact-message'}>รายละเอียด</FieldLabel>
-          <Textarea id={'contact-message'} name={'message'} required minLength={10} maxLength={5000} rows={7} value={formData.message} onChange={(event) => setFormData({ ...formData, message: event.target.value })} placeholder={'อธิบายสิ่งที่ต้องการให้ทีมช่วย พร้อมข้อมูลที่เกี่ยวข้อง'} />
-          <FieldDescription>10 ถึง 5,000 ตัวอักษร</FieldDescription>
+          <Textarea id={'contact-message'} name={'message'} required minLength={10} maxLength={5000} rows={7} aria-invalid={Boolean(fieldErrors.message) || undefined} value={formData.message} onChange={(event) => { setFormData({ ...formData, message: event.target.value }); setFieldErrors((prev) => ({ ...prev, message: undefined })); }} placeholder={'อธิบายสิ่งที่ต้องการให้ทีมช่วย พร้อมข้อมูลที่เกี่ยวข้อง'} />
+          {fieldErrors.message ? <FieldError>{fieldErrors.message}</FieldError> : <FieldDescription>10 ถึง 5,000 ตัวอักษร</FieldDescription>}
         </Field>
       </FieldGroup>
 

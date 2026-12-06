@@ -10,6 +10,7 @@ import PasswordSettingsForm from '@/components/settings/PasswordSettingsForm';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import ProfileForm from './ProfileForm';
+import { formatThaiMonthYear } from '@/lib/format';
 
 export const metadata: Metadata = {
   title: 'บัญชีของฉัน',
@@ -59,9 +60,7 @@ export default async function ProfilePage() {
   const [account, initialSession] = await Promise.all([getAccount(member.id), readNavbarSession()]);
   if (!account) notFound();
 
-  const memberSince = account.createdAt
-    ? new Date(account.createdAt).toLocaleDateString('th-TH', { year: 'numeric', month: 'short' })
-    : '-';
+  const memberSince = formatThaiMonthYear(account.createdAt);
 
   return (
     <LearnerAccountShell

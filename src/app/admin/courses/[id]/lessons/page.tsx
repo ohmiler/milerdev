@@ -4,7 +4,7 @@ import { ArrowLeft, ExternalLink, FolderPlus, ListVideo, Pencil, Plus, Users } f
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import DraggableLessonList, { type Lesson, type LessonSection } from '@/components/admin/DraggableLessonList';
 import { AdminConfirmActionDialog } from '@/components/admin/ui/AdminConfirmActionDialog';
@@ -49,12 +49,10 @@ const RichTextEditor = dynamic(() => import('@/components/admin/RichTextEditor')
   ),
 });
 
+import { parseDurationInput } from '@/lib/format';
+
 function toDurationSeconds(value: string) {
-  if (value.includes(':')) {
-    const [minutes, seconds] = value.split(':');
-    return (parseInt(minutes, 10) || 0) * 60 + (parseInt(seconds, 10) || 0);
-  }
-  return Math.round(parseFloat(value) * 60) || 0;
+  return parseDurationInput(value);
 }
 
 function hasRichText(html: string): boolean {
@@ -160,9 +158,12 @@ export default function ManageLessonsPage() {
     setShowForm(true);
   };
 
+  const savingRef = useRef(false);
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!courseId) return;
+    if (!courseId || savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     setFormError('');
     try {
@@ -185,6 +186,7 @@ export default function ManageLessonsPage() {
     } catch (caughtError) {
       setFormError(caughtError instanceof Error ? caughtError.message : 'เพิ่มบทเรียนไม่สำเร็จ กรุณาลองใหม่');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -359,7 +361,7 @@ export default function ManageLessonsPage() {
               <Field><FieldLabel id="new-lesson-content-label">เนื้อหาบทเรียน</FieldLabel><RichTextEditor labelledBy="new-lesson-content-label" content={formData.content} onChange={(content) => setFormData((previous) => ({ ...previous, content }))} /></Field>
               <div className="grid gap-5 sm:grid-cols-2">
                 <Field><FieldLabel htmlFor="lesson-video">แหล่งวิดีโอ</FieldLabel><Input id="lesson-video" value={formData.videoUrl} onChange={(event) => setFormData((previous) => ({ ...previous, videoUrl: event.target.value }))} placeholder="Bunny Video GUID หรือ Embed URL" /></Field>
-                <Field><FieldLabel htmlFor="lesson-duration">ความยาว (นาที)</FieldLabel><Input id="lesson-duration" value={formData.videoDuration} onChange={(event) => { if (/^[0-9:]*$/.test(event.target.value)) setFormData((previous) => ({ ...previous, videoDuration: event.target.value })); }} placeholder="10:30" /><FieldDescription>รูปแบบ นาที:วินาที เช่น 10:30</FieldDescription></Field>
+                <Field><FieldLabel htmlFor="lesson-duration">ความยาว (นาที)</FieldLabel><Input id="lesson-duration" value={formData.videoDuration} onChange={(event) => { if (/^[0-9:.]*$/.test(event.target.value)) setFormData((previous) => ({ ...previous, videoDuration: event.target.value })); }} placeholder="10:30 หรือ 1:05:30" /><FieldDescription>รูปแบบ นาที:วินาที หรือ ชม.:นาที:วินาที เช่น 10:30, 1:05:30</FieldDescription></Field>
               </div>
               <Field orientation="horizontal" className="rounded-xl border p-4"><div className="flex-1"><FieldLabel htmlFor="lesson-preview">บทเรียนทดลอง</FieldLabel><FieldDescription>เปิดให้ดูได้ก่อนลงทะเบียนเรียน</FieldDescription></div><Switch id="lesson-preview" checked={formData.isFreePreview} onCheckedChange={(checked) => setFormData((previous) => ({ ...previous, isFreePreview: checked }))} /></Field>
             </FieldGroup>

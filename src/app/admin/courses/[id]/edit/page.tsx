@@ -4,7 +4,7 @@ import { ArrowLeft, ExternalLink, Save } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import {
   AdminCourseLifecycleActions,
@@ -205,14 +205,17 @@ export default function EditCoursePage() {
     [formData.price, formData.promoPrice],
   );
 
+  const savingRef = useRef(false);
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!courseId) return;
+    if (!courseId || savingRef.current) return;
     setError('');
     if (promoPricing.error) {
       setError(promoPricing.error);
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     try {
       const { status: lifecycleStatus, ...courseDetails } = formData;
@@ -249,6 +252,7 @@ export default function EditCoursePage() {
     } catch (caughtError) {
       setError(caughtError instanceof Error ? caughtError.message : 'บันทึกคอร์สไม่สำเร็จ กรุณาลองใหม่');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -301,7 +305,7 @@ export default function EditCoursePage() {
   ].filter(Boolean).length;
 
   if (loading) return <AdminLoadingState title="กำลังโหลดคอร์ส" />;
-  if (pageError && !formData.title) {
+  if (loadFailure && savedSnapshot === null) {
     return (
       <AdminErrorState
         description={pageError}

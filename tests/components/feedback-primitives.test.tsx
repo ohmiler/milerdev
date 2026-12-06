@@ -7,7 +7,7 @@ import Modal from '@/components/ui/Modal';
 import { FeedbackState, PendingButton } from '@/components/status/FeedbackState';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
-import { TOAST_LIFETIME_MS, toastRoleFor } from '@/components/ui/Toast';
+import { ERROR_TOAST_LIFETIME_MS, TOAST_LIFETIME_MS, toastDurationFor } from '@/components/ui/Toast';
 
 const quote = String.fromCharCode(34);
 
@@ -203,11 +203,12 @@ describe('shared feedback primitives', () => {
     expect(html).toContain('Close preview');
   });
 
-  it('keeps the toast timing contract and escalates errors to alerts', () => {
+  it('keeps the toast timing contract and extends error visibility', () => {
     expect(TOAST_LIFETIME_MS).toBe(3000);
-    expect(toastRoleFor('info')).toBe('status');
-    expect(toastRoleFor('success')).toBe('status');
-    expect(toastRoleFor('error')).toBe('alert');
+    expect(ERROR_TOAST_LIFETIME_MS).toBe(5000);
+    expect(toastDurationFor('info')).toBe(TOAST_LIFETIME_MS);
+    expect(toastDurationFor('success')).toBe(TOAST_LIFETIME_MS);
+    expect(toastDurationFor('error')).toBe(ERROR_TOAST_LIFETIME_MS);
   });
 
   it('keeps shared interaction primitives motion-safe and free of broad transitions', () => {

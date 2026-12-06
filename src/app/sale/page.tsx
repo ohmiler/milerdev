@@ -20,7 +20,7 @@ import ShareButtons from '@/components/sale/ShareButtons';
 import { Button } from '@/components/ui/button';
 import { auth } from '@/lib/auth';
 import { deriveBundleDetailFacts, getPublishedBundleDetail, readOwnedBundleCourseIds } from '@/lib/bundles/bundle-detail';
-import { absoluteUrl, serializeJsonLd, SITE_URL } from '@/lib/content/seo';
+import { absoluteUrl, DEFAULT_OG_IMAGE, serializeJsonLd, SITE_URL } from '@/lib/content/seo';
 import { formatPromotionEnd } from '@/lib/courses/promotion-display';
 import { getHomeReviews, getHomeReviewSummary } from '@/lib/home/proof';
 import { readNavbarSession } from '@/lib/navbar-session';
@@ -46,11 +46,27 @@ const readCurrentSale = cache(() => {
 export async function generateMetadata(): Promise<Metadata> {
   const { promotion, courses, offer } = await readCurrentSale();
   if (!promotion) {
+    const endedTitle = 'โปรโมชันนี้จบแล้ว';
+    const endedDescription = 'ดูคอร์สเขียนโปรแกรมภาษาไทยของ MilerDev ในราคาปัจจุบัน';
     return {
-      title: 'โปรโมชันนี้จบแล้ว',
-      description: 'ดูคอร์สเขียนโปรแกรมภาษาไทยของ MilerDev ในราคาปัจจุบัน',
+      title: endedTitle,
+      description: endedDescription,
       alternates: { canonical: SALE_PATH },
       robots: { index: false, follow: true },
+      openGraph: {
+        type: 'website',
+        url: SALE_PATH,
+        siteName: 'MilerDev',
+        title: `${endedTitle} | MilerDev`,
+        description: endedDescription,
+        images: [DEFAULT_OG_IMAGE],
+      },
+      twitter: {
+        card: 'summary_large_image',
+        title: `${endedTitle} | MilerDev`,
+        description: endedDescription,
+        images: [DEFAULT_OG_IMAGE.url],
+      },
     };
   }
   const seo = describeSaleSeo({ promotion, bundle: offer, courseTitles: courses.map((course) => course.title) });
@@ -122,6 +138,7 @@ export default async function SalePage() {
     name: offer.title,
     description: seo.description,
     url: absoluteUrl(SALE_PATH),
+    image: absoluteUrl('/sale/opengraph-image'),
     inLanguage: 'th-TH',
     category: 'ชุดคอร์สออนไลน์',
     brand: { '@id': `${SITE_URL}/#organization` },
@@ -133,7 +150,7 @@ export default async function SalePage() {
       availability: bundleFacts.readiness === 'ready' ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
       url: absoluteUrl(SALE_PATH),
     },
-    hasPart: bundleFacts.courses.map((course) => ({ '@type': 'Course', name: course.title, url: absoluteUrl(`/courses/${course.slug}`) })),
+    isRelatedTo: bundleFacts.courses.map((course) => ({ '@type': 'Course', name: course.title, url: absoluteUrl(`/courses/${course.slug}`) })),
   } : null;
 
   return (

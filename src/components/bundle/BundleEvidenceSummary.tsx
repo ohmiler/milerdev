@@ -21,7 +21,7 @@ export default function BundleEvidenceSummary({ evidence }: BundleEvidenceSummar
     { icon: BookOpen, label: 'บทเรียน', value: `${evidence.totalLessons} บทเรียน` },
     ...(durationText ? [{ icon: Clock, label: 'ระยะเวลา', value: durationText }] : []),
     ...(evidence.freePreviewCount > 0
-      ? [{ icon: CirclePlay, label: 'บททดลอง', value: `ทดลองเรียน ${evidence.freePreviewCount} บท` }]
+      ? [{ icon: CirclePlay, label: 'บทเรียนทดลอง', value: `ทดลองเรียน ${evidence.freePreviewCount} บท` }]
       : []),
   ];
 

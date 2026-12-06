@@ -1,0 +1,160 @@
+/* TipTap Editor Styles aligned with Design System v2 tokens and learner .lesson-content */
+.tiptap {
+  outline: none;
+  color: color-mix(in srgb, var(--foreground) 88%, var(--background));
+}
+.tiptap p {
+  margin: 0.65em 0;
+  line-height: 1.8;
+}
+.tiptap h2 {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: var(--foreground);
+  margin: 1.2em 0 0.5em;
+}
+.tiptap h3 {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--foreground);
+  margin: 1em 0 0.4em;
+}
+.tiptap ul {
+  padding-left: 1.5em;
+  margin: 0.5em 0;
+  list-style-type: disc;
+}
+.tiptap ol {
+  padding-left: 1.5em;
+  margin: 0.5em 0;
+  list-style-type: decimal;
+}
+.tiptap li {
+  margin: 0.35em 0;
+  display: list-item;
+  line-height: 1.75;
+}
+.tiptap strong {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.tiptap em {
+  color: var(--muted-foreground);
+}
+.tiptap code {
+  background: var(--muted);
+  border: 1px solid var(--border);
+  padding: 0.15em 0.4em;
+  border-radius: 6px;
+  font-size: max(0.8125rem, 0.875em);
+  color: var(--foreground);
+  font-family: var(--font-code);
+}
+.tiptap pre {
+  background: var(--navy);
+  border: 1px solid color-mix(in srgb, var(--gray-400) 28%, transparent);
+  color: var(--gray-200);
+  padding: 46px 16px 16px;
+  border-radius: 12px;
+  overflow-x: auto;
+  margin: 0.85em 0;
+  font-family: var(--font-code);
+  font-size: max(0.8125rem, 0.875em);
+  line-height: 1.65;
+  position: relative;
+}
+.tiptap pre::before {
+  content: 'CODE — Tab: ย่อหน้า · Shift+Tab: ลดย่อหน้า · Esc: ออกจากบล็อก';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 8px 14px;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  font-family: var(--font-code);
+  color: var(--gray-200);
+  background: var(--navy-raised);
+  border-bottom: 1px solid color-mix(in srgb, var(--gray-400) 25%, transparent);
+  border-radius: 11px 11px 0 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.tiptap pre code {
+  background: none;
+  border: 0;
+  color: inherit;
+  padding: 0;
+  border-radius: 0;
+  font-size: inherit;
+  font-family: inherit;
+}
+.tiptap a {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.tiptap a:hover {
+  color: var(--primary-800);
+}
+.tiptap blockquote {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin: 0.75em 0;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-style: italic;
+}
+.tiptap hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 1.2em 0;
+}
+/* Syntax Highlighting using Design System v2 semantic tokens (>= 6:1 on --navy) */
+.tiptap pre .hljs-keyword,
+.tiptap pre .hljs-selector-tag,
+.tiptap pre .hljs-name {
+  color: color-mix(in srgb, var(--hue-violet-fg) 35%, var(--gray-200));
+}
+.tiptap pre .hljs-string,
+.tiptap pre .hljs-template-string,
+.tiptap pre .hljs-template-variable {
+  color: color-mix(in srgb, var(--color-success) 55%, var(--gray-200));
+}
+.tiptap pre .hljs-number,
+.tiptap pre .hljs-literal,
+.tiptap pre .hljs-symbol {
+  color: color-mix(in srgb, var(--color-warning) 60%, var(--gray-200));
+}
+.tiptap pre .hljs-comment {
+  color: var(--gray-400);
+  font-style: italic;
+}
+.tiptap pre .hljs-title,
+.tiptap pre .hljs-function,
+.tiptap pre .hljs-title.function_,
+.tiptap pre .hljs-operator,
+.tiptap pre .hljs-punctuation {
+  color: var(--link-inverse);
+}
+.tiptap pre .hljs-variable,
+.tiptap pre .hljs-params {
+  color: var(--gray-200);
+}
+.tiptap pre .hljs-attr,
+.tiptap pre .hljs-attribute,
+.tiptap pre .hljs-tag,
+.tiptap pre .hljs-property {
+  color: color-mix(in srgb, var(--hue-pink-fg) 35%, var(--gray-200));
+}
+.tiptap pre .hljs-built_in,
+.tiptap pre .hljs-type,
+.tiptap pre .hljs-meta {
+  color: color-mix(in srgb, var(--color-warning) 75%, var(--gray-200));
+}

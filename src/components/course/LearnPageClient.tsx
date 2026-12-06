@@ -190,7 +190,7 @@ export default function LearnPageClient({
           ? nextLesson ? 'เรียนเนื้อหาครบแล้ว กดปุ่มนี้เพื่อบันทึกและไปบทถัดไป' : 'เรียนเนื้อหาครบแล้ว กดปุ่มนี้เพื่อบันทึกว่าเรียนจบคอร์ส'
           : `ปลดล็อกครบทั้ง ${totalCount} บทเรียน พร้อมบันทึกความคืบหน้าและรับใบรับรองหลังลงทะเบียน`;
 
-  const syncWatchTime = useCallback(async () => {
+  const syncWatchTime = useCallback(async (options?: { keepalive?: boolean }) => {
     if (!canTrackProgress || watchSyncPendingRef.current) return false;
     const currentWatchTime = Math.floor(watchTimeRef.current);
     if (currentWatchTime <= lastSyncRef.current) return true;
@@ -204,6 +204,7 @@ export default function LearnPageClient({
           lessonId: currentLesson.id,
           watchTimeSeconds: currentWatchTime,
         }),
+        keepalive: options?.keepalive ?? false,
       });
       if (!response.ok) throw new Error('Unable to save watch position');
       lastSyncRef.current = currentWatchTime;
@@ -225,9 +226,25 @@ export default function LearnPageClient({
       }
     }, 30_000);
 
+    const flushOnLeave = () => {
+      if (watchTimeRef.current > lastSyncRef.current) {
+        void syncWatchTime({ keepalive: true });
+      }
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flushOnLeave();
+      }
+    };
+
+    window.addEventListener('pagehide', flushOnLeave);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     return () => {
       window.clearInterval(syncInterval);
-      if (watchTimeRef.current > lastSyncRef.current) void syncWatchTime();
+      window.removeEventListener('pagehide', flushOnLeave);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (watchTimeRef.current > lastSyncRef.current) void syncWatchTime({ keepalive: true });
     };
   }, [canTrackProgress, syncWatchTime]);
 
@@ -500,7 +517,7 @@ export default function LearnPageClient({
                 <div
                   data-learning-video-frame
                   className={cn(
-                    'relative aspect-video overflow-hidden rounded-2xl bg-slate-950 shadow-[0_24px_64px_-28px_rgba(15,35,58,0.45)] ring-1 ring-border/80 [&_iframe]:h-full [&_iframe]:w-full',
+                    'relative aspect-video overflow-hidden rounded-2xl bg-navy shadow-[var(--academy-shadow-card)] ring-1 ring-border/80 [&_iframe]:h-full [&_iframe]:w-full',
                     hideVideoForOverlay && 'pointer-events-none',
                   )}
                 >
@@ -513,6 +530,7 @@ export default function LearnPageClient({
                     onPause={handlePause}
                     onEnded={handleEnded}
                     onResume={setResumedAtSeconds}
+                    onRetry={() => { router.refresh(); }}
                   />
                 </div>
                 {resumedAtSeconds !== null && (

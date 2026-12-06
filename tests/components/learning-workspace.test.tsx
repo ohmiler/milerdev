@@ -13,7 +13,7 @@ describe('adaptive learning workspace contracts', () => {
     expect(workspace).toContain('data-theme="light"');
     expect(workspace).toContain("lg:grid-cols-[22.5rem_minmax(0,1fr)]");
     expect(workspace).not.toContain('max-w-[1600px]');
-    expect(workspace).toContain('bg-slate-950');
+    expect(workspace).toContain('bg-navy');
     expect(navbar).toContain('bg-background/95');
     expect(curriculum).toContain('bg-background');
     expect(navbar).not.toContain('bg-slate-950');

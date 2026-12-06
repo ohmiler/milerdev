@@ -4,10 +4,28 @@ import Link from 'next/link';
 import LegalDocument, { LegalSection } from '@/components/content/LegalDocument';
 import Footer from '@/components/layout/Footer';
 import Navbar from '@/components/layout/Navbar';
+import { DEFAULT_OG_IMAGE } from '@/lib/content/seo';
+
+const termsTitle = 'เงื่อนไขการใช้งาน';
+const termsDescription = 'เงื่อนไขเกี่ยวกับบัญชี การเรียน การชำระเงิน ใบรับรอง และการใช้งาน MilerDev';
 
 export const metadata: Metadata = {
-  title: 'เงื่อนไขการใช้งาน',
-  description: 'เงื่อนไขเกี่ยวกับบัญชี การเรียน การชำระเงิน ใบรับรอง และการใช้งาน MilerDev',
+  title: termsTitle,
+  description: termsDescription,
+  alternates: { canonical: '/terms' },
+  openGraph: {
+    title: termsTitle,
+    description: termsDescription,
+    url: '/terms',
+    siteName: 'MilerDev',
+    images: [DEFAULT_OG_IMAGE],
+  },
+  twitter: {
+    card: 'summary',
+    title: `${termsTitle} | MilerDev`,
+    description: termsDescription,
+    images: [DEFAULT_OG_IMAGE.url],
+  },
 };
 
 const sections = [

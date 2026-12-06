@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { MessageSquare, Star } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -24,6 +24,7 @@ import {
   type CourseReviewQuery,
   type CourseReviewSort,
 } from '@/lib/courses/review-query';
+import { formatThaiDate } from '@/lib/format';
 import { useLoad } from '@/lib/hooks/use-load';
 import { cn } from '@/lib/utils';
 
@@ -55,10 +56,11 @@ interface CourseReviewsProps {
   initialStats?: Stats | null;
 }
 
-function StarRating({ rating, interactive = false, onChange }: {
+function StarRating({ rating, interactive = false, onChange, labelledBy }: {
   rating: number;
   interactive?: boolean;
   onChange?: (r: number) => void;
+  labelledBy?: string;
 }) {
   const stars = [1, 2, 3, 4, 5];
 
@@ -69,7 +71,8 @@ function StarRating({ rating, interactive = false, onChange }: {
         variant="outline"
         value={rating > 0 ? String(rating) : ''}
         onValueChange={(value) => value && onChange?.(Number(value))}
-        aria-label="คะแนนรีวิว"
+        aria-label={labelledBy ? undefined : 'คะแนนรีวิว'}
+        aria-labelledby={labelledBy}
       >
         {stars.map(star => (
           <ToggleGroupItem key={star} value={String(star)} size="sm" aria-label={`${star} ดาว`}>
@@ -123,6 +126,8 @@ export default function CourseReviews({ courseSlug, isEnrolled, initialStats = n
   const [pagination, setPagination] = useState<Pagination | null>(null);
 
   // Form
+  const ratingLabelId = useId();
+  const submitBusyRef = useRef(false);
   const [showForm, setShowForm] = useState(false);
   const [formRating, setFormRating] = useState(0);
   const [formComment, setFormComment] = useState('');
@@ -162,10 +167,12 @@ export default function CourseReviews({ courseSlug, isEnrolled, initialStats = n
   }, [normalized.isCanonical, normalized.query, pathname, router, searchParams]);
 
   const handleSubmit = async () => {
+    if (submitBusyRef.current) return;
     if (formRating === 0) {
       setSubmitError('กรุณาให้คะแนน');
       return;
     }
+    submitBusyRef.current = true;
     setSubmitting(true);
     setSubmitError('');
     try {
@@ -191,16 +198,13 @@ export default function CourseReviews({ courseSlug, isEnrolled, initialStats = n
     } catch {
       setSubmitError('เกิดข้อผิดพลาด กรุณาลองใหม่');
     } finally {
+      submitBusyRef.current = false;
       setSubmitting(false);
     }
   };
 
   const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString('th-TH', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-    });
+    return formatThaiDate(dateStr);
   };
 
   const hasStats = Boolean(stats && stats.totalReviews > 0);
@@ -299,8 +303,8 @@ export default function CourseReviews({ courseSlug, isEnrolled, initialStats = n
             <CardContent>
               <FieldGroup>
                 <Field data-invalid={Boolean(submitError && formRating === 0) || undefined}>
-                  <FieldLabel>คะแนน *</FieldLabel>
-                  <StarRating rating={formRating} interactive onChange={setFormRating} />
+                  <FieldLabel id={ratingLabelId}>คะแนน *</FieldLabel>
+                  <StarRating rating={formRating} interactive onChange={setFormRating} labelledBy={ratingLabelId} />
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="course-review-comment">ความคิดเห็น</FieldLabel>
