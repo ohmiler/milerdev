@@ -30,6 +30,24 @@ export type LearningProgressUpdateResult =
     enrollmentId: string | null;
   };
 
+export function calculateCourseProgress(
+  completedLessons: number,
+  totalLessons: number,
+): { progressPercent: number; courseCompleted: boolean } {
+  if (totalLessons <= 0) {
+    return { progressPercent: 0, courseCompleted: false };
+  }
+
+  const safeCompleted = Math.max(0, completedLessons);
+  const courseCompleted = safeCompleted >= totalLessons;
+  if (courseCompleted) {
+    return { progressPercent: 100, courseCompleted: true };
+  }
+
+  const progressPercent = Math.min(99, Math.round((safeCompleted / totalLessons) * 100));
+  return { progressPercent, courseCompleted: false };
+}
+
 export function derivePersistedLearningProgress(
   current: { completed: boolean; watchTimeSeconds: number },
   update: Pick<LearningProgressUpdate, 'completed' | 'watchTimeSeconds'>,
@@ -164,10 +182,10 @@ export async function updateLearningProgress(
         ))
         .for('share'),
     ]);
-    const progressPercent = totalLessons > 0
-      ? Math.round((completedLessons / totalLessons) * 100)
-      : 0;
-    const courseCompleted = progressPercent === 100;
+    const { progressPercent, courseCompleted } = calculateCourseProgress(
+      completedLessons,
+      totalLessons,
+    );
 
     await tx.update(enrollments).set({
       progressPercent,

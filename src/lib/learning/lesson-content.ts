@@ -1,7 +1,12 @@
 import 'server-only';
 
 import sanitizeHtml from 'sanitize-html';
-import { highlightCodeBlocks, htmlToPlainText } from '@/lib/security/sanitize';
+import {
+  enforceSafeAnchorTarget,
+  highlightCodeBlocks,
+  htmlToPlainText,
+  RICH_CONTENT_ALLOWED_CLASSES,
+} from '@/lib/security/sanitize';
 
 const NON_TEXT_CONTENT = /<(?:img|hr)\b/i;
 
@@ -21,12 +26,16 @@ const LESSON_SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
   allowedAttributes: {
     a: ['href', 'target', 'rel'],
     img: ['src', 'alt', 'width', 'height'],
-    pre: ['class', 'data-language'],
-    '*': ['class'],
+    pre: ['data-language'],
   },
+  allowedClasses: RICH_CONTENT_ALLOWED_CLASSES,
   allowedSchemes: ['http', 'https', 'mailto'],
   allowedSchemesByTag: {
     img: ['http', 'https'],
+  },
+  allowProtocolRelative: false,
+  transformTags: {
+    a: enforceSafeAnchorTarget,
   },
   exclusiveFilter: (frame) => frame.tag === 'img' && !frame.attribs.src,
 };

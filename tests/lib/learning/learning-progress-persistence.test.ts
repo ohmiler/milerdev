@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { derivePersistedLearningProgress } from '@/lib/learning/progress';
+import {
+  calculateCourseProgress,
+  derivePersistedLearningProgress,
+} from '@/lib/learning/progress';
 
 describe('learning progress persistence boundary', () => {
   it('keeps watch position monotonic when a stale client reports a lower value', () => {
@@ -34,5 +37,14 @@ describe('learning progress persistence boundary', () => {
       watchTimeSeconds: 120,
       changed: true,
     });
+  });
+
+  it('caps incomplete progress at 99% and never marks 200/201 completed', () => {
+    expect(calculateCourseProgress(0, 0)).toEqual({ progressPercent: 0, courseCompleted: false });
+    expect(calculateCourseProgress(0, 201)).toEqual({ progressPercent: 0, courseCompleted: false });
+    expect(calculateCourseProgress(100, 201)).toEqual({ progressPercent: 50, courseCompleted: false });
+    expect(calculateCourseProgress(200, 201)).toEqual({ progressPercent: 99, courseCompleted: false });
+    expect(calculateCourseProgress(201, 201)).toEqual({ progressPercent: 100, courseCompleted: true });
+    expect(calculateCourseProgress(202, 201)).toEqual({ progressPercent: 100, courseCompleted: true });
   });
 });
