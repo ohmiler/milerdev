@@ -1,9 +1,29 @@
 const BYTES_PER_MEBIBYTE = 1024 * 1024;
 export const MEMORY_DIAGNOSTICS_INTERVAL_MS = 5 * 60 * 1000;
 
-type MemoryUsage = ReturnType<typeof process.memoryUsage>;
+type MemoryUsage = {
+    rss: number;
+    heapTotal: number;
+    heapUsed: number;
+    external: number;
+    arrayBuffers: number;
+};
 type DiagnosticState = { started: boolean };
 type TimerHandle = { unref?: () => void };
+
+const EMPTY_MEMORY_USAGE: MemoryUsage = {
+    rss: 0,
+    heapTotal: 0,
+    heapUsed: 0,
+    external: 0,
+    arrayBuffers: 0,
+};
+
+function readDefaultMemoryUsage(): MemoryUsage {
+    return typeof process.memoryUsage === 'function'
+        ? process.memoryUsage()
+        : EMPTY_MEMORY_USAGE;
+}
 
 export type MemoryDiagnosticSnapshot = {
     event: 'runtime_memory';
@@ -38,7 +58,7 @@ function countActiveResources(resources: string[]): Record<string, number> {
 }
 
 export function createMemoryDiagnosticSnapshot(
-    memoryUsage: MemoryUsage = process.memoryUsage(),
+    memoryUsage: MemoryUsage = readDefaultMemoryUsage(),
     activeResources: string[] = typeof process.getActiveResourcesInfo === 'function'
         ? process.getActiveResourcesInfo()
         : []
@@ -57,9 +77,12 @@ export function createMemoryDiagnosticSnapshot(
 export function startMemoryDiagnostics(options: StartMemoryDiagnosticsOptions = {}): boolean {
     const state = options.state ?? defaultState;
     if (state.started) return false;
+    if (!options.readMemoryUsage && typeof process.memoryUsage !== 'function') {
+        return false;
+    }
     state.started = true;
 
-    const readMemoryUsage = options.readMemoryUsage ?? process.memoryUsage;
+    const readMemoryUsage = options.readMemoryUsage ?? readDefaultMemoryUsage;
     const readActiveResources = options.readActiveResources ?? (
         typeof process.getActiveResourcesInfo === 'function'
             ? process.getActiveResourcesInfo

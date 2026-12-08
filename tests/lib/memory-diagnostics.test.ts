@@ -62,4 +62,28 @@ describe('memory diagnostics', () => {
         scheduledCallback?.();
         expect(snapshots).toHaveLength(2);
     });
+
+    it('no-ops cleanly when process.memoryUsage is unavailable', () => {
+        const descriptor = Object.getOwnPropertyDescriptor(process, 'memoryUsage');
+        const state = { started: false };
+        const schedule = vi.fn();
+        const write = vi.fn();
+
+        Object.defineProperty(process, 'memoryUsage', {
+            value: undefined,
+            configurable: true,
+            writable: true,
+        });
+
+        try {
+            expect(startMemoryDiagnostics({ state, schedule, write })).toBe(false);
+            expect(state.started).toBe(false);
+            expect(schedule).not.toHaveBeenCalled();
+            expect(write).not.toHaveBeenCalled();
+        } finally {
+            if (descriptor) {
+                Object.defineProperty(process, 'memoryUsage', descriptor);
+            }
+        }
+    });
 });
