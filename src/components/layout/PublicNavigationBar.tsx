@@ -1,11 +1,11 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import type { Session } from 'next-auth';
+import type { AppSession as Session } from '@/lib/auth/types';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useSession } from 'next-auth/react';
+import { useSession } from '@/lib/auth-client';
 import { BookOpen, Menu, UserRoundPlus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';

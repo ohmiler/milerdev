@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
     buildDbPoolConfig,
     buildDbSslConfig,
+    buildHyperdrivePoolConfig,
     DEFAULT_DB_CONNECT_TIMEOUT_MS,
     DEFAULT_DB_KEEP_ALIVE_INITIAL_DELAY_MS,
     DEFAULT_DB_POOL_LIMIT,
@@ -117,5 +118,32 @@ describe('buildDbPoolConfig', () => {
             DB_SSL_REJECT_UNAUTHORIZED: 'false',
         });
         expect(allowSelfSigned.ssl).toEqual({ rejectUnauthorized: false });
+    });
+
+    it('builds Cloudflare Hyperdrive mysql2 options with disableEval and zero idle sockets', () => {
+        const config = buildHyperdrivePoolConfig(
+            {
+                host: '127.0.0.1',
+                user: 'hyperdrive',
+                password: 'secret',
+                database: 'milerdev',
+                port: 3306,
+            },
+            { NODE_ENV: 'production', DB_CONNECT_TIMEOUT_MS: '15000' },
+        );
+
+        expect(config).toEqual({
+            host: '127.0.0.1',
+            user: 'hyperdrive',
+            password: 'secret',
+            database: 'milerdev',
+            port: 3306,
+            disableEval: true,
+            connectionLimit: 5,
+            maxIdle: 0,
+            idleTimeout: 1,
+            waitForConnections: true,
+            connectTimeout: 15_000,
+        });
     });
 });

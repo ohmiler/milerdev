@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
   toastError: vi.fn(),
 }));
 
-vi.mock('next-auth/react', () => ({
+vi.mock('@/lib/auth-client', () => ({
   signIn: mocks.signIn,
   signOut: mocks.signOut,
   useSession: () => ({ data: null, status: 'unauthenticated' }),

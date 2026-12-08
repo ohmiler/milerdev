@@ -3,6 +3,7 @@ import 'server-only';
 import Stripe from 'stripe';
 import { and, asc, eq, isNull, or } from 'drizzle-orm';
 import { db } from '@/lib/db';
+import { getAffectedRows } from '@/lib/db/compat';
 import { activePaymentColumns, type ActivePayment } from '@/lib/db/projections';
 import {
   auditLogs,
@@ -40,15 +41,6 @@ export type StripeDisputeResult =
   | { status: 'replayed' }
   | { status: 'already_handled' }
   | { status: 'disputed'; paymentId: string; revokedCourseIds: string[] };
-
-function getAffectedRows(result: unknown): number | null {
-  const candidate = Array.isArray(result) ? result[0] : result;
-  if (!candidate || typeof candidate !== 'object' || !('affectedRows' in candidate)) {
-    return null;
-  }
-  const affectedRows = Number((candidate as { affectedRows: unknown }).affectedRows);
-  return Number.isFinite(affectedRows) ? affectedRows : null;
-}
 
 function extractPaymentIntentId(
   paymentIntent: string | Stripe.PaymentIntent | null | undefined,
@@ -149,8 +141,7 @@ async function lockTargetPaymentAndPeers(
       .select({ id: users.id })
       .from(users)
       .where(eq(users.id, candidate.userId))
-      .limit(1)
-      .for('update');
+      .limit(1);
 
     const lockedPayments = await tx
       .select(activePaymentColumns)
@@ -159,8 +150,7 @@ async function lockTargetPaymentAndPeers(
         eq(payments.userId, candidate.userId),
         or(eq(payments.status, 'completed'), eq(payments.id, candidate.id)),
       ))
-      .orderBy(asc(payments.id))
-      .for('update');
+      .orderBy(asc(payments.id));
 
     payment = lockedPayments.find((row) => row.id === candidate.id);
   }
@@ -171,8 +161,7 @@ async function lockTargetPaymentAndPeers(
       .select(activePaymentColumns)
       .from(payments)
       .where(eq(payments.id, candidate.id))
-      .limit(1)
-      .for('update');
+      .limit(1);
     payment = byId;
   }
 

@@ -18,7 +18,7 @@ vi.mock('next/navigation', () => ({
   usePathname: () => mocks.pathname,
 }));
 
-vi.mock('next-auth/react', () => ({
+vi.mock('@/lib/auth-client', () => ({
   useSession: () => mocks.session,
 }));
 

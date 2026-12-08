@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { and, asc, eq, isNull } from 'drizzle-orm';
-import { auth } from '@/lib/auth';
+import { requireMember } from '@/lib/auth/member-access';
 import { db } from '@/lib/db';
 import { enrollments, lessonProgress, lessons, courses } from '@/lib/db/schema';
-import { selectContinuationLesson } from '@/lib/learning/continuation';
+import { selectContinuationLesson, type ContinuationLesson } from '@/lib/learning/continuation';
 import EmptyCourseWorkspace from './EmptyCourseWorkspace';
 
 export const metadata: Metadata = {
@@ -25,7 +25,7 @@ type CourseAccessResult =
   | {
     kind: 'ready';
     course: { id: string; slug: string; title: string };
-    lessons: (typeof lessons.$inferSelect)[];
+    lessons: ContinuationLesson[];
     progress: {
       lessonId: string;
       completed: boolean | null;
@@ -56,7 +56,7 @@ async function getCourseWithAccess(slug: string, userId: string): Promise<Course
 
   const [courseLessons, courseProgress] = await Promise.all([
     db
-      .select()
+      .select({ id: lessons.id, orderIndex: lessons.orderIndex })
       .from(lessons)
       .where(eq(lessons.courseId, course.id))
       .orderBy(asc(lessons.orderIndex)),
@@ -81,16 +81,11 @@ async function getCourseWithAccess(slug: string, userId: string): Promise<Course
 }
 
 export default async function LearnPage({ params, searchParams }: Props) {
-  const session = await auth();
-
-  if (!session?.user) {
-    const { slug } = await params;
-    redirect('/login?callbackUrl=/courses/' + slug + '/learn');
-  }
-
   const { slug } = await params;
+  const member = await requireMember(`/courses/${slug}/learn`);
+
   const { payment } = await searchParams;
-  const data = await getCourseWithAccess(slug, session.user.id);
+  const data = await getCourseWithAccess(slug, member.id);
 
   if (data.kind === 'not_found') notFound();
   if (data.kind === 'access_denied') {

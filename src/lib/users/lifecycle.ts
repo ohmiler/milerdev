@@ -6,7 +6,8 @@ import {
     type AuditLogParams,
 } from '@/lib/auditLog';
 import { db } from '@/lib/db';
-import { auditLogs, users } from '@/lib/db/schema';
+import { getAffectedRowsOrZero as getAffectedRows } from '@/lib/db/compat';
+import { auditLogs, authSessions, users } from '@/lib/db/schema';
 
 export type UserRole = 'student' | 'instructor' | 'admin';
 export type LifecycleAction = 'deactivate' | 'reactivate';
@@ -380,14 +381,7 @@ export function createUserLifecycleService(store: UserLifecycleStore) {
     };
 }
 
-type DatabaseTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-function getAffectedRows(databaseResult: unknown): number {
-    const candidate = Array.isArray(databaseResult) ? databaseResult[0] : databaseResult;
-    if (!candidate || typeof candidate !== 'object' || !('affectedRows' in candidate)) return 0;
-    const affectedRows = Number((candidate as { affectedRows: unknown }).affectedRows);
-    return Number.isFinite(affectedRows) ? affectedRows : 0;
-}
+type DatabaseExecutor = typeof db;
 
 function selectLifecycleFields() {
     return {
@@ -401,23 +395,21 @@ function selectLifecycleFields() {
     };
 }
 
-function createTransactionAdapter(tx: DatabaseTransaction): UserLifecycleTransaction {
+function createTransactionAdapter(tx: DatabaseExecutor): UserLifecycleTransaction {
     return {
         async lockActiveAdmins() {
             return tx
                 .select(selectLifecycleFields())
                 .from(users)
                 .where(and(eq(users.role, 'admin'), isNull(users.deactivatedAt)))
-                .orderBy(asc(users.id))
-                .for('update');
+                .orderBy(asc(users.id));
         },
         async lockUsers(ids) {
             return tx
                 .select(selectLifecycleFields())
                 .from(users)
                 .where(inArray(users.id, ids))
-                .orderBy(asc(users.id))
-                .for('update');
+                .orderBy(asc(users.id));
         },
         async updateUser(id, expected, patch) {
             const conditions = [eq(users.id, id)];
@@ -448,10 +440,14 @@ function createTransactionAdapter(tx: DatabaseTransaction): UserLifecycleTransac
                 values.resetExpires = null;
             }
 
-            return getAffectedRows(await tx
+            const affectedRows = getAffectedRows(await tx
                 .update(users)
                 .set(values)
                 .where(and(...conditions)));
+            if (affectedRows > 0 && patch.incrementSessionVersion) {
+                await tx.delete(authSessions).where(eq(authSessions.userId, id));
+            }
+            return affectedRows;
         },
         async insertAudit(entry) {
             const { context, ...params } = entry;
@@ -462,7 +458,7 @@ function createTransactionAdapter(tx: DatabaseTransaction): UserLifecycleTransac
 
 const drizzleLifecycleStore: UserLifecycleStore = {
     transaction(work) {
-        return db.transaction((tx) => work(createTransactionAdapter(tx)));
+        return work(createTransactionAdapter(db));
     },
 };
 

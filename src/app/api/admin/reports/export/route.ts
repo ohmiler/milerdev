@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { logError } from '@/lib/error-handler';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
+import { monthBucketSql } from '@/lib/db/compat';
 import { payments, enrollments, users, courses } from '@/lib/db/schema';
 import { desc, eq, sql, gte } from 'drizzle-orm';
 import { csvCell } from '@/lib/security/csv';
@@ -207,14 +208,14 @@ export async function GET(request: Request) {
           (offset, limit) =>
             db
               .select({
-                month: sql<string>`DATE_FORMAT(created_at, '%Y-%m')`,
+                month: monthBucketSql(payments.createdAt),
                 revenue: sql<number>`COALESCE(SUM(CASE WHEN status = 'completed' THEN amount ELSE 0 END), 0)`,
                 transactions: sql<number>`COUNT(CASE WHEN status = 'completed' THEN 1 END)`,
               })
               .from(payments)
               .where(gte(payments.createdAt, startDate))
-              .groupBy(sql`DATE_FORMAT(created_at, '%Y-%m')`)
-              .orderBy(sql`DATE_FORMAT(created_at, '%Y-%m')`)
+              .groupBy(monthBucketSql(payments.createdAt))
+              .orderBy(monthBucketSql(payments.createdAt))
               .limit(limit)
               .offset(offset),
           (row) => `${row.month},${row.revenue},${row.transactions}\n`

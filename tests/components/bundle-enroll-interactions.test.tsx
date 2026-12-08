@@ -8,7 +8,7 @@ import { rememberBuyIntent, takeBuyIntent } from '@/components/checkout/buy-inte
 
 const mocks = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), member: true }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }) }));
-vi.mock('next-auth/react', () => ({ useSession: () => ({ data: mocks.member ? { user: { id: 'member-1' } } : null }) }));
+vi.mock('@/lib/auth-client', () => ({ useSession: () => ({ data: mocks.member ? { user: { id: 'member-1' } } : null }) }));
 vi.mock('@/components/analytics/analytics-client', () => ({ trackClientAnalyticsEvent: vi.fn() }));
 const facts = (price = 2490) => deriveBundleDecisionFacts({ slug: 'full-stack', price, courses: [{ id: 'course-1', title: 'TypeScript', slug: 'typescript', orderIndex: 0, regularPrice: 3500, lessonCount: 1 }] }, { now: new Date() });
 const response = (body: unknown) => ({ ok: true, json: async () => body }) as Response;

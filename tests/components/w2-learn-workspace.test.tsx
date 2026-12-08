@@ -21,7 +21,7 @@ vi.mock('next/navigation', () => ({
   redirect: navMocks.redirect,
 }));
 
-vi.mock('next-auth/react', () => ({
+vi.mock('@/lib/auth-client', () => ({
   useSession: () => ({ data: null }),
 }));
 

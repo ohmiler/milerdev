@@ -1,6 +1,6 @@
 'use client';
 
-import type { Session } from 'next-auth';
+import type { AppSession as Session } from '@/lib/auth/types';
 import Link from 'next/link';
 import { LogIn, LogOut, ShieldCheck, UserRoundPlus } from 'lucide-react';
 

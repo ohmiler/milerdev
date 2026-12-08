@@ -1,13 +1,22 @@
-import { OAuthAccountNotLinked } from '@auth/core/errors';
-import type { Adapter } from 'next-auth/adapters';
+export class OAuthAccountNotLinkedError extends Error {
+    readonly code = 'OAuthAccountNotLinked';
+    constructor(message = 'Account linking requires account recovery') {
+        super(message);
+        this.name = 'OAuthAccountNotLinked';
+    }
+}
+
+export interface AccountLinkingAdapter {
+    createUser?: (user: { id?: string; [key: string]: unknown }) => Promise<{ id: string; [key: string]: unknown }>;
+    linkAccount?: (account: { userId: string; [key: string]: unknown }) => Promise<unknown>;
+    [key: string]: unknown;
+}
 
 /**
- * Create one wrapper per auth request, never at module scope. Auth.js can link
- * an OAuth identity to the user from a session cookie without running our JWT
- * policy first. Only a user created by this request may receive an initial link.
- * Existing linked identities sign in through getUserByAccount, not linkAccount.
+ * Only a user created by this request may receive an initial OAuth link.
+ * Existing linked identities sign in through provider lookup, not account linking.
  */
-export function restrictAccountLinking(adapter: Adapter): Adapter {
+export function restrictAccountLinking<T extends AccountLinkingAdapter>(adapter: T): T {
     const { createUser, linkAccount } = adapter;
     if (!createUser || !linkAccount) {
         throw new Error('Account linking requires a user and account adapter');
@@ -17,16 +26,14 @@ export function restrictAccountLinking(adapter: Adapter): Adapter {
 
     return {
         ...adapter,
-        async createUser(user) {
+        async createUser(user: { id?: string; [key: string]: unknown }) {
             const created = await createUser(user);
             newUserIds.add(created.id);
             return created;
         },
-        async linkAccount(account) {
-            // Consume before awaiting persistence: retries cannot add another
-            // identity, and a different request never inherits this permission.
+        async linkAccount(account: { userId: string; [key: string]: unknown }) {
             if (!newUserIds.delete(account.userId)) {
-                throw new OAuthAccountNotLinked('Account linking requires account recovery');
+                throw new OAuthAccountNotLinkedError('Account linking requires account recovery');
             }
             await linkAccount(account);
         },

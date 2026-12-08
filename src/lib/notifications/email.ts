@@ -1,4 +1,4 @@
-import nodemailer, { type Transporter } from 'nodemailer';
+import type { Transporter } from 'nodemailer';
 import { Resend } from 'resend';
 import { CONTACT_EMAIL } from '@/lib/content/contact';
 import { logError, logEvent } from '@/lib/error-handler';
@@ -18,9 +18,10 @@ function getResend(): Resend | null {
     return _resend;
 }
 
-function getTransporter(): Transporter | null {
+async function getTransporter(): Promise<Transporter | null> {
     if (!process.env.SMTP_USER || !process.env.SMTP_PASS) return null;
     if (!_transporter) {
+        const { default: nodemailer } = await import('nodemailer');
         _transporter = nodemailer.createTransport({
             host: process.env.SMTP_HOST || 'smtp.gmail.com',
             port: parseInt(process.env.SMTP_PORT || '587'),
@@ -203,7 +204,7 @@ async function sendEmail(
         }
 
         // Fallback to nodemailer (local dev)
-        const transporter = getTransporter();
+        const transporter = await getTransporter();
         if (!transporter) {
             logEvent('email.provider.unavailable', 'warn');
             return false;

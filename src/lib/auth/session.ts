@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { DefaultSession, Session, User } from 'next-auth';
-import type { JWT } from 'next-auth/jwt';
+import type { AppAuthToken as JWT, AppAuthUser as User, AppSession as Session } from '@/lib/auth/types';
 
 const AUTH_ROLES = new Set(['student', 'instructor', 'admin']);
 const MAX_FUTURE_ISSUED_AT_SKEW_SECONDS = 60;
@@ -32,7 +31,9 @@ function isValidUserState(state: AuthUserState | null | undefined): state is Aut
 }
 
 function getTokenSessionVersion(token: JWT): number {
-    return Number.isSafeInteger(token.sessionVersion) && token.sessionVersion >= 0
+    return typeof token.sessionVersion === 'number'
+        && Number.isSafeInteger(token.sessionVersion)
+        && token.sessionVersion >= 0
         ? token.sessionVersion
         : 0;
 }
@@ -139,7 +140,7 @@ export async function applyJwtSessionPolicy({
 export function exposeAuthorizedSession(
     session: Session,
     token: JWT
-): Session | DefaultSession {
+): Session | { user?: undefined; expires: string } {
     if (!session.user || typeof token.id !== 'string' || typeof token.role !== 'string') {
         return { ...session, user: undefined };
     }
@@ -147,4 +148,35 @@ export function exposeAuthorizedSession(
     session.user.id = token.id;
     session.user.role = token.role;
     return session;
+}
+
+/**
+ * Validate a Better Auth database session against live user authorization state
+ * and MilerDev's role-specific absolute session lifetime ceilings.
+ */
+export function isAuthorizedDatabaseSession(params: {
+    user: AuthUserState | null | undefined;
+    sessionCreatedAt: Date | string | number;
+    now?: () => number;
+}): boolean {
+    if (!isValidUserState(params.user)) return false;
+
+    const nowMs = (params.now ?? Date.now)();
+    if (!Number.isFinite(nowMs) || nowMs <= 0) return false;
+    const nowSeconds = Math.floor(nowMs / 1000);
+
+    const createdAtMs = params.sessionCreatedAt instanceof Date
+        ? params.sessionCreatedAt.getTime()
+        : new Date(params.sessionCreatedAt).getTime();
+    if (!Number.isFinite(createdAtMs) || createdAtMs <= 0) return false;
+    const issuedAtSeconds = Math.floor(createdAtMs / 1000);
+
+    const maxAge = params.user.role === 'admin'
+        ? ADMIN_MAX_SESSION_AGE_SECONDS
+        : MEMBER_MAX_SESSION_AGE_SECONDS;
+    if (nowSeconds - issuedAtSeconds >= maxAge || issuedAtSeconds > nowSeconds + MAX_FUTURE_ISSUED_AT_SKEW_SECONDS) {
+        return false;
+    }
+
+    return true;
 }

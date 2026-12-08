@@ -1,10 +1,7 @@
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
-
 import { ImageResponse } from 'next/og';
 
 import { HOSTINGER_COUPON } from '@/lib/content/hostinger';
-import { getCachedOgImageResponse, loadGoogleFont, parseThemeColors } from '@/lib/sale/share-image';
+import { getCachedOgImageResponse, loadGoogleFont, SHARE_IMAGE_THEME_COLORS, toStaticAssetDataUri } from '@/lib/sale/share-image';
 
 // The picture a shared /hostinger link shows: the owner's sponsor photo, with the offer in the empty purple
 // space the photo leaves on its left.
@@ -15,9 +12,9 @@ export const contentType = 'image/png';
 export const dynamic = 'force-dynamic';
 
 // Satori draws this without the site's CSS, so the colours come from the theme tokens in globals.css.
-const theme = parseThemeColors(await readFile(join(process.cwd(), 'src/app/globals.css'), 'utf8'));
+const theme = SHARE_IMAGE_THEME_COLORS;
 // A 1200 x 630 JPEG cut from the hero photo: the renderer cannot read WebP.
-const photo = `data:image/jpeg;base64,${(await readFile(join(process.cwd(), 'public/sponsors/hostinger/share-background.jpg'))).toString('base64')}`;
+const HOSTINGER_SHARE_BACKGROUND_PATH = '/sponsors/hostinger/share-background.jpg';
 const ON_PHOTO = 'white';
 const MUTED_ON_PHOTO = 'rgba(255, 255, 255, 0.8)';
 const SCRIM = 'linear-gradient(90deg, rgba(0, 0, 0, 0.35) 0%, rgba(0, 0, 0, 0) 55%)';
@@ -31,9 +28,10 @@ export default async function Image() {
       // The renderer drops a tone mark stacked on an upper vowel (the ้ of ขึ้น), so these words have none.
       const lines = ['เปิดเว็บของคุณ', 'กับ Hostinger'];
       const text = ['MilerDev', 'สปอนเซอร์', ...lines, 'โค้ด', HOSTINGER_COUPON.code, 'ใช้กับ 12 หรือ 24 เดือน', 'milerdev.com/hostinger'].join(' ');
-      const [semibold, bold] = await Promise.all([
+      const [semibold, bold, photo] = await Promise.all([
         loadGoogleFont('Anuphan', 600, text),
         loadGoogleFont('Anuphan', 700, text),
+        toStaticAssetDataUri(HOSTINGER_SHARE_BACKGROUND_PATH),
       ]);
 
       return new ImageResponse(

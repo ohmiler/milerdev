@@ -6,7 +6,7 @@ const BLOCKED_PASSWORDS = new Set([
   '12345678901234567890', 'milerdevmilerdev', 'milerdevmilerdev.com',
 ]);
 
-// SHA-1 is only for this protocol. Stored verifiers use Argon2id.
+// SHA-1 is only for this protocol. Stored verifiers use PBKDF2-SHA256 (with legacy Argon2id/bcrypt support).
 export async function assertPasswordNotCompromised(password: string): Promise<void> {
   if (BLOCKED_PASSWORDS.has(password.toLowerCase())) {
     throw new PasswordSecurityError('compromised', 'รหัสผ่านนี้เดาง่ายหรือเกี่ยวข้องกับชื่อบริการ กรุณาเลือกรหัสผ่านอื่น');

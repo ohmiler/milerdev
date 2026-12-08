@@ -35,7 +35,32 @@ function normalizeIP(raw: string | null | undefined): string | null {
     return isValidIPv6(candidate) ? candidate : null;
 }
 
-export function getClientIPFromHeaders(headers: Pick<Headers, 'get'>): string {
+export interface ClientIPOptions {
+    trustCloudflareHeader?: boolean;
+}
+
+export function isCloudflareWorkersRuntime(): boolean {
+    return typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers';
+}
+
+export function shouldTrustCloudflareIPHeader(
+    env: Readonly<Record<string, string | undefined>> = process.env
+): boolean {
+    return isCloudflareWorkersRuntime() || env.TRUST_CF_CONNECTING_IP?.trim().toLowerCase() === 'true';
+}
+
+export function getClientIPFromHeaders(
+    headers: Pick<Headers, 'get'>,
+    options?: ClientIPOptions
+): string {
+    // Cloudflare Workers and explicitly Cloudflare-fronted deployments set CF-Connecting-IP at the edge.
+    // Ignore it on direct non-Cloudflare origins so callers cannot spoof it to bypass IP rate limits.
+    const trustCloudflare = options?.trustCloudflareHeader ?? shouldTrustCloudflareIPHeader();
+    if (trustCloudflare) {
+        const cfIP = normalizeIP(headers.get('cf-connecting-ip'));
+        if (cfIP) return cfIP;
+    }
+
     // Railway and the documented reverse-proxy topology supply X-Real-IP.
     const directIP = normalizeIP(headers.get('x-real-ip'));
     if (directIP) return directIP;
@@ -57,8 +82,8 @@ export function getClientIPFromHeaders(headers: Pick<Headers, 'get'>): string {
     return 'unknown';
 }
 
-export function getClientIP(request: Request): string {
-    return getClientIPFromHeaders(request.headers);
+export function getClientIP(request: Request, options?: ClientIPOptions): string {
+    return getClientIPFromHeaders(request.headers, options);
 }
 
 function expandIPv6(ip: string): string[] {
@@ -102,10 +127,13 @@ export function throttleKeyForIP(ip: string): string {
     return `${network.join(':')}::/64`;
 }
 
-export function getClientThrottleKeyFromHeaders(headers: Pick<Headers, 'get'>): string {
-    return throttleKeyForIP(getClientIPFromHeaders(headers));
+export function getClientThrottleKeyFromHeaders(
+    headers: Pick<Headers, 'get'>,
+    options?: ClientIPOptions
+): string {
+    return throttleKeyForIP(getClientIPFromHeaders(headers, options));
 }
 
-export function getClientThrottleKey(request: Request): string {
-    return getClientThrottleKeyFromHeaders(request.headers);
+export function getClientThrottleKey(request: Request, options?: ClientIPOptions): string {
+    return getClientThrottleKeyFromHeaders(request.headers, options);
 }

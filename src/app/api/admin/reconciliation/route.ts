@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { createAuditLogValues, getAuditContext } from '@/lib/auditLog';
 import { db } from '@/lib/db';
+import { getAffectedRows } from '@/lib/db/compat';
 import { auditLogs, payments, users, courses, bundles } from '@/lib/db/schema';
 import { logError } from '@/lib/error-handler';
 
@@ -28,13 +29,6 @@ class BulkReconciliationConflict extends Error {}
 
 function escapeLike(value: string): string {
     return value.replace(/[\\%_]/g, '\\$&');
-}
-
-function getAffectedRows(result: unknown): number | null {
-    const candidate = Array.isArray(result) ? result[0] : result;
-    if (!candidate || typeof candidate !== 'object' || !('affectedRows' in candidate)) return null;
-    const affectedRows = Number((candidate as { affectedRows: unknown }).affectedRows);
-    return Number.isFinite(affectedRows) ? affectedRows : null;
 }
 
 // GET /api/admin/reconciliation - List payments needing reconciliation

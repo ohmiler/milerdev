@@ -50,7 +50,10 @@ function transactionSelectChain() {
   }).limit = vi.fn().mockResolvedValue(results);
   (whereResult as unknown as {
     orderBy: ReturnType<typeof vi.fn>;
-  }).orderBy = vi.fn().mockReturnValue({ for: forMock });
+  }).orderBy = vi.fn(() => {
+    state.peerLockCalled = true;
+    return Object.assign(Promise.resolve(results), { for: forMock });
+  });
   (whereResult as unknown as {
     for: ReturnType<typeof vi.fn>;
   }).for = forMock;

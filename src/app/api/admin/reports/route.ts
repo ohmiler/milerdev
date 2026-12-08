@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { logError } from '@/lib/error-handler';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
+import { monthBucketSql } from '@/lib/db/compat';
 import { payments, enrollments, users, courses, bundles } from '@/lib/db/schema';
 import { and, count, desc, eq, gte, isNull, sql } from 'drizzle-orm';
 
@@ -71,34 +72,34 @@ export async function GET(request: Request) {
       // Monthly Revenue (last N months, bucketed in Thailand time UTC+7)
       db
         .select({
-          month: sql<string>`DATE_FORMAT(DATE_ADD(created_at, INTERVAL 7 HOUR), '%Y-%m')`,
+          month: monthBucketSql(payments.createdAt),
           revenue: sql<number>`COALESCE(SUM(CASE WHEN status = 'completed' THEN amount ELSE 0 END), 0)`,
           transactions: sql<number>`COUNT(CASE WHEN status = 'completed' THEN 1 END)`,
         })
         .from(payments)
         .where(gte(payments.createdAt, startDate))
-        .groupBy(sql`DATE_FORMAT(DATE_ADD(created_at, INTERVAL 7 HOUR), '%Y-%m')`)
-        .orderBy(sql`DATE_FORMAT(DATE_ADD(created_at, INTERVAL 7 HOUR), '%Y-%m')`),
-      // Monthly Enrollments (active only, bucketed in Thailand time UTC+7)
+        .groupBy(monthBucketSql(payments.createdAt))
+        .orderBy(monthBucketSql(payments.createdAt)),
+      // Monthly Enrollments (active only)
       db
         .select({
-          month: sql<string>`DATE_FORMAT(DATE_ADD(enrolled_at, INTERVAL 7 HOUR), '%Y-%m')`,
+          month: monthBucketSql(enrollments.enrolledAt),
           count: sql<number>`COUNT(*)`,
         })
         .from(enrollments)
         .where(and(gte(enrollments.enrolledAt, startDate), isNull(enrollments.revokedAt)))
-        .groupBy(sql`DATE_FORMAT(DATE_ADD(enrolled_at, INTERVAL 7 HOUR), '%Y-%m')`)
-        .orderBy(sql`DATE_FORMAT(DATE_ADD(enrolled_at, INTERVAL 7 HOUR), '%Y-%m')`),
-      // Monthly New Users (bucketed in Thailand time UTC+7)
+        .groupBy(monthBucketSql(enrollments.enrolledAt))
+        .orderBy(monthBucketSql(enrollments.enrolledAt)),
+      // Monthly New Users
       db
         .select({
-          month: sql<string>`DATE_FORMAT(DATE_ADD(created_at, INTERVAL 7 HOUR), '%Y-%m')`,
+          month: monthBucketSql(users.createdAt),
           count: sql<number>`COUNT(*)`,
         })
         .from(users)
         .where(gte(users.createdAt, startDate))
-        .groupBy(sql`DATE_FORMAT(DATE_ADD(created_at, INTERVAL 7 HOUR), '%Y-%m')`)
-        .orderBy(sql`DATE_FORMAT(DATE_ADD(created_at, INTERVAL 7 HOUR), '%Y-%m')`),
+        .groupBy(monthBucketSql(users.createdAt))
+        .orderBy(monthBucketSql(users.createdAt)),
       // Payment Method Distribution
       db
         .select({

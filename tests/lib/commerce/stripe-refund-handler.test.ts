@@ -138,12 +138,10 @@ function createMockTx(options: MockTxOptions) {
         if (table === users) {
           return {
             where: vi.fn(() => ({
-              limit: vi.fn(() => ({
-                for: vi.fn(async (mode: string) => {
-                  lockOrder.push(`users:${mode}`);
-                  return candidate?.userId ? [{ id: candidate.userId }] : [];
-                }),
-              })),
+              limit: vi.fn(async () => {
+                lockOrder.push('users:update');
+                return candidate?.userId ? [{ id: candidate.userId }] : [];
+              }),
             })),
           };
         }
@@ -160,18 +158,14 @@ function createMockTx(options: MockTxOptions) {
                 return Promise.resolve([{ count }]);
               }
               return {
-                orderBy: vi.fn(() => ({
-                  for: vi.fn(async (mode: string) => {
-                    lockOrder.push(`payments_ordered:${mode}`);
-                    return options.payment && options.payment.userId ? [options.payment] : [];
-                  }),
-                })),
-                limit: vi.fn(() => ({
-                  for: vi.fn(async (mode: string) => {
-                    lockOrder.push(`payments_pk:${mode}`);
-                    return options.payment ? [options.payment] : [];
-                  }),
-                })),
+                orderBy: vi.fn(async () => {
+                  lockOrder.push('payments_ordered:update');
+                  return options.payment && options.payment.userId ? [options.payment] : [];
+                }),
+                limit: vi.fn(async () => {
+                  lockOrder.push('payments_pk:update');
+                  return options.payment ? [options.payment] : [];
+                }),
               };
             }),
             innerJoin: vi.fn(() => ({
