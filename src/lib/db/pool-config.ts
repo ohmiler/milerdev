@@ -62,3 +62,42 @@ export function buildDbPoolConfig(
         ...(ssl ? { ssl } : {}),
     };
 }
+
+export interface HyperdriveBinding {
+    host: string;
+    user: string;
+    password: string;
+    database: string;
+    port: number;
+    connectionString?: string;
+}
+
+/**
+ * Builds mysql2 pool options for Cloudflare Workers + Hyperdrive.
+ * - `disableEval: true` is required because `workerd` forbids dynamic eval().
+ * - `maxIdle: 0` closes local Hyperdrive sockets immediately after each query/transaction
+ *   so sockets are never shared across Workers requests while Hyperdrive maintains the real
+ *   origin MySQL connection pool.
+ */
+export function buildHyperdrivePoolConfig(
+    hyperdrive: HyperdriveBinding,
+    env: NodeJS.ProcessEnv = process.env
+): mysql.PoolOptions {
+    const connectTimeout =
+        parseOptionalPositiveInt(env.DB_CONNECT_TIMEOUT_MS, MAX_DB_CONNECT_TIMEOUT_MS)
+        ?? DEFAULT_DB_CONNECT_TIMEOUT_MS;
+
+    return {
+        host: hyperdrive.host,
+        user: hyperdrive.user,
+        password: hyperdrive.password,
+        database: hyperdrive.database,
+        port: hyperdrive.port,
+        disableEval: true,
+        connectionLimit: 5,
+        maxIdle: 0,
+        idleTimeout: 1,
+        waitForConnections: true,
+        connectTimeout,
+    };
+}
