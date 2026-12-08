@@ -6,7 +6,7 @@ const kvCacheId =
   process.env.CLOUDFLARE_VINEXT_KV_CACHE_ID?.trim() || "d1d04ac09fe846cc90818fc8096f70fc";
 
 export default defineConfig({
-  worker: defineWorker({
+  worker: defineWorker((ctx) => ({
     name: "milerdev",
     entrypoint: "./worker/index.ts",
     compatibilityDate: "2026-12-08",
@@ -20,14 +20,18 @@ export default defineConfig({
     },
     env: {
       ASSETS: bindings.assets(),
-      HYPERDRIVE: bindings.hyperdrive({
-        id: hyperdriveId,
-        dev: {
-          connectionString:
-            process.env.DATABASE_URL || "mysql://e2e_test@127.0.0.1:3306/milerdev_e2e",
-        },
-      }),
+      HYPERDRIVE: bindings.hyperdrive(
+        ctx.mode === "production"
+          ? { id: hyperdriveId }
+          : {
+              id: hyperdriveId,
+              dev: {
+                connectionString:
+                  process.env.DATABASE_URL || "mysql://e2e_test@127.0.0.1:3306/milerdev_e2e",
+              },
+            },
+      ),
       VINEXT_KV_CACHE: bindings.kv({ id: kvCacheId }),
     },
-  }),
+  })),
 });
