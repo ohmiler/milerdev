@@ -6,7 +6,7 @@ import {
     type AuditLogParams,
 } from '@/lib/auditLog';
 import { db } from '@/lib/db';
-import { auditLogs, users } from '@/lib/db/schema';
+import { auditLogs, authSessions, users } from '@/lib/db/schema';
 
 export type UserRole = 'student' | 'instructor' | 'admin';
 export type LifecycleAction = 'deactivate' | 'reactivate';
@@ -448,10 +448,14 @@ function createTransactionAdapter(tx: DatabaseTransaction): UserLifecycleTransac
                 values.resetExpires = null;
             }
 
-            return getAffectedRows(await tx
+            const affectedRows = getAffectedRows(await tx
                 .update(users)
                 .set(values)
                 .where(and(...conditions)));
+            if (affectedRows > 0 && patch.incrementSessionVersion) {
+                await tx.delete(authSessions).where(eq(authSessions.userId, id));
+            }
+            return affectedRows;
         },
         async insertAudit(entry) {
             const { context, ...params } = entry;

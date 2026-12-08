@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import type { User } from 'next-auth';
-import type { JWT } from 'next-auth/jwt';
+import type { AppAuthUser as User } from '@/lib/auth/types';
+import type { AppAuthToken as JWT } from '@/lib/auth/types';
 import { inArray, sql } from 'drizzle-orm';
 
 import { revokedSessions } from '@/lib/db/schema';

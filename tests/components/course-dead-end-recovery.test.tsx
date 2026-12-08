@@ -11,7 +11,7 @@ import CourseLessonList from '@/components/course/CourseLessonList';
 
 const push = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
-vi.mock('next-auth/react', () => ({ useSession: () => ({ data: { user: { id: 'member-1' } } }) }));
+vi.mock('@/lib/auth-client', () => ({ useSession: () => ({ data: { user: { id: 'member-1' } } }) }));
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 

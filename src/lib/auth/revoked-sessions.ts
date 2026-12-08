@@ -1,10 +1,10 @@
 import 'server-only';
 
-import type { JWT } from 'next-auth/jwt';
+import type { AppAuthToken as JWT } from '@/lib/auth/types';
 import { eq, sql } from 'drizzle-orm';
 
 import { db } from '@/lib/db';
-import { revokedSessions } from '@/lib/db/schema';
+import { authSessions, revokedSessions } from '@/lib/db/schema';
 import { logError } from '@/lib/error-handler';
 import {
     ADMIN_MAX_SESSION_AGE_SECONDS,
@@ -140,4 +140,16 @@ export async function revokeSessionToken(
 
     await cleanupExpiredRevokedSessions(revokedAt).catch(() => undefined);
     return true;
+}
+
+/**
+ * Delete all active Better Auth database sessions for a user (used on password change,
+ * password reset, account deactivation, and role promotion).
+ */
+export async function revokeUserAuthSessions(userId: string): Promise<void> {
+    const trimmed = userId.trim();
+    if (!trimmed || trimmed.length > MAX_USER_ID_LENGTH) return;
+    if (typeof db.delete !== 'function') return;
+
+    await db.delete(authSessions).where(eq(authSessions.userId, trimmed));
 }

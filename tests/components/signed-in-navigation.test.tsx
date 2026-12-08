@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/' }));
-vi.mock('next-auth/react', () => ({
+vi.mock('@/lib/auth-client', () => ({
   useSession: () => ({
     data: { user: { id: 'member-1', name: 'Miler', email: 'miler@example.test', role: 'student' }, expires: '2099-01-01' },
     status: 'authenticated',

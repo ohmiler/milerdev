@@ -1,5 +1,12 @@
-import Google, { type GoogleProfile } from 'next-auth/providers/google';
 import { createAuthReturnHref, resolveSafeAuthReturn } from '@/lib/auth/safe-auth-return';
+
+export interface GoogleProfile {
+    email?: string | null;
+    email_verified?: boolean | null;
+    sub?: string | null;
+    name?: string | null;
+    picture?: string | null;
+}
 
 const GOOGLE_ISSUER = 'https://accounts.google.com';
 const GOOGLE_BARE_ISSUER = 'accounts.google.com';
@@ -26,7 +33,7 @@ export function getGoogleLinkingRequestContext(request?: Pick<Request, 'headers'
         const separator = cookie.indexOf('=');
         if (separator < 0) continue;
         const name = cookie.slice(0, separator).trim();
-        if (/^(?:__Secure-)?authjs\.session-token(?:\.\d+)?$/.test(name)) {
+        if (/^(?:__Secure-)?(?:authjs|better-auth)\.session[_-]token(?:\.\d+)?$/.test(name)) {
             // Presence is only a reason to deny implicit linking, never proof
             // of identity. Include expired/revoked and chunked cookies.
             hasSessionCookie = true;
@@ -49,16 +56,20 @@ export function getGoogleLinkingRequestContext(request?: Pick<Request, 'headers'
 }
 
 export function createGoogleProvider({ clientId, clientSecret }: GoogleProviderConfig) {
-    return Google<GoogleProfile>({
+    return {
+        id: 'google' as const,
         clientId,
         clientSecret,
         // A verified Google email does not prove ownership of an existing
         // password credential created before email ownership was established.
-        allowDangerousEmailAccountLinking: false,
-    });
+        allowDangerousEmailAccountLinking: false as const,
+        options: {
+            allowDangerousEmailAccountLinking: false as const,
+        },
+    };
 }
 
-export function isTrustedGoogleProfile(profile: unknown): profile is Pick<GoogleProfile, 'email' | 'email_verified'> {
+export function isTrustedGoogleProfile(profile: unknown): profile is { email: string; email_verified: true } {
     if (!profile || typeof profile !== 'object') return false;
 
     const googleProfile = profile as Partial<GoogleProfile>;

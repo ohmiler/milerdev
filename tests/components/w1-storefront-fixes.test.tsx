@@ -42,7 +42,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(navState.query),
 }));
 
-vi.mock('next-auth/react', () => ({
+vi.mock('@/lib/auth-client', () => ({
   useSession: () => sessionState,
 }));
 

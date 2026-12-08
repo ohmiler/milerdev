@@ -1,0 +1,173 @@
+'use client';
+
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createAuthClient } from 'better-auth/react';
+import type { AppSession } from '@/lib/auth/types';
+
+export type SessionStatus = 'loading' | 'authenticated' | 'unauthenticated';
+
+export interface ClientSessionContextValue {
+    data: AppSession | null;
+    status: SessionStatus;
+    update: () => Promise<AppSession | null>;
+}
+
+const authClient = createAuthClient({
+    basePath: '/api/auth',
+});
+
+const SessionContext = createContext<ClientSessionContextValue | null>(null);
+const sessionListeners = new Set<() => void>();
+
+function notifySessionListeners() {
+    for (const listener of sessionListeners) {
+        listener();
+    }
+}
+
+async function fetchCurrentSession(): Promise<AppSession | null> {
+    try {
+        const response = await fetch('/api/auth/session', {
+            method: 'GET',
+            credentials: 'same-origin',
+            cache: 'no-store',
+        });
+        if (!response.ok) return null;
+        const data = (await response.json()) as AppSession | null;
+        return data?.user?.id ? data : null;
+    } catch {
+        return null;
+    }
+}
+
+export function SessionProvider({
+    children,
+    session: initialSession,
+}: {
+    children: ReactNode;
+    session?: AppSession | null;
+}) {
+    const [data, setData] = useState<AppSession | null>(initialSession ?? null);
+    const [status, setStatus] = useState<SessionStatus>(
+        initialSession === undefined
+            ? 'loading'
+            : initialSession?.user?.id
+                ? 'authenticated'
+                : 'unauthenticated'
+    );
+
+    const refresh = useCallback(async () => {
+        const next = await fetchCurrentSession();
+        setData(next);
+        setStatus(next?.user?.id ? 'authenticated' : 'unauthenticated');
+        return next;
+    }, []);
+
+    useEffect(() => {
+        let active = true;
+        const sync = () => {
+            void fetchCurrentSession().then((next) => {
+                if (!active) return;
+                setData(next);
+                setStatus(next?.user?.id ? 'authenticated' : 'unauthenticated');
+            });
+        };
+
+        if (initialSession === undefined) {
+            sync();
+        }
+        sessionListeners.add(sync);
+        window.addEventListener('focus', sync);
+        return () => {
+            active = false;
+            sessionListeners.delete(sync);
+            window.removeEventListener('focus', sync);
+        };
+    }, [initialSession]);
+
+    return (
+        <SessionContext.Provider value={{ data, status, update: refresh }}>
+            {children}
+        </SessionContext.Provider>
+    );
+}
+
+export function useSession(): ClientSessionContextValue {
+    const context = useContext(SessionContext);
+    if (context) return context;
+    return {
+        data: null,
+        status: 'unauthenticated',
+        update: fetchCurrentSession,
+    };
+}
+
+export interface SignInResult {
+    ok: boolean;
+    error?: string | null;
+    url?: string | null;
+}
+
+export async function signIn(
+    provider: 'credentials' | 'google',
+    options?: {
+        email?: string;
+        password?: string;
+        redirect?: boolean;
+        callbackUrl?: string;
+    },
+): Promise<SignInResult | undefined> {
+    if (provider === 'google') {
+        const callbackURL = options?.callbackUrl || '/dashboard';
+        const result = await authClient.signIn.social({
+            provider: 'google',
+            callbackURL,
+            errorCallbackURL: `/login?error=OAuthAccountNotLinked`,
+        });
+        if (result?.error) {
+            return {
+                ok: false,
+                error: result.error.code || result.error.message || 'OAuthSignin',
+            };
+        }
+        return { ok: true, error: null };
+    }
+
+    const response = await fetch('/api/auth/credentials/signin', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            email: options?.email ?? '',
+            password: options?.password ?? '',
+        }),
+    });
+
+    if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as { error?: string } | null;
+        return {
+            ok: false,
+            error: body?.error || 'CredentialsSignin',
+        };
+    }
+
+    notifySessionListeners();
+    if (options?.redirect !== false && options?.callbackUrl && typeof window !== 'undefined') {
+        window.location.assign(options.callbackUrl);
+    }
+    return { ok: true, error: null, url: options?.callbackUrl ?? null };
+}
+
+export async function signOut(options?: {
+    callbackUrl?: string;
+    redirect?: boolean;
+}): Promise<void> {
+    try {
+        await authClient.signOut();
+    } finally {
+        notifySessionListeners();
+        if (options?.redirect !== false && typeof window !== 'undefined') {
+            window.location.assign(options?.callbackUrl || '/');
+        }
+    }
+}
