@@ -1,16 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MySqlDialect } from 'drizzle-orm/mysql-core';
-import type { SQL } from 'drizzle-orm';
 import { emailRegistrations, users } from '@/lib/db/schema';
 const mocks = vi.hoisted(() => ({
-    select: vi.fn(), insert: vi.fn(), remove: vi.fn(), execute: vi.fn(), values: vi.fn(), transaction: vi.fn(),
+    select: vi.fn(), cleanupLimit: vi.fn(), insert: vi.fn(), remove: vi.fn(), values: vi.fn(), transaction: vi.fn(),
     claim: vi.fn(), txInsert: vi.fn(), txValues: vi.fn(), send: vi.fn(), hash: vi.fn(),
 }));
 vi.mock('@/lib/notifications/email', () => ({ sendRegistrationVerificationEmail: mocks.send }));
 vi.mock('@/lib/auth/password-storage', () => ({ hashNewPassword: mocks.hash }));
 vi.mock('@/lib/db', () => ({ db: {
-    select: () => ({ from: () => ({ where: () => ({ limit: mocks.select }) }) }),
-    insert: mocks.insert, delete: mocks.remove, execute: mocks.execute, transaction: mocks.transaction,
+    select: () => ({ from: () => ({ where: () => ({ limit: mocks.select, orderBy: () => ({ limit: mocks.cleanupLimit }) }) }) }),
+    insert: mocks.insert, delete: mocks.remove, transaction: mocks.transaction,
 } }));
 import {
     cleanupExpiredEmailRegistrations,
@@ -24,9 +22,9 @@ import {
 beforeEach(() => {
     vi.clearAllMocks();
     mocks.select.mockResolvedValue([]);
+    mocks.cleanupLimit.mockResolvedValue([]);
     mocks.insert.mockReturnValue({ values: mocks.values }); mocks.values.mockResolvedValue(undefined);
     mocks.remove.mockReturnValue({ where: vi.fn().mockResolvedValue([{ affectedRows: 1 }]) });
-    mocks.execute.mockResolvedValue(undefined);
     mocks.send.mockResolvedValue(true); mocks.hash.mockResolvedValue('owner-password-hash');
     mocks.claim.mockResolvedValue([{ affectedRows: 1 }]);
     mocks.txInsert.mockReturnValue({ values: mocks.txValues }); mocks.txValues.mockResolvedValue(undefined);
@@ -91,6 +89,8 @@ describe('registration ownership boundary', () => {
         await expect(completeEmailRegistration('a'.repeat(64), 'Owner', 'OwnerPassphrase123!')).rejects.toThrow('storage failed');
     });
     it('bounds periodic expired registration cleanup and uses ordered LIMIT batches', async () => {
+        mocks.cleanupLimit.mockResolvedValueOnce([{ tokenHash: 'expired-hash-1' }]);
+        mocks.cleanupLimit.mockResolvedValueOnce([]);
         const baseTime = Date.now() + EXPIRED_REGISTRATION_CLEANUP_INTERVAL_MS * 2;
         const firstRun = await cleanupExpiredEmailRegistrations(new Date(baseTime));
         const throttledRun = await cleanupExpiredEmailRegistrations(new Date(baseTime + 60_000));
@@ -101,16 +101,12 @@ describe('registration ownership boundary', () => {
         expect(firstRun).toBe(true);
         expect(throttledRun).toBe(false);
         expect(nextWindowRun).toBe(true);
-        expect(mocks.execute).toHaveBeenCalledTimes(2);
-
-        const query = new MySqlDialect().sqlToQuery(mocks.execute.mock.calls[0][0] as SQL);
-        expect(query.sql).toContain('DELETE FROM `email_registrations`');
-        expect(query.sql).toContain('ORDER BY `email_registrations`.`expires_at` ASC');
-        expect(query.sql).toContain('LIMIT ?');
-        expect(query.params).toContain(EXPIRED_REGISTRATION_CLEANUP_BATCH_SIZE);
+        expect(mocks.cleanupLimit).toHaveBeenCalledTimes(2);
+        expect(mocks.cleanupLimit).toHaveBeenCalledWith(EXPIRED_REGISTRATION_CLEANUP_BATCH_SIZE);
+        expect(mocks.remove).toHaveBeenCalledTimes(1);
     });
     it('does not fail registration when periodic expired-row cleanup fails', async () => {
-        mocks.execute.mockRejectedValueOnce(new Error('lock wait timeout'));
+        mocks.cleanupLimit.mockRejectedValueOnce(new Error('lock wait timeout'));
         await expect(requestEmailRegistration('owner@example.test', '/courses')).resolves.toBeUndefined();
         expect(mocks.send).toHaveBeenCalledTimes(1);
     });

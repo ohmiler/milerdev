@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { eq, inArray, lt, sql } from 'drizzle-orm';
 
 import { db } from '@/lib/db';
 import { rateLimitBuckets } from '@/lib/db/schema';
@@ -66,9 +66,16 @@ export async function cleanupExpiredRateLimitBuckets(): Promise<void> {
 
     nextCleanupAt = now + CLEANUP_INTERVAL_MS;
 
-    await db.execute(sql`
-        DELETE FROM ${rateLimitBuckets}
-        WHERE ${rateLimitBuckets.resetAt} < DATE_SUB(UTC_TIMESTAMP(3), INTERVAL ${EXPIRED_RETENTION_HOURS} HOUR)
-        LIMIT ${CLEANUP_BATCH_SIZE}
-    `);
+    const cutoff = new Date(now - EXPIRED_RETENTION_HOURS * 60 * 60 * 1000);
+    const expiredRows = await db
+        .select({ keyHash: rateLimitBuckets.keyHash })
+        .from(rateLimitBuckets)
+        .where(lt(rateLimitBuckets.resetAt, cutoff))
+        .limit(CLEANUP_BATCH_SIZE);
+
+    if (expiredRows.length > 0) {
+        await db
+            .delete(rateLimitBuckets)
+            .where(inArray(rateLimitBuckets.keyHash, expiredRows.map((row) => row.keyHash)));
+    }
 }
