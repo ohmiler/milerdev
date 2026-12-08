@@ -25,7 +25,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => mocks.searchParams,
 }));
 
-vi.mock('next-auth/react', () => ({
+vi.mock('@/lib/auth-client', () => ({
   signIn: mocks.signIn,
   useSession: () => ({ data: null, status: 'unauthenticated' }),
 }));

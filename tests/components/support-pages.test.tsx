@@ -8,7 +8,7 @@ import FAQAccordion, { FAQAnswer } from '@/components/faq/FAQAccordion';
 const quote = String.fromCharCode(34);
 
 // The form fills in a signed-in member's details; these static renders are a visitor's.
-vi.mock('next-auth/react', () => ({ useSession: () => ({ data: null, status: 'unauthenticated' }) }));
+vi.mock('@/lib/auth-client', () => ({ useSession: () => ({ data: null, status: 'unauthenticated' }) }));
 
 describe('studio and support page contracts', () => {
   it('preserves the four FAQ categories and all thirteen published answers', () => {

@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { getAffectedRows } from '@/lib/db/compat';
 import { users } from '@/lib/db/schema';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { hashNewPassword, verifyPassword } from '@/lib/auth/password-storage';
+import { revokeUserAuthSessions } from '@/lib/auth/revoked-sessions';
 import { z } from 'zod';
 import { newPasswordSchema } from '@/lib/auth/password-validation';
 import { PasswordSecurityError } from '@/lib/auth/password-errors';
@@ -164,12 +166,14 @@ export async function POST(request: Request) {
                 isNull(users.deactivatedAt),
             ));
 
-        if (updateResult[0]?.affectedRows !== 1) {
+        if (getAffectedRows(updateResult) !== 1) {
             return NextResponse.json(
                 { error: 'บัญชีมีการเปลี่ยนแปลง กรุณาเข้าสู่ระบบแล้วลองใหม่' },
                 { status: 409 }
             );
         }
+
+        await revokeUserAuthSessions(session.user.id).catch(() => undefined);
 
         return NextResponse.json({ message: 'เปลี่ยนรหัสผ่านสำเร็จ' });
     } catch (error) {

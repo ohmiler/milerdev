@@ -7,7 +7,7 @@ import { rememberBuyIntent, takeBuyIntent } from '@/components/checkout/buy-inte
 
 const mocks = vi.hoisted(() => ({ push: vi.fn(), member: true }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }));
-vi.mock('next-auth/react', () => ({ useSession: () => ({ data: mocks.member ? { user: { id: 'member-1' } } : null, status: mocks.member ? 'authenticated' : 'unauthenticated' }) }));
+vi.mock('@/lib/auth-client', () => ({ useSession: () => ({ data: mocks.member ? { user: { id: 'member-1' } } : null, status: mocks.member ? 'authenticated' : 'unauthenticated' }) }));
 vi.mock('@/components/analytics/analytics-client', () => ({ trackClientAnalyticsEvent: vi.fn() }));
 const response = (body: unknown, ok = true) => ({ ok, json: async () => body }) as Response;
 beforeEach(() => { vi.clearAllMocks(); mocks.member = true; window.localStorage.clear(); });

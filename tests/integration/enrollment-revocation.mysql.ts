@@ -151,10 +151,8 @@ const checkEnrolled = async (userId: string, courseId: string) => {
 
 beforeAll(async () => {
     // Deliberately refuse owner databases and non-loopback connections.
-    const target = new URL(process.env.DATABASE_URL ?? 'invalid');
-    if (target.protocol !== 'mysql:' || target.hostname !== '127.0.0.1' || target.pathname !== '/milerdev_e2e') {
-        throw new Error('Enrollment revocation integration tests require the dedicated loopback milerdev_e2e database');
-    }
+    const { assertIsolatedIntegrationDb } = await import('./db-guard');
+    assertIsolatedIntegrationDb();
     ({ db } = await import('@/lib/db'));
     revokeRoute = await import('@/app/api/admin/enrollments/[id]/route');
     grantRoute = await import('@/app/api/admin/enrollments/route');
@@ -169,7 +167,7 @@ beforeAll(async () => {
     ({ loadOrderReview } = await import('@/lib/commerce/order-review'));
     ({ getLearningWorkspaceProjection: workspace } = await import('@/lib/learning/workspace'));
     ({ updateLearningProgress: updateProgress } = await import('@/lib/learning/progress'));
-    await db.execute(sql`SELECT 1`);
+    await db.run(sql`SELECT 1`);
 
     // A real admin: the payment route writes audit rows that reference it.
     adminId = id('admin');
@@ -203,7 +201,6 @@ afterAll(async () => {
         await db.delete(courses).where(inArray(courses.id, created.courses));
     }
     if (created.users.length) await db.delete(users).where(inArray(users.id, created.users));
-    await db.$client.end();
 });
 
 describe('admin revocation on real MySQL', () => {

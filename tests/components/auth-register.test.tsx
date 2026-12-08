@@ -6,7 +6,7 @@ import RegisterForm from '@/components/auth/RegisterForm';
 import VerifyEmailForm from '@/components/auth/VerifyEmailForm';
 import { resolveSafeAuthReturn } from '@/lib/auth/safe-auth-return';
 const mocks = vi.hoisted(() => ({ signIn: vi.fn(), push: vi.fn(), refresh: vi.fn() }));
-vi.mock('next-auth/react', () => ({ signIn: mocks.signIn }));
+vi.mock('@/lib/auth-client', () => ({ signIn: mocks.signIn }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }) }));
 
 beforeEach(() => { vi.clearAllMocks(); window.history.replaceState(null, '', '/verify-email'); });

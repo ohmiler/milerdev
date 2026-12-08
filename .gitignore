@@ -66,3 +66,9 @@ scripts/wordpress-export.sql
 
 # local agent worktrees and tooling state
 /.claude/
+/dist/
+.vinext/
+.cloudflare/
+
+# Local SQLite / D1 dev & migration files
+.data/

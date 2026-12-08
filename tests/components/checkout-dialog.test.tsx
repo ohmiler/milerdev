@@ -70,8 +70,8 @@ describe.each(['course', 'bundle'] as const)('%s order review and payment', (typ
     mount(type);
     const methods = within(await screen.findByRole('group', { name: 'ช่องทางชำระเงิน' })).getAllByRole('button');
     expect(methods.map((button) => button.textContent)).toEqual([
-      'พร้อมเพย์ (PromptPay)โอนผ่านแอปธนาคาร แล้วแนบสลิปให้ระบบตรวจ',
-      'บัตรเครดิต / เดบิตกรอกบัตรบนหน้าชำระเงินของ Stripe แล้วระบบพากลับมาที่นี่',
+      'พร้อมเพย์ (PromptPay)โอนผ่านแอปธนาคาร แล้วแนบสลิปให้ระบบตรวจไม่มีค่าธรรมเนียม · เปิดสิทธิ์ทันทีหลังตรวจสลิป',
+      'บัตรเครดิต / เดบิตกรอกบัตรบนหน้าชำระเงินของ Stripe แล้วระบบพากลับมาที่นี่ยืนยันอัตโนมัติ · เปิดสิทธิ์ทันทีหลังชำระสำเร็จ',
     ]);
     expect(screen.getByRole('dialog', { name: 'เลือกช่องทางชำระเงิน' })).toBeTruthy();
     expect(screen.queryByText(/ฟรี/)).toBeNull();
@@ -111,11 +111,11 @@ describe.each(['course', 'bundle'] as const)('%s order review and payment', (typ
     expect(screen.getByText('attempt-1')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Stripe/ })).toBeNull();
     await user.upload(screen.getByLabelText('แนบสลิปการโอนเงิน'), new File(['test'], 'test.png', { type: 'image/png' }));
-    await user.click(screen.getByRole('button', { name: 'ตรวจสอบและชำระเงิน' }));
+    await user.click(screen.getByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' }));
     expect(await screen.findByText('สลิปไม่ตรงรายการ')).toBeTruthy();
     expect(enrolled).not.toHaveBeenCalled();
     expect(navigation.push).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'ตรวจสอบและชำระเงิน' }));
+    await user.click(screen.getByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' }));
     await waitFor(() => expect(enrolled).toHaveBeenCalledTimes(1));
     // A paid PromptPay attempt ends on its own receipt, as a card payment does after Stripe.
     expect(navigation.push).toHaveBeenCalledWith('/dashboard/payments/attempt-1');
@@ -134,14 +134,14 @@ describe.each(['course', 'bundle'] as const)('%s order review and payment', (typ
     const user = userEvent.setup(); mount(type);
     await user.click(await screen.findByRole('button', { name: /PromptPay/ }));
     await user.upload(await screen.findByLabelText('แนบสลิปการโอนเงิน'), new File(['test'], 'test.webp', { type: 'image/webp' }));
-    await user.click(screen.getByRole('button', { name: 'ตรวจสอบและชำระเงิน' }));
+    await user.click(screen.getByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' }));
     await screen.findByText(/ผลการตรวจสอบยังไม่ยืนยัน/);
-    expect(screen.queryByRole('button', { name: 'ตรวจสอบและชำระเงิน' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'ตรวจสถานะอีกครั้ง' }));
     expect(await screen.findByText('กำลังตรวจสอบ')).toBeTruthy();
     expect(enrolled).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'ตรวจสถานะอีกครั้ง' }));
-    expect(await screen.findByRole('button', { name: 'ตรวจสอบและชำระเงิน' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' })).toBeTruthy();
     expect(fetchMock).toHaveBeenLastCalledWith('/api/promptpay/intents?paymentId=attempt-1', { cache: 'no-store' });
     expect(navigation.push).not.toHaveBeenCalled();
   });
@@ -154,7 +154,7 @@ describe.each(['course', 'bundle'] as const)('%s order review and payment', (typ
     const user = userEvent.setup(); mount(type);
     await user.click(await screen.findByRole('button', { name: /PromptPay/ }));
     await user.upload(await screen.findByLabelText('แนบสลิปการโอนเงิน'), new File(['test'], 'test.png', { type: 'image/png' }));
-    await user.click(screen.getByRole('button', { name: 'ตรวจสอบและชำระเงิน' }));
+    await user.click(screen.getByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' }));
     await user.click(await screen.findByRole('button', { name: 'ตรวจสถานะอีกครั้ง' }));
     await waitFor(() => expect(navigation.push).toHaveBeenCalledWith('/dashboard/payments/attempt-1'));
     expect(enrolled).toHaveBeenCalledTimes(1);
@@ -171,9 +171,9 @@ describe.each(['course', 'bundle'] as const)('%s order review and payment', (typ
     expect(await screen.findByText('รองรับเฉพาะไฟล์ JPG, PNG, WEBP เท่านั้น')).toBeTruthy();
     await user.upload(input, new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'large.png', { type: 'image/png' }));
     expect(input.getAttribute('aria-invalid')).toBe('true');
-    expect((screen.getByRole('button', { name: 'ตรวจสอบและชำระเงิน' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' }) as HTMLButtonElement).disabled).toBe(true);
     await user.upload(input, new File(['test'], 'test.png', { type: 'image/png' }));
-    await user.click(screen.getByRole('button', { name: 'ตรวจสอบและชำระเงิน' }));
+    await user.click(screen.getByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' }));
     expect(input.disabled).toBe(true);
     expect((screen.getByRole('button', { name: 'กำลังตรวจสอบสลิป...' }) as HTMLButtonElement).disabled).toBe(true);
     expect(enrolled).not.toHaveBeenCalled();
@@ -216,7 +216,7 @@ describe.each(['course', 'bundle'] as const)('%s order review and payment', (typ
     const user = userEvent.setup(); mount(type);
     await user.click(await screen.findByRole('button', { name: /PromptPay/ }));
     expect(await screen.findByText('รายการพร้อมเพย์หมดเวลาแล้ว')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'ตรวจสอบและชำระเงิน' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' })).toBeNull();
     expect(screen.queryByText('เลขบัญชี')).toBeNull();
   });
 });
@@ -243,10 +243,10 @@ it('does not claim learning access from a successful slip response while access 
   const user = userEvent.setup(); mount('course');
   await user.click(await screen.findByRole('button', { name: /PromptPay/ }));
   await user.upload(await screen.findByLabelText('แนบสลิปการโอนเงิน'), new File(['test'], 'test.png', { type: 'image/png' }));
-  await user.click(screen.getByRole('button', { name: 'ตรวจสอบและชำระเงิน' }));
+  await user.click(screen.getByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' }));
   expect(await screen.findByText('ชำระแล้ว กำลังเปิดสิทธิ์')).toBeTruthy();
   expect(enrolled).not.toHaveBeenCalled();
-  expect(screen.queryByRole('button', { name: 'ตรวจสอบและชำระเงิน' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' })).toBeNull();
 });
 
 it('recovers an uncertain free enrollment by reading current ownership rather than prompting for payment', async () => {
@@ -277,7 +277,7 @@ describe.each(['course', 'bundle'] as const)('%s history resumption', (type) => 
     await user.upload(await screen.findByLabelText('แนบสลิปการโอนเงิน'), new File(['proof'], 'proof.png', { type: 'image/png' }));
     expect(screen.queryByText('เลขบัญชี')).toBeNull();
     expect(screen.queryByRole('button', { name: /Stripe/ })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'ตรวจสอบและชำระเงิน' }));
+    await user.click(screen.getByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' }));
     await screen.findByText('สลิปไม่ผ่าน');
     expect(fetchMock.mock.calls[0][0]).toBe('/api/promptpay/intents?paymentId=attempt-1');
     expect((fetchMock.mock.calls[1][1].body as FormData).get('paymentId')).toBe('attempt-1');
@@ -287,7 +287,7 @@ describe.each(['course', 'bundle'] as const)('%s history resumption', (type) => 
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(status(false, state)))); mountResume();
     await screen.findByText('attempt-1');
     expect(screen.queryByLabelText('แนบสลิปการโอนเงิน')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'ตรวจสอบและชำระเงิน' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' })).toBeNull();
   });
   it('keeps a foreign or expired/missing resume failure out of new checkout', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ error: 'Not found' }, 404))); mountResume();

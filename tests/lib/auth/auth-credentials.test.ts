@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { ACCOUNT_LOGIN_LIMIT, authorizeCredentials, MAX_CREDENTIAL_EMAIL_LENGTH, NO_ACCOUNT_PASSWORD_HASH } from '@/lib/auth/credentials';
-import { verifyPassword } from '@/lib/auth/password-storage';
+import { hashPasswordDigest, verifyPassword } from '@/lib/auth/password-storage';
 import { applyJwtSessionPolicy } from '@/lib/auth/session';
-import type { JWT } from 'next-auth/jwt';
+import type { AppAuthToken as JWT } from '@/lib/auth/types';
 
 const request = new Request('https://example.test/api/auth/callback/credentials', {
     method: 'POST',
@@ -268,16 +268,13 @@ describe('credentials authorization rate-limit boundary', () => {
         expect(dependencies.comparePassword).toHaveBeenCalledWith('Password1', NO_ACCOUNT_PASSWORD_HASH);
     });
 
-    it('uses a real argon2id hash at the cost of new passwords, which no guess matches', async () => {
-        expect(NO_ACCOUNT_PASSWORD_HASH.startsWith('$argon2id$v=19$m=19456,p=1,t=2$')).toBe(true);
+    it('uses a real PBKDF2-SHA256 hash at the cost of new passwords, which no guess matches', async () => {
+        expect(NO_ACCOUNT_PASSWORD_HASH.startsWith('$pbkdf2-sha256$i=100000$')).toBe(true);
         await expect(verifyPassword('Password1', NO_ACCOUNT_PASSWORD_HASH)).resolves.toBe(false);
     });
 
     it('takes about as long for an unknown email as for a wrong password with the real verifier', async () => {
-        const argon2 = (await import('argon2')).default;
-        const realHash = await argon2.hash('CorrectHorse1!', {
-            type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1, hashLength: 32,
-        });
+        const realHash = await hashPasswordDigest('CorrectHorse1!');
         const dependencies = createDependencies();
         dependencies.comparePassword.mockImplementation(verifyPassword);
         const user = await dependencies.findUserByEmail();
@@ -296,7 +293,7 @@ describe('credentials authorization rate-limit boundary', () => {
         const unknownEmail = await median(undefined);
 
         // Without the throwaway verify an unknown email returns in well under a millisecond, while
-        // argon2 takes tens of milliseconds. A loose bound keeps this stable on busy machines.
+        // PBKDF2-SHA256 (100k rounds) takes several milliseconds. A loose bound keeps this stable on busy machines.
         expect(unknownEmail).toBeGreaterThan(wrongPassword * 0.4);
     });
 

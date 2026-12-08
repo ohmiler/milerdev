@@ -3,6 +3,7 @@ import {
     getClientIPFromHeaders,
     getClientThrottleKey,
     getClientThrottleKeyFromHeaders,
+    isCloudflareWorkersRuntime,
 } from '@/lib/security/client-ip';
 
 export { getClientIP, getClientIPFromHeaders, getClientThrottleKey, getClientThrottleKeyFromHeaders };
@@ -243,11 +244,14 @@ export class InMemoryRateLimitStore {
 
 const defaultRateLimitStore = new InMemoryRateLimitStore(DEFAULT_MAX_RATE_LIMIT_ENTRIES);
 
-// Clean up expired entries every 5 minutes without keeping the event loop alive
-const cleanupTimer = setInterval(() => {
-    defaultRateLimitStore.pruneExpired();
-}, RATE_LIMIT_CLEANUP_INTERVAL_MS);
-cleanupTimer.unref?.();
+// Clean up expired entries every 5 minutes without keeping the event loop alive.
+// Cloudflare Workers disallow timers in module global scope; entries are still pruned lazily on check().
+if (!isCloudflareWorkersRuntime()) {
+    const cleanupTimer = setInterval(() => {
+        defaultRateLimitStore.pruneExpired();
+    }, RATE_LIMIT_CLEANUP_INTERVAL_MS);
+    cleanupTimer.unref?.();
+}
 
 /**
  * Check if a request should be rate limited

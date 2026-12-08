@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { getPasswordPolicyError } from '@/lib/auth/password-policy';
 import PasswordPolicyFeedback from '@/components/auth/PasswordPolicyFeedback';
 import { CircleAlert, CircleCheck, Info } from 'lucide-react';
-import { signOut } from 'next-auth/react';
+import { signOut } from '@/lib/auth-client';
 
 import {
   Accordion,

@@ -1,4 +1,4 @@
-import type { Session } from 'next-auth';
+import type { AppSession as Session } from '@/lib/auth/types';
 
 export type NavigationMatch = 'exact' | 'section';
 

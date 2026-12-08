@@ -1,5 +1,6 @@
 import { after, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { getAffectedRows } from '@/lib/db/compat';
 import { users } from '@/lib/db/schema';
 import { and, eq, isNull, lte, or } from 'drizzle-orm';
 import { z } from 'zod';
@@ -161,7 +162,7 @@ async function issuePasswordReset(email: string, returnTo: SafeAuthReturnPath): 
             ),
         ));
 
-    if (issueResult[0]?.affectedRows !== 1) {
+    if (getAffectedRows(issueResult) !== 1) {
         return;
     }
 

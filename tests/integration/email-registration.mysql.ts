@@ -30,15 +30,11 @@ const findUser = async (email: string) => (await db.select().from(users).where(e
 async function issue() { const email = mailbox(); await service.requestEmailRegistration(email, '/courses'); return { email, token: tokenFor(email) }; }
 
 beforeAll(async () => {
-    // Deliberately refuse owner databases and non-loopback connections.
-    const target = new URL(process.env.DATABASE_URL ?? 'invalid');
-    if (target.protocol !== 'mysql:' || target.hostname !== '127.0.0.1'
-        || !['/milerdev_e2e', '/milerdev_email_verification_e2e'].includes(target.pathname)) {
-        throw new Error('Registration integration tests require a dedicated loopback E2E database');
-    }
+    const { assertIsolatedIntegrationDb } = await import('./db-guard');
+    assertIsolatedIntegrationDb();
     ({ db } = await import('@/lib/db'));
     service = await import('@/lib/auth/email-registration');
-    await db.execute(sql`SELECT 1`);
+    await db.run(sql`SELECT 1`);
 });
 afterAll(async () => {
     if (!db) return;
@@ -47,7 +43,6 @@ afterAll(async () => {
         await db.delete(emailRegistrations).where(eq(emailRegistrations.email, email));
         await db.delete(users).where(eq(users.email, email));
     }
-    await db.$client.end();
 });
 
 describe('real MySQL registration ownership and concurrency', () => {
@@ -153,9 +148,12 @@ describe('real MySQL registration ownership and concurrency', () => {
     });
     it('restores a claimed token on transaction failure so a legitimate retry can finish', async () => {
         const { email, token } = await issue();
-        // Bypass the route schema in this storage test to force an actual SQL
-        // insert error after the token DELETE, without changing the database schema.
-        await expect(service.completeEmailRegistration(token, 'x'.repeat(300), 'OwnerPassword1!')).rejects.toBeDefined();
+        // Force a transient persistence failure on the user INSERT after the token DELETE
+        // so the compensating restore puts the pending registration back for a clean retry.
+        vi.spyOn(db, 'insert').mockImplementationOnce(() => ({
+            values: () => Promise.reject(new Error('transient storage failure')),
+        }) as unknown as ReturnType<typeof db.insert>);
+        await expect(service.completeEmailRegistration(token, 'Owner', 'OwnerPassword1!')).rejects.toThrow('transient storage failure');
         expect(await findUser(email)).toBeUndefined();
         expect(await db.select().from(emailRegistrations).where(eq(emailRegistrations.email, email))).toHaveLength(1);
         expect(await service.completeEmailRegistration(token, 'Owner', 'OwnerPassword1!')).not.toBeNull();

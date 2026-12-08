@@ -2,6 +2,9 @@ name: Production Smoke
 
 on:
   deployment_status:
+  workflow_run:
+    workflows: ['Deploy Production']
+    types: [completed]
   workflow_dispatch:
   # A supplement to an uptime monitor, not a replacement for one. The schedule asks for a run
   # every 30 minutes, but GitHub does not guarantee scheduled runs: in the first day it ran
@@ -24,6 +27,8 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success') ||
       (github.event.deployment_status.state == 'success' &&
       github.event.deployment.environment == 'beneficial-dream / production')
     runs-on: ubuntu-latest
@@ -35,7 +40,12 @@ jobs:
       - name: Checkout deployed commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.event_name == 'schedule' && 'production' || '' }}
+          ref: >-
+            ${{
+              github.event_name == 'schedule' && 'production' ||
+              github.event_name == 'workflow_run' && github.event.workflow_run.head_sha ||
+              ''
+            }}
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7

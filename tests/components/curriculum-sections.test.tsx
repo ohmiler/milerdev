@@ -8,7 +8,7 @@ import CourseLessonList from '@/components/course/CourseLessonList';
 import LessonList from '@/components/course/LessonList';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock('next-auth/react', () => ({ useSession: () => ({ data: null }) }));
+vi.mock('@/lib/auth-client', () => ({ useSession: () => ({ data: null }) }));
 
 beforeEach(() => { Element.prototype.scrollIntoView = vi.fn(); });
 afterEach(cleanup);
