@@ -1,4 +1,4 @@
-import type { Session } from 'next-auth';
+import type { AppSession as Session } from '@/lib/auth/types';
 import { notFound, redirect } from 'next/navigation';
 import { requireMember } from '@/lib/auth/member-access';
 import { isStripeReturnId, loadLearningStart, loadPaymentReturn } from '@/lib/commerce/payment-return';

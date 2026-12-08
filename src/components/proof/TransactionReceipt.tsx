@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { Session } from 'next-auth';
+import type { AppSession as Session } from '@/lib/auth/types';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import MainContent from '@/components/layout/MainContent';
 import Navbar from '@/components/layout/Navbar';
