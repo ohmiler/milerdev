@@ -100,6 +100,11 @@ jobs:
           BUNNY_STORAGE_ZONE: placeholder
           BUNNY_CDN_URL: https://placeholder.b-cdn.net
 
+      - name: Build Cloudflare Workers bundle
+        run: npm run build:vinext
+        env:
+          NEXT_PUBLIC_APP_URL: https://milerdev.com
+
   test:
     name: Test
     runs-on: ubuntu-latest
