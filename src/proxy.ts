@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
-import { getClientThrottleKeyFromHeaders } from '@/lib/security/client-ip';
+import {
+    getClientThrottleKeyFromHeaders,
+    isCloudflareWorkersRuntime,
+} from '@/lib/security/client-ip';
 import {
     DEFAULT_MAX_RATE_LIMIT_ENTRIES,
     DEFAULT_MAX_RATE_LIMIT_ENTRIES_PER_NAMESPACE,
@@ -64,8 +67,9 @@ const rateLimitStore = new InMemoryRateLimitStore(
     DEFAULT_MAX_RATE_LIMIT_ENTRIES_PER_NAMESPACE
 );
 
-// Cleanup stale entries every 5 minutes
-if (!proxyGlobal.__milerdevProxyCleanupStarted) {
+// Cleanup stale entries every 5 minutes on long-lived Node runtimes.
+// Cloudflare Workers disallow setInterval in module global scope; the store prunes lazily on check().
+if (!proxyGlobal.__milerdevProxyCleanupStarted && !isCloudflareWorkersRuntime()) {
     const cleanupTimer = setInterval(() => {
         rateLimitStore.pruneExpired(Date.now());
     }, RATE_LIMIT_CLEANUP_INTERVAL_MS);
