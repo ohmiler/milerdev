@@ -16,7 +16,7 @@ describe('public content contracts', () => {
     expect(privacySource).toContain('ไม่ใช้คุกกี้หรือโค้ดติดตามเพื่อเก็บสถิติการใช้งาน');
     expect(privacySource).not.toContain('ConsentSettingsButton');
     expect(privacySource).toContain('เราไม่เก็บข้อมูลบัตรเครดิต');
-    expect(privacySource).toContain('Argon2id สำหรับรหัสผ่านที่ตั้งใหม่');
+    expect(privacySource).toContain('PBKDF2-SHA256 สำหรับรหัสผ่านที่ตั้งใหม่');
     expect(privacySource).toContain('milerdev.official@gmail.com');
 
     expect(termsSource.match(/<LegalSection/g)).toHaveLength(9);

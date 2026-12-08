@@ -1,11 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomBytes } from 'node:crypto';
-import argon2 from 'argon2';
 import { drizzle, type MySql2Database } from 'drizzle-orm/mysql2';
 import { eq, inArray } from 'drizzle-orm';
 import mysql from 'mysql2/promise';
 import * as schema from '@/lib/db/schema';
-import { verifyPassword } from '@/lib/auth/password-storage';
+import { hashPasswordDigest, verifyPassword } from '@/lib/auth/password-storage';
 import { writeLocalAdmin } from '../../scripts/local-admin/write';
 
 /**
@@ -45,7 +44,7 @@ describe('local admin tool on real MySQL', () => {
         const address = email('new');
         const password = `local admin ${suffix} passphrase`;
 
-        const result = await writeLocalAdmin(db, { email: address, name: 'Owner' }, await argon2.hash(password, { type: argon2.argon2id }));
+        const result = await writeLocalAdmin(db, { email: address, name: 'Owner' }, await hashPasswordDigest(password));
 
         expect(result.action).toBe('insert');
         const user = await readUser(address);
@@ -56,10 +55,10 @@ describe('local admin tool on real MySQL', () => {
 
     it('promotes an existing student, replaces the password and signs out old sessions', async () => {
         const address = email('existing');
-        await db.insert(schema.users).values({ email: address, name: 'Student', role: 'student', sessionVersion: 2, passwordHash: await argon2.hash('old password value long', { type: argon2.argon2id }), resetToken: 'pending-reset' });
+        await db.insert(schema.users).values({ email: address, name: 'Student', role: 'student', sessionVersion: 2, passwordHash: await hashPasswordDigest('old password value long'), resetToken: 'pending-reset' });
         const password = `promoted ${suffix} passphrase`;
 
-        const result = await writeLocalAdmin(db, { email: address, name: null }, await argon2.hash(password, { type: argon2.argon2id }));
+        const result = await writeLocalAdmin(db, { email: address, name: null }, await hashPasswordDigest(password));
 
         expect(result.action).toBe('update');
         const user = await readUser(address);
