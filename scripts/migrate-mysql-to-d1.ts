@@ -257,11 +257,11 @@ async function main() {
     if (verify) {
       console.log(`\nVerifying all 22 tables on Cloudflare D1 (${targetD1Id})...`);
       const countSql = TABLES_IN_FK_ORDER
-        .map((t) => `SELECT '${t}' AS tbl, COUNT(*) AS cnt FROM "${t}"`)
-        .join(' UNION ALL ');
-      const rawCounts = runCfD1Sql(targetD1Id, `${countSql};`, absOutDir, 'verify_counts');
-      const parsed = JSON.parse(rawCounts);
-      const d1Rows: Array<{ tbl: string; cnt: number }> = parsed[0]?.results ?? parsed?.results ?? [];
+        .map((t) => `SELECT '${t}' AS tbl, COUNT(*) AS cnt FROM "${t}";`)
+        .join('\n');
+      const rawCounts = runCfD1Sql(targetD1Id, countSql, absOutDir, 'verify_counts');
+      const parsed: Array<{ results?: Array<{ tbl: string; cnt: number }> }> = JSON.parse(rawCounts);
+      const d1Rows = (Array.isArray(parsed) ? parsed : [parsed]).flatMap((entry) => entry.results ?? []);
       const d1Counts = Object.fromEntries(d1Rows.map((r) => [r.tbl, Number(r.cnt)]));
 
       let mismatches = 0;
