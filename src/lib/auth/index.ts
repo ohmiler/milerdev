@@ -35,13 +35,24 @@ function isLocalHttpUrl(rawUrl: string | undefined): boolean {
 }
 
 export function shouldUseSecureAuthCookies(
-    env: { NODE_ENV?: string; AUTH_URL?: string; NEXTAUTH_URL?: string } = process.env,
+    env: { NODE_ENV?: string; AUTH_URL?: string; NEXTAUTH_URL?: string; E2E_LOCAL_MODE?: string } = process.env,
 ): boolean {
     if (env.NODE_ENV !== 'production') {
         return false;
     }
 
-    return !isLocalHttpUrl(env.AUTH_URL) && !isLocalHttpUrl(env.NEXTAUTH_URL);
+    if (env.E2E_LOCAL_MODE === "1") {
+        return false;
+    }
+
+    const configuredAuthUrls = [env.AUTH_URL, env.NEXTAUTH_URL]
+        .filter((value): value is string => Boolean(value?.trim()));
+
+    if (configuredAuthUrls.length > 0 && configuredAuthUrls.every((url) => isLocalHttpUrl(url))) {
+        return false;
+    }
+
+    return true;
 }
 
 function getAuthErrorType(error: Error): string {

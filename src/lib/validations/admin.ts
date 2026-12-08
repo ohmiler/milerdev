@@ -233,24 +233,6 @@ export const adminBulkUserActionSchema = z.discriminatedUnion('action', [
     }).strict(),
 ]);
 
-// Payment validation
-export const updatePaymentSchema = z.object({
-    status: z.enum(['pending', 'completed', 'failed', 'refunded']),
-});
-
-// Bundle validation
-export const createBundleSchema = z.object({
-    title: z.string().min(1, 'กรุณาระบุชื่อ Bundle').max(255),
-    description: z.string().max(50000).optional().nullable(),
-    price: nonNegativePriceSchema('ราคา Bundle'),
-    status: z.enum(['draft', 'published', 'archived']).optional(),
-    thumbnailUrl: imageUrlSchema('รูปภาพปก Bundle').optional().nullable(),
-    slug: z.string().max(255).optional().nullable(),
-    courseIds: z.array(z.string()).min(2, 'Bundle ต้องมีอย่างน้อย 2 คอร์ส'),
-});
-
-export const updateBundleSchema = createBundleSchema.partial();
-
 // Tag validation
 export const createTagSchema = z.object({
     name: z

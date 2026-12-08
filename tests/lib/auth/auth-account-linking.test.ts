@@ -47,4 +47,31 @@ describe('Google account linking guard', () => {
         await expect(adapter.linkAccount!({ userId: 'existing-id' }))
             .rejects.toBeInstanceOf(OAuthAccountNotLinkedError);
     });
+
+    it('strips unused OAuth bearer and identity tokens before persisting an account link', async () => {
+        const linkedAccounts: Array<Record<string, unknown>> = [];
+        const adapter = restrictAccountLinking({
+            createUser: vi.fn(async (data) => ({ ...data, id: 'new-user-2' })),
+            linkAccount: vi.fn(async (account) => {
+                linkedAccounts.push(account);
+            }),
+        });
+        const created = await adapter.createUser!({ email: 'oauth@example.test' });
+        await adapter.linkAccount!({
+            provider: 'google',
+            providerAccountId: 'sub-123',
+            userId: created.id,
+            access_token: 'ya29.secret-access-token',
+            refresh_token: '1//secret-refresh-token',
+            id_token: 'eyJhbGciOiJSUzI1NiJ9.secret',
+            session_state: 'session-secret',
+        });
+
+        expect(linkedAccounts).toHaveLength(1);
+        expect(linkedAccounts[0]).toMatchObject({ provider: 'google', providerAccountId: 'sub-123', userId: created.id });
+        expect(linkedAccounts[0].access_token).toBeUndefined();
+        expect(linkedAccounts[0].refresh_token).toBeUndefined();
+        expect(linkedAccounts[0].id_token).toBeUndefined();
+        expect(linkedAccounts[0].session_state).toBeUndefined();
+    });
 });

@@ -38,6 +38,21 @@ describe('Better Auth configuration and security policy', () => {
         expect(shouldUseSecureAuthCookies({ NODE_ENV: 'production', AUTH_URL: 'https://milerdev.com' })).toBe(true);
         expect(shouldUseSecureAuthCookies({ NODE_ENV: 'production', AUTH_URL: 'http://127.0.0.1:3000' })).toBe(false);
         expect(shouldUseSecureAuthCookies({ NODE_ENV: 'production', NEXTAUTH_URL: 'http://localhost:3000' })).toBe(false);
+        expect(shouldUseSecureAuthCookies({ NODE_ENV: 'production', AUTH_URL: 'http://127.0.0.1:3100' })).toBe(false);
+        expect(shouldUseSecureAuthCookies({ NODE_ENV: 'production', AUTH_URL: 'http://localhost.evil.test' })).toBe(true);
+        expect(shouldUseSecureAuthCookies({ NODE_ENV: 'production', AUTH_URL: 'http://127.0.0.1.evil.test' })).toBe(true);
+        expect(shouldUseSecureAuthCookies({ NODE_ENV: 'production', AUTH_URL: 'not-a-valid-url' })).toBe(true);
+        // Mixed production + stray loopback URL must NOT downgrade cookies to insecure.
+        expect(shouldUseSecureAuthCookies({
+            NODE_ENV: 'production',
+            AUTH_URL: 'https://milerdev.com',
+            NEXTAUTH_URL: 'http://localhost:3000',
+        })).toBe(true);
+        expect(shouldUseSecureAuthCookies({
+            NODE_ENV: 'production',
+            AUTH_URL: 'https://milerdev.com',
+            E2E_LOCAL_MODE: '1',
+        })).toBe(false);
     });
 
     it('normalizes auth error types and logs only unexpected errors', () => {

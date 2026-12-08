@@ -24,7 +24,7 @@ const MANIFEST: Record<string, RouteClass> = {
     'auth/reset-password/route.ts': 'public',
     'bundles/enroll/route.ts': 'auth',
     'bundles/route.ts': 'public',
-    'bundles/slip/verify/route.ts': 'mixed',
+    'bundles/slip/verify/route.ts': 'auth',
     'certificates/repair/route.ts': 'auth',
     'certificates/route.ts': 'auth',
     'checkout/review/route.ts': 'auth',
@@ -42,7 +42,7 @@ const MANIFEST: Record<string, RouteClass> = {
     'profile/route.ts': 'auth',
     'progress/route.ts': 'auth',
     'promptpay/intents/route.ts': 'auth',
-    'slip/verify/route.ts': 'mixed',
+    'slip/verify/route.ts': 'auth',
     'stripe/bundle-checkout/route.ts': 'auth',
     'stripe/checkout/route.ts': 'auth',
     'stripe/webhook/route.ts': 'signature',
@@ -165,6 +165,12 @@ describe('authenticated route handlers deny unauthenticated callers', () => {
         const getRes = await call('../../src/app/api/enroll/route.ts', 'GET');
         expect(getRes?.status).toBe(200);
         await expect(getRes?.json()).resolves.toEqual({ enrolled: false });
+    });
+
+    it('POST courses/[slug]/reviews/route.ts requires auth (401)', async () => {
+        mockedAuth.mockResolvedValue(null);
+        const postRes = await call('../../src/app/api/courses/[slug]/reviews/route.ts', 'POST');
+        expect(postRes?.status).toBe(401);
     });
 });
 

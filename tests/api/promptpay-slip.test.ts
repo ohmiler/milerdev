@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/auth', () => ({ auth: vi.fn() }));
+vi.mock('@/lib/auth/rate-limit', () => ({
+  consumeAuthRateLimit: vi.fn(async () => ({ success: true, remaining: 9, resetTime: Date.now() + 60_000 })),
+  authRateLimitUnavailableResponse: () => new Response(JSON.stringify({ error: 'Service temporarily unavailable.' }), { status: 503 }),
+}));
 vi.mock('@/lib/security/rate-limit', () => ({
-  checkRateLimit: vi.fn(() => ({ success: true, resetTime: Date.now() + 60_000 })),
   rateLimits: { sensitive: { maxRequests: 10, windowMs: 60_000 } },
-  rateLimitResponse: vi.fn(),
+  rateLimitResponse: vi.fn(() => new Response(JSON.stringify({ error: 'Too many requests' }), { status: 429 })),
 }));
 vi.mock('@/lib/notifications/email', () => ({
   sendEnrollmentEmail: vi.fn(() => Promise.resolve()),
@@ -18,6 +21,7 @@ vi.mock('@/lib/commerce/promptpay-fulfillment', () => ({
 }));
 
 import { auth } from '@/lib/auth';
+import { consumeAuthRateLimit } from '@/lib/auth/rate-limit';
 import { logError } from '@/lib/error-handler';
 import {
   claimPromptPayIntent,
@@ -405,5 +409,34 @@ describe('PromptPay slip receiver and transfer time', () => {
     expect(releasePromptPayIntent).toHaveBeenCalledWith('payment-1');
     expect(fulfillPromptPayIntent).not.toHaveBeenCalled();
     provider.mockRestore();
+  });
+
+  it('rejects oversized Content-Length with 413 before buffering multipart formData', async () => {
+    const req = new Request('http://localhost/api/slip/verify', {
+      method: 'POST',
+      headers: {
+        'content-type': 'multipart/form-data; boundary=----boundary',
+        'content-length': String(6 * 1024 * 1024 + 1),
+      },
+      body: '',
+    });
+    const formDataSpy = vi.spyOn(req, 'formData');
+
+    const { POST } = await import('@/app/api/slip/verify/route');
+    const response = await POST(req);
+
+    expect(response.status).toBe(413);
+    expect(formDataSpy).not.toHaveBeenCalled();
+    expect(claimPromptPayIntent).not.toHaveBeenCalled();
+  });
+
+  it('fails closed with 503 when durable rate limiting is unavailable', async () => {
+    vi.mocked(consumeAuthRateLimit).mockRejectedValueOnce(new Error('db unavailable'));
+
+    const { POST } = await import('@/app/api/slip/verify/route');
+    const response = await POST(slipRequest('payment-1'));
+
+    expect(response.status).toBe(503);
+    expect(claimPromptPayIntent).not.toHaveBeenCalled();
   });
 });

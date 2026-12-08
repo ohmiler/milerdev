@@ -104,7 +104,7 @@ describe('proxy', () => {
                 expect(response.status).toBe(404);
                 expect(response.headers.get('content-type')).toContain('text/plain');
                 expect(response.headers.get('x-milerdev-blocked')).toBe('invalid-server-action');
-                expect(response.headers.get('x-frame-options')).toBe('SAMEORIGIN');
+                expect(response.headers.get('x-frame-options')).toBe('DENY');
                 expect(response.headers.get('permissions-policy')).toBe('camera=(), microphone=(), geolocation=()');
                 expect(response.headers.get('x-xss-protection')).toBeNull();
                 expect(response.headers.get('content-security-policy')).toBe("default-src 'none'; frame-ancestors 'none'");
@@ -206,7 +206,7 @@ describe('proxy', () => {
             expect(response.headers.get('x-xss-protection')).toBeNull();
             expect(response.headers.get('x-content-type-options')).toBe('nosniff');
             expect(response.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
-            expect(response.headers.get('x-frame-options')).toBe('SAMEORIGIN');
+            expect(response.headers.get('x-frame-options')).toBe('DENY');
             expect(response.headers.get('permissions-policy')).toBe('camera=(), microphone=(), geolocation=()');
 
             const csp = response.headers.get('content-security-policy');
@@ -214,24 +214,23 @@ describe('proxy', () => {
 
             const directives = parseCspDirectives(csp!);
 
-            expect(directives['script-src']).toContain("'self'");
-            expect(directives['script-src']).toContain("'unsafe-inline'");
-            expect(directives['script-src']).toContain('https://js.stripe.com');
-            expect(directives['script-src']).toContain('https://player.bunnycdn.com');
+            expect(directives['script-src']).toEqual(["'self'", "'unsafe-inline'"]);
             expect(directives['script-src']).not.toContain("'unsafe-eval'");
+            expect(directives['style-src']).toEqual(["'self'", "'unsafe-inline'"]);
+            expect(directives['font-src']).toEqual(["'self'"]);
 
             expect(directives['img-src']).toEqual(["'self'", 'data:', 'blob:', 'https:']);
             expect(directives['img-src']).not.toContain('http:');
 
-            expect(directives['connect-src']).toEqual(["'self'", 'https://api.stripe.com']);
+            expect(directives['connect-src']).toEqual(["'self'"]);
             expect(directives['frame-src']).toEqual([
                 "'self'",
-                'https://js.stripe.com',
                 'https://iframe.mediadelivery.net',
                 'https://video.bunnycdn.com',
                 'https://www.youtube-nocookie.com',
                 'https://player.vimeo.com',
             ]);
+            expect(directives['frame-ancestors']).toEqual(["'none'"]);
             expect(directives['upgrade-insecure-requests']).toEqual([]);
 
             expect(response.headers.get('strict-transport-security')).toBe(
@@ -308,7 +307,7 @@ describe('proxy', () => {
                     "default-src 'none'; frame-ancestors 'none'"
                 );
                 expect(response.headers.get('x-content-type-options')).toBe('nosniff');
-                expect(response.headers.get('x-frame-options')).toBe('SAMEORIGIN');
+                expect(response.headers.get('x-frame-options')).toBe('DENY');
                 expect(response.headers.get('permissions-policy')).toBe('camera=(), microphone=(), geolocation=()');
                 expect(response.headers.get('x-xss-protection')).toBeNull();
             }
@@ -558,11 +557,28 @@ describe('proxy', () => {
             expect(crossOriginDelete.status).toBe(403);
         });
 
-        it('allows same-origin multipart/form-data on upload and slip verify endpoints while blocking wrong types and cross-site', async () => {
+        it('allows same-origin bounded multipart/form-data on upload and slip verify endpoints while blocking wrong types, oversized/unbounded payloads, and cross-site', async () => {
             const { proxy } = await loadProxy();
 
-            for (const pathname of ['/api/upload', '/api/slip/verify', '/api/bundles/slip/verify']) {
+            for (const [pathname, maxBytes] of [
+                ['/api/upload', 11 * 1024 * 1024],
+                ['/api/slip/verify', 6 * 1024 * 1024],
+                ['/api/bundles/slip/verify', 6 * 1024 * 1024],
+            ] as const) {
                 const validMultipart = proxy(
+                    makeRequest(pathname, {
+                        method: 'POST',
+                        headers: {
+                            origin: 'http://localhost:3000',
+                            'sec-fetch-site': 'same-origin',
+                            'content-type': 'multipart/form-data; boundary=----WebKitFormBoundary123',
+                            'content-length': '1024',
+                        },
+                    })
+                );
+                expect(validMultipart.status, `${pathname} valid multipart`).toBe(200);
+
+                const missingLength = proxy(
                     makeRequest(pathname, {
                         method: 'POST',
                         headers: {
@@ -572,7 +588,34 @@ describe('proxy', () => {
                         },
                     })
                 );
-                expect(validMultipart.status, `${pathname} valid multipart`).toBe(200);
+                expect(missingLength.status, `${pathname} missing content-length`).toBe(413);
+
+                const chunked = proxy(
+                    makeRequest(pathname, {
+                        method: 'POST',
+                        headers: {
+                            origin: 'http://localhost:3000',
+                            'sec-fetch-site': 'same-origin',
+                            'content-type': 'multipart/form-data; boundary=----WebKitFormBoundary123',
+                            'transfer-encoding': 'chunked',
+                        },
+                    })
+                );
+                expect(chunked.status, `${pathname} chunked`).toBe(413);
+
+                const oversized = proxy(
+                    makeRequest(pathname, {
+                        method: 'POST',
+                        headers: {
+                            origin: 'http://localhost:3000',
+                            'sec-fetch-site': 'same-origin',
+                            'content-type': 'multipart/form-data; boundary=----WebKitFormBoundary123',
+                            'content-length': String(maxBytes + 1),
+                        },
+                    })
+                );
+                expect(oversized.status, `${pathname} oversized`).toBe(413);
+                expect(oversized.headers.get('content-security-policy')).toBe("default-src 'none'; frame-ancestors 'none'");
 
                 const wrongType = proxy(
                     makeRequest(pathname, {
@@ -593,6 +636,7 @@ describe('proxy', () => {
                             origin: 'https://evil.example',
                             'sec-fetch-site': 'cross-site',
                             'content-type': 'multipart/form-data; boundary=----WebKitFormBoundary123',
+                            'content-length': '1024',
                         },
                     })
                 );

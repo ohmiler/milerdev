@@ -26,11 +26,12 @@ const API_CONTENT_SECURITY_POLICY = "default-src 'none'; frame-ancestors 'none'"
 const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 const OG_IMAGE_PATHS = new Set(['/sale/opengraph-image', '/hostinger/opengraph-image']);
-const MULTIPART_API_PATHS = new Set([
-    '/api/upload',
-    '/api/slip/verify',
-    '/api/bundles/slip/verify',
-]);
+const MULTIPART_MAX_BYTES: Readonly<Record<string, number>> = {
+    '/api/upload': 11 * 1024 * 1024,
+    '/api/slip/verify': 6 * 1024 * 1024,
+    '/api/bundles/slip/verify': 6 * 1024 * 1024,
+};
+const MULTIPART_API_PATHS = new Set(Object.keys(MULTIPART_MAX_BYTES));
 const DELEGATED_NEXTAUTH_EXACT_PATHS = new Set([
     '/api/auth/signout',
     '/api/auth/sign-out',
@@ -63,7 +64,7 @@ const proxyGlobal = globalThis as ProxyGlobal;
 const baseSecurityHeaders: Record<string, string> = {
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'X-Frame-Options': 'SAMEORIGIN',
+    'X-Frame-Options': 'DENY',
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
 };
 
@@ -193,13 +194,21 @@ function isBodylessRequest(request: NextRequest): boolean {
     return !contentLength || contentLength === '0';
 }
 
+function parsePositiveContentLength(request: NextRequest): number | null {
+    if (request.headers.has('transfer-encoding')) return null;
+    const raw = request.headers.get('content-length')?.trim();
+    if (!raw || !/^\d+$/.test(raw)) return null;
+    const parsed = Number(raw);
+    return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
 function buildDocumentContentSecurityPolicy(
     isProduction: boolean,
     includeUpgradeInsecureRequests: boolean
 ): string {
     const scriptSrc = isProduction
-        ? "script-src 'self' 'unsafe-inline' https://js.stripe.com https://player.bunnycdn.com"
-        : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://player.bunnycdn.com";
+        ? "script-src 'self' 'unsafe-inline'"
+        : "script-src 'self' 'unsafe-inline' 'unsafe-eval'";
     const imgSrc = isProduction
         ? "img-src 'self' data: blob: https:"
         : "img-src 'self' data: blob: https: http:";
@@ -207,12 +216,12 @@ function buildDocumentContentSecurityPolicy(
     return [
         "default-src 'self'",
         scriptSrc,
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "style-src 'self' 'unsafe-inline'",
         imgSrc,
-        "font-src 'self' https://fonts.gstatic.com",
-        "connect-src 'self' https://api.stripe.com",
-        "frame-src 'self' https://js.stripe.com https://iframe.mediadelivery.net https://video.bunnycdn.com https://www.youtube-nocookie.com https://player.vimeo.com",
-        "frame-ancestors 'self'",
+        "font-src 'self'",
+        "connect-src 'self'",
+        "frame-src 'self' https://iframe.mediadelivery.net https://video.bunnycdn.com https://www.youtube-nocookie.com https://player.vimeo.com",
+        "frame-ancestors 'none'",
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'self'",
@@ -306,6 +315,14 @@ function createUnsupportedMediaTypeResponse(request: NextRequest, pathname: stri
     return applySecurityHeaders(request, pathname, response);
 }
 
+function createPayloadTooLargeResponse(request: NextRequest, pathname: string): NextResponse {
+    const response = NextResponse.json(
+        { error: 'Payload Too Large' },
+        { status: 413 }
+    );
+    return applySecurityHeaders(request, pathname, response);
+}
+
 function validateApiCsrf(request: NextRequest, pathname: string): NextResponse | null {
     const secFetchSite = request.headers.get('sec-fetch-site')?.trim().toLowerCase();
     if (secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none') {
@@ -324,6 +341,11 @@ function validateApiCsrf(request: NextRequest, pathname: string): NextResponse |
     if (MULTIPART_API_PATHS.has(pathname)) {
         if (mediaType !== 'multipart/form-data') {
             return createUnsupportedMediaTypeResponse(request, pathname);
+        }
+        const contentLength = parsePositiveContentLength(request);
+        const maxBytes = MULTIPART_MAX_BYTES[pathname];
+        if (contentLength === null || contentLength > maxBytes) {
+            return createPayloadTooLargeResponse(request, pathname);
         }
         return null;
     }

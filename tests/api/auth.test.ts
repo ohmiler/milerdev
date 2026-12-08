@@ -336,7 +336,7 @@ describe('POST /api/auth/reset-password', () => {
 
         expect(res.status).toBe(200);
         const expectedHash = createHash('sha256').update('user@example.com').digest('hex');
-        expect(mockedRateLimit).toHaveBeenCalledTimes(3);
+        expect(mockedRateLimit).toHaveBeenCalledTimes(4);
         expect(mockedRateLimit).toHaveBeenNthCalledWith(2, {
             namespace: 'reset-email-5m',
             identifier: expectedHash,
@@ -349,8 +349,27 @@ describe('POST /api/auth/reset-password', () => {
             maxRequests: 3,
             windowMs: 60 * 60 * 1000,
         });
+        expect(mockedRateLimit).toHaveBeenNthCalledWith(4, {
+            namespace: 'reset-global-hour',
+            identifier: 'all',
+            maxRequests: 120,
+            windowMs: 60 * 60 * 1000,
+        });
         expect(mockedRateLimit.mock.calls[1][0].identifier).not.toContain('@');
         expect(mockDbState.updateWhereArgs).toHaveLength(1);
+    });
+
+    it('rejects requests with 429 when global reset circuit breaker trips', async () => {
+        mockedRateLimit
+            .mockResolvedValueOnce({ success: true, remaining: 4, resetTime: Date.now() + 60000 })
+            .mockResolvedValueOnce({ success: true, remaining: 0, resetTime: Date.now() + 300000 })
+            .mockResolvedValueOnce({ success: true, remaining: 2, resetTime: Date.now() + 3600000 })
+            .mockResolvedValueOnce({ success: false, remaining: 0, resetTime: Date.now() + 3600000 });
+
+        const res = await callReset({ email: 'user@example.com' });
+        expect(res.status).toBe(429);
+        expect(afterTasks).toHaveLength(0);
+        expect(mockedSendPasswordResetEmail).not.toHaveBeenCalled();
     });
 
     it('returns neutral 200 without scheduling work when per-email 5m or hourly limit is exceeded', async () => {

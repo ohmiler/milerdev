@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
 
 const mocks = vi.hoisted(() => ({
     requireAdmin: vi.fn(),
+    logAudit: vi.fn(),
     logError: vi.fn(),
     hash: vi.fn().mockResolvedValue('hashed-password'),
 }));
@@ -47,6 +48,7 @@ const dbMock = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/auth/helpers', () => ({ requireAdmin: mocks.requireAdmin }));
+vi.mock('@/lib/auditLog', () => ({ logAudit: mocks.logAudit }));
 vi.mock('@/lib/error-handler', () => ({ logError: mocks.logError }));
 vi.mock('@/lib/db', () => ({ db: dbMock }));
 vi.mock('bcryptjs', () => ({ default: { hash: mocks.hash } }));
@@ -158,6 +160,11 @@ describe('Admin user lifecycle data contracts', () => {
         expect(response.headers.get('Vary')).toBe('Cookie');
         expect(csv).toContain('lifecycle_status,deactivated_at');
         expect(csv).toContain('inactive,2026-07-19T00:00:00.000Z');
+        expect(mocks.logAudit).toHaveBeenCalledWith(expect.objectContaining({
+            userId: 'admin-a',
+            action: 'create',
+            entityType: 'users_export',
+        }));
     });
 
     it('exports a formula-like name as one quoted text cell', async () => {
@@ -180,12 +187,15 @@ describe('Admin user lifecycle data contracts', () => {
         expect(csv).toContain('student-a,"\'-x,=HYPERLINK(""https://attacker.example"",""open"")",student@example.com,');
     });
 
-    it('rejects an invalid lifecycle export filter before reading users', async () => {
+    it('rejects an invalid lifecycle or role export filter before reading users', async () => {
         const route = await import('@/app/api/admin/users/export/route');
-        const response = await route.GET(new Request('http://localhost/api/admin/users/export?status=disabled'));
+        const badStatus = await route.GET(new Request('http://localhost/api/admin/users/export?status=disabled'));
+        expect(badStatus.status).toBe(400);
+        expect(await badStatus.json()).toMatchObject({ code: 'INVALID_FILTER' });
 
-        expect(response.status).toBe(400);
-        expect(await response.json()).toMatchObject({ code: 'INVALID_FILTER' });
+        const badRole = await route.GET(new Request('http://localhost/api/admin/users/export?role=superadmin'));
+        expect(badRole.status).toBe(400);
+        expect(await badRole.json()).toMatchObject({ code: 'INVALID_FILTER' });
         expect(dbMock.select).not.toHaveBeenCalled();
     });
 

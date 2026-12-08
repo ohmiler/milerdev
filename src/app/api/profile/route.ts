@@ -28,7 +28,7 @@ export async function PUT(request: Request) {
             return rateLimitResponse(rateLimit.resetTime);
         }
 
-        const body = await request.json();
+        const body = await request.json().catch(() => null);
         const validation = updateProfileSchema.safeParse(body);
 
         if (!validation.success) {
