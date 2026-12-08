@@ -169,11 +169,33 @@ async function main() {
   try {
     console.log('Exporting 22 tables from MySQL...');
     let fileIndex = 0;
+    const validUserIds = new Set<string>();
 
     for (const table of TABLES_IN_FK_ORDER) {
       const [rows] = await connection.query<RowDataPacket[]>(`SELECT * FROM \`${table}\``);
       mysqlCounts[table] = rows.length;
       console.log(`  ${table}: ${rows.length} rows`);
+
+      if (table === 'users') {
+        for (const row of rows) {
+          if (row.id !== null && row.id !== undefined) {
+            validUserIds.add(String(row.id));
+          }
+        }
+      }
+
+      if (table === 'audit_logs') {
+        let orphanedUserRefs = 0;
+        for (const row of rows) {
+          if (row.user_id !== null && row.user_id !== undefined && !validUserIds.has(String(row.user_id))) {
+            row.user_id = null;
+            orphanedUserRefs += 1;
+          }
+        }
+        if (orphanedUserRefs > 0) {
+          console.log(`    (normalized ${orphanedUserRefs} orphaned audit_logs.user_id -> NULL)`);
+        }
+      }
 
       if (rows.length === 0) continue;
 
