@@ -13,15 +13,27 @@ const mocks = vi.hoisted(() => {
     const transaction = vi.fn(async (callback: (transaction: unknown) => unknown) =>
         callback({ insert, select })
     );
-    const execute = vi.fn().mockResolvedValue(undefined);
+    const cleanupLimit = vi.fn().mockResolvedValue([]);
+    const deleteWhere = vi.fn().mockResolvedValue(undefined);
+    const deleteFn = vi.fn().mockReturnValue({ where: deleteWhere });
+    const topLevelSelect = vi.fn().mockReturnValue({
+        from: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+                limit: cleanupLimit,
+            }),
+        }),
+    });
 
     return {
-        execute,
+        cleanupLimit,
+        deleteFn,
+        deleteWhere,
         forUpdate,
         from,
         insert,
         onDuplicateKeyUpdate,
         select,
+        topLevelSelect,
         transaction,
         values,
         where,
@@ -30,7 +42,8 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('@/lib/db', () => ({
     db: {
-        execute: mocks.execute,
+        select: mocks.topLevelSelect,
+        delete: mocks.deleteFn,
         transaction: mocks.transaction,
     },
 }));
@@ -78,9 +91,11 @@ describe('MySQL auth rate-limit store', () => {
     });
 
     it('bounds cleanup frequency within a process', async () => {
+        mocks.cleanupLimit.mockResolvedValueOnce([{ keyHash: 'expired-key' }]);
         await cleanupExpiredRateLimitBuckets();
         await cleanupExpiredRateLimitBuckets();
 
-        expect(mocks.execute).toHaveBeenCalledTimes(1);
+        expect(mocks.cleanupLimit).toHaveBeenCalledTimes(1);
+        expect(mocks.deleteWhere).toHaveBeenCalledTimes(1);
     });
 });

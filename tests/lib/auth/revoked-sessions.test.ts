@@ -3,9 +3,10 @@ import type { AppAuthToken as JWT } from '@/lib/auth/types';
 
 const mocks = vi.hoisted(() => ({
     selectLimit: vi.fn(),
-    insertOnDuplicate: vi.fn(),
+    cleanupLimit: vi.fn(),
     insertValues: vi.fn(),
-    execute: vi.fn(),
+    updateWhere: vi.fn(),
+    deleteWhere: vi.fn(),
     logError: vi.fn(),
 }));
 
@@ -15,13 +16,23 @@ vi.mock('@/lib/db', () => ({
             from: vi.fn(() => ({
                 where: vi.fn(() => ({
                     limit: mocks.selectLimit,
+                    orderBy: vi.fn(() => ({
+                        limit: mocks.cleanupLimit,
+                    })),
                 })),
             })),
         })),
         insert: vi.fn(() => ({
             values: mocks.insertValues,
         })),
-        execute: mocks.execute,
+        update: vi.fn(() => ({
+            set: vi.fn(() => ({
+                where: mocks.updateWhere,
+            })),
+        })),
+        delete: vi.fn(() => ({
+            where: mocks.deleteWhere,
+        })),
     },
 }));
 
@@ -49,11 +60,10 @@ describe('revoked session persistence', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         resetRevokedSessionCleanupThrottleForTests();
-        mocks.insertValues.mockReturnValue({
-            onDuplicateKeyUpdate: mocks.insertOnDuplicate,
-        });
-        mocks.insertOnDuplicate.mockResolvedValue(undefined);
-        mocks.execute.mockResolvedValue(undefined);
+        mocks.insertValues.mockResolvedValue(undefined);
+        mocks.updateWhere.mockResolvedValue(undefined);
+        mocks.cleanupLimit.mockResolvedValue([]);
+        mocks.deleteWhere.mockResolvedValue(undefined);
     });
 
     it('detects revoked and active session IDs and skips malformed IDs', async () => {
@@ -113,6 +123,8 @@ describe('revoked session persistence', () => {
             sessionIssuedAt: FIXED_NOW_SECONDS - 120,
         } as JWT;
 
+        mocks.cleanupLimit.mockResolvedValueOnce([{ sessionId: 'expired-1' }]);
+
         const revoked = await revokeSessionToken(token, () => FIXED_NOW_MS);
         expect(revoked).toBe(true);
         expect(mocks.insertValues).toHaveBeenCalledWith(expect.objectContaining({
@@ -120,19 +132,23 @@ describe('revoked session persistence', () => {
             userId: 'user-1',
             revokedAt: new Date(FIXED_NOW_MS),
         }));
-        expect(mocks.insertOnDuplicate).toHaveBeenCalledTimes(1);
-        expect(mocks.execute).toHaveBeenCalledTimes(1);
+        expect(mocks.cleanupLimit).toHaveBeenCalledTimes(1);
+        expect(mocks.deleteWhere).toHaveBeenCalledTimes(1);
 
-        // Second revocation within cleanup interval does not re-run cleanup query
+        // Second revocation within cleanup interval updates on duplicate key and skips cleanup
+        mocks.insertValues.mockRejectedValueOnce(
+            Object.assign(new Error('UNIQUE constraint failed'), { code: 'SQLITE_CONSTRAINT_UNIQUE' }),
+        );
         const second = await revokeSessionToken(token, () => FIXED_NOW_MS + 1000);
         expect(second).toBe(true);
-        expect(mocks.execute).toHaveBeenCalledTimes(1);
+        expect(mocks.updateWhere).toHaveBeenCalledTimes(1);
+        expect(mocks.cleanupLimit).toHaveBeenCalledTimes(1);
 
         // Once throttle window passes, cleanup executes again
         await expect(
             cleanupExpiredRevokedSessions(new Date(FIXED_NOW_MS + REVOKED_SESSION_CLEANUP_INTERVAL_MS)),
         ).resolves.toBe(true);
-        expect(mocks.execute).toHaveBeenCalledTimes(2);
+        expect(mocks.cleanupLimit).toHaveBeenCalledTimes(2);
     });
 
     it('ignores tokens missing valid sid or userId', async () => {
@@ -144,7 +160,7 @@ describe('revoked session persistence', () => {
     });
 
     it('logs structured error and does not throw when DB write fails during sign-out', async () => {
-        mocks.insertOnDuplicate.mockRejectedValueOnce(new Error('connection lost'));
+        mocks.insertValues.mockRejectedValueOnce(new Error('connection lost'));
 
         const revoked = await revokeSessionToken({
             id: 'user-1',

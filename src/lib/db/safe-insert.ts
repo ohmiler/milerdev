@@ -8,25 +8,27 @@ import { createId } from '@paralleldrive/cuid2';
  * across MySQL (`ER_DUP_ENTRY`) and SQLite / Cloudflare D1 (`SQLITE_CONSTRAINT_*`).
  */
 export function isDuplicateKeyError(error: unknown): boolean {
-    const seen = new Set<Error>();
-    while (error instanceof Error && !seen.has(error)) {
-        seen.add(error);
+    const seen = new Set<object>();
+    let current: unknown = error;
+    while (current && typeof current === 'object' && !seen.has(current)) {
+        seen.add(current);
+        const candidate = current as { cause?: unknown; code?: unknown; message?: unknown };
         // DrizzleQueryError's message contains SQL/params, not the driver error.
         // Inspect its cause so user-provided values cannot impersonate a duplicate.
-        if (error.cause !== undefined) {
-            error = error.cause;
+        if (candidate.cause !== undefined) {
+            current = candidate.cause;
             continue;
         }
-        const msg = error.message || '';
-        if ('code' in error && typeof error.code === 'string') {
+        const msg = typeof candidate.message === 'string' ? candidate.message : '';
+        if (typeof candidate.code === 'string') {
             if (
-                error.code === 'ER_DUP_ENTRY' ||
-                error.code === 'SQLITE_CONSTRAINT_UNIQUE' ||
-                error.code === 'SQLITE_CONSTRAINT_PRIMARYKEY'
+                candidate.code === 'ER_DUP_ENTRY' ||
+                candidate.code === 'SQLITE_CONSTRAINT_UNIQUE' ||
+                candidate.code === 'SQLITE_CONSTRAINT_PRIMARYKEY'
             ) {
                 return true;
             }
-            if (error.code === 'SQLITE_CONSTRAINT') {
+            if (candidate.code === 'SQLITE_CONSTRAINT') {
                 return msg.includes('UNIQUE constraint') || msg.includes('PRIMARY KEY constraint');
             }
             return false;

@@ -1,9 +1,10 @@
 import 'server-only';
 
 import type { AppAuthToken as JWT } from '@/lib/auth/types';
-import { eq, sql } from 'drizzle-orm';
+import { asc, eq, inArray, lte } from 'drizzle-orm';
 
 import { db } from '@/lib/db';
+import { isDuplicateKeyError } from '@/lib/db/safe-insert';
 import { authSessions, revokedSessions } from '@/lib/db/schema';
 import { logError } from '@/lib/error-handler';
 import {
@@ -18,10 +19,6 @@ const MAX_SESSION_ID_LENGTH = 64;
 const MAX_USER_ID_LENGTH = 128;
 
 let nextExpiredCleanupAt = 0;
-
-function formatUtcDateTime(date: Date): string {
-    return date.toISOString().replace('T', ' ').replace('Z', '');
-}
 
 export function resetRevokedSessionCleanupThrottleForTests(): void {
     nextExpiredCleanupAt = 0;
@@ -78,13 +75,18 @@ export async function cleanupExpiredRevokedSessions(now: Date = new Date()): Pro
 
     nextExpiredCleanupAt = nowMs + REVOKED_SESSION_CLEANUP_INTERVAL_MS;
 
-    const cutoff = formatUtcDateTime(now);
-    await db.execute(sql`
-        DELETE FROM ${revokedSessions}
-        WHERE ${revokedSessions.expiresAt} <= ${cutoff}
-        ORDER BY ${revokedSessions.expiresAt} ASC
-        LIMIT ${REVOKED_SESSION_CLEANUP_BATCH_SIZE}
-    `);
+    const expiredRows = await db
+        .select({ sessionId: revokedSessions.sessionId })
+        .from(revokedSessions)
+        .where(lte(revokedSessions.expiresAt, now))
+        .orderBy(asc(revokedSessions.expiresAt))
+        .limit(REVOKED_SESSION_CLEANUP_BATCH_SIZE);
+
+    if (expiredRows.length > 0) {
+        await db
+            .delete(revokedSessions)
+            .where(inArray(revokedSessions.sessionId, expiredRows.map((row) => row.sessionId)));
+    }
 
     return true;
 }
@@ -117,25 +119,31 @@ export async function revokeSessionToken(
     const expiresAt = resolveRevokedSessionExpiry(token!, nowMs);
 
     try {
-        await db
-            .insert(revokedSessions)
-            .values({
-                sessionId,
-                userId,
-                expiresAt,
-                revokedAt,
-            })
-            .onDuplicateKeyUpdate({
-                set: {
-                    expiresAt,
-                    revokedAt,
-                },
-            });
-    } catch (error) {
-        logError(error instanceof Error ? error : new Error(String(error)), {
-            action: 'auth.signout.revoke_failed',
+        await db.insert(revokedSessions).values({
+            sessionId,
+            userId,
+            expiresAt,
+            revokedAt,
         });
-        return false;
+    } catch (error) {
+        if (isDuplicateKeyError(error)) {
+            try {
+                await db
+                    .update(revokedSessions)
+                    .set({ expiresAt, revokedAt })
+                    .where(eq(revokedSessions.sessionId, sessionId));
+            } catch (updateError) {
+                logError(updateError instanceof Error ? updateError : new Error(String(updateError)), {
+                    action: 'auth.signout.revoke_failed',
+                });
+                return false;
+            }
+        } else {
+            logError(error instanceof Error ? error : new Error(String(error)), {
+                action: 'auth.signout.revoke_failed',
+            });
+            return false;
+        }
     }
 
     await cleanupExpiredRevokedSessions(revokedAt).catch(() => undefined);

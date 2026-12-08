@@ -1,7 +1,18 @@
+import { sql, type AnyColumn, type SQL } from 'drizzle-orm';
+
 /**
  * Database driver compatibility helpers shared across MySQL (`mysql2`),
  * Cloudflare D1 (`drizzle-orm/d1`), and local SQLite (`better-sqlite3`).
  */
+
+/**
+ * Format a timestamp column as `YYYY-MM` for monthly report grouping.
+ * Centralized here so switching from MySQL (`DATE_FORMAT`) to SQLite/D1
+ * (`strftime`) in Phase 3 is a single-site change.
+ */
+export function monthBucketSql(column: AnyColumn): SQL<string> {
+  return sql<string>`DATE_FORMAT(${column}, '%Y-%m')`;
+}
 
 /**
  * Extract the number of affected rows from a Drizzle UPDATE/DELETE result.

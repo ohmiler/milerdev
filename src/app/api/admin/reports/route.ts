@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { logError } from '@/lib/error-handler';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
+import { monthBucketSql } from '@/lib/db/compat';
 import { payments, enrollments, users, courses, bundles } from '@/lib/db/schema';
 import { desc, eq, sql, gte, count } from 'drizzle-orm';
 
@@ -70,34 +71,34 @@ export async function GET(request: Request) {
       // Monthly Revenue (last N months)
       db
         .select({
-          month: sql<string>`DATE_FORMAT(created_at, '%Y-%m')`,
+          month: monthBucketSql(payments.createdAt),
           revenue: sql<number>`COALESCE(SUM(CASE WHEN status = 'completed' THEN amount ELSE 0 END), 0)`,
           transactions: sql<number>`COUNT(CASE WHEN status = 'completed' THEN 1 END)`,
         })
         .from(payments)
         .where(gte(payments.createdAt, startDate))
-        .groupBy(sql`DATE_FORMAT(created_at, '%Y-%m')`)
-        .orderBy(sql`DATE_FORMAT(created_at, '%Y-%m')`),
+        .groupBy(monthBucketSql(payments.createdAt))
+        .orderBy(monthBucketSql(payments.createdAt)),
       // Monthly Enrollments
       db
         .select({
-          month: sql<string>`DATE_FORMAT(enrolled_at, '%Y-%m')`,
+          month: monthBucketSql(enrollments.enrolledAt),
           count: sql<number>`COUNT(*)`,
         })
         .from(enrollments)
         .where(gte(enrollments.enrolledAt, startDate))
-        .groupBy(sql`DATE_FORMAT(enrolled_at, '%Y-%m')`)
-        .orderBy(sql`DATE_FORMAT(enrolled_at, '%Y-%m')`),
+        .groupBy(monthBucketSql(enrollments.enrolledAt))
+        .orderBy(monthBucketSql(enrollments.enrolledAt)),
       // Monthly New Users
       db
         .select({
-          month: sql<string>`DATE_FORMAT(created_at, '%Y-%m')`,
+          month: monthBucketSql(users.createdAt),
           count: sql<number>`COUNT(*)`,
         })
         .from(users)
         .where(gte(users.createdAt, startDate))
-        .groupBy(sql`DATE_FORMAT(created_at, '%Y-%m')`)
-        .orderBy(sql`DATE_FORMAT(created_at, '%Y-%m')`),
+        .groupBy(monthBucketSql(users.createdAt))
+        .orderBy(monthBucketSql(users.createdAt)),
       // Payment Method Distribution
       db
         .select({
