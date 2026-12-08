@@ -4,7 +4,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
-vi.mock('next-auth/react', () => ({
+vi.mock('@/lib/auth-client', () => ({
   useSession: () => ({ data: { user: { id: 'member-1' }, expires: '2099-01-01' }, status: 'authenticated' }),
 }));
 

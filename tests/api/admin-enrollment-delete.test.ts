@@ -15,7 +15,7 @@ vi.mock('@/lib/auth/helpers', () => ({ requireAdmin: mocks.requireAdmin }));
 vi.mock('@/lib/auditLog', () => ({ logAudit: mocks.logAudit }));
 vi.mock('@/lib/error-handler', () => ({ logError: vi.fn() }));
 vi.mock('@/lib/db', async () => {
-  const { MySqlDialect: Dialect, getTableConfig } = await import('drizzle-orm/mysql-core');
+  const { SQLiteAsyncDialect: Dialect, getTableConfig } = await import('drizzle-orm/sqlite-core');
   const dialect = new Dialect();
   const compile = (condition: Parameters<typeof dialect.sqlToQuery>[0]) => dialect.sqlToQuery(condition);
 
@@ -74,7 +74,7 @@ describe('DELETE /api/admin/enrollments/[id] (revocation)', () => {
     expect(write).toMatchObject({ kind: 'update', table: 'enrollments' });
     expect(write.values?.revokedAt).toBeInstanceOf(Date);
     expect(Object.keys(write.values ?? {})).toEqual(['revokedAt']);
-    expect(write.sql).toBe('(`enrollments`.`id` = ? and `enrollments`.`revoked_at` is null)');
+    expect(write.sql).toBe('("enrollments"."id" = ? and "enrollments"."revoked_at" is null)');
     expect(write.params).toEqual(['enr-1']);
   });
 

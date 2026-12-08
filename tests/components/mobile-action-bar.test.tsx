@@ -8,7 +8,7 @@ import MobileActionBar from '@/components/layout/MobileActionBar';
 import { deriveCourseDecisionFacts } from '@/lib/commerce/course-decision-facts';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
-vi.mock('next-auth/react', () => ({ useSession: () => ({ data: null }) }));
+vi.mock('@/lib/auth-client', () => ({ useSession: () => ({ data: null }) }));
 
 let notify: (isIntersecting: boolean) => void = () => {};
 

@@ -186,8 +186,7 @@ const databaseRepairAdapter: CertificateRepairAdapter = {
           })
           .from(enrollments)
           .where(eq(enrollments.id, enrollment.id))
-          .limit(1)
-          .for('update');
+          .limit(1);
         if (!locked || locked.revokedAt) return locked?.completedAt ?? null;
         if (locked.completedAt) return locked.completedAt;
 
@@ -204,8 +203,7 @@ const databaseRepairAdapter: CertificateRepairAdapter = {
               eq(lessonProgress.userId, memberId),
               eq(lessons.courseId, enrollment.courseId),
               eq(lessonProgress.completed, true),
-            ))
-            .for('share'),
+            )),
         ]);
 
         const totalLessons = Number(totalRow?.totalLessons ?? 0);

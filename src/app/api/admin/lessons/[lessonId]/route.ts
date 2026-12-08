@@ -196,8 +196,7 @@ export async function DELETE(request: Request, { params }: RouteParams) {
         })
         .from(lessons)
         .where(eq(lessons.id, lessonId))
-        .limit(1)
-        .for('update');
+        .limit(1);
 
       if (!existingLesson) {
         return { kind: 'not_found' as const };
@@ -207,8 +206,7 @@ export async function DELETE(request: Request, { params }: RouteParams) {
         .select({ id: courses.id, status: courses.status })
         .from(courses)
         .where(eq(courses.id, existingLesson.courseId))
-        .limit(1)
-        .for('update');
+        .limit(1);
 
       const [lessonCountRow] = await tx
         .select({ lessonCount: count() })

@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({ signOut: vi.fn(), replace: vi.fn(), refresh: v
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: mocks.replace, refresh: mocks.refresh }) }));
 
-vi.mock('next-auth/react', () => ({ signOut: mocks.signOut }));
+vi.mock('@/lib/auth-client', () => ({ signOut: mocks.signOut }));
 
 describe('PasswordSettingsForm fresh sign-in', () => {
   beforeEach(() => { mocks.signOut.mockReset(); mocks.replace.mockReset(); mocks.refresh.mockReset(); });

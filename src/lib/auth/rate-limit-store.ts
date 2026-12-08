@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { inArray, lt, sql } from 'drizzle-orm';
 
 import { db } from '@/lib/db';
 import { rateLimitBuckets } from '@/lib/db/schema';
@@ -19,45 +19,45 @@ export type RateLimitBucketState = {
     resetTime: number;
 };
 
+/**
+ * Atomically increment or reset a rate-limit bucket in a single SQLite/D1
+ * statement (`INSERT ... ON CONFLICT DO UPDATE ... RETURNING`), avoiding
+ * interactive transactions and row locks.
+ */
 export async function consumeRateLimitBucket({
     keyHash,
     windowMs,
 }: ConsumeRateLimitBucketInput): Promise<RateLimitBucketState> {
-    const windowMicros = windowMs * 1000;
+    const nowMs = Date.now();
+    const nextResetMs = nowMs + windowMs;
 
-    return db.transaction(async (transaction) => {
-        await transaction
-            .insert(rateLimitBuckets)
-            .values({
-                keyHash,
-                count: 1,
-                resetAt: sql`DATE_ADD(UTC_TIMESTAMP(3), INTERVAL ${windowMicros} MICROSECOND)`,
-            })
-            .onDuplicateKeyUpdate({
-                set: {
-                    count: sql`IF(${rateLimitBuckets.resetAt} <= UTC_TIMESTAMP(3), 1, ${rateLimitBuckets.count} + 1)`,
-                    resetAt: sql`IF(${rateLimitBuckets.resetAt} <= UTC_TIMESTAMP(3), DATE_ADD(UTC_TIMESTAMP(3), INTERVAL ${windowMicros} MICROSECOND), ${rateLimitBuckets.resetAt})`,
-                },
-            });
+    const [bucket] = await db
+        .insert(rateLimitBuckets)
+        .values({
+            keyHash,
+            count: 1,
+            resetAt: new Date(nextResetMs),
+        })
+        .onConflictDoUpdate({
+            target: rateLimitBuckets.keyHash,
+            set: {
+                count: sql`CASE WHEN ${rateLimitBuckets.resetAt} <= ${nowMs} THEN 1 ELSE ${rateLimitBuckets.count} + 1 END`,
+                resetAt: sql`CASE WHEN ${rateLimitBuckets.resetAt} <= ${nowMs} THEN ${nextResetMs} ELSE ${rateLimitBuckets.resetAt} END`,
+            },
+        })
+        .returning({
+            count: rateLimitBuckets.count,
+            resetAt: rateLimitBuckets.resetAt,
+        });
 
-        const [bucket] = await transaction
-            .select({
-                count: rateLimitBuckets.count,
-                resetTime: sql<string>`CAST(TIMESTAMPDIFF(MICROSECOND, '1970-01-01 00:00:00', ${rateLimitBuckets.resetAt}) / 1000 AS UNSIGNED)`,
-            })
-            .from(rateLimitBuckets)
-            .where(eq(rateLimitBuckets.keyHash, keyHash))
-            .for('update');
+    if (!bucket) {
+        throw new Error('Rate limit bucket missing after atomic update');
+    }
 
-        if (!bucket) {
-            throw new Error('Rate limit bucket missing after atomic update');
-        }
-
-        return {
-            count: bucket.count,
-            resetTime: Number(bucket.resetTime),
-        };
-    });
+    return {
+        count: bucket.count,
+        resetTime: bucket.resetAt instanceof Date ? bucket.resetAt.getTime() : Number(bucket.resetAt),
+    };
 }
 
 export async function cleanupExpiredRateLimitBuckets(): Promise<void> {
@@ -66,9 +66,16 @@ export async function cleanupExpiredRateLimitBuckets(): Promise<void> {
 
     nextCleanupAt = now + CLEANUP_INTERVAL_MS;
 
-    await db.execute(sql`
-        DELETE FROM ${rateLimitBuckets}
-        WHERE ${rateLimitBuckets.resetAt} < DATE_SUB(UTC_TIMESTAMP(3), INTERVAL ${EXPIRED_RETENTION_HOURS} HOUR)
-        LIMIT ${CLEANUP_BATCH_SIZE}
-    `);
+    const cutoff = new Date(now - EXPIRED_RETENTION_HOURS * 60 * 60 * 1000);
+    const expiredRows = await db
+        .select({ keyHash: rateLimitBuckets.keyHash })
+        .from(rateLimitBuckets)
+        .where(lt(rateLimitBuckets.resetAt, cutoff))
+        .limit(CLEANUP_BATCH_SIZE);
+
+    if (expiredRows.length > 0) {
+        await db
+            .delete(rateLimitBuckets)
+            .where(inArray(rateLimitBuckets.keyHash, expiredRows.map((row) => row.keyHash)));
+    }
 }

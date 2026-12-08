@@ -1,11 +1,11 @@
 'use client';
 
-import { SessionProvider as NextAuthSessionProvider } from 'next-auth/react';
+import { SessionProvider as BetterAuthSessionProvider } from '@/lib/auth-client';
 
 export default function SessionProvider({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  return <NextAuthSessionProvider>{children}</NextAuthSessionProvider>;
+  return <BetterAuthSessionProvider>{children}</BetterAuthSessionProvider>;
 }

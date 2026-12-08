@@ -50,4 +50,33 @@ describe('client-ip strict IPv4/IPv6 validation and /64 normalization', () => {
         expect(throttleKeyForIP('2001:db8::192.0.2.33')).toBe('2001:db8:0:0::/64');
         expect(throttleKeyForIP('::ffff:c000:0280')).toBe('0:0:0:0::/64');
     });
+
+    it('ignores cf-connecting-ip unless Cloudflare header trust is active (spoof protection on Railway)', () => {
+        const headers = new Headers({
+            'cf-connecting-ip': '198.51.100.99',
+            'x-real-ip': '203.0.113.10',
+        });
+
+        expect(getClientIPFromHeaders(headers)).toBe('203.0.113.10');
+        expect(getClientIPFromHeaders(headers, { trustCloudflareHeader: false })).toBe('203.0.113.10');
+        expect(getClientIPFromHeaders(headers, { trustCloudflareHeader: true })).toBe('198.51.100.99');
+        expect(getClientThrottleKeyFromHeaders(headers, { trustCloudflareHeader: true })).toBe('198.51.100.99');
+    });
+
+    it('trusts cf-connecting-ip when running on Cloudflare Workers or TRUST_CF_CONNECTING_IP=true', () => {
+        const headers = new Headers({
+            'cf-connecting-ip': '2001:db8:abcd::42',
+            'x-real-ip': '203.0.113.10',
+        });
+
+        const previous = process.env.TRUST_CF_CONNECTING_IP;
+        process.env.TRUST_CF_CONNECTING_IP = 'true';
+        try {
+            expect(getClientIPFromHeaders(headers)).toBe('2001:db8:abcd::42');
+            expect(getClientThrottleKeyFromHeaders(headers)).toBe('2001:db8:abcd:0::/64');
+        } finally {
+            if (previous === undefined) delete process.env.TRUST_CF_CONNECTING_IP;
+            else process.env.TRUST_CF_CONNECTING_IP = previous;
+        }
+    });
 });

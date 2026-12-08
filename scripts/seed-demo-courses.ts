@@ -11,31 +11,20 @@
 import { createId } from '@paralleldrive/cuid2';
 import * as dotenv from 'dotenv';
 import { and, eq, inArray, like, notLike } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/mysql2';
-import mysql from 'mysql2/promise';
-import readline from 'node:readline';
+import { drizzle } from 'drizzle-orm/d1';
 
+import { createNodeSqliteD1 } from '../src/lib/db/node-d1-adapter';
 import * as schema from '../src/lib/db/schema';
 import { DEMO_COURSES } from './demo-courses/catalog';
 import { buildDemoRows, DEMO_ID_PREFIX, demoCourseId, demoTagId, demoTagSlug } from './demo-courses/rows';
-import { assertLocalDemoTarget } from './demo-courses/target';
-import { chooseLocalDatabaseUrl, describeDatabase, readDevServerDatabaseUrl } from './local-database-target';
-
-function askLine(question: string): Promise<string> {
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  return new Promise((resolve) => rl.question(question, (answer) => {
-    rl.close();
-    resolve(answer);
-  }));
-}
 
 const { bundleCourses, bundles, courseSections, courseTags, courses, enrollments, lessons, reviews, tags, users } = schema;
 const demo = `${DEMO_ID_PREFIX}%`;
 
-if (!process.env.DATABASE_URL) dotenv.config({ path: '.env.local' });
+if (!process.env.SQLITE_DB_PATH) dotenv.config({ path: '.env.local' });
 
 type Database = ReturnType<typeof drizzle<typeof schema>>;
-type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
+type Transaction = Database;
 
 function parseArgs(argv: string[]) {
   const remove = argv.includes('--remove');
@@ -126,37 +115,26 @@ async function enrollUser(tx: Transaction, email: string) {
 
 async function main() {
   const options = parseArgs(process.argv.slice(2));
-  // Interactive runs default to the dev server's database; scripted runs keep an explicit DATABASE_URL.
-  const databaseUrl = await chooseLocalDatabaseUrl({
-    envUrl: process.env.DATABASE_URL,
-    devServerUrl: readDevServerDatabaseUrl(),
-    interactive: Boolean(process.stdin.isTTY),
-    ask: askLine,
-    nonInteractive: 'keep-terminal',
-    log: (line) => console.log(line),
-  });
-  assertLocalDemoTarget(databaseUrl, process.env.NODE_ENV);
-  console.log(`Database: ${describeDatabase(databaseUrl!)}`);
+  const sqlitePath = process.env.SQLITE_DB_PATH?.trim() || '.data/milerdev.sqlite';
+  console.log(`Database: ${sqlitePath}`);
 
-  const connection = await mysql.createConnection(databaseUrl!);
-  const db = drizzle(connection, { schema, mode: 'default' });
+  const localD1 = createNodeSqliteD1(sqlitePath);
+  const db = drizzle(localD1, { schema });
   try {
-    await db.transaction(async (tx) => {
-      await removeDemoRows(tx);
-      if (options.remove) {
-        console.log('Removed all demo courses, lessons, reviews, tags and the demo instructor.');
-        return;
-      }
-      const rows = await seedDemoRows(tx);
-      console.log(`Seeded ${rows.courses.length} demo courses, ${rows.sections.length} sections, ${rows.lessons.length} lessons, `
-        + `${rows.reviews.length} reviews and 1 bundle.`);
-      if (options.enrollEmail) {
-        const count = await enrollUser(tx, options.enrollEmail);
-        console.log(`Enrolled ${options.enrollEmail} in ${count} published demo courses.`);
-      }
-    });
+    await removeDemoRows(db);
+    if (options.remove) {
+      console.log('Removed all demo courses, lessons, reviews, tags and the demo instructor.');
+      return;
+    }
+    const rows = await seedDemoRows(db);
+    console.log(`Seeded ${rows.courses.length} demo courses, ${rows.sections.length} sections, ${rows.lessons.length} lessons, `
+      + `${rows.reviews.length} reviews and 1 bundle.`);
+    if (options.enrollEmail) {
+      const count = await enrollUser(db, options.enrollEmail);
+      console.log(`Enrolled ${options.enrollEmail} in ${count} published demo courses.`);
+    }
   } finally {
-    await connection.end();
+    localD1.close();
   }
 }
 

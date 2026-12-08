@@ -5,7 +5,7 @@ const inserted: unknown[] = [];
 const queryChains: Array<Record<string, ReturnType<typeof vi.fn>>> = [];
 
 function queryChain(result: unknown[]) {
-  const chain = {} as Record<string, ReturnType<typeof vi.fn>>;
+  const chain = Promise.resolve(result) as unknown as Record<string, ReturnType<typeof vi.fn>>;
   for (const method of ['from', 'where', 'orderBy']) {
     chain[method] = vi.fn(() => chain);
   }

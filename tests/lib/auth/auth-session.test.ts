@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Session, User } from 'next-auth';
-import type { JWT } from 'next-auth/jwt';
+import type { AppSession as Session, AppAuthUser as User } from '@/lib/auth/types';
+import type { AppAuthToken as JWT } from '@/lib/auth/types';
 
 import {
     ADMIN_MAX_SESSION_AGE_SECONDS,

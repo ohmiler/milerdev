@@ -1,13 +1,10 @@
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
-
 import { ImageResponse } from 'next/og';
 
 import { formatPromotionEnd } from '@/lib/courses/promotion-display';
 import { logError } from '@/lib/error-handler';
 import { readSale } from '@/lib/sale/read-sale';
 import { describeBundleLine, describeSaleName, splitDiscountLabel } from '@/lib/sale/sale-offer';
-import { getCachedOgImageResponse, loadGoogleFont, parseThemeColors, toImageDataUri } from '@/lib/sale/share-image';
+import { getCachedOgImageResponse, loadGoogleFont, SHARE_IMAGE_THEME_COLORS, toImageDataUri } from '@/lib/sale/share-image';
 
 // ADR 0023: the picture a shared /sale link shows, drawn from today's prices and end date. It repeats the
 // page's first screen: the offer on white beside the bundle's covers on navy.
@@ -17,7 +14,7 @@ export const contentType = 'image/png';
 export const dynamic = 'force-dynamic';
 
 // Satori draws this without the site's CSS, so the colours come from the theme tokens in globals.css.
-const theme = parseThemeColors(await readFile(join(process.cwd(), 'src/app/globals.css'), 'utf8'));
+const theme = SHARE_IMAGE_THEME_COLORS;
 const ON_COLOUR = 'white';
 const MUTED_ON_NAVY = 'rgba(255, 255, 255, 0.75)';
 

@@ -3,8 +3,7 @@ import { and, eq, ne, sql } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { paymentCourseGrants, payments } from '@/lib/db/schema';
 
-type DatabaseTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
-type Executor = typeof db | DatabaseTransaction;
+type Executor = typeof db;
 
 /**
  * Records that a bundle payment granted these courses, so a refund can revoke exactly what the
@@ -21,7 +20,7 @@ export async function recordPaymentCourseGrants(
     .insert(paymentCourseGrants)
     .values(courseIds.map((courseId) => ({ paymentId, courseId })))
     // Only the (payment_id, course_id) unique key can collide; keep the existing row.
-    .onDuplicateKeyUpdate({ set: { paymentId: sql`${paymentCourseGrants.paymentId}` } });
+    .onConflictDoNothing();
 }
 
 /** The courses a payment was recorded as granting. */

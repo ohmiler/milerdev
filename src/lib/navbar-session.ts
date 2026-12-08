@@ -1,6 +1,6 @@
 import 'server-only';
 
-import type { Session } from 'next-auth';
+import type { AppSession as Session } from '@/lib/auth/types';
 import { toNavbarSession } from '@/lib/navigation-model';
 
 /**

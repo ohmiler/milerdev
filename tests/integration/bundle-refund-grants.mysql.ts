@@ -126,16 +126,14 @@ async function approvedBundlePurchase() {
 
 beforeAll(async () => {
     // Deliberately refuse owner databases and non-loopback connections.
-    const target = new URL(process.env.DATABASE_URL ?? 'invalid');
-    if (target.protocol !== 'mysql:' || target.hostname !== '127.0.0.1' || target.pathname !== '/milerdev_e2e') {
-        throw new Error('Bundle refund integration tests require the dedicated loopback milerdev_e2e database');
-    }
+    const { assertIsolatedIntegrationDb } = await import('./db-guard');
+    assertIsolatedIntegrationDb();
     ({ db } = await import('@/lib/db'));
     paymentRoute = await import('@/app/api/admin/payments/[id]/route');
     ({ updateBundleWithIntegrity } = await import('@/lib/commerce/bundle-mutation'));
     ({ fulfillStripeCheckoutSession: fulfillStripe } = await import('@/lib/commerce/payment-fulfillment'));
     ({ fulfillPromptPayIntent: fulfillPromptPay } = await import('@/lib/commerce/promptpay-fulfillment'));
-    await db.execute(sql`SELECT 1`);
+    await db.run(sql`SELECT 1`);
 
     // A real active admin: the bundle edit locks this row and the audit rows reference it.
     adminId = id('admin');
@@ -164,7 +162,6 @@ afterAll(async () => {
     }
     if (created.courses.length) await db.delete(courses).where(inArray(courses.id, created.courses));
     if (created.users.length) await db.delete(users).where(inArray(users.id, created.users));
-    await db.$client.end();
 });
 
 describe('bundle grant paths record what the payment granted', () => {
