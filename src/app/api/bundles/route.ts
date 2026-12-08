@@ -3,11 +3,16 @@ import { db } from '@/lib/db';
 import { bundles, bundleCourses, courses } from '@/lib/db/schema';
 import { eq, asc } from 'drizzle-orm';
 import { requirePublishedBundleCourses } from '@/lib/commerce/bundle-commerce';
+import { checkRateLimit, getClientThrottleKey, rateLimits, rateLimitResponse } from '@/lib/security/rate-limit';
 import { logError } from '@/lib/error-handler';
 
 // GET /api/bundles - List published bundles
-export async function GET() {
+export async function GET(request: Request) {
     try {
+        const rateLimit = checkRateLimit(`bundles:${getClientThrottleKey(request)}`, rateLimits.general);
+        if (!rateLimit.success) {
+            return rateLimitResponse(rateLimit.resetTime);
+        }
         const allBundles = await db
             .select()
             .from(bundles)

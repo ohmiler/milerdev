@@ -3,6 +3,7 @@ import 'server-only';
 import { NextResponse } from 'next/server';
 
 import { auth } from '@/lib/auth';
+import { authRateLimitUnavailableResponse, consumeAuthRateLimit } from '@/lib/auth/rate-limit';
 import { isDuplicateKeyError } from '@/lib/db/safe-insert';
 import { sendEnrollmentEmail, sendPaymentConfirmation } from '@/lib/notifications/email';
 import { logError } from '@/lib/error-handler';
@@ -15,9 +16,10 @@ import {
 import { PromptPayIntentError } from '@/lib/commerce/promptpay-intent';
 import { slipTimeProblem, slipTransferredAt, type SlipTimeProblem } from '@/lib/commerce/promptpay-slip-time';
 import { matchesImageSignature } from '@/lib/media/image-signature';
-import { checkRateLimit, rateLimits, rateLimitResponse } from '@/lib/security/rate-limit';
+import { rateLimits, rateLimitResponse } from '@/lib/security/rate-limit';
 
 const allowedTypes = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
+const MAX_SLIP_REQUEST_BYTES = 6 * 1024 * 1024;
 
 // SlipOK error code: the slip's receiver is not the account bound to the branch.
 const SLIPOK_WRONG_RECEIVER = 1014;
@@ -89,8 +91,21 @@ export async function handlePromptPaySlip(
     const session = await auth();
     if (!session?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const rateLimit = checkRateLimit(`slip:${session.user.id}`, rateLimits.sensitive);
+    const rateLimit = await consumeAuthRateLimit({
+      namespace: 'slip-verify',
+      identifier: session.user.id!,
+      ...rateLimits.sensitive,
+    }).catch(() => null);
+    if (!rateLimit) return authRateLimitUnavailableResponse();
     if (!rateLimit.success) return rateLimitResponse(rateLimit.resetTime);
+
+    const rawContentLength = request.headers.get('content-length')?.trim();
+    if (rawContentLength !== undefined) {
+      const contentLength = /^\d+$/.test(rawContentLength) ? Number(rawContentLength) : NaN;
+      if (!Number.isSafeInteger(contentLength) || contentLength <= 0 || contentLength > MAX_SLIP_REQUEST_BYTES) {
+        return NextResponse.json({ error: 'ไฟล์ต้องมีขนาดไม่เกิน 5MB' }, { status: 413 });
+      }
+    }
 
     const formData = await request.formData();
     const slipFile = formData.get('slip');

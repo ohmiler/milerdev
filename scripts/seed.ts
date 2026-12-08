@@ -1,4 +1,3 @@
-import { drizzle } from 'drizzle-orm/mysql2';
 import mysql from 'mysql2/promise';
 import * as dotenv from 'dotenv';
 import { createId } from '@paralleldrive/cuid2';
@@ -20,7 +19,6 @@ async function main() {
     const studentPassword = await hashNewPassword(process.env.INITIAL_STUDENT_PASSWORD ?? '');
 
     const connection = await mysql.createConnection(databaseUrl);
-    const db = drizzle(connection);
     const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
 
     console.log('🌱 Seeding database...\n');
@@ -151,7 +149,7 @@ async function main() {
     // =====================
     // DONE
     // =====================
-    console.log('\n🎉 Seed complete! You can now login with:');
+    console.log('\n🎉 Seed complete!');
 
     await connection.end();
 }

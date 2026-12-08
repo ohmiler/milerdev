@@ -118,3 +118,60 @@ test('mobile guest returns to the exact Bundle after registration', async ({ pag
   expect(network.providerRequests, 'credentials journey must not invoke provider mocks').toEqual([]);
   expect(network.blockedRequests, 'credentials journey must not attempt unknown external traffic').toEqual([]);
 });
+
+test('homepage section order, FAQ accordion, static public pages, and retired URL redirects work cleanly', async ({ page }, testInfo) => {
+  const appBaseUrl = testInfo.project.use.baseURL;
+  if (typeof appBaseUrl !== 'string') {
+    throw new Error('Required E2E project must define a baseURL');
+  }
+  const network = await installRequiredE2EProviderMocks(page, appBaseUrl);
+
+  // Homepage ADR 0021 section order and keyboard-accessible FAQ accordion
+  const HOME_SECTION_ORDER = [
+    'hero',
+    'partners',
+    'courses',
+    'lesson-preview',
+    'studio-proof',
+    'reviews',
+    'sponsor',
+    'faq',
+  ] as const;
+  const OPTIONAL_SECTIONS = new Set(['lesson-preview', 'reviews']);
+
+  await page.goto('/');
+  const rendered = await page.locator('[data-home-section]').evaluateAll((sections) =>
+    sections.map((section) => section.getAttribute('data-home-section')),
+  );
+  expect(rendered).toEqual(
+    HOME_SECTION_ORDER.filter((section) => !OPTIONAL_SECTIONS.has(section) || rendered.includes(section)),
+  );
+
+  const faq = page.locator('[data-home-section=faq]');
+  const paymentQuestion = faq.getByRole('button', { name: 'ชำระเงินได้ช่องทางไหนบ้าง?' });
+  await paymentQuestion.focus();
+  await paymentQuestion.press('Enter');
+  await expect(paymentQuestion).toHaveAttribute('aria-expanded', 'true');
+  await expect(faq.getByText(/PromptPay/)).toBeVisible();
+
+  // Static public pages load cleanly
+  for (const path of ['/about', '/faq', '/contact', '/terms', '/privacy']) {
+    const res = await page.goto(path);
+    expect(res?.ok(), `expected ${path} to return 2xx`).toBe(true);
+    await expect(page.locator('main')).toBeVisible();
+  }
+
+  // Retired URLs redirect permanently to active replacements
+  for (const [retiredPath, expectedPathname] of [
+    ['/blog', '/'],
+    ['/blog/welcome-to-milerdev', '/'],
+    ['/handbook', '/'],
+    ['/stack', '/about'],
+  ] as const) {
+    await page.goto(retiredPath);
+    expect(new URL(page.url()).pathname).toBe(expectedPathname);
+  }
+
+  expect(network.providerRequests, 'public pages must not invoke provider mocks').toEqual([]);
+  expect(network.blockedRequests, 'public pages must not attempt unknown external traffic').toEqual([]);
+});

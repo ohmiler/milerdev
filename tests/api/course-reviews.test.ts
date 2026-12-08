@@ -113,6 +113,7 @@ describe('GET /api/courses/[slug]/reviews', () => {
 
     expect(res.status).toBe(200);
     expect(body.reviews[0].displayName).toBe('Somchai');
+    expect(body.reviews[0]).not.toHaveProperty('userName');
     expect(body.pagination).toEqual({ page: 1, limit: 10, total: 1, totalPages: 1 });
 
     // whereArgs[0] is course lookup; whereArgs[1] and whereArgs[2] are list & count queries

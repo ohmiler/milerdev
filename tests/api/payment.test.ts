@@ -5,6 +5,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // ============================================================
 
 vi.mock('@/lib/auth', () => ({ auth: vi.fn() }));
+vi.mock('@/lib/auth/rate-limit', () => ({
+    consumeAuthRateLimit: vi.fn().mockResolvedValue({ success: true, remaining: 10, resetTime: Date.now() + 60000 }),
+    authRateLimitUnavailableResponse: vi.fn().mockImplementation(
+        () => new Response(JSON.stringify({ error: 'Service temporarily unavailable.' }), { status: 503 })
+    ),
+}));
 
 vi.mock('@/lib/commerce/stripe', () => ({
     stripe: {
@@ -147,12 +153,14 @@ vi.mock('@/lib/db', () => ({
 
 import { auth } from '@/lib/auth';
 import { stripe } from '@/lib/commerce/stripe';
+import { consumeAuthRateLimit } from '@/lib/auth/rate-limit';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import { db } from '@/lib/db';
 import { loadPaymentRecipient } from '@/lib/commerce/payment-recipient';
 import { sendEnrollmentEmail, sendPaymentConfirmation } from '@/lib/notifications/email';
 
 const mockedAuth = vi.mocked(auth);
+const mockedAuthRateLimit = vi.mocked(consumeAuthRateLimit);
 const mockedRateLimit = vi.mocked(checkRateLimit);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const mockedStripe = stripe as any;
@@ -196,6 +204,7 @@ function makeJsonRequest(url: string, body: Record<string, unknown>) {
 
 function resetMocks() {
     vi.clearAllMocks();
+    mockedAuthRateLimit.mockResolvedValue({ success: true, remaining: 10, resetTime: Date.now() + 60000 });
     mockDb.selectResults = [];
     mockDb.queryFindFirstResult = null;
     mockDb.insertCalled = false;
@@ -225,9 +234,15 @@ describe('POST /api/stripe/checkout', () => {
     });
 
     it('should return 429 when rate limited', async () => {
-        mockedRateLimit.mockReturnValue({ success: false, remaining: 0, resetTime: Date.now() + 60000 });
+        mockedAuthRateLimit.mockResolvedValueOnce({ success: false, remaining: 0, resetTime: Date.now() + 60000 });
         const res = await callCheckout({ courseId: 'course-1' });
         expect(res.status).toBe(429);
+    });
+
+    it('should fail closed with 503 when durable rate limiting is unavailable', async () => {
+        mockedAuthRateLimit.mockRejectedValueOnce(new Error('db unavailable'));
+        const res = await callCheckout({ courseId: 'course-1' });
+        expect(res.status).toBe(503);
     });
 
     it('should reject unpublished course', async () => {
@@ -952,9 +967,15 @@ describe('POST /api/stripe/bundle-checkout', () => {
     });
 
     it('should return 429 when rate limited', async () => {
-        mockedRateLimit.mockReturnValue({ success: false, remaining: 0, resetTime: Date.now() + 60000 });
+        mockedAuthRateLimit.mockResolvedValueOnce({ success: false, remaining: 0, resetTime: Date.now() + 60000 });
         const res = await callBundleCheckout({ bundleId: 'bundle-1' });
         expect(res.status).toBe(429);
+    });
+
+    it('should fail closed with 503 when durable rate limiting is unavailable', async () => {
+        mockedAuthRateLimit.mockRejectedValueOnce(new Error('db unavailable'));
+        const res = await callBundleCheckout({ bundleId: 'bundle-1' });
+        expect(res.status).toBe(503);
     });
 
     it('should create an immutable bundle attempt with a bound idempotency key', async () => {

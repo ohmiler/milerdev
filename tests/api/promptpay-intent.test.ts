@@ -1,11 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/auth', () => ({ auth: vi.fn() }));
+vi.mock('@/lib/auth/rate-limit', () => ({
+  consumeAuthRateLimit: vi.fn(async () => ({ success: true, remaining: 9, resetTime: Date.now() + 60_000 })),
+  authRateLimitUnavailableResponse: () => new Response(JSON.stringify({ error: 'Service temporarily unavailable.' }), { status: 503 }),
+}));
 vi.mock('@/lib/error-handler', () => ({ logError: vi.fn() }));
 vi.mock('@/lib/security/rate-limit', () => ({
   checkRateLimit: vi.fn(() => ({ success: true, resetTime: Date.now() + 60_000 })),
   rateLimits: { sensitive: { maxRequests: 10, windowMs: 60_000 } },
-  rateLimitResponse: vi.fn(),
+  rateLimitResponse: vi.fn(() => new Response(JSON.stringify({ error: 'Too many requests' }), { status: 429 })),
 }));
 
 const selectQueue: unknown[][] = [];

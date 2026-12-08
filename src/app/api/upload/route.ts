@@ -7,6 +7,7 @@ import { logError } from '@/lib/error-handler';
 
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const MAX_SIZE = 10 * 1024 * 1024; // 10MB
+const MAX_UPLOAD_REQUEST_BYTES = 11 * 1024 * 1024; // 10MB file + multipart framing overhead
 const UPLOAD_RATE_LIMIT = { maxRequests: 10, windowMs: 60 * 1000 };
 
 export async function POST(request: Request) {
@@ -18,6 +19,17 @@ export async function POST(request: Request) {
         const rateLimit = checkRateLimit(`upload:${session.user.id}`, UPLOAD_RATE_LIMIT);
         if (!rateLimit.success) {
             return rateLimitResponse(rateLimit.resetTime);
+        }
+
+        const rawContentLength = request.headers.get("content-length")?.trim();
+        if (rawContentLength !== undefined) {
+            const contentLength = /^\d+$/.test(rawContentLength) ? Number(rawContentLength) : NaN;
+            if (!Number.isSafeInteger(contentLength) || contentLength <= 0 || contentLength > MAX_UPLOAD_REQUEST_BYTES) {
+                return NextResponse.json(
+                    { error: "ไฟล์ต้องมีขนาดไม่เกิน 10MB" },
+                    { status: 413 }
+                );
+            }
         }
 
         const formData = await request.formData();

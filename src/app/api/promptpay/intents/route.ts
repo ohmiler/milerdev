@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { auth } from '@/lib/auth';
+import { authRateLimitUnavailableResponse, consumeAuthRateLimit } from '@/lib/auth/rate-limit';
 import { requirePublishedBundleCourses, requireReadyBundleCourses } from '@/lib/commerce/bundle-commerce';
 import { COURSE_NOT_READY, requireCourseHasLessons } from '@/lib/courses/availability';
 import { db } from '@/lib/db';
@@ -42,7 +43,12 @@ export async function POST(request: Request) {
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
-    const rateLimit = checkRateLimit(`promptpay-intent:${session.user.id}`, rateLimits.sensitive);
+    const rateLimit = await consumeAuthRateLimit({
+      namespace: 'promptpay-intent',
+      identifier: session.user.id!,
+      ...rateLimits.sensitive,
+    }).catch(() => null);
+    if (!rateLimit) return authRateLimitUnavailableResponse();
     if (!rateLimit.success) return rateLimitResponse(rateLimit.resetTime);
 
     const parsed = intentSchema.safeParse(await request.json().catch(() => null));

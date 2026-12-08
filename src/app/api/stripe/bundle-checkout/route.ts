@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from 'zod';
 import { auth } from "@/lib/auth";
+import { authRateLimitUnavailableResponse, consumeAuthRateLimit } from "@/lib/auth/rate-limit";
 import { stripe } from "@/lib/commerce/stripe";
 import { db } from "@/lib/db";
 import { bundles, bundleCourses, courses, enrollments, lessons, payments } from "@/lib/db/schema";
 import { eq, asc, and, count, inArray } from "drizzle-orm";
-import { checkRateLimit, rateLimits, rateLimitResponse } from "@/lib/security/rate-limit";
+import { rateLimits, rateLimitResponse } from "@/lib/security/rate-limit";
 import { requirePublishedBundleCourses, requireReadyBundleCourses } from '@/lib/commerce/bundle-commerce';
 import { logError } from '@/lib/error-handler';
 import { stripeBundleDescription } from '@/lib/commerce/checkout-text';
@@ -28,7 +29,14 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
-        const rateLimit = checkRateLimit(`checkout:${session.user.id}`, rateLimits.sensitive);
+        const rateLimit = await consumeAuthRateLimit({
+            namespace: "stripe-checkout",
+            identifier: session.user.id!,
+            ...rateLimits.sensitive,
+        }).catch(() => null);
+        if (!rateLimit) {
+            return authRateLimitUnavailableResponse();
+        }
         if (!rateLimit.success) {
             return rateLimitResponse(rateLimit.resetTime);
         }

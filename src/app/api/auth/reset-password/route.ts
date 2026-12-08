@@ -76,6 +76,21 @@ export async function POST(request: Request) {
             }
         }
 
+        // Global circuit breaker — cap total password-reset emails across all IPs.
+        const globalLimit = await consumeAuthRateLimit({
+            namespace: 'reset-global-hour',
+            identifier: 'all',
+            maxRequests: 120,
+            windowMs: RESET_TOKEN_TTL_MS,
+        }).catch(() => null);
+
+        if (!globalLimit) {
+            return authRateLimitUnavailableResponse();
+        }
+        if (!globalLimit.success) {
+            return rateLimitResponse(globalLimit.resetTime);
+        }
+
         const { pathname: returnTo } = resolveSafeAuthReturn(validation.data.callbackUrl);
 
         // What happens next depends on the account: a missing, deactivated or recently reset one

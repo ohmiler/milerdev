@@ -7,6 +7,7 @@ type QueryCall = {
 
 const mocks = vi.hoisted(() => ({
   auth: vi.fn(),
+  logAudit: vi.fn(),
   logError: vi.fn(),
   selectResults: [] as unknown[][],
   queryCalls: [] as QueryCall[],
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/auth', () => ({ auth: mocks.auth }));
+vi.mock('@/lib/auditLog', () => ({ logAudit: mocks.logAudit }));
 vi.mock('@/lib/error-handler', () => ({ logError: mocks.logError }));
 vi.mock('@/lib/db', () => {
   const select = () => {
@@ -118,6 +120,11 @@ describe('GET /api/admin/reports/export', () => {
     expect(text).toContain(
       `pay-1,1500.00,completed,promptpay,${createdAt.toISOString()},'=CMD(),user@example.com,"Course, ""Special"""\n`,
     );
+    expect(mocks.logAudit).toHaveBeenCalledWith(expect.objectContaining({
+      userId: 'admin-1',
+      action: 'create',
+      entityType: 'reports_export',
+    }));
   });
 
   it('streams multiple batches when a full batch of 250 rows is returned', async () => {
@@ -255,6 +262,18 @@ describe('GET /api/admin/reports/export', () => {
     expect(mocks.logError).toHaveBeenCalledWith(
       expect.any(Error),
       { action: 'admin.reports.export.export_failed' },
+    );
+  });
+
+  it('logs structured error and errors the stream cleanly when a mid-stream batch query fails', async () => {
+    mocks.shouldThrow = true;
+
+    const res = await GET(new Request('http://localhost/api/admin/reports/export?type=payments'));
+    expect(res.status).toBe(200);
+    await expect(res.text()).rejects.toThrow('DB export failure');
+    expect(mocks.logError).toHaveBeenCalledWith(
+      expect.any(Error),
+      { action: 'admin.reports.export.stream_failed' },
     );
   });
 });

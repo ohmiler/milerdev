@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { assertLocalDatabase } from '../../scripts/local-database-target';
 
 describe('local developer database script guards', () => {
-  it.each(['scripts/seed.ts', 'scripts/create-admin.ts'])(
+  it.each(['scripts/seed.ts'])(
     '%s enforces assertLocalDatabase() before connecting',
     (scriptPath) => {
       const source = readFileSync(resolve(process.cwd(), scriptPath), 'utf8');

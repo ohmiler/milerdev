@@ -35,7 +35,13 @@ export function restrictAccountLinking<T extends AccountLinkingAdapter>(adapter:
             if (!newUserIds.delete(account.userId)) {
                 throw new OAuthAccountNotLinkedError('Account linking requires account recovery');
             }
-            await linkAccount(account);
+            // Never persist unused OAuth bearer/identity tokens at rest in MySQL.
+            const sanitizedAccount = { ...account };
+            delete sanitizedAccount.access_token;
+            delete sanitizedAccount.refresh_token;
+            delete sanitizedAccount.id_token;
+            delete sanitizedAccount.session_state;
+            await linkAccount(sanitizedAccount);
         },
     };
 }
