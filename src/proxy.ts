@@ -33,13 +33,20 @@ const MULTIPART_API_PATHS = new Set([
 ]);
 const DELEGATED_NEXTAUTH_EXACT_PATHS = new Set([
     '/api/auth/signout',
+    '/api/auth/sign-out',
     '/api/auth/session',
+    '/api/auth/get-session',
     '/api/auth/csrf',
     '/api/auth/providers',
     '/api/auth/error',
     '/api/auth/verify-request',
+    '/api/auth/credentials/signin',
 ]);
-const DELEGATED_NEXTAUTH_PREFIXES = ['/api/auth/signin', '/api/auth/callback'] as const;
+const DELEGATED_NEXTAUTH_PREFIXES = [
+    '/api/auth/signin',
+    '/api/auth/sign-in',
+    '/api/auth/callback',
+] as const;
 const PRIVATE_API_PREFIXES = [
     '/api/admin',
     '/api/enrollments',
@@ -372,7 +379,9 @@ function createInvalidAuthSigninResponse(request: NextRequest, pathname: string)
 export function proxy(request: NextRequest) {
     const pathname = request.nextUrl.pathname;
     const isAdminApiRoute = matchesPathPrefix(pathname, '/api/admin');
-    const isCredentialsCallbackRoute = pathname === '/api/auth/callback/credentials';
+    const isCredentialsCallbackRoute =
+        pathname === '/api/auth/credentials/signin'
+        || pathname === '/api/auth/callback/credentials';
 
     if (isUnsupportedServerActionRequest(request)) {
         return createInvalidServerActionResponse(request, pathname);

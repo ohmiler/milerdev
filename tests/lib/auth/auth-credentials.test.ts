@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ACCOUNT_LOGIN_LIMIT, authorizeCredentials, MAX_CREDENTIAL_EMAIL_LENGTH, NO_ACCOUNT_PASSWORD_HASH } from '@/lib/auth/credentials';
 import { hashPasswordDigest, verifyPassword } from '@/lib/auth/password-storage';
 import { applyJwtSessionPolicy } from '@/lib/auth/session';
-import type { JWT } from 'next-auth/jwt';
+import type { AppAuthToken as JWT } from '@/lib/auth/types';
 
 const request = new Request('https://example.test/api/auth/callback/credentials', {
     method: 'POST',

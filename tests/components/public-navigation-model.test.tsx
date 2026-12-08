@@ -16,9 +16,9 @@ const navigationMocks = vi.hoisted(() => ({
 }));
 
 vi.mock('next/navigation', () => ({ usePathname: () => navigationMocks.pathname }));
-vi.mock('next-auth/react', () => ({ useSession: () => navigationMocks.sessionResult }));
+vi.mock('@/lib/auth-client', () => ({ useSession: () => navigationMocks.sessionResult }));
 
-import type { Session } from 'next-auth';
+import type { AppSession as Session } from '@/lib/auth/types';
 import PublicNavigationBar from '@/components/layout/PublicNavigationBar';
 
 function renderNavigation(initialSession?: Session | null) {

@@ -26,7 +26,10 @@ export function writeLocalAdmin(
       .for('update');
     const plan = planLocalAdminWrite(existing ?? null, { ...options, passwordHash, now, newId: createId() });
     if (plan.action === 'insert') await tx.insert(schema.users).values(plan.values);
-    else await tx.update(schema.users).set(plan.values).where(eq(schema.users.id, plan.id));
+    else {
+      await tx.update(schema.users).set(plan.values).where(eq(schema.users.id, plan.id));
+      await tx.delete(schema.authSessions).where(eq(schema.authSessions.userId, plan.id));
+    }
     return plan;
   });
 }

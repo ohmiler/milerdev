@@ -1,8 +1,8 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import type { Session } from 'next-auth';
-import { signOut } from 'next-auth/react';
+import type { AppSession as Session } from '@/lib/auth/types';
+import { signOut } from '@/lib/auth-client';
 import PromotionBar from '@/components/promotion/PromotionBar';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import type { SitePromotion } from '@/lib/courses/promotion-display';

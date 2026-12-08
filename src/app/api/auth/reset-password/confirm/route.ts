@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { users } from '@/lib/db/schema';
 import { eq, and, gt, isNull, sql } from 'drizzle-orm';
 import { hashNewPassword } from '@/lib/auth/password-storage';
+import { revokeUserAuthSessions } from '@/lib/auth/revoked-sessions';
 import { z } from 'zod';
 import { getClientThrottleKey, rateLimits, rateLimitResponse } from '@/lib/security/rate-limit';
 import {
@@ -101,6 +102,8 @@ export async function POST(request: Request) {
         if (updateResult[0]?.affectedRows !== 1) {
             return invalidResetLinkResponse();
         }
+
+        await revokeUserAuthSessions(user.id).catch(() => undefined);
 
         return NextResponse.json({
             message: 'ตั้งรหัสผ่านใหม่สำเร็จ',

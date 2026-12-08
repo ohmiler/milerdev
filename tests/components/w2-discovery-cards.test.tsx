@@ -43,7 +43,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-vi.mock('next-auth/react', () => ({
+vi.mock('@/lib/auth-client', () => ({
   useSession: () => ({ data: bundleMocks.session, status: bundleMocks.session ? 'authenticated' : 'unauthenticated' }),
 }));
 

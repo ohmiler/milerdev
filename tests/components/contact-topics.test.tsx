@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { useSession } = vi.hoisted(() => ({ useSession: vi.fn() }));
-vi.mock('next-auth/react', () => ({ useSession }));
+vi.mock('@/lib/auth-client', () => ({ useSession }));
 
 import ContactForm from '@/components/contact/ContactForm';
 import { CONTACT_TOPICS } from '@/lib/content/contact';

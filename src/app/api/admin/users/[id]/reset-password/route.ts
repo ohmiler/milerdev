@@ -5,6 +5,7 @@ import { db } from '@/lib/db';
 import { users } from '@/lib/db/schema';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import { hashNewPassword } from '@/lib/auth/password-storage';
+import { revokeUserAuthSessions } from '@/lib/auth/revoked-sessions';
 import { newPasswordSchema } from '@/lib/auth/password-validation';
 import { PasswordSecurityError } from '@/lib/auth/password-errors';
 import { z } from 'zod';
@@ -79,6 +80,8 @@ export async function POST(request: Request, { params }: RouteParams) {
         { status: 409 }
       );
     }
+
+    await revokeUserAuthSessions(id).catch(() => undefined);
 
     await logAudit({
       userId: session.user.id,

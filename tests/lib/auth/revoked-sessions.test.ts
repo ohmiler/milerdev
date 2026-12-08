@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { JWT } from 'next-auth/jwt';
+import type { AppAuthToken as JWT } from '@/lib/auth/types';
 
 const mocks = vi.hoisted(() => ({
     selectLimit: vi.fn(),
