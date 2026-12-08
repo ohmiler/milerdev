@@ -11,6 +11,9 @@ export default defineConfig({
     entrypoint: "./worker/index.ts",
     compatibilityDate: "2026-12-08",
     compatibilityFlags: ["nodejs_compat"],
+    domains: ["milerdev.com", "www.milerdev.com"],
+    workersDev: false,
+    previewUrls: false,
     placement: { mode: "smart" },
     observability: { enabled: true },
     assets: {
