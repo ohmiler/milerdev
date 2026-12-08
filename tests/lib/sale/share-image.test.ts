@@ -9,8 +9,10 @@ import {
   MAX_COVER_BYTES,
   parseThemeColors,
   readFontFileUrl,
+  SHARE_IMAGE_THEME_COLORS,
   shareImageCoverUrl,
   toImageDataUri,
+  toStaticAssetDataUri,
 } from '@/lib/sale/share-image';
 
 describe('share image font', () => {
@@ -101,6 +103,7 @@ describe('share image colours', () => {
     const { readFileSync } = await import('node:fs');
     const colors = parseThemeColors(readFileSync('src/app/globals.css', 'utf8'));
 
+    expect(colors).toEqual(SHARE_IMAGE_THEME_COLORS);
     expect(colors).toEqual({
       background: '#ffffff',
       ink: '#0f172a',
@@ -263,6 +266,28 @@ describe('share image covers', () => {
 
     const uri = await toImageDataUri('/images/cover.png');
     expect(uri).toBe(`data:image/png;base64,${Buffer.from(pngBytes).toString('base64')}`);
+  });
+
+  it('fetches local static image assets without /_next/image and rejects unsafe paths', async () => {
+    const jpegBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(jpegBytes, {
+        status: 200,
+        headers: { 'content-type': 'image/jpeg' },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const uri = await toStaticAssetDataUri('/sponsors/hostinger/share-background.jpg', 'https://milerdev.com');
+    expect(uri).toBe(`data:image/jpeg;base64,${Buffer.from(jpegBytes).toString('base64')}`);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://milerdev.com/sponsors/hostinger/share-background.jpg',
+      expect.objectContaining({ redirect: 'error', signal: expect.any(AbortSignal) }),
+    );
+
+    await expect(toStaticAssetDataUri('//evil.example/a.jpg', 'https://milerdev.com')).rejects.toThrow('Static asset path');
+    await expect(toStaticAssetDataUri('/sponsors/../secret.jpg', 'https://milerdev.com')).rejects.toThrow('Static asset path');
+    await expect(toStaticAssetDataUri('/sponsors/bg.jpg?x=1', 'https://milerdev.com')).rejects.toThrow('Static asset path');
   });
 });
 

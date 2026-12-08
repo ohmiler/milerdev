@@ -263,18 +263,42 @@ export async function toImageDataUri(value: string): Promise<string> {
   const url = shareImageCoverUrl(value);
   if (!url) throw new Error('Cover has no allowed address');
 
+  return fetchImageDataUri(url, 'Cover');
+}
+
+/**
+ * Fetches a local static image asset from the site origin without resizing it through `/_next/image`,
+ * avoiding runtime filesystem reads so OG routes work on Cloudflare Workers as well as Node.js.
+ */
+export async function toStaticAssetDataUri(pathname: string, origin: string = SITE_URL): Promise<string> {
+  const safeOrigin = parseTrustedOrigin(origin);
+  if (!safeOrigin) throw new Error('Static asset origin is not valid');
+  if (
+    !pathname.startsWith('/') ||
+    pathname.startsWith('//') ||
+    pathname.includes('..') ||
+    pathname.includes('\\') ||
+    /[?#\s]/.test(pathname)
+  ) {
+    throw new Error('Static asset path is not allowed');
+  }
+
+  return fetchImageDataUri(`${safeOrigin}${pathname}`, 'Static asset');
+}
+
+async function fetchImageDataUri(url: string, label: string): Promise<string> {
   // PNG, JPEG or GIF only: the optimizer would otherwise answer with WebP or AVIF, which the renderer cannot read.
   const response = await fetch(url, {
     headers: { Accept: 'image/png,image/jpeg,image/gif' },
     redirect: 'error',
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
-  if (!response.ok) throw new Error(`Cover failed: ${response.status}`);
+  if (!response.ok) throw new Error(`${label} failed: ${response.status}`);
 
   const type = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
-  if (!/^image\/(png|jpeg|gif)$/.test(type)) throw new Error(`Cover type not supported: ${type}`);
+  if (!/^image\/(png|jpeg|gif)$/.test(type)) throw new Error(`${label} type not supported: ${type}`);
 
-  const bytes = await readResponseBytesWithLimit(response, MAX_COVER_BYTES, 'Cover');
+  const bytes = await readResponseBytesWithLimit(response, MAX_COVER_BYTES, label);
   return `data:${type};base64,${bytes.toString('base64')}`;
 }
 
@@ -336,6 +360,21 @@ export type ShareImageColors = {
   /** The dark theme's discount colour, readable on navy. */
   discountOnNavy: string;
   linkOnNavy: string;
+};
+
+/**
+ * Static mirror of the theme tokens in `src/app/globals.css` so OG routes do not read
+ * the filesystem at runtime. Verified against `parseThemeColors(globals.css)` in unit tests.
+ */
+export const SHARE_IMAGE_THEME_COLORS: ShareImageColors = {
+  background: '#ffffff',
+  ink: '#0f172a',
+  muted: '#475569',
+  navy: '#0b1526',
+  navyRaised: '#13223b',
+  discount: '#c2410c',
+  discountOnNavy: '#fdba74',
+  linkOnNavy: '#38bdf8',
 };
 
 /**
