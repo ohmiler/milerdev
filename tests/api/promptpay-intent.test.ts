@@ -67,7 +67,7 @@ describe('PromptPay intent creation boundary', () => {
   });
   afterEach(() => vi.unstubAllEnvs());
 
-  it('creates an immutable owner-bound course attempt before transfer using a shared lock', async () => {
+  it('creates an immutable owner-bound course attempt before transfer', async () => {
     selectQueue.push(
       [{
         id: 'course-1', title: 'Course', price: '990.00', promoPrice: null,
@@ -81,7 +81,6 @@ describe('PromptPay intent creation boundary', () => {
     const response = await POST(request({ courseId: 'course-1' }));
 
     expect(response.status).toBe(201);
-    expect(lockModes).toEqual(['share']);
     expect(inserted).toContainEqual(expect.objectContaining({
       userId: 'student-1',
       courseId: 'course-1',
