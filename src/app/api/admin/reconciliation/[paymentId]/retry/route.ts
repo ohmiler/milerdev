@@ -3,6 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
+import { getAffectedRows } from '@/lib/db/compat';
 import { activePaymentColumns, type ActivePayment } from '@/lib/db/projections';
 import { auditLogs, courses, payments, users } from '@/lib/db/schema';
 import { sendEnrollmentEmail, sendPaymentConfirmation } from '@/lib/notifications/email';
@@ -16,13 +17,6 @@ const reconciliationActionSchema = z.object({
 }).strict();
 
 class ReconciliationConflict extends Error {}
-
-function getAffectedRows(result: unknown): number | null {
-  const candidate = Array.isArray(result) ? result[0] : result;
-  if (!candidate || typeof candidate !== 'object' || !('affectedRows' in candidate)) return null;
-  const affectedRows = Number((candidate as { affectedRows: unknown }).affectedRows);
-  return Number.isFinite(affectedRows) ? affectedRows : null;
-}
 
 // POST /api/admin/reconciliation/[paymentId]/retry
 export async function POST(

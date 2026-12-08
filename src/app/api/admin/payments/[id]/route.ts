@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { logError } from '@/lib/error-handler';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
+import { getAffectedRows } from '@/lib/db/compat';
 import { activePaymentColumns } from '@/lib/db/projections';
 import { auditLogs, payments, enrollments, bundleCourses } from '@/lib/db/schema';
 import { eq, and, asc, isNull, ne, sql } from 'drizzle-orm';
@@ -59,13 +60,6 @@ const paymentStatusActionSchema = z.object({
 }).strict();
 
 class PaymentStatusConflict extends Error {}
-
-function getAffectedRows(result: unknown): number | null {
-  const candidate = Array.isArray(result) ? result[0] : result;
-  if (!candidate || typeof candidate !== 'object' || !('affectedRows' in candidate)) return null;
-  const affectedRows = Number((candidate as { affectedRows: unknown }).affectedRows);
-  return Number.isFinite(affectedRows) ? affectedRows : null;
-}
 
 // PUT /api/admin/payments/[id] - Update payment status
 export async function PUT(request: Request, { params }: RouteParams) {

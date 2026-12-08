@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 
 import { db } from '@/lib/db';
+import { getAffectedRowsOrZero as affectedRows } from '@/lib/db/compat';
 import { activePaymentColumns, type ActivePayment } from '@/lib/db/projections';
 import {
   bundleCourses,
@@ -18,12 +19,6 @@ import {
 
 type TargetType = 'course' | 'bundle';
 type DatabaseTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-function affectedRows(result: unknown): number {
-  const candidate = Array.isArray(result) ? result[0] : result;
-  if (!candidate || typeof candidate !== 'object' || !('affectedRows' in candidate)) return 0;
-  return Number((candidate as { affectedRows: unknown }).affectedRows) || 0;
-}
 
 export async function claimPromptPayIntent({
   paymentId,

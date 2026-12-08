@@ -4,7 +4,8 @@ import { eq, and } from 'drizzle-orm';
 import { createId } from '@paralleldrive/cuid2';
 
 /**
- * Check if a MySQL error is a duplicate key error (ER_DUP_ENTRY).
+ * Check if a database error is a duplicate key / unique constraint violation
+ * across MySQL (`ER_DUP_ENTRY`) and SQLite / Cloudflare D1 (`SQLITE_CONSTRAINT_*`).
  */
 export function isDuplicateKeyError(error: unknown): boolean {
     const seen = new Set<Error>();
@@ -16,11 +17,26 @@ export function isDuplicateKeyError(error: unknown): boolean {
             error = error.cause;
             continue;
         }
-        if ('code' in error && typeof error.code === 'string') {
-            return error.code === 'ER_DUP_ENTRY';
-        }
         const msg = error.message || '';
-        return msg.includes('Duplicate entry') || msg.includes('ER_DUP_ENTRY') || msg.includes('UNIQUE constraint');
+        if ('code' in error && typeof error.code === 'string') {
+            if (
+                error.code === 'ER_DUP_ENTRY' ||
+                error.code === 'SQLITE_CONSTRAINT_UNIQUE' ||
+                error.code === 'SQLITE_CONSTRAINT_PRIMARYKEY'
+            ) {
+                return true;
+            }
+            if (error.code === 'SQLITE_CONSTRAINT') {
+                return msg.includes('UNIQUE constraint') || msg.includes('PRIMARY KEY constraint');
+            }
+            return false;
+        }
+        return (
+            msg.includes('Duplicate entry') ||
+            msg.includes('ER_DUP_ENTRY') ||
+            msg.includes('UNIQUE constraint') ||
+            msg.includes('PRIMARY KEY constraint')
+        );
     }
     return false;
 }

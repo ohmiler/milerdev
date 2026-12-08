@@ -6,6 +6,7 @@ import {
     type AuditLogParams,
 } from '@/lib/auditLog';
 import { db } from '@/lib/db';
+import { getAffectedRowsOrZero as getAffectedRows } from '@/lib/db/compat';
 import {
     auditLogs,
     bundleCourses,
@@ -179,13 +180,6 @@ export function createCourseLifecycleService(store: CourseLifecycleStore) {
 }
 
 type DatabaseTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-function getAffectedRows(databaseResult: unknown): number {
-    const candidate = Array.isArray(databaseResult) ? databaseResult[0] : databaseResult;
-    if (!candidate || typeof candidate !== 'object' || !('affectedRows' in candidate)) return 0;
-    const affectedRows = Number((candidate as { affectedRows: unknown }).affectedRows);
-    return Number.isFinite(affectedRows) ? affectedRows : 0;
-}
 
 function createTransactionAdapter(tx: DatabaseTransaction): CourseLifecycleTransaction {
     return {
