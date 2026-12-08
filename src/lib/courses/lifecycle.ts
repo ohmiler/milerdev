@@ -6,6 +6,7 @@ import {
     type AuditLogParams,
 } from '@/lib/auditLog';
 import { db } from '@/lib/db';
+import { getAffectedRowsOrZero as getAffectedRows } from '@/lib/db/compat';
 import {
     auditLogs,
     bundleCourses,
@@ -178,16 +179,9 @@ export function createCourseLifecycleService(store: CourseLifecycleStore) {
     };
 }
 
-type DatabaseTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type DatabaseExecutor = typeof db;
 
-function getAffectedRows(databaseResult: unknown): number {
-    const candidate = Array.isArray(databaseResult) ? databaseResult[0] : databaseResult;
-    if (!candidate || typeof candidate !== 'object' || !('affectedRows' in candidate)) return 0;
-    const affectedRows = Number((candidate as { affectedRows: unknown }).affectedRows);
-    return Number.isFinite(affectedRows) ? affectedRows : 0;
-}
-
-function createTransactionAdapter(tx: DatabaseTransaction): CourseLifecycleTransaction {
+function createTransactionAdapter(tx: DatabaseExecutor): CourseLifecycleTransaction {
     return {
         async lockActiveAdmin(actorId) {
             const rows = await tx
@@ -197,8 +191,7 @@ function createTransactionAdapter(tx: DatabaseTransaction): CourseLifecycleTrans
                     eq(users.id, actorId),
                     eq(users.role, 'admin'),
                     isNull(users.deactivatedAt),
-                ))
-                .for('update');
+                ));
             return rows.length === 1;
         },
         async lockCourse(courseId) {
@@ -210,8 +203,7 @@ function createTransactionAdapter(tx: DatabaseTransaction): CourseLifecycleTrans
                     status: courses.status,
                 })
                 .from(courses)
-                .where(eq(courses.id, courseId))
-                .for('update');
+                .where(eq(courses.id, courseId));
             return rows[0] ?? null;
         },
         lockPublishedBundles(courseId) {
@@ -226,8 +218,7 @@ function createTransactionAdapter(tx: DatabaseTransaction): CourseLifecycleTrans
                     eq(bundleCourses.courseId, courseId),
                     eq(bundles.status, 'published'),
                 ))
-                .orderBy(asc(bundles.id))
-                .for('update');
+                .orderBy(asc(bundles.id));
         },
         async updateCourseStatus(courseId, expectedStatus, nextStatus) {
             return getAffectedRows(await tx
@@ -247,7 +238,7 @@ function createTransactionAdapter(tx: DatabaseTransaction): CourseLifecycleTrans
 
 const drizzleCourseLifecycleStore: CourseLifecycleStore = {
     transaction(work) {
-        return db.transaction((tx) => work(createTransactionAdapter(tx)));
+        return work(createTransactionAdapter(db));
     },
 };
 

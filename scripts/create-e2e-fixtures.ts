@@ -1,88 +1,51 @@
-import { drizzle } from 'drizzle-orm/mysql2';
-import mysql, { type RowDataPacket } from 'mysql2/promise';
+import { drizzle } from 'drizzle-orm/d1';
 
 import { E2E_FIXTURES } from '../e2e/fixtures';
+import { createNodeSqliteD1, type LocalD1Database } from '../src/lib/db/node-d1-adapter';
 import * as schema from '../src/lib/db/schema';
-import {
-  assertE2EFixtureDatabaseReady,
-  REQUIRED_E2E_TABLES,
-} from './e2e-fixture-database';
-import { parseE2EFixtureTarget } from './e2e-fixture-target';
+import { REQUIRED_E2E_TABLES } from './e2e-fixture-database';
 
 class E2EFixtureError extends Error {}
 
-type CountRow = RowDataPacket & { count: number | string };
-type IdentityRow = RowDataPacket & {
-  databaseName: string | null;
-  serverPort: number;
-};
-type TableRow = RowDataPacket & { tableName: string };
-
 const FIXED_TIME = new Date('2026-01-15T02:00:00.000Z');
 
-async function queryCount(
-  connection: mysql.Connection,
-  statement: string,
-  values: unknown[] = [],
-): Promise<number> {
-  const [rows] = await connection.query<CountRow[]>(statement, values);
-  return Number(rows[0]?.count ?? 0);
+function assertE2ESqlitePath(rawPath: string | undefined): string {
+  const trimmed = rawPath?.trim() ?? '';
+  if (!trimmed || !trimmed.toLowerCase().includes('milerdev_e2e')) {
+    throw new E2EFixtureError(
+      'Refusing to seed fixtures: E2E_SQLITE_DB_PATH (or SQLITE_DB_PATH) must point to a dedicated milerdev_e2e SQLite file',
+    );
+  }
+  return trimmed;
 }
 
-function quoteIdentifier(identifier: string): string {
-  return `\`${identifier.replace(/`/g, '``')}\``;
-}
-
-async function inspectDatabase(
-  connection: mysql.Connection,
-  target: ReturnType<typeof parseE2EFixtureTarget>,
-) {
-  const [identityRows] = await connection.query<IdentityRow[]>(
-    'SELECT DATABASE() AS databaseName, @@port AS serverPort',
-  );
-  const identity = identityRows[0];
-
-  if (
-    identity?.databaseName !== target.database
-    || Number(identity.serverPort) !== target.port
-  ) {
-    return {
-      databaseName: identity?.databaseName ?? null,
-      serverPort: Number(identity?.serverPort ?? 0),
-      migrationCount: 0,
-      missingTables: [...REQUIRED_E2E_TABLES],
-      existingDomainRows: 0,
-    };
+function inspectDatabase(localD1: LocalD1Database) {
+  const tableRows = localD1.$sqlite
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+    .all() as Array<{ name: string }>;
+  const tableNames = new Set(tableRows.map((row) => row.name));
+  const missingTables = REQUIRED_E2E_TABLES.filter((table) => !tableNames.has(table));
+  if (missingTables.length > 0) {
+    throw new E2EFixtureError(`Missing required E2E tables: ${missingTables.join(', ')}`);
   }
 
-  const [tableRows] = await connection.query<TableRow[]>(
-    `SELECT table_name AS tableName
-     FROM information_schema.tables
-     WHERE table_schema = ? AND table_type = 'BASE TABLE'`,
-    [target.database],
-  );
-  const tableNames = new Set(tableRows.map(({ tableName }) => tableName));
-  const missingTables = REQUIRED_E2E_TABLES.filter((table) => !tableNames.has(table));
   const migrationCount = tableNames.has('__drizzle_migrations')
-    ? await queryCount(connection, 'SELECT COUNT(*) AS count FROM `__drizzle_migrations`')
+    ? Number((localD1.$sqlite.prepare('SELECT COUNT(*) AS count FROM "__drizzle_migrations"').get() as { count: number } | undefined)?.count ?? 0)
     : 0;
-  const domainTables = [...tableNames].filter((table) => table !== '__drizzle_migrations');
-  const existingDomainRows = domainTables.length === 0
-    ? 0
-    : await queryCount(
-        connection,
-        `SELECT SUM(row_count) AS count FROM (${domainTables
-          .map((table) => `SELECT COUNT(*) AS row_count FROM ${quoteIdentifier(table)}`)
-          .join(' UNION ALL ')}) AS domain_counts`,
-      );
+  if (migrationCount < 1) {
+    throw new E2EFixtureError('Refusing to seed fixtures: database has no applied Drizzle migrations');
+  }
 
-  return {
-    databaseName: identity.databaseName,
-    serverPort: Number(identity.serverPort),
-    migrationCount,
-    missingTables,
-    existingDomainRows,
-  };
+  const domainTables = [...tableNames].filter((table) => table !== '__drizzle_migrations');
+  let existingDomainRows = 0;
+  for (const table of domainTables) {
+    const escaped = table.replace(/"/g, '""');
+    const row = localD1.$sqlite.prepare(`SELECT COUNT(*) AS count FROM "${escaped}"`).get() as { count: number } | undefined;
+    existingDomainRows += Number(row?.count ?? 0);
+  }
+  if (existingDomainRows > 0) {
+    throw new E2EFixtureError(`Refusing to seed fixtures: target database already contains ${existingDomainRows} rows`);
+  }
 }
 
 function assertExactIds(label: string, actual: string[], expected: string[]): void {
@@ -93,13 +56,7 @@ function assertExactIds(label: string, actual: string[], expected: string[]): vo
   }
 }
 
-function createFixtureDatabase(connection: mysql.Connection) {
-  return drizzle(connection, { schema, mode: 'default' });
-}
-
-async function assertFixtureReadback(
-  fixtureDb: ReturnType<typeof createFixtureDatabase>,
-): Promise<void> {
+async function assertFixtureReadback(fixtureDb: ReturnType<typeof drizzle<typeof schema>>): Promise<void> {
   const [
     seededUsers,
     seededCourses,
@@ -123,26 +80,10 @@ async function assertFixtureReadback(
     ...Object.values(E2E_FIXTURES.buyers),
   ];
   assertExactIds('user', seededUsers.map(({ id }) => id), expectedUsers.map(({ id }) => id));
-  assertExactIds(
-    'course',
-    seededCourses.map(({ id }) => id),
-    Object.values(E2E_FIXTURES.courses).map(({ id }) => id),
-  );
-  assertExactIds(
-    'enrollment',
-    seededEnrollments.map(({ id }) => id),
-    Object.values(E2E_FIXTURES.enrollments).map(({ id }) => id),
-  );
-  assertExactIds(
-    'payment',
-    seededPayments.map(({ id }) => id),
-    Object.values(E2E_FIXTURES.payments).map(({ id }) => id),
-  );
-  assertExactIds(
-    'certificate',
-    seededCertificates.map(({ id }) => id),
-    Object.values(E2E_FIXTURES.certificates).map(({ id }) => id),
-  );
+  assertExactIds('course', seededCourses.map(({ id }) => id), Object.values(E2E_FIXTURES.courses).map(({ id }) => id));
+  assertExactIds('enrollment', seededEnrollments.map(({ id }) => id), Object.values(E2E_FIXTURES.enrollments).map(({ id }) => id));
+  assertExactIds('payment', seededPayments.map(({ id }) => id), Object.values(E2E_FIXTURES.payments).map(({ id }) => id));
+  assertExactIds('certificate', seededCertificates.map(({ id }) => id), Object.values(E2E_FIXTURES.certificates).map(({ id }) => id));
 
   if (
     seededCourses.some(({ status }) => status !== 'published')
@@ -164,9 +105,7 @@ async function assertFixtureReadback(
     }
   }
 
-  const completedAccess = seededEnrollments.find(
-    ({ id }) => id === E2E_FIXTURES.enrollments.paymentCompleted.id,
-  );
+  const completedAccess = seededEnrollments.find(({ id }) => id === E2E_FIXTURES.enrollments.paymentCompleted.id);
   if (
     completedAccess?.userId !== E2E_FIXTURES.payments.completed.userId
     || Object.values(E2E_FIXTURES.payments)
@@ -176,18 +115,12 @@ async function assertFixtureReadback(
     throw new E2EFixtureError('Payment access fixtures are not isolated by authoritative state');
   }
 
-  const activeCertificate = seededCertificates.find(
-    ({ id }) => id === E2E_FIXTURES.certificates.active.id,
-  );
-  const revokedCertificate = seededCertificates.find(
-    ({ id }) => id === E2E_FIXTURES.certificates.revoked.id,
-  );
+  const activeCertificate = seededCertificates.find(({ id }) => id === E2E_FIXTURES.certificates.active.id);
+  const revokedCertificate = seededCertificates.find(({ id }) => id === E2E_FIXTURES.certificates.revoked.id);
   if (
     activeCertificate?.revokedAt
     || !revokedCertificate?.revokedAt
-    || seededCertificates.some(
-      ({ courseId }) => courseId === E2E_FIXTURES.courses.certificateMissing.id,
-    )
+    || seededCertificates.some(({ courseId }) => courseId === E2E_FIXTURES.courses.certificateMissing.id)
   ) {
     throw new E2EFixtureError('Certificate state fixtures did not match active/revoked/missing');
   }
@@ -202,8 +135,8 @@ async function assertFixtureReadback(
   }
 }
 
-async function seedFixtures(connection: mysql.Connection): Promise<void> {
-  const fixtureDb = createFixtureDatabase(connection);
+async function seedFixtures(localD1: LocalD1Database): Promise<void> {
+  const fixtureDb = drizzle(localD1, { schema });
   const {
     users,
     buyers,
@@ -215,16 +148,16 @@ async function seedFixtures(connection: mysql.Connection): Promise<void> {
     certificates,
   } = E2E_FIXTURES;
 
-  await fixtureDb.transaction(async (tx) => {
-    await tx.insert(schema.users).values(
+  await fixtureDb.batch([
+    fixtureDb.insert(schema.users).values(
       [...Object.values(users), ...Object.values(buyers)].map((user) => ({
         ...user,
         emailVerifiedAt: FIXED_TIME,
         createdAt: FIXED_TIME,
         updatedAt: FIXED_TIME,
       })),
-    );
-    await tx.insert(schema.courses).values(
+    ),
+    fixtureDb.insert(schema.courses).values(
       Object.values(courses).map((course) => ({
         ...course,
         status: 'published' as const,
@@ -232,40 +165,40 @@ async function seedFixtures(connection: mysql.Connection): Promise<void> {
         createdAt: FIXED_TIME,
         updatedAt: FIXED_TIME,
       })),
-    );
-    await tx.insert(schema.lessons).values([
+    ),
+    fixtureDb.insert(schema.lessons).values([
       { ...lessons.paid, title: 'บทเรียนคอร์สชำระเงิน E2E', content: '<p>เนื้อหาทดสอบ</p>', videoDuration: 600, orderIndex: 1, isFreePreview: false, createdAt: FIXED_TIME },
       { ...lessons.freePreview, title: 'บทเรียนทดลองฟรี E2E', content: '<p>เนื้อหาทดลองฟรี</p>', videoDuration: 300, orderIndex: 1, isFreePreview: true, createdAt: FIXED_TIME },
       { ...lessons.certificateMissing, title: 'บทเรียนใบรับรองค้าง E2E', content: '<p>เนื้อหาทดสอบ</p>', videoDuration: 480, orderIndex: 1, isFreePreview: false, createdAt: FIXED_TIME },
       { ...lessons.longThai, title: 'บทเรียนชื่อยาวภาษาไทย E2E', content: '<p>เนื้อหาทดสอบ responsive</p>', videoDuration: 420, orderIndex: 1, isFreePreview: true, createdAt: FIXED_TIME },
-    ]);
-    await tx.insert(schema.enrollments).values([
+    ]),
+    fixtureDb.insert(schema.enrollments).values([
       { ...enrollments.active, enrolledAt: FIXED_TIME, progressPercent: 50 },
       { ...enrollments.certificateActive, enrolledAt: FIXED_TIME, progressPercent: 100, completedAt: FIXED_TIME },
       { ...enrollments.certificateRevoked, enrolledAt: FIXED_TIME, progressPercent: 100, completedAt: FIXED_TIME },
       { ...enrollments.certificateMissing, enrolledAt: FIXED_TIME, progressPercent: 100, completedAt: FIXED_TIME },
       { ...enrollments.paymentCompleted, enrolledAt: FIXED_TIME, progressPercent: 0 },
-    ]);
-    await tx.insert(schema.lessonProgress).values({
+    ]),
+    fixtureDb.insert(schema.lessonProgress).values({
       id: 'e2e-progress-active',
       userId: users.learner.id,
       lessonId: lessons.paid.id,
       completed: false,
       watchTimeSeconds: 180,
       lastWatchedAt: FIXED_TIME,
-    });
-    await tx.insert(schema.bundles).values({
+    }),
+    fixtureDb.insert(schema.bundles).values({
       ...bundle,
       description: 'Bundle deterministic สำหรับ required E2E',
       status: 'published',
       createdAt: FIXED_TIME,
       updatedAt: FIXED_TIME,
-    });
-    await tx.insert(schema.bundleCourses).values([
+    }),
+    fixtureDb.insert(schema.bundleCourses).values([
       { id: 'e2e-bundle-course-paid', bundleId: bundle.id, courseId: courses.paid.id, orderIndex: 0 },
       { id: 'e2e-bundle-course-free', bundleId: bundle.id, courseId: courses.free.id, orderIndex: 1 },
-    ]);
-    await tx.insert(schema.payments).values(
+    ]),
+    fixtureDb.insert(schema.payments).values(
       Object.values(payments).map((payment) => ({
         ...payment,
         courseId: courses.paid.id,
@@ -275,8 +208,8 @@ async function seedFixtures(connection: mysql.Connection): Promise<void> {
         itemTitle: courses.paid.title,
         createdAt: FIXED_TIME,
       })),
-    );
-    await tx.insert(schema.certificates).values([
+    ),
+    fixtureDb.insert(schema.certificates).values([
       {
         ...certificates.active,
         userId: users.learner.id,
@@ -297,32 +230,22 @@ async function seedFixtures(connection: mysql.Connection): Promise<void> {
         revokedAt: FIXED_TIME,
         revokedReason: 'เพิกถอนสำหรับสถานะทดสอบ E2E',
       },
-    ]);
-  });
+    ]),
+  ]);
 
   await assertFixtureReadback(fixtureDb);
 }
 
 async function main(): Promise<void> {
-  const databaseUrl = process.env.E2E_DATABASE_URL;
-  let target;
+  const dbPath = assertE2ESqlitePath(process.env.E2E_SQLITE_DB_PATH || process.env.SQLITE_DB_PATH);
+  const localD1 = createNodeSqliteD1(dbPath);
   try {
-    target = parseE2EFixtureTarget(databaseUrl);
-  } catch (error) {
-    throw new E2EFixtureError(
-      error instanceof Error ? error.message : 'Invalid E2E fixture target',
-    );
-  }
-
-  const connection = await mysql.createConnection(databaseUrl!);
-  try {
-    const state = await inspectDatabase(connection, target);
-    assertE2EFixtureDatabaseReady(target, state);
-    await seedFixtures(connection);
+    inspectDatabase(localD1);
+    await seedFixtures(localD1);
 
     console.log(JSON.stringify({
       status: 'created-and-verified',
-      database: target.database,
+      database: dbPath,
       scenarioCounts: {
         users: Object.keys(E2E_FIXTURES.users).length,
         buyers: Object.keys(E2E_FIXTURES.buyers).length,
@@ -333,7 +256,7 @@ async function main(): Promise<void> {
       canonicalCourseSlug: E2E_FIXTURES.courses.paid.slug,
     }));
   } finally {
-    await connection.end();
+    localD1.close();
   }
 }
 

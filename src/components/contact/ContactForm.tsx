@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useSession } from 'next-auth/react';
+import { useSession } from '@/lib/auth-client';
 import { useEffect, useRef, useState } from 'react';
 import { FeedbackState, PendingButton } from '@/components/status/FeedbackState';
 import { Button } from '@/components/ui/button';

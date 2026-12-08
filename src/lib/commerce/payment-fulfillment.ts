@@ -1,6 +1,7 @@
 import Stripe from 'stripe';
 import { and, eq } from 'drizzle-orm';
 import { db } from '@/lib/db';
+import { getAffectedRows } from '@/lib/db/compat';
 import { activePaymentColumns, type ActivePayment } from '@/lib/db/projections';
 import {
   bundleCourses,
@@ -63,15 +64,6 @@ export function decimalToMinorUnits(value: string): number | null {
   const minorUnits = whole * BigInt(100) + fraction;
   if (minorUnits > BigInt(Number.MAX_SAFE_INTEGER)) return null;
   return Number(minorUnits);
-}
-
-function getAffectedRows(result: unknown): number | null {
-  const candidate = Array.isArray(result) ? result[0] : result;
-  if (!candidate || typeof candidate !== 'object' || !('affectedRows' in candidate)) {
-    return null;
-  }
-  const affectedRows = Number((candidate as { affectedRows: unknown }).affectedRows);
-  return Number.isFinite(affectedRows) ? affectedRows : null;
 }
 
 function getPaymentIntentId(session: Stripe.Checkout.Session): string | null {
@@ -174,19 +166,10 @@ export async function fulfillStripeCheckoutSession({
         .select(activePaymentColumns)
         .from(payments)
         .where(eq(payments.id, identity.paymentId))
-        .limit(1)
-        .for('update');
+        .limit(1);
 
       if (!payment) reject('PAYMENT_NOT_FOUND', true);
 
-      if (event) {
-        await tx.insert(stripeEvents).values({
-          id: event.id,
-          type: event.type,
-          paymentId: identity.paymentId,
-          processedAt: new Date(),
-        });
-      }
       if (payment.method !== 'stripe') reject('PAYMENT_METHOD_MISMATCH');
       if (payment.userId !== identity.userId) reject('PAYMENT_OWNER_MISMATCH');
 
@@ -214,6 +197,15 @@ export async function fulfillStripeCheckoutSession({
       }
       if (payment.status === 'completed' && payment.stripePaymentId && payment.stripePaymentId !== paymentIntentId) {
         reject('PAYMENT_INTENT_MISMATCH');
+      }
+
+      if (event) {
+        await tx.insert(stripeEvents).values({
+          id: event.id,
+          type: event.type,
+          paymentId: identity.paymentId,
+          processedAt: new Date(),
+        });
       }
 
       const wasCompleted = payment.status === 'completed';

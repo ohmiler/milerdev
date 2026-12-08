@@ -4,7 +4,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }) }));
-vi.mock('next-auth/react', () => ({ signOut: vi.fn() }));
+vi.mock('@/lib/auth-client', () => ({ signOut: vi.fn() }));
 
 import PasswordSettingsForm from '@/components/settings/PasswordSettingsForm';
 

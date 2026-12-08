@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useState, useCallback } from 'react';
 import Link from 'next/link';
-import { useSession } from 'next-auth/react';
+import { useSession } from '@/lib/auth-client';
 import { Award, BookOpen, CircleCheck, CirclePlay, Clock, Infinity as InfinityIcon, MonitorSmartphone } from 'lucide-react';
 import EnrollButton from '@/components/course/EnrollButton';
 import MobileActionBar from '@/components/layout/MobileActionBar';

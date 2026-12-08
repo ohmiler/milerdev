@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { execute } = vi.hoisted(() => ({
-  execute: vi.fn(),
+const { run } = vi.hoisted(() => ({
+  run: vi.fn(),
 }));
 
 vi.mock('@/lib/db', () => ({
-  db: { execute },
+  db: { run },
 }));
 
 import { GET } from '@/app/api/health/route';
@@ -16,18 +16,18 @@ describe('GET /api/health', () => {
   });
 
   it('returns 200 when the application can reach the database', async () => {
-    execute.mockResolvedValueOnce(undefined);
+    run.mockResolvedValueOnce(undefined);
 
     const response = await GET();
 
     expect(response.status).toBe(200);
     expect(response.headers.get('Cache-Control')).toBe('no-store, max-age=0');
     await expect(response.json()).resolves.toEqual({ status: 'ok' });
-    expect(execute).toHaveBeenCalledOnce();
+    expect(run).toHaveBeenCalledOnce();
   });
 
   it('returns a generic 503 response without leaking the database error', async () => {
-    execute.mockRejectedValueOnce(new Error('connection details'));
+    run.mockRejectedValueOnce(new Error('connection details'));
 
     const response = await GET();
 

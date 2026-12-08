@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 
 import { db } from '@/lib/db';
+import { getAffectedRowsOrZero as affectedRows } from '@/lib/db/compat';
 import { activePaymentColumns, type ActivePayment } from '@/lib/db/projections';
 import {
   bundleCourses,
@@ -19,12 +20,6 @@ import {
 type TargetType = 'course' | 'bundle';
 type DatabaseTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-function affectedRows(result: unknown): number {
-  const candidate = Array.isArray(result) ? result[0] : result;
-  if (!candidate || typeof candidate !== 'object' || !('affectedRows' in candidate)) return 0;
-  return Number((candidate as { affectedRows: unknown }).affectedRows) || 0;
-}
-
 export async function claimPromptPayIntent({
   paymentId,
   userId,
@@ -41,8 +36,7 @@ export async function claimPromptPayIntent({
 > {
   return db.transaction(async (tx) => {
     const [payment] = await tx.select(activePaymentColumns).from(payments)
-      .where(eq(payments.id, paymentId))
-      .for('update');
+      .where(eq(payments.id, paymentId));
     if (!payment) throw new PromptPayIntentError('PAYMENT_OWNER_MISMATCH');
 
     const claim = assertPromptPayIntentClaim(payment, { userId, targetType, now });
@@ -98,8 +92,7 @@ export async function fulfillPromptPayIntent({
 
   const result = await db.transaction(async (tx) => {
     const [payment] = await tx.select(activePaymentColumns).from(payments)
-      .where(eq(payments.id, paymentId))
-      .for('update');
+      .where(eq(payments.id, paymentId));
     if (!payment || payment.userId !== userId || payment.method !== 'promptpay') {
       throw new Error('PAYMENT_IDENTITY_MISMATCH');
     }
@@ -116,12 +109,35 @@ export async function fulfillPromptPayIntent({
       throw new Error('PAYMENT_TARGET_INVALID');
     }
 
+    let includedCourses: Array<{ courseId: string; courseSlug: string }> = [];
+    if (payment.bundleId) {
+      includedCourses = await tx.select({
+        courseId: bundleCourses.courseId,
+        courseSlug: courses.slug,
+      }).from(bundleCourses)
+        .innerJoin(courses, eq(bundleCourses.courseId, courses.id))
+        .where(eq(bundleCourses.bundleId, payment.bundleId));
+      if (includedCourses.length === 0) throw new Error('BUNDLE_HAS_NO_COURSES');
+    }
+
     const updateResult = await tx.update(payments).set({
       status: 'completed',
       promptpayTransRef,
       slipUrl: promptpayTransRef,
     }).where(and(eq(payments.id, payment.id), eq(payments.status, 'verifying')));
-    if (affectedRows(updateResult) !== 1) throw new Error('PAYMENT_STATE_RACE');
+    if (affectedRows(updateResult) !== 1) {
+      const [raced] = await tx.select(activePaymentColumns).from(payments)
+        .where(eq(payments.id, payment.id));
+      if (raced?.status === 'completed') {
+        return {
+          status: 'already_fulfilled' as const,
+          payment: raced,
+          enrolledCount: 0,
+          emailDetails: null,
+        };
+      }
+      throw new Error('PAYMENT_STATE_RACE');
+    }
 
     let enrolledCount = 0;
     let emailDetails: { title: string; firstCourseSlug: string; courseCount?: number } | null = null;
@@ -131,13 +147,6 @@ export async function fulfillPromptPayIntent({
         .from(courses).where(eq(courses.id, payment.courseId)).limit(1);
       if (course) emailDetails = { title: course.title, firstCourseSlug: course.slug };
     } else if (payment.bundleId) {
-      const includedCourses = await tx.select({
-        courseId: bundleCourses.courseId,
-        courseSlug: courses.slug,
-      }).from(bundleCourses)
-        .innerJoin(courses, eq(bundleCourses.courseId, courses.id))
-        .where(eq(bundleCourses.bundleId, payment.bundleId));
-      if (includedCourses.length === 0) throw new Error('BUNDLE_HAS_NO_COURSES');
       for (const course of includedCourses) {
         if (await insertEnrollment(tx, userId, course.courseId)) enrolledCount += 1;
       }

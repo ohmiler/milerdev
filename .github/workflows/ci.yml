@@ -47,14 +47,11 @@ jobs:
       - name: Check schema.ts matches the migration history
         run: |
           npx drizzle-kit generate
-          if [ -n "$(git status --porcelain -- drizzle)" ]; then
+          if [ -n "$(git status --porcelain -- drizzle-d1)" ]; then
             echo "schema.ts changed without a migration. Run npm run db:generate and commit the result."
-            git status --porcelain -- drizzle
+            git status --porcelain -- drizzle-d1
             exit 1
           fi
-        env:
-          # drizzle-kit only reads the schema here; it never connects to this URL.
-          DATABASE_URL: mysql://user:pass@localhost:3306/db
 
   # Runs alongside the other jobs; CI passed below is the gate that needs all of them.
   build:
@@ -100,6 +97,11 @@ jobs:
           BUNNY_STORAGE_ZONE: placeholder
           BUNNY_CDN_URL: https://placeholder.b-cdn.net
 
+      - name: Build Cloudflare Workers bundle
+        run: npm run build:vinext
+        env:
+          NEXT_PUBLIC_APP_URL: https://milerdev.com
+
   test:
     name: Test
     runs-on: ubuntu-latest
@@ -125,21 +127,6 @@ jobs:
     name: Required E2E
     runs-on: ubuntu-latest
     timeout-minutes: 20
-
-    services:
-      mysql:
-        # Pinned to the same MySQL 9 minor release as docker-compose.yml (matching Railway production).
-        image: mysql:9.7
-        env:
-          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
-          MYSQL_DATABASE: milerdev_e2e
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=10
 
     steps:
       - name: Checkout code
@@ -191,19 +178,14 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         shell: bash
         env:
-          E2E_DB_PROTOCOL: mysql
-          E2E_DB_USER: root
-          E2E_DB_HOST: 127.0.0.1
-          E2E_DB_PORT: '3306'
-          E2E_DB_NAME: milerdev_e2e
           E2E_APP_HOST: 127.0.0.1
           E2E_APP_PORT: '3100'
         run: |
-          database_url="${E2E_DB_PROTOCOL}://${E2E_DB_USER}@${E2E_DB_HOST}:${E2E_DB_PORT}/${E2E_DB_NAME}"
+          sqlite_db_path="${GITHUB_WORKSPACE}/.data/milerdev_e2e.sqlite"
           app_url="http://${E2E_APP_HOST}:${E2E_APP_PORT}"
           {
-            echo "DATABASE_URL=${database_url}"
-            echo "E2E_DATABASE_URL=${database_url}"
+            echo "SQLITE_DB_PATH=${sqlite_db_path}"
+            echo "E2E_SQLITE_DB_PATH=${sqlite_db_path}"
             echo "AUTH_SECRET=$(openssl rand -hex 32)"
             echo "NEXTAUTH_URL=${app_url}"
             echo "NEXT_PUBLIC_APP_URL=${app_url}"

@@ -20,7 +20,7 @@ vi.mock('next/navigation', () => ({
   usePathname: () => navMocks.pathname,
   useRouter: () => ({ push: vi.fn() }),
 }));
-vi.mock('next-auth/react', () => ({
+vi.mock('@/lib/auth-client', () => ({
   useSession: () => navMocks.sessionResult,
 }));
 

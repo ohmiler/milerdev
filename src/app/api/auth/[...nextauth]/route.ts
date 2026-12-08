@@ -1,6 +1,6 @@
-import type { NextRequest } from "next/server";
-import { handlers } from "@/lib/auth";
-import { normalizeGoogleCallbackIssuer } from "@/lib/auth/google";
+import { NextResponse, type NextRequest } from 'next/server';
+import { auth, handlers } from '@/lib/auth';
+import { normalizeGoogleCallbackIssuer } from '@/lib/auth/google';
 
 function normalizeGoogleIssuer(request: NextRequest): NextRequest {
     const url = new URL(request.url);
@@ -10,15 +10,15 @@ function normalizeGoogleIssuer(request: NextRequest): NextRequest {
     }
 
     const nextUrl = request.nextUrl.clone();
-    nextUrl.searchParams.set("iss", url.searchParams.get("iss")!);
+    nextUrl.searchParams.set('iss', url.searchParams.get('iss')!);
 
     return new Proxy(request, {
         get(target, prop, receiver) {
-            if (prop === "url") {
+            if (prop === 'url') {
                 return url.toString();
             }
 
-            if (prop === "nextUrl") {
+            if (prop === 'nextUrl') {
                 return nextUrl;
             }
 
@@ -28,6 +28,16 @@ function normalizeGoogleIssuer(request: NextRequest): NextRequest {
 }
 
 export async function GET(request: NextRequest) {
+    if (request.nextUrl.pathname === '/api/auth/session') {
+        const session = await auth(request.headers);
+        return NextResponse.json(session, {
+            headers: {
+                'Cache-Control': 'private, no-store',
+                Vary: 'Cookie',
+            },
+        });
+    }
+
     return handlers.GET(normalizeGoogleIssuer(request));
 }
 

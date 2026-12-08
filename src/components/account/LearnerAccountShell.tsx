@@ -1,5 +1,5 @@
 import MainContent from '@/components/layout/MainContent';
-import type { Session } from 'next-auth';
+import type { AppSession as Session } from '@/lib/auth/types';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 
