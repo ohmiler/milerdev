@@ -19,10 +19,26 @@ const EMPTY_MEMORY_USAGE: MemoryUsage = {
     arrayBuffers: 0,
 };
 
+function isCloudflareWorkersRuntime(): boolean {
+    return typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers';
+}
+
 function readDefaultMemoryUsage(): MemoryUsage {
-    return typeof process.memoryUsage === 'function'
-        ? process.memoryUsage()
-        : EMPTY_MEMORY_USAGE;
+    if (typeof process.memoryUsage !== 'function') return EMPTY_MEMORY_USAGE;
+    try {
+        return process.memoryUsage();
+    } catch {
+        return EMPTY_MEMORY_USAGE;
+    }
+}
+
+function readDefaultActiveResources(): string[] {
+    if (typeof process.getActiveResourcesInfo !== 'function') return [];
+    try {
+        return process.getActiveResourcesInfo();
+    } catch {
+        return [];
+    }
 }
 
 export type MemoryDiagnosticSnapshot = {
@@ -59,9 +75,7 @@ function countActiveResources(resources: string[]): Record<string, number> {
 
 export function createMemoryDiagnosticSnapshot(
     memoryUsage: MemoryUsage = readDefaultMemoryUsage(),
-    activeResources: string[] = typeof process.getActiveResourcesInfo === 'function'
-        ? process.getActiveResourcesInfo()
-        : []
+    activeResources: string[] = readDefaultActiveResources()
 ): MemoryDiagnosticSnapshot {
     return {
         event: 'runtime_memory',
@@ -77,17 +91,13 @@ export function createMemoryDiagnosticSnapshot(
 export function startMemoryDiagnostics(options: StartMemoryDiagnosticsOptions = {}): boolean {
     const state = options.state ?? defaultState;
     if (state.started) return false;
-    if (!options.readMemoryUsage && typeof process.memoryUsage !== 'function') {
+    if (!options.readMemoryUsage && (isCloudflareWorkersRuntime() || typeof process.memoryUsage !== 'function')) {
         return false;
     }
     state.started = true;
 
     const readMemoryUsage = options.readMemoryUsage ?? readDefaultMemoryUsage;
-    const readActiveResources = options.readActiveResources ?? (
-        typeof process.getActiveResourcesInfo === 'function'
-            ? process.getActiveResourcesInfo
-            : () => []
-    );
+    const readActiveResources = options.readActiveResources ?? readDefaultActiveResources;
     const write = options.write ?? ((snapshot) => console.info(JSON.stringify(snapshot)));
     const emit = () => write(createMemoryDiagnosticSnapshot(
         readMemoryUsage(),

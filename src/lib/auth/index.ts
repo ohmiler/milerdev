@@ -147,7 +147,7 @@ const credentialsSigninPlugin = {
                 });
 
                 if (!authorized) {
-                    return ctx.json({ error: 'CredentialsSignin' }, { status: 401 });
+                    throw ctx.error('UNAUTHORIZED', { message: 'CredentialsSignin' });
                 }
 
                 // Re-check live user state so a concurrent password reset or deactivation
@@ -173,7 +173,7 @@ const credentialsSigninPlugin = {
                     || liveUser.deactivatedAt !== null
                     || liveUser.sessionVersion !== authorized.sessionVersion
                 ) {
-                    return ctx.json({ error: 'CredentialsSignin' }, { status: 401 });
+                    throw ctx.error('UNAUTHORIZED', { message: 'CredentialsSignin' });
                 }
 
                 const createdSession = await ctx.context.internalAdapter.createSession(
