@@ -1,6 +1,7 @@
 import Stripe from 'stripe';
 import { and, eq } from 'drizzle-orm';
 import { db } from '@/lib/db';
+import { getAffectedRows } from '@/lib/db/compat';
 import { activePaymentColumns, type ActivePayment } from '@/lib/db/projections';
 import {
   bundleCourses,
@@ -63,15 +64,6 @@ export function decimalToMinorUnits(value: string): number | null {
   const minorUnits = whole * BigInt(100) + fraction;
   if (minorUnits > BigInt(Number.MAX_SAFE_INTEGER)) return null;
   return Number(minorUnits);
-}
-
-function getAffectedRows(result: unknown): number | null {
-  const candidate = Array.isArray(result) ? result[0] : result;
-  if (!candidate || typeof candidate !== 'object' || !('affectedRows' in candidate)) {
-    return null;
-  }
-  const affectedRows = Number((candidate as { affectedRows: unknown }).affectedRows);
-  return Number.isFinite(affectedRows) ? affectedRows : null;
 }
 
 function getPaymentIntentId(session: Stripe.Checkout.Session): string | null {

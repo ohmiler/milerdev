@@ -3,6 +3,7 @@ import 'server-only';
 import Stripe from 'stripe';
 import { and, asc, eq, isNull, ne, or, sql } from 'drizzle-orm';
 import { db } from '@/lib/db';
+import { getAffectedRows } from '@/lib/db/compat';
 import { activePaymentColumns, type ActivePayment } from '@/lib/db/projections';
 import {
   auditLogs,
@@ -36,15 +37,6 @@ export type StripeDisputeResult =
   | { status: 'replayed' }
   | { status: 'already_handled' }
   | { status: 'disputed'; paymentId: string; revokedCourseIds: string[] };
-
-function getAffectedRows(result: unknown): number | null {
-  const candidate = Array.isArray(result) ? result[0] : result;
-  if (!candidate || typeof candidate !== 'object' || !('affectedRows' in candidate)) {
-    return null;
-  }
-  const affectedRows = Number((candidate as { affectedRows: unknown }).affectedRows);
-  return Number.isFinite(affectedRows) ? affectedRows : null;
-}
 
 function extractPaymentIntentId(
   paymentIntent: string | Stripe.PaymentIntent | null | undefined,
