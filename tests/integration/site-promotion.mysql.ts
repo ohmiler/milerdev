@@ -47,20 +47,17 @@ async function course(values: {
 
 beforeAll(async () => {
   // Deliberately refuse owner databases and non-loopback connections.
-  const target = new URL(process.env.DATABASE_URL ?? 'invalid');
-  if (target.protocol !== 'mysql:' || target.hostname !== '127.0.0.1' || target.pathname !== '/milerdev_e2e') {
-    throw new Error('Site promotion integration tests require the dedicated loopback milerdev_e2e database');
-  }
+    const { assertIsolatedIntegrationDb } = await import('./db-guard');
+    assertIsolatedIntegrationDb();
   ({ db } = await import('@/lib/db'));
   sitePromotion = await import('@/lib/courses/site-promotion');
-  await db.execute(sql`SELECT 1`);
+  await db.run(sql`SELECT 1`);
 });
 
 afterAll(async () => {
   if (!db) return;
   // Only rows created here are removed; courses cascade to their lessons.
   if (createdCourses.length) await db.delete(courses).where(inArray(courses.id, createdCourses));
-  await db.$client.end();
 });
 
 describe('Site promotion on real MySQL', () => {

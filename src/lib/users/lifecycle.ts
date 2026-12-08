@@ -381,7 +381,7 @@ export function createUserLifecycleService(store: UserLifecycleStore) {
     };
 }
 
-type DatabaseTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type DatabaseExecutor = typeof db;
 
 function selectLifecycleFields() {
     return {
@@ -395,23 +395,21 @@ function selectLifecycleFields() {
     };
 }
 
-function createTransactionAdapter(tx: DatabaseTransaction): UserLifecycleTransaction {
+function createTransactionAdapter(tx: DatabaseExecutor): UserLifecycleTransaction {
     return {
         async lockActiveAdmins() {
             return tx
                 .select(selectLifecycleFields())
                 .from(users)
                 .where(and(eq(users.role, 'admin'), isNull(users.deactivatedAt)))
-                .orderBy(asc(users.id))
-                .for('update');
+                .orderBy(asc(users.id));
         },
         async lockUsers(ids) {
             return tx
                 .select(selectLifecycleFields())
                 .from(users)
                 .where(inArray(users.id, ids))
-                .orderBy(asc(users.id))
-                .for('update');
+                .orderBy(asc(users.id));
         },
         async updateUser(id, expected, patch) {
             const conditions = [eq(users.id, id)];
@@ -460,7 +458,7 @@ function createTransactionAdapter(tx: DatabaseTransaction): UserLifecycleTransac
 
 const drizzleLifecycleStore: UserLifecycleStore = {
     transaction(work) {
-        return db.transaction((tx) => work(createTransactionAdapter(tx)));
+        return work(createTransactionAdapter(db));
     },
 };
 

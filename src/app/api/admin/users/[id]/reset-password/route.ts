@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { logError } from '@/lib/error-handler';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
+import { getAffectedRows } from '@/lib/db/compat';
 import { users } from '@/lib/db/schema';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import { hashNewPassword } from '@/lib/auth/password-storage';
@@ -74,7 +75,7 @@ export async function POST(request: Request, { params }: RouteParams) {
       })
       .where(and(eq(users.id, id), ne(users.role, 'admin')));
 
-    if (updateResult[0]?.affectedRows !== 1) {
+    if (getAffectedRows(updateResult) !== 1) {
       return NextResponse.json(
         { error: 'สถานะผู้ใช้มีการเปลี่ยนแปลง กรุณาลองใหม่' },
         { status: 409 }

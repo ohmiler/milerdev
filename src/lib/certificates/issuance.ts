@@ -53,16 +53,15 @@ async function issueCertificateWithAuthority(
   courseId: string,
   authority: IssuanceAuthority,
 ): Promise<IssuanceOutcome> {
-  const outcome = await db.transaction(async (tx): Promise<IssuanceOutcome> => {
-    const [user] = await tx
+  const outcome = await (async (): Promise<IssuanceOutcome> => {
+    const [user] = await db
       .select({ name: users.name, email: users.email })
       .from(users)
       .where(eq(users.id, userId))
-      .limit(1)
-      .for('update');
+      .limit(1);
     if (!user) throw new CertificateNotFoundError('user', 'Certificate subject not found');
 
-    const [existing] = await tx
+    const [existing] = await db
       .select(activeCertificateColumns)
       .from(certificates)
       .where(and(
@@ -81,20 +80,19 @@ async function issueCertificateWithAuthority(
 
     let completedAt = new Date();
     if (authority === 'verified_completion') {
-      const [enrollment] = await tx
+      const [enrollment] = await db
         .select({ completedAt: enrollments.completedAt })
         .from(enrollments)
         .where(and(
           eq(enrollments.userId, userId),
           eq(enrollments.courseId, courseId),
         ))
-        .limit(1)
-        .for('update');
+        .limit(1);
       if (!enrollment?.completedAt) return { kind: 'not_completed' };
       completedAt = enrollment.completedAt;
     }
 
-    const [course] = await tx
+    const [course] = await db
       .select({
         title: courses.title,
       })
@@ -109,7 +107,7 @@ async function issueCertificateWithAuthority(
     for (let attempt = 0; attempt < MAX_CODE_ATTEMPTS; attempt++) {
       certificateCode = generateCertificateCode();
       try {
-        await tx.insert(certificates).values({
+        await db.insert(certificates).values({
           id,
           userId,
           courseId,
@@ -121,13 +119,32 @@ async function issueCertificateWithAuthority(
         });
         break;
       } catch (error) {
-        if (!isDuplicateKeyError(error) || attempt === MAX_CODE_ATTEMPTS - 1) {
+        if (!isDuplicateKeyError(error)) {
+          throw error;
+        }
+        const [raced] = await db
+          .select(activeCertificateColumns)
+          .from(certificates)
+          .where(and(
+            eq(certificates.userId, userId),
+            eq(certificates.courseId, courseId),
+          ))
+          .orderBy(asc(certificates.revokedAt))
+          .limit(1);
+        if (raced) {
+          return {
+            kind: raced.revokedAt ? 'revoked' : 'ready',
+            certificate: raced,
+            isNew: false,
+          };
+        }
+        if (attempt === MAX_CODE_ATTEMPTS - 1) {
           throw error;
         }
       }
     }
 
-    const [certificate] = await tx
+    const [certificate] = await db
       .select(activeCertificateColumns)
       .from(certificates)
       .where(eq(certificates.id, id))
@@ -144,7 +161,7 @@ async function issueCertificateWithAuthority(
         courseTitle: course.title,
       },
     };
-  });
+  })();
 
   if (outcome.kind === 'issued') {
     const { certificate, delivery } = outcome;

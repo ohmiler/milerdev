@@ -1,9 +1,8 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import mysql, { type RowDataPacket } from 'mysql2/promise';
-import { drizzle } from 'drizzle-orm/mysql2';
 import { eq } from 'drizzle-orm';
 
 import { courses, enrollments, payments, users } from '../../src/lib/db/schema';
+import { openE2ESqliteDb } from './e2e-db';
 import { completeRegistration } from './email-registration-helper';
 
 // Admin server pages must check the admin role themselves. The admin layout's check does not
@@ -64,19 +63,11 @@ async function expectNoSeededData(request: APIRequestContext, who: string) {
   }
 }
 
-let connection: mysql.Connection;
+let e2eDb: ReturnType<typeof openE2ESqliteDb> | null = null;
 
 test.beforeAll(async () => {
-  const databaseUrl = process.env.E2E_DATABASE_URL ?? process.env.DATABASE_URL ?? '';
-  const target = new URL(databaseUrl);
-  if (target.protocol !== 'mysql:' || target.hostname !== '127.0.0.1' || target.pathname !== '/milerdev_e2e') {
-    throw new Error('The admin page guard spec requires the dedicated loopback milerdev_e2e database');
-  }
-  connection = await mysql.createConnection(databaseUrl);
-  const [identity] = await connection.query<RowDataPacket[]>('SELECT DATABASE() AS name');
-  if (identity[0]?.name !== 'milerdev_e2e') throw new Error('Connected database is not milerdev_e2e');
-
-  const db = drizzle(connection);
+  e2eDb = openE2ESqliteDb();
+  const { db } = e2eDb;
   await db.insert(users).values({ id: seed.userId, email: seed.email, name: seed.name, role: 'student' });
   await db.insert(courses).values({
     id: seed.courseId, title: seed.courseTitle, slug: seed.courseSlug, price: '990.00', status: 'draft',
@@ -89,14 +80,13 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  if (!connection) return;
-  // Only the rows seeded here are removed.
-  const db = drizzle(connection);
+  if (!e2eDb) return;
+  const { db, close } = e2eDb;
   await db.delete(payments).where(eq(payments.id, seed.paymentId));
   await db.delete(enrollments).where(eq(enrollments.id, seed.enrollmentId));
   await db.delete(courses).where(eq(courses.id, seed.courseId));
   await db.delete(users).where(eq(users.id, seed.userId));
-  await connection.end();
+  close();
 });
 
 test('admin server pages return no data to an anonymous RSC request', async ({ request }) => {

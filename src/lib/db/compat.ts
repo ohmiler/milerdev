@@ -11,7 +11,7 @@ import { sql, type AnyColumn, type SQL } from 'drizzle-orm';
  * (`strftime`) in Phase 3 is a single-site change.
  */
 export function monthBucketSql(column: AnyColumn): SQL<string> {
-  return sql<string>`DATE_FORMAT(${column}, '%Y-%m')`;
+  return sql<string>`strftime('%Y-%m', ${column} / 1000, 'unixepoch')`;
 }
 
 /**

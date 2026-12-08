@@ -13,12 +13,13 @@
  * Refuses any database that is not on this machine.
  */
 import * as dotenv from 'dotenv';
-import { drizzle } from 'drizzle-orm/mysql2';
-import mysql from 'mysql2/promise';
+import { drizzle } from 'drizzle-orm/d1';
 import readline from 'node:readline';
 
 import { PasswordSecurityError } from '../src/lib/auth/password-errors';
 import { hashNewPassword } from '../src/lib/auth/password-storage';
+import type { AppDatabase } from '../src/lib/db';
+import { createNodeSqliteD1 } from '../src/lib/db/node-d1-adapter';
 import * as schema from '../src/lib/db/schema';
 import { applyMaskedInput, hasNonAsciiCharacters, initialMaskedInput } from './local-admin/masked-input';
 import { generateLocalPassword, parseLocalAdminArgs } from './local-admin/plan';
@@ -76,22 +77,14 @@ async function askYes(question: string): Promise<boolean> {
 
 async function main() {
   const options = parseLocalAdminArgs(process.argv.slice(2));
-  const databaseUrl = await chooseLocalDatabaseUrl({
-    envUrl: process.env.DATABASE_URL,
-    devServerUrl: readDevServerDatabaseUrl(),
-    interactive: Boolean(process.stdin.isTTY),
-    ask: askLine,
-    nonInteractive: 'abort',
-    log: (line) => console.log(line),
-  });
-  assertLocalDatabase(databaseUrl, process.env.NODE_ENV, 'Local admin setup');
-  console.log(`ฐานข้อมูล: ${describeDatabase(databaseUrl!)}`);
+  const sqlitePath = process.env.SQLITE_DB_PATH?.trim() || '.data/milerdev.sqlite';
+  console.log(`ฐานข้อมูล: ${sqlitePath}`);
 
   const password = options.generate ? generateLocalPassword() : await readTypedPassword();
   const passwordHash = await hashNewPassword(password);
 
-  const connection = await mysql.createConnection(databaseUrl!);
-  const db = drizzle(connection, { schema, mode: 'default' });
+  const localD1 = createNodeSqliteD1(sqlitePath);
+  const db = drizzle(localD1, { schema }) as unknown as AppDatabase;
   try {
     const write = await writeLocalAdmin(db, options, passwordHash);
     console.log(write.action === 'insert'
@@ -105,7 +98,7 @@ async function main() {
       console.log('ล็อกอินด้วยรหัสผ่านที่เพิ่งตั้งได้เลย');
     }
   } finally {
-    await connection.end();
+    localD1.close();
   }
 }
 

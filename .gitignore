@@ -69,3 +69,6 @@ scripts/wordpress-export.sql
 /dist/
 .vinext/
 .cloudflare/
+
+# Local SQLite / D1 dev & migration files
+.data/

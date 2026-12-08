@@ -167,10 +167,8 @@ const putAdminPayment = (paymentId: string, body: Record<string, unknown>) =>
 
 beforeAll(async () => {
   // Deliberately refuse owner databases and non-loopback connections.
-  const target = new URL(process.env.DATABASE_URL ?? 'invalid');
-  if (target.protocol !== 'mysql:' || target.hostname !== '127.0.0.1' || target.pathname !== '/milerdev_e2e') {
-    throw new Error('Bundle replay hardening integration tests require the dedicated loopback milerdev_e2e database');
-  }
+    const { assertIsolatedIntegrationDb } = await import('./db-guard');
+    assertIsolatedIntegrationDb();
   ({ db } = await import('@/lib/db'));
   ({
     fulfillStripeCheckoutSession: fulfillStripe,
@@ -179,7 +177,7 @@ beforeAll(async () => {
   ({ loadPaymentReturn } = await import('@/lib/commerce/payment-return'));
   bundleEnrollRoute = await import('@/app/api/bundles/enroll/route');
   adminPaymentRoute = await import('@/app/api/admin/payments/[id]/route');
-  await db.execute(sql`SELECT 1`);
+  await db.run(sql`SELECT 1`);
 
   adminId = id('admin');
   await db.insert(users).values({
@@ -218,7 +216,6 @@ afterAll(async () => {
   if (created.users.length) {
     await db.delete(users).where(inArray(users.id, created.users));
   }
-  await db.$client.end();
 });
 
 describe('bundle replay, enroll, manual transRef, and concurrent refund hardening on real MySQL', () => {

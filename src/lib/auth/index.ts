@@ -214,7 +214,7 @@ export const authServer = betterAuth({
         || (process.env.NODE_ENV !== 'production' ? 'milerdev-local-dev-secret-minimum-32-chars' : undefined),
     trustedOrigins: resolveTrustedOrigins,
     database: drizzleAdapter(db, {
-        provider: 'mysql',
+        provider: 'sqlite',
         schema: {
             user: schema.users,
             account: schema.accounts,

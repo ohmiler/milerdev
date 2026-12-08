@@ -1,19 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomBytes } from 'node:crypto';
-import { drizzle, type MySql2Database } from 'drizzle-orm/mysql2';
 import { eq, inArray } from 'drizzle-orm';
-import mysql from 'mysql2/promise';
 import * as schema from '@/lib/db/schema';
 import { hashPasswordDigest, verifyPassword } from '@/lib/auth/password-storage';
 import { writeLocalAdmin } from '../../scripts/local-admin/write';
+import { assertIsolatedIntegrationDb } from './db-guard';
 
-/**
- * The local admin tool on real MySQL: it creates or promotes an account that can then sign in
- * with the new password, and promoting signs out the account's earlier sessions.
- */
-
-let connection: mysql.Connection;
-let db: MySql2Database<typeof schema>;
+let db: typeof import('@/lib/db').db;
 const suffix = randomBytes(6).toString('hex');
 const emails: string[] = [];
 const email = (label: string) => {
@@ -24,22 +17,16 @@ const email = (label: string) => {
 const readUser = async (address: string) => (await db.select().from(schema.users).where(eq(schema.users.email, address)))[0];
 
 beforeAll(async () => {
-    // Deliberately refuse owner databases and non-loopback connections.
-    const target = new URL(process.env.DATABASE_URL ?? 'invalid');
-    if (target.protocol !== 'mysql:' || target.hostname !== '127.0.0.1' || target.pathname !== '/milerdev_e2e') {
-        throw new Error('Local admin integration tests require the dedicated loopback milerdev_e2e database');
-    }
-    connection = await mysql.createConnection(process.env.DATABASE_URL!);
-    db = drizzle(connection, { schema, mode: 'default' });
+    assertIsolatedIntegrationDb();
+    ({ db } = await import('@/lib/db'));
 });
 
 afterAll(async () => {
     if (!db) return;
     if (emails.length) await db.delete(schema.users).where(inArray(schema.users.email, emails));
-    await connection.end();
 });
 
-describe('local admin tool on real MySQL', () => {
+describe('local admin tool on real SQLite/D1', () => {
     it('creates a verified admin that can sign in with the new password', async () => {
         const address = email('new');
         const password = `local admin ${suffix} passphrase`;

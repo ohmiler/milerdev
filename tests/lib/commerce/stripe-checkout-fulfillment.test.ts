@@ -164,7 +164,7 @@ describe('Stripe checkout fulfillment', () => {
         values: vi.fn((row: Record<string, unknown>) => {
           insertedRows.push(row);
           return Object.assign(Promise.resolve(undefined), {
-            onDuplicateKeyUpdate: onDuplicateKeyUpdateMock,
+            onConflictDoNothing: onDuplicateKeyUpdateMock,
           });
         }),
       })),
@@ -254,7 +254,7 @@ describe('Stripe checkout fulfillment', () => {
         values: vi.fn((row: Record<string, unknown>) => {
           insertedRows.push(row);
           return Object.assign(Promise.resolve(undefined), {
-            onDuplicateKeyUpdate: onDuplicateKeyUpdateMock,
+            onConflictDoNothing: onDuplicateKeyUpdateMock,
           });
         }),
       })),

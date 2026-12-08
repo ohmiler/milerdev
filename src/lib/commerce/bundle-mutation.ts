@@ -50,8 +50,7 @@ async function lockActiveAdmin(tx: DatabaseTransaction, actorId: string) {
       eq(users.id, actorId),
       eq(users.role, 'admin'),
       isNull(users.deactivatedAt),
-    ))
-    .for('update');
+    ));
   if (rows.length !== 1) throw new BundleMutationError('ACTOR_FORBIDDEN', 403);
 }
 
@@ -72,8 +71,7 @@ async function lockSelectedCourses(
     .select({ id: courses.id, status: courses.status })
     .from(courses)
     .where(inArray(courses.id, selectedIds))
-    .orderBy(asc(courses.id))
-    .for('update');
+    .orderBy(asc(courses.id));
 
   if (rows.length !== selectedIds.length) {
     throw new BundleMutationError('BUNDLE_COURSES_INVALID', 409);
@@ -168,8 +166,7 @@ export async function updateBundleWithIntegrity({
     const [existing] = await tx
       .select({ id: bundles.id, status: bundles.status })
       .from(bundles)
-      .where(eq(bundles.id, bundleId))
-      .for('update');
+      .where(eq(bundles.id, bundleId));
     if (!existing) throw new BundleMutationError('BUNDLE_NOT_FOUND', 404);
 
     await tx.update(bundles).set({ ...bundleValues(input), updatedAt: new Date() })

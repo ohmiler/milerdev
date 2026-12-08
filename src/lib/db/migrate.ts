@@ -1,39 +1,29 @@
-import { drizzle } from 'drizzle-orm/mysql2';
-import { migrate } from 'drizzle-orm/mysql2/migrator';
-import mysql from 'mysql2/promise';
+import { drizzle } from 'drizzle-orm/d1';
+import { migrate } from 'drizzle-orm/d1/migrator';
 import * as dotenv from 'dotenv';
 import path from 'path';
 
 import { getSafeMigrationFailureMessage } from './migration-error';
-import { buildDbSslConfig } from './pool-config';
+import { createNodeSqliteD1 } from './node-d1-adapter';
 
-// Load .env.local only in development (production uses real env vars)
-if (!process.env.DATABASE_URL) {
-    dotenv.config({ path: '.env.local' });
+if (!process.env.SQLITE_DB_PATH) {
+  dotenv.config({ path: '.env.local' });
 }
 
 async function main() {
-    if (!process.env.DATABASE_URL) {
-        throw new Error('DATABASE_URL is not set');
-    }
+  const dbPath = process.env.SQLITE_DB_PATH?.trim() || '.data/milerdev.sqlite';
+  const localD1 = createNodeSqliteD1(dbPath);
+  const db = drizzle(localD1);
+  const migrationsFolder = path.resolve(process.cwd(), 'drizzle-d1');
 
-    const ssl = buildDbSslConfig(process.env);
-    const connection = ssl
-        ? await mysql.createConnection({ uri: process.env.DATABASE_URL, ssl })
-        : await mysql.createConnection(process.env.DATABASE_URL);
-    const db = drizzle(connection);
+  console.log(`Running D1/SQLite migrations on ${dbPath}...`);
+  await migrate(db, { migrationsFolder });
+  console.log('Migrations complete!');
 
-    // Resolve drizzle folder relative to project root
-    const migrationsFolder = path.resolve(process.cwd(), 'drizzle');
-
-    console.log('Running migrations...');
-    await migrate(db, { migrationsFolder });
-    console.log('Migrations complete!');
-
-    await connection.end();
+  localD1.close();
 }
 
 main().catch((err) => {
-    console.error(getSafeMigrationFailureMessage(err));
-    process.exit(1);
+  console.error(getSafeMigrationFailureMessage(err));
+  process.exit(1);
 });

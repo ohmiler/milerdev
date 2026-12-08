@@ -28,8 +28,14 @@ export function isDuplicateKeyError(error: unknown): boolean {
             ) {
                 return true;
             }
-            if (candidate.code === 'SQLITE_CONSTRAINT') {
-                return msg.includes('UNIQUE constraint') || msg.includes('PRIMARY KEY constraint');
+            if (candidate.code === 'SQLITE_CONSTRAINT' || candidate.code === 'ERR_SQLITE_ERROR') {
+                const errcode = (candidate as { errcode?: unknown }).errcode;
+                return (
+                    errcode === 2067 ||
+                    errcode === 1555 ||
+                    msg.includes('UNIQUE constraint') ||
+                    msg.includes('PRIMARY KEY constraint')
+                );
             }
             return false;
         }
@@ -73,14 +79,13 @@ export async function safeInsertEnrollment(userId: string, courseId: string): Pr
     }
 }
 
-type DatabaseTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type DatabaseExecutor = typeof db;
 
 /**
- * Insert an enrollment inside a transaction. Returns false when the learner is already enrolled;
- * a duplicate key rolls back only this statement, so the transaction can continue.
+ * Insert an enrollment. Returns false when the learner is already enrolled.
  */
 export async function insertEnrollmentInTransaction(
-    tx: DatabaseTransaction,
+    tx: DatabaseExecutor,
     userId: string,
     courseId: string,
 ): Promise<boolean> {

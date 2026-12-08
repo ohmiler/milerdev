@@ -67,30 +67,34 @@ export async function completeEmailRegistration(token: string, name: string, pas
     )).limit(1);
     if (!pending) return null;
     const passwordHash = await hashNewPassword(password);
+    // Atomic one-use claim, expiry rechecked after password screening and hashing.
+    const claim = await db.delete(emailRegistrations).where(and(
+        eq(emailRegistrations.tokenHash, tokenHash), gt(emailRegistrations.expiresAt, new Date()),
+    ));
+    if (getAffectedRows(claim) !== 1) return null;
     try {
-        return await db.transaction(async (tx) => {
-            // Atomic one-use claim, expiry rechecked after password screening and hashing. Rollback
-            // restores the claim if persistence fails; GET never consumes it.
-            const claim = await tx.delete(emailRegistrations).where(and(
-                eq(emailRegistrations.tokenHash, tokenHash), gt(emailRegistrations.expiresAt, new Date()),
-            ));
-            if (getAffectedRows(claim) !== 1) return null;
-            // Unique email arbitrates Google/signup races. Never update an
-            // existing account's password, OAuth links, role or verification.
-            await tx.insert(users).values({
-                email: pending.email, name, passwordHash, role: 'student', emailVerifiedAt: new Date(),
-            });
-            // The form signs the new member in with the password they just chose, through the normal
-            // credentials sign-in and its limits, so it needs the token-bound email and destination.
-            // This route itself still sets no session cookie.
-            return {
-                loginHref: createAuthReturnHref('/login', pending.returnTo),
-                returnTo: resolveSafeAuthReturn(pending.returnTo).pathname,
-                email: pending.email,
-            };
+        // Unique email arbitrates Google/signup races. Never update an
+        // existing account's password, OAuth links, role or verification.
+        await db.insert(users).values({
+            email: pending.email, name, passwordHash, role: 'student', emailVerifiedAt: new Date(),
         });
+        // The form signs the new member in with the password they just chose, through the normal
+        // credentials sign-in and its limits, so it needs the token-bound email and destination.
+        // This route itself still sets no session cookie.
+        return {
+            loginHref: createAuthReturnHref('/login', pending.returnTo),
+            returnTo: resolveSafeAuthReturn(pending.returnTo).pathname,
+            email: pending.email,
+        };
     } catch (error) {
         if (isDuplicateKeyError(error)) return null;
+        // Compensating restore so transient persistence failures do not burn the user's link.
+        await db.insert(emailRegistrations).values({
+            tokenHash: pending.tokenHash,
+            email: pending.email,
+            returnTo: pending.returnTo,
+            expiresAt: pending.expiresAt,
+        }).onConflictDoNothing().catch(() => undefined);
         throw error;
     }
 }
