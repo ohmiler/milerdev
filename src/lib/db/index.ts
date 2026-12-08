@@ -56,16 +56,42 @@ function createWorkersDb(): AppDatabase {
 
 function createDatabaseClient(): AppDatabase {
   let cachedNodeDb: AppDatabase | undefined;
+  const getClient = (): AppDatabase =>
+    isCloudflareWorkersRuntime()
+      ? createWorkersDb()
+      : (cachedNodeDb ??= createNodeDb());
 
   // Resolve both Workers `env.DB` and local Node SQLite lazily on first use so
   // build-time page data collection never opens SQLite files during module evaluation.
   return new Proxy({} as AppDatabase, {
     get(_target, prop, receiver) {
-      const client = isCloudflareWorkersRuntime()
-        ? createWorkersDb()
-        : (cachedNodeDb ??= createNodeDb());
+      const client = getClient();
       const value = Reflect.get(client, prop, receiver);
       return typeof value === 'function' ? value.bind(client) : value;
+    },
+    set(_target, prop, value, receiver) {
+      return Reflect.set(getClient(), prop, value, receiver);
+    },
+    has(_target, prop) {
+      return Reflect.has(getClient(), prop);
+    },
+    ownKeys() {
+      return Reflect.ownKeys(getClient());
+    },
+    getOwnPropertyDescriptor(_target, prop) {
+      const client = getClient();
+      const own = Reflect.getOwnPropertyDescriptor(client, prop);
+      if (own) return own;
+      // Support vi.spyOn(db, 'insert') for prototype methods on DrizzleD1Database.
+      const proto = Object.getPrototypeOf(client);
+      const inherited = proto ? Reflect.getOwnPropertyDescriptor(proto, prop) : undefined;
+      if (inherited) {
+        return { ...inherited, configurable: true };
+      }
+      return undefined;
+    },
+    defineProperty(_target, prop, descriptor) {
+      return Reflect.defineProperty(getClient(), prop, descriptor);
     },
   });
 }

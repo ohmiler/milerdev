@@ -131,16 +131,22 @@ function parseArgs(argv: string[]) {
   return { targetD1Id, outDir, apply, verify };
 }
 
-function runCfD1Execute(d1Id: string, args: string[]): string {
-  const result = spawnSync('npx', ['cf', 'd1', 'execute', d1Id, ...args], {
+function runCfD1QueryFile(d1Id: string, bodyFilePath: string): string {
+  const result = spawnSync('npx', ['cf', 'd1', 'query', d1Id, '--body', `@${bodyFilePath}`], {
     encoding: 'utf8',
     shell: process.platform === 'win32',
     maxBuffer: 50 * 1024 * 1024,
   });
   if (result.status !== 0) {
-    throw new Error(`cf d1 execute failed: ${result.stderr || result.stdout}`);
+    throw new Error(`cf d1 query failed: ${result.stderr || result.stdout}`);
   }
   return result.stdout;
+}
+
+function runCfD1Sql(d1Id: string, sqlText: string, workDir: string, name: string): string {
+  const tmpFile = path.join(workDir, `_query_${name}.json`);
+  fs.writeFileSync(tmpFile, JSON.stringify({ sql: sqlText }), 'utf8');
+  return runCfD1QueryFile(d1Id, tmpFile);
 }
 
 async function main() {
@@ -173,21 +179,32 @@ async function main() {
 
       const columns = Object.keys(rows[0]);
       const colList = columns.map((c) => `"${c}"`).join(', ');
+      const MAX_CHUNK_BYTES = 200_000;
 
-      for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
-        const slice = rows.slice(i, i + CHUNK_SIZE);
-        const lines: string[] = ['PRAGMA foreign_keys = OFF;'];
-        for (const row of slice) {
-          const vals = columns.map((c) => sqlEscape(row[c], c)).join(', ');
-          lines.push(`INSERT OR REPLACE INTO "${table}" (${colList}) VALUES (${vals});`);
-        }
-        lines.push('PRAGMA foreign_keys = ON;');
+      let lines: string[] = [];
+      let currentBytes = 0;
 
-        const fileName = `${String(fileIndex++).padStart(4, '0')}_${table}.sql`;
+      const flushChunk = () => {
+        if (lines.length === 0) return;
+        const fileName = `${String(fileIndex++).padStart(4, '0')}_${table}.json`;
         const filePath = path.join(absOutDir, fileName);
-        fs.writeFileSync(filePath, `${lines.join('\n')}\n`, 'utf8');
+        fs.writeFileSync(filePath, JSON.stringify({ sql: lines.join('\n') }), 'utf8');
         chunkFiles.push(filePath);
+        lines = [];
+        currentBytes = 0;
+      };
+
+      for (const row of rows) {
+        const vals = columns.map((c) => sqlEscape(row[c], c)).join(', ');
+        const stmt = `INSERT OR REPLACE INTO "${table}" (${colList}) VALUES (${vals});`;
+        const stmtBytes = Buffer.byteLength(stmt, 'utf8');
+        if (lines.length > 0 && (lines.length >= CHUNK_SIZE || currentBytes + stmtBytes > MAX_CHUNK_BYTES)) {
+          flushChunk();
+        }
+        lines.push(stmt);
+        currentBytes += stmtBytes;
       }
+      flushChunk();
     }
 
     const [revRows] = await connection.query<RowDataPacket[]>(
@@ -203,12 +220,14 @@ async function main() {
       console.log(`\nApplying ${chunkFiles.length} chunk(s) to Cloudflare D1 (${targetD1Id})...`);
       for (const file of chunkFiles) {
         console.log(`  Applying ${path.basename(file)}...`);
-        runCfD1Execute(targetD1Id, ['--file', file]);
+        runCfD1QueryFile(targetD1Id, file);
       }
       console.log('Running PRAGMA foreign_key_check on D1...');
-      const fkOutput = runCfD1Execute(targetD1Id, ['--command', 'PRAGMA foreign_key_check;']);
-      if (fkOutput.includes('"table"')) {
-        throw new Error(`Foreign key check failed on D1:\n${fkOutput}`);
+      const fkOutput = runCfD1Sql(targetD1Id, 'PRAGMA foreign_key_check;', absOutDir, 'fk_check');
+      const fkParsed = JSON.parse(fkOutput);
+      const fkViolations = fkParsed[0]?.results ?? fkParsed?.results ?? [];
+      if (fkViolations.length > 0) {
+        throw new Error(`Foreign key check failed on D1:\n${JSON.stringify(fkViolations, null, 2)}`);
       }
       console.log('PRAGMA foreign_key_check: 0 violations');
     }
@@ -218,7 +237,7 @@ async function main() {
       const countSql = TABLES_IN_FK_ORDER
         .map((t) => `SELECT '${t}' AS tbl, COUNT(*) AS cnt FROM "${t}"`)
         .join(' UNION ALL ');
-      const rawCounts = runCfD1Execute(targetD1Id, ['--command', `${countSql};`]);
+      const rawCounts = runCfD1Sql(targetD1Id, `${countSql};`, absOutDir, 'verify_counts');
       const parsed = JSON.parse(rawCounts);
       const d1Rows: Array<{ tbl: string; cnt: number }> = parsed[0]?.results ?? parsed?.results ?? [];
       const d1Counts = Object.fromEntries(d1Rows.map((r) => [r.tbl, Number(r.cnt)]));
@@ -232,10 +251,12 @@ async function main() {
         console.log(`  ${ok ? 'OK' : 'MISMATCH'} ${table}: MySQL=${expected}, D1=${actual}`);
       }
 
-      const rawRev = runCfD1Execute(targetD1Id, [
-        '--command',
+      const rawRev = runCfD1Sql(
+        targetD1Id,
         "SELECT COALESCE(SUM(CAST(amount AS REAL)), 0) AS total, COUNT(*) AS cnt FROM \"payments\" WHERE status = 'completed';",
-      ]);
+        absOutDir,
+        'verify_revenue',
+      );
       const parsedRev = JSON.parse(rawRev);
       const revResult = (parsedRev[0]?.results ?? parsedRev?.results ?? [])[0] ?? { total: 0, cnt: 0 };
       const d1CompletedRevenue = Number(revResult.total ?? 0);
