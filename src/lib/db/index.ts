@@ -29,13 +29,11 @@ function resolveLocalSqlitePath(): string {
 
 function createNodeDb(): AppDatabase {
   const globalForDb = globalThis as DbGlobal;
-  const localD1 = globalForDb.localD1 ?? createNodeSqliteD1(resolveLocalSqlitePath());
-
-  if (process.env.NODE_ENV !== 'production') {
-    globalForDb.localD1 = localD1;
+  if (!globalForDb.localD1) {
+    globalForDb.localD1 = createNodeSqliteD1(resolveLocalSqlitePath());
   }
 
-  return wrapD1Database(drizzle(localD1, { schema }));
+  return wrapD1Database(drizzle(globalForDb.localD1, { schema }));
 }
 
 function resolveWorkersD1Binding(): AnyD1Database {
@@ -57,15 +55,15 @@ function createWorkersDb(): AppDatabase {
 }
 
 function createDatabaseClient(): AppDatabase {
-  if (!isCloudflareWorkersRuntime()) {
-    return createNodeDb();
-  }
+  let cachedNodeDb: AppDatabase | undefined;
 
-  // On Cloudflare Workers, resolve `env.DB` lazily inside request handling so
-  // module evaluation never fails before bindings are attached.
+  // Resolve both Workers `env.DB` and local Node SQLite lazily on first use so
+  // build-time page data collection never opens SQLite files during module evaluation.
   return new Proxy({} as AppDatabase, {
     get(_target, prop, receiver) {
-      const client = createWorkersDb();
+      const client = isCloudflareWorkersRuntime()
+        ? createWorkersDb()
+        : (cachedNodeDb ??= createNodeDb());
       const value = Reflect.get(client, prop, receiver);
       return typeof value === 'function' ? value.bind(client) : value;
     },
