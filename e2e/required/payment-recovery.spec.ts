@@ -95,10 +95,10 @@ for (const type of ['course', 'bundle'] as const) {
     await expect(dialog.getByText('เลขบัญชี', { exact: true })).toHaveCount(0);
     await expect(dialog.getByRole('button', { name: /Stripe/ })).toHaveCount(0);
     await dialog.getByLabel('แนบสลิปการโอนเงิน').setInputFiles({ name: 'fixture.png', mimeType: 'image/png', buffer: Buffer.from('fixture-only') });
-    await dialog.getByRole('button', { name: 'ตรวจสอบและชำระเงิน' }).click();
+    await dialog.getByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' }).click();
     await expect(dialog.getByText('ยังดำเนินการไม่สำเร็จ', { exact: true })).toBeVisible();
-    await dialog.getByRole('button', { name: 'ตรวจสอบและชำระเงิน' }).click();
-    await expect(dialog.getByRole('button', { name: 'ตรวจสอบและชำระเงิน' })).toBeEnabled();
+    await dialog.getByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' }).click();
+    await expect(dialog.getByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' })).toBeEnabled();
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
     await expect(trigger).toBeFocused();

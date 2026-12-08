@@ -29,6 +29,7 @@ interface DialogShellProps {
   returnFocusRef?: RefObject<HTMLElement | null>;
   icon?: ReactNode;
   size?: 'default' | 'wide' | 'media';
+  stickyFooter?: boolean;
 }
 
 export default function DialogShell({
@@ -46,10 +47,12 @@ export default function DialogShell({
   returnFocusRef,
   icon,
   size = 'default',
+  stickyFooter = true,
 }: DialogShellProps) {
   const titleId = useId();
   const descriptionId = useId();
   if (!isOpen) return null;
+  const pinFooter = stickyFooter && variant !== 'media' && Boolean(children);
 
   if (typeof document === 'undefined') {
     return (
@@ -71,7 +74,10 @@ export default function DialogShell({
         data-tone={tone}
         variant={variant === 'informational' ? 'default' : variant}
         size={size}
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+        className={cn(
+          'max-h-[calc(100dvh-2rem)] overflow-y-auto',
+          pinFooter && 'pb-0',
+        )}
         onPointerDownOutside={(event) => { if (!dismissOnBackdrop) event.preventDefault(); }}
         onOpenAutoFocus={(event) => {
           if (!initialFocusRef?.current) return;
@@ -95,8 +101,16 @@ export default function DialogShell({
             <div id={descriptionId} className="text-pretty leading-6">{description}</div>
           </DialogDescription>
         </DialogHeader>
-        {body ? <div className="rounded-xl border bg-muted p-4">{body}</div> : null}
-        {children ? <DialogFooter>{children}</DialogFooter> : null}
+        {body ? <div className="min-w-0 rounded-xl border bg-muted p-4">{body}</div> : null}
+        {children ? (
+          <DialogFooter
+            className={cn(
+              pinFooter && 'sticky bottom-0 z-10 -mt-2 border-t border-border/80 bg-popover pt-4 pb-6',
+            )}
+          >
+            {children}
+          </DialogFooter>
+        ) : null}
       </DialogContent>
     </Dialog>
   );

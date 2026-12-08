@@ -22,19 +22,32 @@ describe('server order review', () => {
   it('charges the current promotion price without writing payment or enrollment', async () => {
     const review = await loadOrderReview('member-1', { courseId: 'course-1' });
     expect(review.price).toEqual({ amountDue: '1000.00', currency: 'THB' });
+    expect(review.discount).toEqual({
+      regularAmount: '1500.00',
+      savingsAmount: '500.00',
+      label: 'โปรโมชั่น ลด 33%',
+    });
     expect(review.target.title).toBe('คอร์สภาษาไทย');
     expect(review.action).toBe('pay');
     expect(mocks.insert).not.toHaveBeenCalled();
   });
 
-  it('uses regular price after the promotion ends', async () => {
+  it('uses regular price and clears discount after the promotion ends', async () => {
     mocks.course.mockResolvedValue({ ...course, promoEndsAt: new Date('2000-01-01') });
-    expect((await loadOrderReview('member-1', { courseId: 'course-1' })).price.amountDue).toBe('1500.00');
+    const review = await loadOrderReview('member-1', { courseId: 'course-1' });
+    expect(review.price.amountDue).toBe('1500.00');
+    expect(review.discount).toBeNull();
   });
 
-  it('keeps an exact satang amount', async () => {
+  it('keeps an exact satang amount and satang discount savings', async () => {
     mocks.course.mockResolvedValue({ ...course, promoPrice: '990.25' });
-    expect((await loadOrderReview('member-1', { courseId: 'course-1' })).price.amountDue).toBe('990.25');
+    const review = await loadOrderReview('member-1', { courseId: 'course-1' });
+    expect(review.price.amountDue).toBe('990.25');
+    expect(review.discount).toEqual({
+      regularAmount: '1500.00',
+      savingsAmount: '509.75',
+      label: 'โปรโมชั่น ลด 34%',
+    });
   });
 
   it('directs a free course to explicit free enrollment without granting it', async () => {

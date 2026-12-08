@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type ClipboardEvent, type DragEvent, type RefObject } from 'react';
-import { ChevronRight, CreditCard, QrCode, UploadCloud, X } from 'lucide-react';
+import { ArrowLeft, Check, ChevronRight, Clock, Copy, CreditCard, QrCode, UploadCloud, X } from 'lucide-react';
 import DialogShell from '@/components/ui/DialogShell';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -27,12 +27,35 @@ export const CHECKOUT_CONTRACT = {
 
 // PromptPay first: most learners pay from a Thai bank app. Each card says what happens next.
 const PAYMENT_METHODS = [
-  { id: 'promptpay', icon: QrCode, title: 'พร้อมเพย์ (PromptPay)', next: 'โอนผ่านแอปธนาคาร แล้วแนบสลิปให้ระบบตรวจ' },
-  { id: 'stripe', icon: CreditCard, title: 'บัตรเครดิต / เดบิต', next: 'กรอกบัตรบนหน้าชำระเงินของ Stripe แล้วระบบพากลับมาที่นี่' },
+  {
+    id: 'promptpay',
+    icon: QrCode,
+    title: 'พร้อมเพย์ (PromptPay)',
+    next: 'โอนผ่านแอปธนาคาร แล้วแนบสลิปให้ระบบตรวจ',
+    meta: 'ไม่มีค่าธรรมเนียม · เปิดสิทธิ์ทันทีหลังตรวจสลิป',
+  },
+  {
+    id: 'stripe',
+    icon: CreditCard,
+    title: 'บัตรเครดิต / เดบิต',
+    next: 'กรอกบัตรบนหน้าชำระเงินของ Stripe แล้วระบบพากลับมาที่นี่',
+    meta: 'ยืนยันอัตโนมัติ · เปิดสิทธิ์ทันทีหลังชำระสำเร็จ',
+  },
 ] as const;
 
 // Milliseconds left before a PromptPay attempt expires; zero or less once it has.
 const msUntilExpiry = (expiresAt: string) => new Date(expiresAt).getTime() - Date.now();
+const remainingSecondsUntil = (expiresAt: string) => Math.max(0, Math.ceil(msUntilExpiry(expiresAt) / 1000));
+
+function formatCountdown(totalSeconds: number): string {
+  const clamped = Math.max(0, Math.floor(totalSeconds));
+  const minutes = Math.floor(clamped / 60);
+  const seconds = clamped % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+type CopyField = 'amount' | 'reference' | 'account';
+type PaymentMethodId = 'stripe' | 'promptpay' | 'free';
 
 type Intent = { paymentId: string; amount: number; itemTitle: string; expiresAt: string; promptpayQr?: string | null };
 type Props = {
@@ -49,18 +72,23 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
   const [resumeChecked, setResumeChecked] = useState(false);
   const [review, setReview] = useState<OrderReview | null>(null);
   const [loading, setLoading] = useState(false);
+  const [pendingMethod, setPendingMethod] = useState<PaymentMethodId | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [intent, setIntent] = useState<Intent | null>(null);
   const [verifying, setVerifying] = useState(false);
+  const [hasSubmittedSlip, setHasSubmittedSlip] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const [presentation, setPresentation] = useState<PaymentPresentation | null>(null);
   const [expired, setExpired] = useState(false);
+  const [remainingSeconds, setRemainingSeconds] = useState(0);
+  const [copiedField, setCopiedField] = useState<CopyField | null>(null);
   const [slipFile, setSlipFile] = useState<File | null>(null);
   const [slipPreview, setSlipPreview] = useState<string | null>(null);
   const [slipError, setSlipError] = useState<string | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const busyRef = useRef(false);
   const reviewRequest = useRef(0);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const slipId = useId();
   const body = target.type === 'course' ? { courseId: target.id } : { bundleId: target.id };
@@ -100,8 +128,10 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
       if (!response.ok || p?.attempt?.id !== resumePaymentId || p.attempt.method !== 'promptpay'
         || p.target.type !== target.type || p.target.id !== target.id || !p.quote || !p.attempt.expiresAt) throw new Error();
       if (signal.aborted) return;
+      const secondsLeft = remainingSecondsUntil(p.attempt.expiresAt);
+      setRemainingSeconds(secondsLeft);
       setIntent({ paymentId: p.attempt.id, amount: Number(p.quote.amountDue), itemTitle: p.target.title || 'รายการเดิม', expiresAt: p.attempt.expiresAt });
-      setExpired(msUntilExpiry(p.attempt.expiresAt) <= 0);
+      setExpired(secondsLeft <= 0);
       setPresentation(p);
       setUncertain(!data.canSubmitSlip);
       setResumeChecked(true);
@@ -121,11 +151,28 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
   };
 
   useEffect(() => {
-    if (!intent) return;
-    const remaining = msUntilExpiry(intent.expiresAt);
-    const timer = setTimeout(() => setExpired(true), Math.min(2_147_483_647, Math.max(0, remaining)));
-    return () => clearTimeout(timer);
-  }, [intent]);
+    if (!open || !intent || expired) return;
+    const syncRemaining = () => {
+      const secondsLeft = remainingSecondsUntil(intent.expiresAt);
+      setRemainingSeconds(secondsLeft);
+      if (secondsLeft <= 0) setExpired(true);
+      return secondsLeft;
+    };
+    if (msUntilExpiry(intent.expiresAt) <= 0) {
+      const timer = setTimeout(syncRemaining, 0);
+      return () => clearTimeout(timer);
+    }
+    const interval = setInterval(() => {
+      if (syncRemaining() <= 0) clearInterval(interval);
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [open, intent, expired]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   // Revokes each slip preview once it is replaced or the dialog unmounts.
   useEffect(() => {
@@ -171,10 +218,11 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
     }
   };
 
-  const startPayment = async (method: 'stripe' | 'promptpay' | 'free') => {
+  const startPayment = async (method: PaymentMethodId) => {
     if (busyRef.current || !review || intent || resumePaymentId) return;
     busyRef.current = true;
     setLoading(true);
+    setPendingMethod(method);
     setError(null);
     try {
       const response = await fetch(method === 'stripe' ? endpoints.stripe : method === 'promptpay' ? CHECKOUT_CONTRACT.intentEndpoint : endpoints.enroll, {
@@ -197,7 +245,10 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
       } else if (method === 'stripe' && data.url) {
         window.location.assign(data.url);
       } else if (method === 'promptpay' && data.paymentId && typeof data.amount === 'number' && data.expiresAt) {
-        setExpired(false);
+        const secondsLeft = remainingSecondsUntil(data.expiresAt);
+        setRemainingSeconds(secondsLeft);
+        setExpired(secondsLeft <= 0);
+        setHasSubmittedSlip(false);
         setIntent(data);
       } else {
         setUncertain(true);
@@ -212,6 +263,7 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
     } finally {
       busyRef.current = false;
       setLoading(false);
+      setPendingMethod(null);
     }
   };
 
@@ -247,6 +299,7 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
   const verifySlip = async () => {
     if (busyRef.current || !intent || !slipFile || isUncertain || expired || msUntilExpiry(intent.expiresAt) <= 0) return;
     busyRef.current = true;
+    setHasSubmittedSlip(true);
     setVerifying(true);
     setError(null);
     const controller = new AbortController();
@@ -322,10 +375,56 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
     }
   };
   const pending = busy || verifying;
+  const isExpired = expired;
+  const showRecoveryActions = verifying || isUncertain || isExpired || hasSubmittedSlip;
+  const canChangeMethod = Boolean(intent) && !resumePaymentId && !verifying && !isUncertain && !slipFile && !isExpired && !hasSubmittedSlip && !busy;
+  const bankName = process.env.NEXT_PUBLIC_BANK_NAME || 'กสิกรไทย (KBank)';
+  const bankAccount = process.env.NEXT_PUBLIC_BANK_ACCOUNT || 'xxx-x-xxxxx-x';
+  const bankAccountName = process.env.NEXT_PUBLIC_BANK_ACCOUNT_NAME || 'MilerDev';
+
+  const copyValue = async (field: CopyField, value: string) => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(value);
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = value;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+      }
+      setCopiedField(field);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedField(null), 2000);
+    } catch {
+      // Clipboard access can be blocked in restricted browser contexts; fail silently.
+    }
+  };
+
+  const changePaymentMethod = () => {
+    if (!canChangeMethod || busyRef.current) return;
+    reviewRequest.current += 1;
+    setIntent(null);
+    setPresentation(null);
+    setReview(null);
+    setError(null);
+    setSlipError(null);
+    setExpired(false);
+    setHasSubmittedSlip(false);
+    setCopiedField(null);
+  };
+
+  const contactSupportHref = intent
+    ? `/contact?subject=${encodeURIComponent('การชำระเงิน')}&ref=${encodeURIComponent(intent.paymentId)}`
+    : `/contact?subject=${encodeURIComponent('การชำระเงิน')}`;
 
   return (
     <DialogShell
-      isOpen={open} onClose={close} returnFocusRef={returnFocusRef} size="wide"
+      isOpen={open} onClose={close} returnFocusRef={returnFocusRef} size="wide" stickyFooter
       title={resumePaymentId ? 'แนบสลิปในรายการเดิม' : intent ? 'โอนเงินและแนบสลิป' : review?.action === 'enroll-free' ? 'ลงทะเบียนเรียนฟรี' : review?.action === 'owned' ? 'คุณมีสิทธิ์เรียนแล้ว' : 'เลือกช่องทางชำระเงิน'}
       description={intent ? 'ใช้รายการและยอดนี้ในการตรวจสอบสลิป หากโอนแล้วอย่าชำระซ้ำ' : review?.action === 'enroll-free' ? 'ตรวจรายการ แล้วกดยืนยันเพื่อเริ่มเรียน' : review?.action === 'owned' ? 'เรียนต่อได้จากหน้าการเรียนของฉัน' : 'ตรวจรายการและยอดชำระ แล้วเลือกวิธีที่สะดวก'}
       body={(
@@ -346,13 +445,80 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
             </>
           ) : intent ? (
             <>
-              <p className="break-words font-medium">{intent.itemTitle}</p>
-              <dl className="grid gap-3 text-sm tabular-nums [&>div]:flex [&>div]:flex-wrap [&>div]:justify-between [&>div]:gap-2 [&_dd]:min-w-0 [&_dd]:break-all">
-                <div><dt>ยอดที่ระบบจะตรวจสอบ (THB)</dt><dd><strong>{formatOrderAmount(intent.amount)}</strong></dd></div>
-                <div><dt>เลขอ้างอิง</dt><dd className="font-mono text-caption">{intent.paymentId}</dd></div>
-                <div><dt>หมดเวลา</dt><dd>{new Date(intent.expiresAt).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' })} (เวลาไทย)</dd></div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="min-w-0 flex-1 break-words font-medium">{intent.itemTitle}</p>
+                {canChangeMethod ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-auto min-h-9 shrink-0 gap-1.5 px-2.5 text-caption text-muted-foreground hover:text-foreground"
+                    onClick={changePaymentMethod}
+                  >
+                    <ArrowLeft className="size-3.5" aria-hidden="true" />
+                    เปลี่ยนวิธีชำระเงิน
+                  </Button>
+                ) : null}
+              </div>
+              <dl className="grid gap-3 text-sm tabular-nums [&>div]:flex [&>div]:flex-wrap [&>div]:items-center [&>div]:justify-between [&>div]:gap-2 [&_dd]:min-w-0 [&_dd]:break-all">
+                <div>
+                  <dt className="text-muted-foreground">ยอดที่ระบบจะตรวจสอบ (THB)</dt>
+                  <dd className="flex flex-wrap items-center gap-2">
+                    <strong className="text-base font-semibold">{formatOrderAmount(intent.amount)}</strong>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-label="คัดลอกยอดเงิน"
+                      className="h-8 gap-1.5 px-2.5 text-caption"
+                      onClick={() => void copyValue('amount', intent.amount.toFixed(2))}
+                    >
+                      {copiedField === 'amount' ? <Check className="size-3.5 text-success" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
+                      <span>{copiedField === 'amount' ? 'คัดลอกแล้ว' : 'คัดลอก'}</span>
+                    </Button>
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">เลขอ้างอิง</dt>
+                  <dd className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-caption">{intent.paymentId}</span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-label="คัดลอกเลขอ้างอิง"
+                      className="h-8 gap-1.5 px-2.5 text-caption"
+                      onClick={() => void copyValue('reference', intent.paymentId)}
+                    >
+                      {copiedField === 'reference' ? <Check className="size-3.5 text-success" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
+                      <span>{copiedField === 'reference' ? 'คัดลอกแล้ว' : 'คัดลอก'}</span>
+                    </Button>
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">เวลาที่เหลือ</dt>
+                  <dd className="flex items-center gap-1.5">
+                    <Clock className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <span
+                      data-slot="promptpay-countdown"
+                      className={cn(
+                        'font-mono font-semibold tabular-nums',
+                        isExpired || remainingSeconds <= 120 ? 'text-destructive' : 'text-foreground',
+                      )}
+                    >
+                      {isExpired ? '00:00' : formatCountdown(remainingSeconds)}
+                    </span>
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">หมดเวลา</dt>
+                  <dd>{new Date(intent.expiresAt).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' })} (เวลาไทย)</dd>
+                </div>
               </dl>
-              {expired ? <Alert><AlertTitle>รายการพร้อมเพย์หมดเวลาแล้ว</AlertTitle><AlertDescription>หากโอนเงินแล้วอย่าชำระซ้ำ กรุณาติดต่อพร้อมเลขอ้างอิงเพื่อตรวจสอบรายการ</AlertDescription></Alert> : null}
+              <span className="sr-only" role="status" aria-live="polite">
+                {copiedField === 'amount' ? 'คัดลอกยอดเงินแล้ว' : copiedField === 'reference' ? 'คัดลอกเลขอ้างอิงแล้ว' : copiedField === 'account' ? 'คัดลอกเลขบัญชีแล้ว' : ''}
+              </span>
+              {isExpired ? <Alert><AlertTitle>รายการพร้อมเพย์หมดเวลาแล้ว</AlertTitle><AlertDescription>หากโอนเงินแล้วอย่าชำระซ้ำ กรุณาติดต่อพร้อมเลขอ้างอิงเพื่อตรวจสอบรายการ</AlertDescription></Alert> : null}
               {presentation ? <Alert><AlertTitle>{presentation.payment.heading}</AlertTitle><AlertDescription>{presentation.payment.description}</AlertDescription></Alert> : null}
               {verifying ? (
                 <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -360,16 +526,32 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
                   กำลังตรวจสอบสลิป กรุณารอผล อย่าชำระหรือส่งสลิปซ้ำ
                 </p>
               ) : null}
-              {!expired && !isUncertain ? (
+              {!isExpired && !isUncertain ? (
                 <>
                   {resumePaymentId ? null : intent.promptpayQr ? <figure className="flex flex-col items-center gap-2">
-                    <Image src={intent.promptpayQr} alt={`QR พร้อมเพย์ ยอด ${formatOrderAmount(intent.amount)}`} width={240} height={240} unoptimized className="size-60 rounded-md bg-white" />
+                    <Image src={intent.promptpayQr} alt={`QR พร้อมเพย์ ยอด ${formatOrderAmount(intent.amount)}`} width={240} height={240} unoptimized className="aspect-square h-auto w-full max-w-60 rounded-md bg-white p-2 shadow-sm ring-1 ring-border" />
                     <figcaption className="text-center text-sm text-muted-foreground">สแกนด้วยแอปธนาคาร ยอดเงินใส่ไว้ให้แล้ว ถ้าจ่ายด้วยมือถือเครื่องนี้ ให้บันทึกรูปแล้วเปิดจากแอปธนาคาร</figcaption>
                     <Button asChild variant="outline" size="sm"><a href={intent.promptpayQr} download={`milerdev-promptpay-${intent.paymentId.slice(0, 8)}.png`}>บันทึกรูป QR</a></Button>
-                  </figure> : <dl className="grid gap-2 text-sm [&_dd]:break-words">
-                    <div><dt>ธนาคาร</dt><dd>{process.env.NEXT_PUBLIC_BANK_NAME || 'กสิกรไทย (KBank)'}</dd></div>
-                    <div><dt>เลขบัญชี</dt><dd>{process.env.NEXT_PUBLIC_BANK_ACCOUNT || 'xxx-x-xxxxx-x'}</dd></div>
-                    <div><dt>ชื่อบัญชี</dt><dd>{process.env.NEXT_PUBLIC_BANK_ACCOUNT_NAME || 'MilerDev'}</dd></div>
+                  </figure> : <dl className="grid gap-2.5 rounded-xl border bg-background p-3 text-sm tabular-nums [&>div]:flex [&>div]:flex-wrap [&>div]:items-center [&>div]:justify-between [&>div]:gap-2 [&_dd]:break-words">
+                    <div><dt className="text-muted-foreground">ธนาคาร</dt><dd>{bankName}</dd></div>
+                    <div>
+                      <dt className="text-muted-foreground">เลขบัญชี</dt>
+                      <dd className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono font-medium">{bankAccount}</span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          aria-label="คัดลอกเลขบัญชี"
+                          className="h-8 gap-1.5 px-2.5 text-caption"
+                          onClick={() => void copyValue('account', bankAccount)}
+                        >
+                          {copiedField === 'account' ? <Check className="size-3.5 text-success" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
+                          <span>{copiedField === 'account' ? 'คัดลอกแล้ว' : 'คัดลอก'}</span>
+                        </Button>
+                      </dd>
+                    </div>
+                    <div><dt className="text-muted-foreground">ชื่อบัญชี</dt><dd>{bankAccountName}</dd></div>
                   </dl>}
                   <p className="text-sm text-muted-foreground">แนบเฉพาะสลิปของรายการนี้ สลิปมีข้อมูลส่วนบุคคลและจะส่งให้ผู้ให้บริการตรวจสอบการโอนเงิน กรุณาอย่าส่งเอกสารอื่นหรือข้อมูลที่ไม่เกี่ยวข้อง</p>
                   <Field data-invalid={Boolean(slipError) || undefined}>
@@ -415,8 +597,10 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
                   </div> : null}
                 </>
               ) : null}
-              <Button type="button" variant="outline" disabled={pending} onClick={checkAttempt}>ตรวจสถานะอีกครั้ง</Button>
-              {(expired || isUncertain) ? <Button asChild variant="outline"><Link href="/contact">ติดต่อพร้อมเลขอ้างอิง</Link></Button> : null}
+              {showRecoveryActions ? (
+                <Button type="button" variant="outline" disabled={pending} onClick={checkAttempt}>ตรวจสถานะอีกครั้ง</Button>
+              ) : null}
+              {(isExpired || isUncertain) ? <Button asChild variant="outline"><Link href={contactSupportHref}>ติดต่อพร้อมเลขอ้างอิง</Link></Button> : null}
             </>
           ) : (
             <>
@@ -438,39 +622,52 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
               {review?.action === 'unavailable' ? <Alert><AlertTitle>ยังไม่เปิดรับสมัคร</AlertTitle><AlertDescription>สินค้านี้ยังไม่พร้อมรับการลงทะเบียน กรุณากลับมาตรวจสอบภายหลัง</AlertDescription></Alert> : null}
               {review?.action === 'owned' ? <Button asChild><Link href="/dashboard">ไปการเรียนของฉัน</Link></Button> : null}
               {review?.action === 'pay' && !isUncertain ? <div className="flex flex-col gap-3" role="group" aria-label="ช่องทางชำระเงิน">
-                {PAYMENT_METHODS.map((method) => (
-                  <button
-                    key={method.id}
-                    type="button"
-                    disabled={pending}
-                    onClick={() => startPayment(method.id)}
-                    className="flex w-full min-w-0 items-center gap-2.5 rounded-xl border bg-card p-3 text-left transition-colors hover:border-link hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 sm:gap-3 sm:p-4"
-                  >
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted sm:size-10"><method.icon className="size-5" aria-hidden="true" /></span>
-                    {/* Words may break anywhere so a long name never sets a minimum width wider than a 320px screen. */}
-                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                      <span className="block font-semibold">{method.title}</span>
-                      <span className="block text-sm text-muted-foreground">{method.next}</span>
-                    </span>
-                    <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                  </button>
-                ))}
+                {PAYMENT_METHODS.map((method) => {
+                  const isMethodLoading = pendingMethod === method.id;
+                  return (
+                    <button
+                      key={method.id}
+                      type="button"
+                      disabled={pending}
+                      aria-busy={isMethodLoading}
+                      onClick={() => startPayment(method.id)}
+                      className="flex w-full min-w-0 items-center gap-2.5 rounded-xl border bg-card p-3 text-left transition-colors hover:border-link hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 sm:gap-3 sm:p-4"
+                    >
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted sm:size-10"><method.icon className="size-5" aria-hidden="true" /></span>
+                      {/* Words may break anywhere so a long name never sets a minimum width wider than a 320px screen. */}
+                      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                        <span className="block font-semibold">{method.title}</span>
+                        <span className="block text-sm text-muted-foreground">{method.next}</span>
+                        <span className="mt-0.5 block text-caption text-muted-foreground">{method.meta}</span>
+                      </span>
+                      {isMethodLoading ? (
+                        <Spinner className="size-4 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      )}
+                    </button>
+                  );
+                })}
               </div> : null}
-              {review?.action === 'enroll-free' && !isUncertain ? <Button type="button" className="h-auto min-h-11 whitespace-normal py-3" disabled={pending} onClick={() => startPayment('free')}>ยืนยันลงทะเบียนเรียนฟรี</Button> : null}
+              {review?.action === 'enroll-free' && !isUncertain ? (
+                <Button type="button" className="h-auto min-h-11 whitespace-normal py-3" disabled={pending} aria-busy={pendingMethod === 'free'} onClick={() => startPayment('free')}>
+                  {pendingMethod === 'free' ? <><Spinner data-icon="inline-start" aria-hidden="true" />กำลังลงทะเบียน...</> : 'ยืนยันลงทะเบียนเรียนฟรี'}
+                </Button>
+              ) : null}
               {busy ? (
                 <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Spinner aria-hidden="true" />
-                  กำลังดำเนินการ...
+                  {pendingMethod === 'promptpay' ? 'กำลังสร้างรายการพร้อมเพย์...' : pendingMethod === 'stripe' ? 'กำลังเปิดหน้าชำระเงินของ Stripe...' : 'กำลังดำเนินการ...'}
                 </p>
               ) : null}
             </>
           )}
-          {(intent || isUncertain || resumePaymentId) ? <Button asChild variant="outline"><Link href="/dashboard/payments">ดูประวัติการชำระเงิน</Link></Button> : null}
+          {(isUncertain || (Boolean(intent) && showRecoveryActions)) ? <Button asChild variant="outline"><Link href="/dashboard/payments">ดูประวัติการชำระเงิน</Link></Button> : null}
         </div>
       )}
     >
       <Button type="button" variant="outline" disabled={pending} onClick={close}>{intent ? 'ปิดและเก็บรายการไว้' : 'ยกเลิก'}</Button>
-      {intent && (!resumePaymentId || resumeChecked) && !expired && !isUncertain ? <Button type="button" disabled={pending || !slipFile} aria-busy={verifying} onClick={verifySlip}>{verifying ? <><Spinner data-icon="inline-start" aria-hidden="true" />กำลังตรวจสอบสลิป...</> : 'ตรวจสอบและชำระเงิน'}</Button> : null}
+      {intent && (!resumePaymentId || resumeChecked) && !isExpired && !isUncertain ? <Button type="button" disabled={pending || !slipFile} aria-busy={verifying} onClick={verifySlip}>{verifying ? <><Spinner data-icon="inline-start" aria-hidden="true" />กำลังตรวจสอบสลิป...</> : 'ตรวจสอบสลิปและยืนยัน'}</Button> : null}
     </DialogShell>
   );
 }
