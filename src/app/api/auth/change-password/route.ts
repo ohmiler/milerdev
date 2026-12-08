@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { getAffectedRows } from '@/lib/db/compat';
 import { users } from '@/lib/db/schema';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { hashNewPassword, verifyPassword } from '@/lib/auth/password-storage';
@@ -165,7 +166,7 @@ export async function POST(request: Request) {
                 isNull(users.deactivatedAt),
             ));
 
-        if (updateResult[0]?.affectedRows !== 1) {
+        if (getAffectedRows(updateResult) !== 1) {
             return NextResponse.json(
                 { error: 'บัญชีมีการเปลี่ยนแปลง กรุณาเข้าสู่ระบบแล้วลองใหม่' },
                 { status: 409 }

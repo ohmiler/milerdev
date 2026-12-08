@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { getTableConfig } from 'drizzle-orm/mysql-core';
+import { getTableConfig } from 'drizzle-orm/sqlite-core';
 
 import { users } from '@/lib/db/schema';
 

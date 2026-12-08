@@ -58,8 +58,7 @@ export async function POST(request: Request) {
     const result = await db.transaction(async (tx) => {
       if (parsed.data.courseId) {
         const [course] = await tx.select(activeCourseColumns).from(courses)
-          .where(eq(courses.id, parsed.data.courseId))
-          .for('update');
+          .where(eq(courses.id, parsed.data.courseId));
         if (!course || course.status !== 'published') unavailable('COURSE_NOT_AVAILABLE', 404);
 
         const [lessonResult] = await tx.select({ lessonCount: count(lessons.id) })
@@ -113,8 +112,7 @@ export async function POST(request: Request) {
       }).from(bundleCourses)
         .innerJoin(courses, eq(bundleCourses.courseId, courses.id))
         .where(eq(bundleCourses.bundleId, bundleId))
-        .orderBy(asc(courses.id))
-        .for('update');
+        .orderBy(asc(courses.id));
       try {
         requirePublishedBundleCourses(includedCourses);
       } catch {
@@ -138,8 +136,7 @@ export async function POST(request: Request) {
       }
 
       const [bundle] = await tx.select().from(bundles)
-        .where(eq(bundles.id, bundleId))
-        .for('update');
+        .where(eq(bundles.id, bundleId));
       if (!bundle || bundle.status !== 'published') unavailable('BUNDLE_NOT_AVAILABLE', 404);
 
       const enrolledRows = await tx.select({ courseId: enrollments.courseId, revokedAt: enrollments.revokedAt })

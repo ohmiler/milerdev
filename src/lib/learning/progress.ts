@@ -78,9 +78,8 @@ export async function retryLearningProgressTransaction<T>(
 export async function updateLearningProgress(
   input: LearningProgressUpdate,
 ): Promise<LearningProgressUpdateResult> {
-  const result = await retryLearningProgressTransaction(() => (
-    db.transaction(async (tx): Promise<LearningProgressUpdateResult> => {
-    const [lesson] = await tx
+  const result = await retryLearningProgressTransaction(async (): Promise<LearningProgressUpdateResult> => {
+    const [lesson] = await db
       .select({
         id: lessons.id,
         courseId: lessons.courseId,
@@ -93,7 +92,7 @@ export async function updateLearningProgress(
       .limit(1);
     if (!lesson) return { status: 'not_found' };
 
-    const [enrollmentRow] = await tx
+    const [enrollmentRow] = await db
       .select({
         id: enrollments.id,
         completedAt: enrollments.completedAt,
@@ -104,14 +103,13 @@ export async function updateLearningProgress(
         eq(enrollments.userId, input.userId),
         eq(enrollments.courseId, lesson.courseId),
       ))
-      .limit(1)
-      .for('update');
+      .limit(1);
     // A revoked enrollment gives no access; its row and progress stay only so an admin can restore them.
     const enrollment = enrollmentRow && !enrollmentRow.revokedAt ? enrollmentRow : undefined;
     // Without an enrollment, only a free preview of a published course may record progress.
     if (!enrollment && !(lesson.isFreePreview && lesson.courseStatus === 'published')) return { status: 'forbidden' };
 
-    const [existingProgress] = await tx
+    const [existingProgress] = await db
       .select({
         id: lessonProgress.id,
         completed: lessonProgress.completed,
@@ -122,8 +120,7 @@ export async function updateLearningProgress(
         eq(lessonProgress.userId, input.userId),
         eq(lessonProgress.lessonId, input.lessonId),
       ))
-      .limit(1)
-      .for('update');
+      .limit(1);
 
     const progressId = existingProgress?.id ?? createId();
     const wasCompleted = existingProgress?.completed === true;
@@ -138,20 +135,27 @@ export async function updateLearningProgress(
 
     if (existingProgress) {
       if (progressChanged) {
-        await tx.update(lessonProgress).set({
+        await db.update(lessonProgress).set({
           watchTimeSeconds: nextWatchTimeSeconds,
           completed: nextCompleted,
           lastWatchedAt: new Date(),
         }).where(eq(lessonProgress.id, existingProgress.id));
       }
     } else {
-      await tx.insert(lessonProgress).values({
+      await db.insert(lessonProgress).values({
         id: progressId,
         userId: input.userId,
         lessonId: input.lessonId,
         watchTimeSeconds: nextWatchTimeSeconds,
         completed: nextCompleted,
         lastWatchedAt: new Date(),
+      }).onConflictDoUpdate({
+        target: [lessonProgress.userId, lessonProgress.lessonId],
+        set: {
+          watchTimeSeconds: nextWatchTimeSeconds,
+          completed: nextCompleted,
+          lastWatchedAt: new Date(),
+        },
       });
     }
 
@@ -165,41 +169,35 @@ export async function updateLearningProgress(
     }
 
     const [[{ totalLessons }], [{ completedLessons }]] = await Promise.all([
-      tx.select({ totalLessons: count() })
+      db.select({ totalLessons: count() })
         .from(lessons)
         .where(eq(lessons.courseId, lesson.courseId)),
-      // A locking read sees the latest committed rows. A plain read would use the snapshot
-      // taken by the first query of this transaction, which predates the enrollment lock
-      // above, so two lessons finishing at once would each miss the other and leave the
-      // course below 100% with no certificate.
-      tx.select({ completedLessons: count() })
+      db.select({ completedLessons: count() })
         .from(lessonProgress)
         .innerJoin(lessons, eq(lessonProgress.lessonId, lessons.id))
         .where(and(
           eq(lessonProgress.userId, input.userId),
           eq(lessons.courseId, lesson.courseId),
           eq(lessonProgress.completed, true),
-        ))
-        .for('share'),
+        )),
     ]);
     const { progressPercent, courseCompleted } = calculateCourseProgress(
       completedLessons,
       totalLessons,
     );
 
-    await tx.update(enrollments).set({
+    await db.update(enrollments).set({
       progressPercent,
       completedAt: courseCompleted ? enrollment.completedAt ?? new Date() : null,
     }).where(eq(enrollments.id, enrollment.id));
 
-      return {
-        status: 'saved',
-        courseCompleted,
-        courseId: lesson.courseId,
-        enrollmentId: enrollment.id,
-      };
-    })
-  ));
+    return {
+      status: 'saved',
+      courseCompleted,
+      courseId: lesson.courseId,
+      enrollmentId: enrollment.id,
+    };
+  });
 
   if (result.status !== 'saved') return result;
 

@@ -166,19 +166,10 @@ export async function fulfillStripeCheckoutSession({
         .select(activePaymentColumns)
         .from(payments)
         .where(eq(payments.id, identity.paymentId))
-        .limit(1)
-        .for('update');
+        .limit(1);
 
       if (!payment) reject('PAYMENT_NOT_FOUND', true);
 
-      if (event) {
-        await tx.insert(stripeEvents).values({
-          id: event.id,
-          type: event.type,
-          paymentId: identity.paymentId,
-          processedAt: new Date(),
-        });
-      }
       if (payment.method !== 'stripe') reject('PAYMENT_METHOD_MISMATCH');
       if (payment.userId !== identity.userId) reject('PAYMENT_OWNER_MISMATCH');
 
@@ -206,6 +197,15 @@ export async function fulfillStripeCheckoutSession({
       }
       if (payment.status === 'completed' && payment.stripePaymentId && payment.stripePaymentId !== paymentIntentId) {
         reject('PAYMENT_INTENT_MISMATCH');
+      }
+
+      if (event) {
+        await tx.insert(stripeEvents).values({
+          id: event.id,
+          type: event.type,
+          paymentId: identity.paymentId,
+          processedAt: new Date(),
+        });
       }
 
       const wasCompleted = payment.status === 'completed';

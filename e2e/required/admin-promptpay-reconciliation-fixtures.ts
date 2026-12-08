@@ -1,43 +1,27 @@
-import mysql, { type RowDataPacket } from 'mysql2/promise';
-import { drizzle } from 'drizzle-orm/mysql2';
 import { and, eq, isNull, like, sql } from 'drizzle-orm';
 
-import { parseE2EFixtureTarget } from '../../scripts/e2e-fixture-target';
+import { getAffectedRows } from '../../src/lib/db/compat';
 import { enrollments, payments, users } from '../../src/lib/db/schema';
 import { E2E_FIXTURES } from '../fixtures';
-
-async function openFixtureDatabase() {
-  const target = parseE2EFixtureTarget(process.env.E2E_DATABASE_URL);
-  const connection = await mysql.createConnection(process.env.E2E_DATABASE_URL!);
-  try {
-    const [identity] = await connection.query<RowDataPacket[]>('SELECT DATABASE() AS db, @@port AS port');
-    if (identity[0]?.db !== target.database || Number(identity[0]?.port) !== target.port) {
-      throw new Error('E2E database identity mismatch');
-    }
-    return { connection, db: drizzle(connection) };
-  } catch (error) {
-    await connection.end();
-    throw error;
-  }
-}
+import { openE2ESqliteDb } from './e2e-db';
 
 export async function promoteReconciliationAdmin(userId: string): Promise<void> {
-  const { connection, db } = await openFixtureDatabase();
+  const { db, close } = openE2ESqliteDb();
   try {
-    const [result] = await db
+    const result = await db
       .update(users)
       .set({ role: 'admin' })
       .where(and(eq(users.id, userId), like(users.email, 'admin-reconcile-admin-%@example.test')));
-    if (result.affectedRows !== 1) {
+    if (getAffectedRows(result) !== 1) {
       throw new Error('Only a synthetic reconciliation admin account can be promoted');
     }
   } finally {
-    await connection.end();
+    close();
   }
 }
 
 export async function seedVerifyingPromptPayPayment(userId: string): Promise<{ paymentId: string }> {
-  const { connection, db } = await openFixtureDatabase();
+  const { db, close } = openE2ESqliteDb();
   try {
     const [learner] = await db
       .select({ id: users.id })
@@ -63,12 +47,12 @@ export async function seedVerifyingPromptPayPayment(userId: string): Promise<{ p
     });
     return { paymentId };
   } finally {
-    await connection.end();
+    close();
   }
 }
 
 export async function countActiveCourseEnrollments(userId: string, courseId: string): Promise<number> {
-  const { connection, db } = await openFixtureDatabase();
+  const { db, close } = openE2ESqliteDb();
   try {
     const [row] = await db
       .select({ count: sql<number>`count(*)` })
@@ -80,6 +64,6 @@ export async function countActiveCourseEnrollments(userId: string, courseId: str
       ));
     return Number(row?.count ?? 0);
   } finally {
-    await connection.end();
+    close();
   }
 }

@@ -99,8 +99,7 @@ async function lockTargetPaymentAndPeers(
       .select({ id: users.id })
       .from(users)
       .where(eq(users.id, candidate.userId))
-      .limit(1)
-      .for('update');
+      .limit(1);
 
     const lockedPayments = await tx
       .select(activePaymentColumns)
@@ -109,8 +108,7 @@ async function lockTargetPaymentAndPeers(
         eq(payments.userId, candidate.userId),
         or(eq(payments.status, 'completed'), eq(payments.id, candidate.id)),
       ))
-      .orderBy(asc(payments.id))
-      .for('update');
+      .orderBy(asc(payments.id));
 
     payment = lockedPayments.find((row) => row.id === candidate.id);
   }
@@ -121,8 +119,7 @@ async function lockTargetPaymentAndPeers(
       .select(activePaymentColumns)
       .from(payments)
       .where(eq(payments.id, candidate.id))
-      .limit(1)
-      .for('update');
+      .limit(1);
     payment = byId;
   }
 

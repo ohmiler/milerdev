@@ -12,7 +12,7 @@ const RESPONSE_HEADERS = {
 
 export async function GET() {
   try {
-    await db.execute(sql`SELECT 1`);
+    await db.run(sql`SELECT 1`);
 
     return NextResponse.json(
       { status: 'ok' },

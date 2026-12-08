@@ -179,9 +179,9 @@ export function createCourseLifecycleService(store: CourseLifecycleStore) {
     };
 }
 
-type DatabaseTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type DatabaseExecutor = typeof db;
 
-function createTransactionAdapter(tx: DatabaseTransaction): CourseLifecycleTransaction {
+function createTransactionAdapter(tx: DatabaseExecutor): CourseLifecycleTransaction {
     return {
         async lockActiveAdmin(actorId) {
             const rows = await tx
@@ -191,8 +191,7 @@ function createTransactionAdapter(tx: DatabaseTransaction): CourseLifecycleTrans
                     eq(users.id, actorId),
                     eq(users.role, 'admin'),
                     isNull(users.deactivatedAt),
-                ))
-                .for('update');
+                ));
             return rows.length === 1;
         },
         async lockCourse(courseId) {
@@ -204,8 +203,7 @@ function createTransactionAdapter(tx: DatabaseTransaction): CourseLifecycleTrans
                     status: courses.status,
                 })
                 .from(courses)
-                .where(eq(courses.id, courseId))
-                .for('update');
+                .where(eq(courses.id, courseId));
             return rows[0] ?? null;
         },
         lockPublishedBundles(courseId) {
@@ -220,8 +218,7 @@ function createTransactionAdapter(tx: DatabaseTransaction): CourseLifecycleTrans
                     eq(bundleCourses.courseId, courseId),
                     eq(bundles.status, 'published'),
                 ))
-                .orderBy(asc(bundles.id))
-                .for('update');
+                .orderBy(asc(bundles.id));
         },
         async updateCourseStatus(courseId, expectedStatus, nextStatus) {
             return getAffectedRows(await tx
@@ -241,7 +238,7 @@ function createTransactionAdapter(tx: DatabaseTransaction): CourseLifecycleTrans
 
 const drizzleCourseLifecycleStore: CourseLifecycleStore = {
     transaction(work) {
-        return db.transaction((tx) => work(createTransactionAdapter(tx)));
+        return work(createTransactionAdapter(db));
     },
 };
 

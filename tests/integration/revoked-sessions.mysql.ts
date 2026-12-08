@@ -17,18 +17,12 @@ function trackSid(sid: string): string {
 }
 
 beforeAll(async () => {
-    const target = new URL(process.env.DATABASE_URL ?? 'invalid');
-    if (
-        target.protocol !== 'mysql:'
-        || target.hostname !== '127.0.0.1'
-        || !['/milerdev_e2e', '/milerdev_email_verification_e2e'].includes(target.pathname)
-    ) {
-        throw new Error('Revoked-session integration tests require a dedicated loopback E2E database');
-    }
+    const { assertIsolatedIntegrationDb } = await import('./db-guard');
+    assertIsolatedIntegrationDb();
 
     ({ db } = await import('@/lib/db'));
     service = await import('@/lib/auth/revoked-sessions');
-    await db.execute(sql`SELECT 1`);
+    await db.run(sql`SELECT 1`);
 });
 
 afterAll(async () => {
@@ -36,7 +30,6 @@ afterAll(async () => {
     if (createdSessionIds.length > 0) {
         await db.delete(revokedSessions).where(inArray(revokedSessions.sessionId, createdSessionIds));
     }
-    await db.$client.end();
 });
 
 describe('real MySQL sign-out session revocation', () => {

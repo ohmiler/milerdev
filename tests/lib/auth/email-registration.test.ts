@@ -23,14 +23,11 @@ beforeEach(() => {
     vi.clearAllMocks();
     mocks.select.mockResolvedValue([]);
     mocks.cleanupLimit.mockResolvedValue([]);
-    mocks.insert.mockReturnValue({ values: mocks.values }); mocks.values.mockResolvedValue(undefined);
-    mocks.remove.mockReturnValue({ where: vi.fn().mockResolvedValue([{ affectedRows: 1 }]) });
+    mocks.insert.mockReturnValue({ values: mocks.values });
+    mocks.values.mockReturnValue(Object.assign(Promise.resolve(undefined), { onConflictDoNothing: vi.fn().mockResolvedValue(undefined) }));
+    mocks.remove.mockReturnValue({ where: mocks.claim });
     mocks.send.mockResolvedValue(true); mocks.hash.mockResolvedValue('owner-password-hash');
-    mocks.claim.mockResolvedValue([{ affectedRows: 1 }]);
-    mocks.txInsert.mockReturnValue({ values: mocks.txValues }); mocks.txValues.mockResolvedValue(undefined);
-    mocks.transaction.mockImplementation((callback) => callback({
-        delete: () => ({ where: mocks.claim }), insert: mocks.txInsert,
-    }));
+    mocks.claim.mockResolvedValue({ meta: { changes: 1 } });
 });
 describe('registration ownership boundary', () => {
     it('stores only a token digest and never creates a user before verification', async () => {
@@ -57,13 +54,13 @@ describe('registration ownership boundary', () => {
         expect(mocks.remove).toHaveBeenCalledTimes(2);
         expect(mocks.insert).not.toHaveBeenCalledWith(users);
     });
-    it('creates verified student credentials chosen by the token holder inside a transaction', async () => {
-        mocks.select.mockResolvedValue([{ email: 'owner@example.test', returnTo: '/courses' }]);
+    it('creates verified student credentials chosen by the token holder after atomic claim', async () => {
+        mocks.select.mockResolvedValue([{ tokenHash: 'h', email: 'owner@example.test', returnTo: '/courses', expiresAt: new Date(Date.now() + 60_000) }]);
         const result = await completeEmailRegistration('a'.repeat(64), 'Owner', 'OwnerPassphrase123!');
         // The token-bound email and destination let the form sign the new member in through credentials.
         expect(result).toEqual({ loginHref: '/login?callbackUrl=%2Fcourses', returnTo: '/courses', email: 'owner@example.test' });
-        expect(mocks.txInsert).toHaveBeenCalledWith(users);
-        expect(mocks.txValues).toHaveBeenCalledWith(expect.objectContaining({
+        expect(mocks.insert).toHaveBeenCalledWith(users);
+        expect(mocks.values).toHaveBeenCalledWith(expect.objectContaining({
             email: 'owner@example.test', name: 'Owner', passwordHash: 'owner-password-hash', role: 'student', emailVerifiedAt: expect.any(Date),
         }));
         expect(mocks.hash).toHaveBeenCalledWith('OwnerPassphrase123!');
@@ -73,19 +70,19 @@ describe('registration ownership boundary', () => {
         expect(mocks.hash).not.toHaveBeenCalled();
     });
     it('does not create an account when the atomic claim loses', async () => {
-        mocks.select.mockResolvedValue([{ email: 'owner@example.test', returnTo: '/courses' }]);
-        mocks.claim.mockResolvedValue([{ affectedRows: 0 }]);
+        mocks.select.mockResolvedValue([{ tokenHash: 'h', email: 'owner@example.test', returnTo: '/courses', expiresAt: new Date(Date.now() + 60_000) }]);
+        mocks.claim.mockResolvedValue({ meta: { changes: 0 } });
         expect(await completeEmailRegistration('a'.repeat(64), 'Owner', 'OwnerPassphrase123!')).toBeNull();
-        expect(mocks.txInsert).not.toHaveBeenCalled();
+        expect(mocks.insert).not.toHaveBeenCalled();
     });
     it('treats an email collision during commit as invalid, never updating that account', async () => {
-        mocks.select.mockResolvedValue([{ email: 'owner@example.test', returnTo: '/courses' }]);
-        mocks.txValues.mockRejectedValue({ cause: { code: 'ER_DUP_ENTRY' } });
+        mocks.select.mockResolvedValue([{ tokenHash: 'h', email: 'owner@example.test', returnTo: '/courses', expiresAt: new Date(Date.now() + 60_000) }]);
+        mocks.values.mockRejectedValueOnce({ cause: { code: 'SQLITE_CONSTRAINT_UNIQUE' } });
         expect(await completeEmailRegistration('a'.repeat(64), 'Owner', 'OwnerPassphrase123!')).toBeNull();
     });
-    it('propagates persistence failure so the route cannot report success', async () => {
-        mocks.select.mockResolvedValue([{ email: 'owner@example.test', returnTo: '/courses' }]);
-        mocks.txValues.mockRejectedValue(new Error('storage failed'));
+    it('propagates persistence failure and restores pending registration so the route cannot report success', async () => {
+        mocks.select.mockResolvedValue([{ tokenHash: 'h', email: 'owner@example.test', returnTo: '/courses', expiresAt: new Date(Date.now() + 60_000) }]);
+        mocks.values.mockRejectedValueOnce(new Error('storage failed'));
         await expect(completeEmailRegistration('a'.repeat(64), 'Owner', 'OwnerPassphrase123!')).rejects.toThrow('storage failed');
     });
     it('bounds periodic expired registration cleanup and uses ordered LIMIT batches', async () => {

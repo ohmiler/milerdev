@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { getAffectedRows } from '@/lib/db/compat';
 import { users } from '@/lib/db/schema';
 import { eq, and, gt, isNull, sql } from 'drizzle-orm';
 import { hashNewPassword } from '@/lib/auth/password-storage';
@@ -99,7 +100,7 @@ export async function POST(request: Request) {
                 isNull(users.deactivatedAt)
             ));
 
-        if (updateResult[0]?.affectedRows !== 1) {
+        if (getAffectedRows(updateResult) !== 1) {
             return invalidResetLinkResponse();
         }
 

@@ -152,8 +152,7 @@ export async function PUT(request: Request, { params }: RouteParams) {
               eq(payments.userId, existingPayment.userId),
               eq(payments.status, 'completed'),
             ))
-            .orderBy(asc(payments.id))
-            .for('update');
+            .orderBy(asc(payments.id));
         }
 
         const updateResult = await tx

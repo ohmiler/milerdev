@@ -47,13 +47,11 @@ const paymentRow = async (id: string) => (await db.select().from(payments).where
 
 beforeAll(async () => {
     // Deliberately refuse owner databases and non-loopback connections.
-    const target = new URL(process.env.DATABASE_URL ?? 'invalid');
-    if (target.protocol !== 'mysql:' || target.hostname !== '127.0.0.1' || target.pathname !== '/milerdev_e2e') {
-        throw new Error('Stripe fulfillment integration tests require the dedicated loopback milerdev_e2e database');
-    }
+    const { assertIsolatedIntegrationDb } = await import('./db-guard');
+    assertIsolatedIntegrationDb();
     ({ db } = await import('@/lib/db'));
     ({ fulfillStripeCheckoutSession: fulfill } = await import('@/lib/commerce/payment-fulfillment'));
-    await db.execute(sql`SELECT 1`);
+    await db.run(sql`SELECT 1`);
 });
 
 afterAll(async () => {
@@ -67,7 +65,6 @@ afterAll(async () => {
     }
     if (created.courses.length) await db.delete(courses).where(inArray(courses.id, created.courses));
     if (created.users.length) await db.delete(users).where(inArray(users.id, created.users));
-    await db.$client.end();
 });
 
 describe('Stripe fulfillment on real MySQL', () => {
