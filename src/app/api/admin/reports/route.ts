@@ -4,7 +4,7 @@ import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
 import { monthBucketSql } from '@/lib/db/compat';
 import { payments, enrollments, users, courses, bundles } from '@/lib/db/schema';
-import { desc, eq, sql, gte, count } from 'drizzle-orm';
+import { and, count, desc, eq, gte, isNull, sql } from 'drizzle-orm';
 
 // GET /api/admin/reports - Get comprehensive report data
 export async function GET(request: Request) {
@@ -49,7 +49,7 @@ export async function GET(request: Request) {
           recentNewUsers: sql<number>`COUNT(CASE WHEN ${users.createdAt} >= ${last30Days} THEN 1 END)`,
         })
         .from(users),
-      // Enrollment Overview + Completion Breakdown + Recent 30-day Enrollments (single scan of enrollments)
+      // Enrollment Overview + Completion Breakdown + Recent 30-day Enrollments (active only)
       db
         .select({
           total: sql<number>`COUNT(*)`,
@@ -58,7 +58,8 @@ export async function GET(request: Request) {
           notStarted: sql<number>`COUNT(CASE WHEN ${enrollments.progressPercent} = 0 OR ${enrollments.progressPercent} IS NULL THEN 1 END)`,
           recentNewEnrollments: sql<number>`COUNT(CASE WHEN ${enrollments.enrolledAt} >= ${last30Days} THEN 1 END)`,
         })
-        .from(enrollments),
+        .from(enrollments)
+        .where(isNull(enrollments.revokedAt)),
       db.select({ count: count() }).from(courses),
     ]);
 
@@ -68,7 +69,7 @@ export async function GET(request: Request) {
       monthlyUsers,
       paymentMethods,
     ] = await Promise.all([
-      // Monthly Revenue (last N months)
+      // Monthly Revenue (last N months, bucketed in Thailand time UTC+7)
       db
         .select({
           month: monthBucketSql(payments.createdAt),
@@ -79,14 +80,14 @@ export async function GET(request: Request) {
         .where(gte(payments.createdAt, startDate))
         .groupBy(monthBucketSql(payments.createdAt))
         .orderBy(monthBucketSql(payments.createdAt)),
-      // Monthly Enrollments
+      // Monthly Enrollments (active only)
       db
         .select({
           month: monthBucketSql(enrollments.enrolledAt),
           count: sql<number>`COUNT(*)`,
         })
         .from(enrollments)
-        .where(gte(enrollments.enrolledAt, startDate))
+        .where(and(gte(enrollments.enrolledAt, startDate), isNull(enrollments.revokedAt)))
         .groupBy(monthBucketSql(enrollments.enrolledAt))
         .orderBy(monthBucketSql(enrollments.enrolledAt)),
       // Monthly New Users
@@ -115,7 +116,7 @@ export async function GET(request: Request) {
       revenueByCourse,
       revenueByBundle,
     ] = await Promise.all([
-      // Course Performance
+      // Course Performance (active enrollments only)
       db
         .select({
           courseId: courses.id,
@@ -126,7 +127,10 @@ export async function GET(request: Request) {
           avgProgress: sql<number>`COALESCE(AVG(${enrollments.progressPercent}), 0)`,
         })
         .from(courses)
-        .leftJoin(enrollments, eq(courses.id, enrollments.courseId))
+        .leftJoin(
+          enrollments,
+          and(eq(courses.id, enrollments.courseId), isNull(enrollments.revokedAt)),
+        )
         .groupBy(courses.id, courses.title, courses.price)
         .orderBy(desc(sql`COUNT(DISTINCT ${enrollments.id})`))
         .limit(10),

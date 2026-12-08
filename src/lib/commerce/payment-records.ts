@@ -2,7 +2,7 @@ import 'server-only';
 
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { db } from '@/lib/db';
-import { bundleCourses, bundles, courses, enrollments, payments } from '@/lib/db/schema';
+import { bundleCourses, bundles, courses, enrollments, paymentCourseGrants, payments } from '@/lib/db/schema';
 import { derivePaymentPresentation, type PaymentPresentation } from '@/lib/commerce/payment-presentation';
 import { assertPromptPayIntentClaim } from '@/lib/commerce/promptpay-intent';
 
@@ -22,29 +22,50 @@ export async function loadPaymentRecords(userId: string): Promise<PaymentRecord[
     .where(eq(payments.userId, userId)).orderBy(desc(payments.createdAt), desc(payments.id));
   if (!rows.length) return [];
   const bundleIds = [...new Set(rows.flatMap((row) => row.bundleId ? [row.bundleId] : []))];
-  const [owned, included] = await Promise.all([
+  const grantLookupPaymentIds = rows
+    .filter((row) => row.bundleId !== null || row.courseId === null)
+    .map((row) => row.id);
+  const [owned, included, recordedGrantRows] = await Promise.all([
     db.select({ courseId: enrollments.courseId, revokedAt: enrollments.revokedAt }).from(enrollments).where(eq(enrollments.userId, userId)),
     bundleIds.length ? db.select({ bundleId: bundleCourses.bundleId, courseId: bundleCourses.courseId })
       .from(bundleCourses).where(inArray(bundleCourses.bundleId, bundleIds)) : Promise.resolve([]),
+    grantLookupPaymentIds.length ? db.select({ paymentId: paymentCourseGrants.paymentId, courseId: paymentCourseGrants.courseId })
+      .from(paymentCourseGrants).where(inArray(paymentCourseGrants.paymentId, grantLookupPaymentIds)) : Promise.resolve([]),
   ]);
   const ownedIds = new Set(owned.flatMap((row) => (row.revokedAt ? [] : [row.courseId])));
   const revokedIds = new Set(owned.flatMap((row) => (row.revokedAt ? [row.courseId] : [])));
+  const grantsByPaymentId = new Map<string, string[]>();
+  for (const row of recordedGrantRows) {
+    const existing = grantsByPaymentId.get(row.paymentId);
+    if (existing) {
+      if (!existing.includes(row.courseId)) existing.push(row.courseId);
+    } else {
+      grantsByPaymentId.set(row.paymentId, [row.courseId]);
+    }
+  }
   const now = new Date();
   return rows.map((attempt, index) => {
-    const type = attempt.bundleId ? 'bundle' : 'course';
+    const recordedGrants = grantsByPaymentId.get(attempt.id) ?? [];
+    const historicalDeletedBundle = !attempt.bundleId && !attempt.courseId && recordedGrants.length > 0;
+    const type = attempt.bundleId || historicalDeletedBundle ? 'bundle' : 'course';
     const id = attempt.bundleId ?? attempt.courseId ?? '';
     const slug = type === 'bundle' ? attempt.bundleSlug : attempt.courseSlug;
-    const courseIds = type === 'course' ? (attempt.courseId ? [attempt.courseId] : [])
-      : [...new Set(included.filter((row) => row.bundleId === id).map((row) => row.courseId))];
+    const courseIds = type === 'course'
+      ? (attempt.courseId ? [attempt.courseId] : [])
+      : (attempt.status === 'completed' || attempt.status === 'refunded') && recordedGrants.length > 0
+        ? recordedGrants
+        : [...new Set(included.filter((row) => row.bundleId === attempt.bundleId).map((row) => row.courseId))];
     const presentation = derivePaymentPresentation({
       kind: 'exact-attempt', ownerId: userId, expectedAttemptId: attempt.id, attempt,
+      historicalDeletedBundle,
       target: { type, id, title: '', href: slug ? `/${type === 'course' ? 'courses' : 'bundles'}/${slug}` : '/dashboard/payments' },
       // An empty/deleted bundle never implies access readiness.
       access: { enrolledCount: courseIds.filter((courseId) => ownedIds.has(courseId)).length, totalCount: Math.max(1, courseIds.length) },
     }, { now });
-    const conflictingAttempt = rows.some((other, otherIndex) => other.id !== attempt.id
-      && other.courseId === attempt.courseId && other.bundleId === attempt.bundleId
-      && (other.status === 'completed' || other.status === 'verifying' || (other.status === 'pending' && otherIndex < index)));
+    const conflictingAttempt = (attempt.courseId !== null || attempt.bundleId !== null)
+      && rows.some((other, otherIndex) => other.id !== attempt.id
+        && other.courseId === attempt.courseId && other.bundleId === attempt.bundleId
+        && (other.status === 'completed' || other.status === 'verifying' || (other.status === 'pending' && otherIndex < index)));
     let canSubmitSlip = false;
     if (presentation.attempt && courseIds.length && presentation.access.state !== 'ready' && !conflictingAttempt) {
       try {

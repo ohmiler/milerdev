@@ -22,6 +22,7 @@ import {
 
 let db: typeof import('@/lib/db').db;
 let fulfillStripe: typeof import('@/lib/commerce/payment-fulfillment').fulfillStripeCheckoutSession;
+let expireStripe: typeof import('@/lib/commerce/payment-fulfillment').expireStripeCheckoutSession;
 let handleRefund: typeof import('@/lib/commerce/stripe-refund-handler').handleStripeChargeRefunded;
 let handleDispute: typeof import('@/lib/commerce/stripe-refund-handler').handleStripeChargeDisputeCreated;
 let loadOrderReview: typeof import('@/lib/commerce/order-review').loadOrderReview;
@@ -194,7 +195,10 @@ beforeAll(async () => {
     const { assertIsolatedIntegrationDb } = await import('./db-guard');
     assertIsolatedIntegrationDb();
   ({ db } = await import('@/lib/db'));
-  ({ fulfillStripeCheckoutSession: fulfillStripe } = await import('@/lib/commerce/payment-fulfillment'));
+  ({
+    fulfillStripeCheckoutSession: fulfillStripe,
+    expireStripeCheckoutSession: expireStripe,
+  } = await import('@/lib/commerce/payment-fulfillment'));
   ({
     handleStripeChargeRefunded: handleRefund,
     handleStripeChargeDisputeCreated: handleDispute,
@@ -345,6 +349,111 @@ describe('Stripe charge.refunded on real MySQL', () => {
     expect(await db.select().from(stripeEvents).where(eq(stripeEvents.id, event1.id))).toHaveLength(1);
     expect(await db.select().from(stripeEvents).where(eq(stripeEvents.id, event2.id))).toHaveLength(1);
     expect(await paymentAuditRows(paymentId)).toHaveLength(1);
+  });
+
+  it('returns retryable_unfulfilled without consuming stripe_events when refund arrives before fulfillment, then succeeds on retry', async () => {
+    const userId = await seedStudent();
+    const courseId = await seedCourse('ooo');
+    const paymentId = id('p');
+    const paymentIntentId = `pi_${suffix}_${paymentId}`;
+    await db.insert(payments).values({
+      id: paymentId,
+      userId,
+      courseId,
+      bundleId: null,
+      amount: '990.00',
+      currency: 'THB',
+      method: 'stripe',
+      status: 'pending',
+    });
+    created.payments.push(paymentId);
+
+    const refundEvent = makeEvent('charge.refunded', 'ooo-refund');
+    const earlyCharge = makeCharge(paymentIntentId, { metadata: { paymentId } });
+
+    // 1. Refund arrives first while payment is still pending (stripe_payment_id IS NULL).
+    const earlyResult = await handleRefund({ charge: earlyCharge, event: refundEvent });
+    expect(earlyResult).toEqual({ status: 'retryable_unfulfilled', paymentId });
+    expect(await db.select().from(stripeEvents).where(eq(stripeEvents.id, refundEvent.id))).toHaveLength(0);
+    expect(await paymentStatus(paymentId)).toBe('pending');
+
+    // 2. checkout.session.completed arrives and fulfills the payment.
+    const checkoutEvent = { id: `evt_${suffix}_ooo_cs_${paymentId}`, type: 'checkout.session.completed' };
+    created.events.push(checkoutEvent.id);
+    const fulfillRes = await fulfillStripe({
+      session: {
+        payment_status: 'paid',
+        amount_total: 99_000,
+        currency: 'thb',
+        payment_intent: paymentIntentId,
+        metadata: { paymentId, userId, type: 'course', courseId },
+      } as unknown as Stripe.Checkout.Session,
+      event: checkoutEvent,
+    });
+    expect(fulfillRes.status).toBe('fulfilled');
+
+    // 3. Stripe retries the exact same refund event ID; it now refunds cleanly.
+    const retryResult = await handleRefund({ charge: earlyCharge, event: refundEvent });
+    expect(retryResult).toEqual({ status: 'refunded', paymentId, revokedCourseIds: [courseId] });
+    expect(await paymentStatus(paymentId)).toBe('refunded');
+    expect(await enrollmentRows(userId, courseId)).toHaveLength(0);
+  });
+
+  it('populates emailDetails when bundle webhook arrives after return page already recorded grants', async () => {
+    const userId = await seedStudent();
+    const courseA = await seedCourse('rep-a');
+    const courseB = await seedCourse('rep-b');
+    const bundleId = await seedBundle([courseA, courseB]);
+    const { paymentId, session } = await completeStripeBundlePurchase(userId, bundleId);
+
+    // Distinct webhook event arriving after fulfillment already committed grants.
+    const replayEvent = { id: `evt_${suffix}_bundle_late_${paymentId}`, type: 'checkout.session.completed' };
+    created.events.push(replayEvent.id);
+    const replay = await fulfillStripe({ session, event: replayEvent });
+
+    expect(replay.status).toBe('already_fulfilled');
+    if (replay.status === 'already_fulfilled') {
+      expect(replay.emailDetails).toMatchObject({
+        courseCount: 2,
+      });
+      expect(replay.emailDetails?.firstCourseSlug).toBeTruthy();
+    }
+  });
+
+  it('expires pending Stripe sessions to failed while leaving completed sessions untouched', async () => {
+    const userId = await seedStudent();
+    const courseId = await seedCourse('exp');
+    const pendingId = id('p');
+    await db.insert(payments).values({
+      id: pendingId,
+      userId,
+      courseId,
+      bundleId: null,
+      amount: '990.00',
+      currency: 'THB',
+      method: 'stripe',
+      status: 'pending',
+    });
+    created.payments.push(pendingId);
+
+    const expEvent = { id: `evt_${suffix}_exp_${pendingId}`, type: 'checkout.session.expired' };
+    created.events.push(expEvent.id);
+    const expiredRes = await expireStripe({
+      session: { metadata: { paymentId: pendingId } } as unknown as Stripe.Checkout.Session,
+      event: expEvent,
+    });
+    expect(expiredRes).toEqual({ status: 'expired', paymentId: pendingId });
+    expect(await paymentStatus(pendingId)).toBe('failed');
+
+    const { paymentId: completedId } = await completeStripeCoursePurchase(userId, courseId);
+    const completedExpEvent = { id: `evt_${suffix}_exp_done_${completedId}`, type: 'checkout.session.expired' };
+    created.events.push(completedExpEvent.id);
+    const alreadyRes = await expireStripe({
+      session: { metadata: { paymentId: completedId } } as unknown as Stripe.Checkout.Session,
+      event: completedExpEvent,
+    });
+    expect(alreadyRes).toEqual({ status: 'already_handled' });
+    expect(await paymentStatus(completedId)).toBe('completed');
   });
 
   it('serializes concurrent full refunds for two payments covering the same course with zero deadlocks and no orphan access', async () => {

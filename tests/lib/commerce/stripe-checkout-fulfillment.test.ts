@@ -149,11 +149,32 @@ describe('Stripe checkout fulfillment', () => {
             })),
           };
         }
-        // Call 2: grantedCourseIds(tx, payment.id)
+        if (selectCall === 2) {
+          // Call 2: grantedCourseIds(tx, payment.id)
+          return {
+            from: vi.fn(() => ({
+              where: vi.fn().mockResolvedValue([{ courseId: 'course-1' }, { courseId: 'course-2' }]),
+              innerJoin: innerJoinMock,
+            })),
+          };
+        }
+        if (selectCall === 3) {
+          // Call 3: bundles title lookup for replay email details
+          return {
+            from: vi.fn(() => ({
+              where: vi.fn(() => ({
+                limit: vi.fn().mockResolvedValue([{ title: 'Recorded Bundle' }]),
+              })),
+            })),
+          };
+        }
+        // Call 4: granted courses slug lookup for replay email details
         return {
           from: vi.fn(() => ({
-            where: vi.fn().mockResolvedValue([{ courseId: 'course-1' }, { courseId: 'course-2' }]),
-            innerJoin: innerJoinMock,
+            where: vi.fn().mockResolvedValue([
+              { id: 'course-1', slug: 'course-one' },
+              { id: 'course-2', slug: 'course-two' },
+            ]),
           })),
         };
       }),
@@ -171,6 +192,13 @@ describe('Stripe checkout fulfillment', () => {
     const result = await fulfillStripeCheckoutSession({ session: bundleSession as never });
 
     expect(result.status).toBe('already_fulfilled');
+    if (result.status === 'already_fulfilled') {
+      expect(result.emailDetails).toEqual({
+        title: 'Recorded Bundle',
+        courseCount: 2,
+        firstCourseSlug: 'course-one',
+      });
+    }
     expect(innerJoinMock).not.toHaveBeenCalled();
     expect(onDuplicateKeyUpdateMock).not.toHaveBeenCalled();
     expect(insertedRows).toEqual([

@@ -32,8 +32,7 @@ const MANIFEST: Record<string, RouteClass> = {
     'courses/[slug]/preview-video/route.ts': 'public',
     'courses/[slug]/reviews/route.ts': 'mixed',
     'courses/route.ts': 'public',
-    // POST requires a signed-in session (401); GET returns { enrolled: false } for anonymous visitors.
-    'enroll/route.ts': 'mixed',
+    'enroll/route.ts': 'auth',
     'enrollments/check/route.ts': 'mixed',
     'enrollments/route.ts': 'auth',
     'health/route.ts': 'public',
@@ -156,16 +155,6 @@ describe('authenticated route handlers deny unauthenticated callers', () => {
             });
         }
     }
-
-    it('POST enroll/route.ts requires auth (401) while GET enroll/route.ts returns { enrolled: false }', async () => {
-        mockedAuth.mockResolvedValue(null);
-        const postRes = await call('../../src/app/api/enroll/route.ts', 'POST');
-        expect(postRes?.status).toBe(401);
-
-        const getRes = await call('../../src/app/api/enroll/route.ts', 'GET');
-        expect(getRes?.status).toBe(200);
-        await expect(getRes?.json()).resolves.toEqual({ enrolled: false });
-    });
 
     it('POST courses/[slug]/reviews/route.ts requires auth (401)', async () => {
         mockedAuth.mockResolvedValue(null);

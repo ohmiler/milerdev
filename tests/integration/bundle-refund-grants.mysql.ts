@@ -239,6 +239,23 @@ describe('admin refund of a bundle payment', () => {
         expect(await isEnrolled(studentId, courseX)).toBe(false);
     });
 
+    it('does not revoke an unrelated enrollment added to bundle_courses after the sale', async () => {
+        const { studentId, courseA, courseX, bundleId, paymentId } = await approvedBundlePurchase();
+        const courseY = await seedCourse('y');
+        // Learner already holds an unrelated free/admin enrollment in course Y.
+        await db.insert(enrollments).values({ userId: studentId, courseId: courseY });
+        // Admin later adds course Y to the bundle after the learner's purchase.
+        await setMembership(bundleId, [courseA, courseX, courseY]);
+
+        const res = await refund(paymentId);
+
+        expect(res.status).toBe(200);
+        expect(await isEnrolled(studentId, courseA)).toBe(false);
+        expect(await isEnrolled(studentId, courseX)).toBe(false);
+        // Course Y was never granted by this payment, so its enrollment must remain intact.
+        expect(await isEnrolled(studentId, courseY)).toBe(true);
+    });
+
     it('keeps a course that another completed payment was recorded as granting', async () => {
         const { studentId, courseA, courseX, paymentId } = await approvedBundlePurchase();
         // A second bundle {X} sold to the same student, then edited so X is no longer a member:

@@ -26,7 +26,18 @@ vi.mock('@/lib/db', () => {
       return { where: async () => undefined };
     },
   });
-  return { db: { select, update, insert: () => ({ values: async () => undefined }), delete: () => ({ where: async () => undefined }) } };
+  const tx = {
+    select,
+    update,
+    insert: () => ({ values: async () => undefined }),
+    delete: () => ({ where: async () => undefined }),
+  };
+  return {
+    db: {
+      ...tx,
+      transaction: async (cb: (client: typeof tx) => unknown) => cb(tx),
+    },
+  };
 });
 
 import { PUT } from '@/app/api/admin/courses/[id]/route';

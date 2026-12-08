@@ -86,6 +86,18 @@ export async function POST(request: Request) {
         if (existingEnrollment?.revokedAt) unavailable(ACCESS_WITHDRAWN_MESSAGE, 403);
         if (existingEnrollment) unavailable('ALREADY_ENROLLED', 400);
 
+        const [verifyingPayment] = await tx.select({ id: payments.id })
+          .from(payments)
+          .where(and(
+            eq(payments.userId, session.user.id),
+            eq(payments.courseId, course.id),
+            eq(payments.status, 'verifying'),
+          ))
+          .limit(1);
+        if (verifyingPayment) {
+          unavailable('มีรายการชำระเงินที่กำลังตรวจสอบอยู่สำหรับคอร์สนี้ กรุณารอผลตรวจสอบก่อนชำระใหม่', 409);
+        }
+
         const originalPrice = Number(course.price);
         const promoActive = course.promoPrice !== null
           && (!course.promoStartsAt || course.promoStartsAt <= now)
@@ -154,6 +166,18 @@ export async function POST(request: Request) {
       if (includedCourses.some((course) => revokedIds.has(course.id))) unavailable(BUNDLE_ACCESS_WITHDRAWN_MESSAGE, 403);
       if (includedCourses.every((course) => enrolledIds.has(course.id))) {
         unavailable('ALREADY_ENROLLED', 400);
+      }
+
+      const [verifyingPayment] = await tx.select({ id: payments.id })
+        .from(payments)
+        .where(and(
+          eq(payments.userId, session.user.id),
+          eq(payments.bundleId, bundle.id),
+          eq(payments.status, 'verifying'),
+        ))
+        .limit(1);
+      if (verifyingPayment) {
+        unavailable('มีรายการชำระเงินที่กำลังตรวจสอบอยู่สำหรับชุดคอร์สนี้ กรุณารอผลตรวจสอบก่อนชำระใหม่', 409);
       }
 
       const amount = Number(bundle.price);

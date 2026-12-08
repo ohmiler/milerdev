@@ -523,7 +523,22 @@ describe('handleStripeChargeDisputeCreated', () => {
     expect(harness.deletedTables).toHaveLength(0);
   });
 
-  it('returns already_handled for non-completed non-refunded payments while keeping stripeEvents dedupe row', async () => {
+  it('returns already_handled for failed payments while keeping stripeEvents dedupe row', async () => {
+    const harness = createMockTx({ payment: makePayment({ status: 'failed' }) });
+    mocks.dbTransaction.mockImplementation(async (fn) => fn(harness.tx));
+
+    const result = await handleStripeChargeDisputeCreated({
+      dispute: makeDispute(),
+      event: { id: 'evt_dispute_failed', type: 'charge.dispute.created' },
+    });
+
+    expect(result).toEqual({ status: 'already_handled' });
+    expect(harness.inserted).toHaveLength(1);
+    expect(harness.inserted[0].table).toBe(stripeEvents);
+    expect(harness.updated).toHaveLength(0);
+  });
+
+  it('returns retryable_unfulfilled without recording stripeEvents when payment is still pending', async () => {
     const harness = createMockTx({ payment: makePayment({ status: 'pending' }) });
     mocks.dbTransaction.mockImplementation(async (fn) => fn(harness.tx));
 
@@ -532,9 +547,8 @@ describe('handleStripeChargeDisputeCreated', () => {
       event: { id: 'evt_dispute_pending', type: 'charge.dispute.created' },
     });
 
-    expect(result).toEqual({ status: 'already_handled' });
-    expect(harness.inserted).toHaveLength(1);
-    expect(harness.inserted[0].table).toBe(stripeEvents);
+    expect(result).toEqual({ status: 'retryable_unfulfilled', paymentId: 'pay-1' });
+    expect(harness.inserted).toHaveLength(0);
     expect(harness.updated).toHaveLength(0);
   });
 

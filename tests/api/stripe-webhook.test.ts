@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   constructEvent: vi.fn(),
   fulfillStripeCheckoutSession: vi.fn(),
+  expireStripeCheckoutSession: vi.fn(),
   handleStripeChargeRefunded: vi.fn(),
   handleStripeChargeDisputeCreated: vi.fn(),
   loadPaymentRecipient: vi.fn(),
@@ -26,6 +27,7 @@ vi.mock('@/lib/commerce/stripe', () => ({
 
 vi.mock('@/lib/commerce/payment-fulfillment', () => ({
   fulfillStripeCheckoutSession: mocks.fulfillStripeCheckoutSession,
+  expireStripeCheckoutSession: mocks.expireStripeCheckoutSession,
 }));
 
 vi.mock('@/lib/commerce/stripe-refund-handler', () => ({
@@ -170,6 +172,59 @@ describe('POST /api/stripe/webhook — refund & dispute routing', () => {
     expect(mocks.logError).toHaveBeenCalledWith(expect.any(Error), {
       action: 'stripe.webhook.dispute_failed',
     });
+  });
+
+  it('returns 500 for out-of-order charge.refunded arriving before fulfillment so Stripe retries', async () => {
+    mocks.constructEvent.mockReturnValue({
+      id: 'evt_refund_early',
+      type: 'charge.refunded',
+      data: { object: { id: 'ch_1', payment_intent: 'pi_1', metadata: { paymentId: 'pay-1' } } },
+    });
+    mocks.handleStripeChargeRefunded.mockResolvedValue({
+      status: 'retryable_unfulfilled',
+      paymentId: 'pay-1',
+    });
+
+    const res = await POST(makeWebhookRequest());
+
+    expect(res.status).toBe(500);
+    expect(mocks.logEvent).toHaveBeenCalledWith('stripe.webhook.refund.retryable_unfulfilled', 'warn');
+  });
+
+  it('returns 500 for out-of-order charge.dispute.created arriving before fulfillment so Stripe retries', async () => {
+    mocks.constructEvent.mockReturnValue({
+      id: 'evt_dispute_early',
+      type: 'charge.dispute.created',
+      data: { object: { id: 'dp_1', payment_intent: 'pi_1', metadata: { paymentId: 'pay-1' } } },
+    });
+    mocks.handleStripeChargeDisputeCreated.mockResolvedValue({
+      status: 'retryable_unfulfilled',
+      paymentId: 'pay-1',
+    });
+
+    const res = await POST(makeWebhookRequest());
+
+    expect(res.status).toBe(500);
+    expect(mocks.logEvent).toHaveBeenCalledWith('stripe.webhook.dispute.retryable_unfulfilled', 'warn');
+  });
+
+  it('marks expired checkout sessions as failed via expireStripeCheckoutSession', async () => {
+    const expiredSession = { id: 'cs_exp_1', metadata: { paymentId: 'pay-1' } };
+    mocks.constructEvent.mockReturnValue({
+      id: 'evt_expired_1',
+      type: 'checkout.session.expired',
+      data: { object: expiredSession },
+    });
+    mocks.expireStripeCheckoutSession.mockResolvedValue({ status: 'expired', paymentId: 'pay-1' });
+
+    const res = await POST(makeWebhookRequest());
+
+    expect(res.status).toBe(200);
+    expect(mocks.expireStripeCheckoutSession).toHaveBeenCalledWith({
+      session: expiredSession,
+      event: { id: 'evt_expired_1', type: 'checkout.session.expired' },
+    });
+    expect(mocks.logEvent).toHaveBeenCalledWith('stripe.webhook.expired.processed');
   });
 
   it('returns 200 without invoking handlers for unrelated Stripe events', async () => {

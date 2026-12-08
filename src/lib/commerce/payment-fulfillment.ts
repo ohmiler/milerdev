@@ -1,5 +1,5 @@
 import Stripe from 'stripe';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { getAffectedRows } from '@/lib/db/compat';
 import { activePaymentColumns, type ActivePayment } from '@/lib/db/projections';
@@ -14,6 +14,7 @@ import {
 } from '@/lib/db/schema';
 import { isDuplicateKeyError } from '@/lib/db/safe-insert';
 import { grantedCourseIds, recordPaymentCourseGrants } from '@/lib/commerce/payment-grants';
+import { createAuditLogValues, type AuditContext } from '@/lib/auditLog';
 
 type PaymentTarget =
   | { type: 'course'; itemId: string }
@@ -153,6 +154,7 @@ export async function fulfillStripeCheckoutSession({
     return { status: 'rejected', code: 'INCOMPLETE_STRIPE_PAYMENT', retryable: true };
   }
 
+  let eventRecorded = false;
   try {
     const result: Extract<StripeFulfillmentResult, { payment: ActivePayment }> = await db.transaction(
       async (tx) => {
@@ -206,6 +208,7 @@ export async function fulfillStripeCheckoutSession({
           paymentId: identity.paymentId,
           processedAt: new Date(),
         });
+        eventRecorded = true;
       }
 
       const wasCompleted = payment.status === 'completed';
@@ -233,9 +236,32 @@ export async function fulfillStripeCheckoutSession({
         if (existingGrants.length > 0) {
           // Replay on an already-completed bundle payment with recorded grants:
           // repair enrollments strictly for the originally granted courses so later
-          // additions to bundle_courses cannot expand entitlements on replay.
+          // additions to bundle_courses cannot expand entitlements on replay, and still
+          // populate emailDetails so a webhook arriving after the return page sends emails.
           for (const courseId of existingGrants) {
             await insertEnrollment(tx, identity.userId, courseId);
+          }
+
+          const [[bundle], grantedCourses] = await Promise.all([
+            tx
+              .select({ title: bundles.title })
+              .from(bundles)
+              .where(eq(bundles.id, identity.target.itemId))
+              .limit(1),
+            tx
+              .select({ id: courses.id, slug: courses.slug })
+              .from(courses)
+              .where(inArray(courses.id, existingGrants)),
+          ]);
+          const firstSlug = grantedCourses.find((c) => c.id === existingGrants[0])?.slug
+            ?? grantedCourses[0]?.slug
+            ?? '';
+          if (bundle) {
+            emailDetails = {
+              title: bundle.title,
+              courseCount: existingGrants.length,
+              firstCourseSlug: firstSlug,
+            };
           }
         } else {
           const includedCourses = await tx
@@ -273,11 +299,77 @@ export async function fulfillStripeCheckoutSession({
 
     return result;
   } catch (error) {
-    if (event && isDuplicateKeyError(error)) {
+    if (event && !eventRecorded && isDuplicateKeyError(error)) {
       return { status: 'replayed' };
     }
     if (error instanceof FulfillmentRejection) {
       return { status: 'rejected', code: error.code, retryable: error.retryable };
+    }
+    throw error;
+  }
+}
+
+export type StripeSessionExpiredResult =
+  | { status: 'ignored_no_payment_id' }
+  | { status: 'payment_not_found' }
+  | { status: 'replayed' }
+  | { status: 'already_handled' }
+  | { status: 'expired'; paymentId: string };
+
+/** Marks a local pending Stripe attempt as `failed` when Stripe expires its Checkout Session. */
+export async function expireStripeCheckoutSession({
+  session,
+  event,
+}: {
+  session: Stripe.Checkout.Session;
+  event: StripeEventIdentity;
+}): Promise<StripeSessionExpiredResult> {
+  const paymentId = session.metadata?.paymentId?.trim();
+  if (!paymentId) {
+    return { status: 'ignored_no_payment_id' };
+  }
+  if (!event.id || !event.type) {
+    throw new Error('Invalid Stripe event identity');
+  }
+
+  let eventRecorded = false;
+  try {
+    return await db.transaction(async (tx) => {
+      const [payment] = await tx
+        .select(activePaymentColumns)
+        .from(payments)
+        .where(eq(payments.id, paymentId))
+        .limit(1);
+
+      if (!payment || payment.method !== 'stripe') {
+        return { status: 'payment_not_found' as const };
+      }
+
+      await tx.insert(stripeEvents).values({
+        id: event.id,
+        type: event.type,
+        paymentId: payment.id,
+        processedAt: new Date(),
+      });
+      eventRecorded = true;
+
+      if (payment.status !== 'pending') {
+        return { status: 'already_handled' as const };
+      }
+
+      const updateResult = await tx
+        .update(payments)
+        .set({ status: 'failed' })
+        .where(and(eq(payments.id, payment.id), eq(payments.status, 'pending')));
+      if (getAffectedRows(updateResult) !== 1) {
+        return { status: 'already_handled' as const };
+      }
+
+      return { status: 'expired' as const, paymentId: payment.id };
+    });
+  } catch (error) {
+    if (!eventRecorded && isDuplicateKeyError(error)) {
+      return { status: 'replayed' };
     }
     throw error;
   }
@@ -294,12 +386,14 @@ export async function fulfillManualPayment({
   actorId,
   reason,
   promptpayTransRef,
+  auditContext,
 }: {
   paymentId: string;
   allowedMethod?: 'promptpay' | 'bank_transfer';
   actorId: string;
   reason: string;
   promptpayTransRef?: string;
+  auditContext?: AuditContext;
 }): Promise<ManualPaymentFulfillmentResult> {
   if (!actorId || reason.trim().length < 5) {
     return { status: 'rejected', code: 'INVALID_AUDIT_CONTEXT', retryable: false };
@@ -370,14 +464,14 @@ export async function fulfillManualPayment({
         await recordPaymentCourseGrants(tx, payment.id, includedCourses.map((course) => course.courseId));
       }
 
-      await tx.insert(auditLogs).values({
+      await tx.insert(auditLogs).values(createAuditLogValues({
         userId: actorId,
         action: 'update',
         entityType: 'payment',
         entityId: payment.id,
         oldValue: `status: ${payment.status}`,
         newValue: `status: completed; manual approval; reason: ${reason.trim()}`,
-      });
+      }, auditContext ?? { ipAddress: null, userAgent: null }));
 
       return {
         status: 'fulfilled',
