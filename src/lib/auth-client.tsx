@@ -143,11 +143,11 @@ export async function signIn(
         }),
     });
 
-    if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { error?: string } | null;
+    const body = (await response.json().catch(() => null)) as { error?: string; message?: string } | null;
+    if (!response.ok || body?.error) {
         return {
             ok: false,
-            error: body?.error || 'CredentialsSignin',
+            error: body?.error || body?.message || 'CredentialsSignin',
         };
     }
 
