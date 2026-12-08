@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   logAudit: vi.fn(),
   revalidateCoursePagesById: vi.fn(),
   createLessonInSection: vi.fn(),
+  recalculateCourseEnrollments: vi.fn(),
   logError: vi.fn(),
   selectResults: [] as unknown[][],
   insertedValues: [] as unknown[],
@@ -20,6 +21,9 @@ vi.mock('@/lib/courses/revalidate', () => ({
 vi.mock('@/lib/courses/course-structure-store', () => ({
   createLessonInSection: mocks.createLessonInSection,
 }));
+vi.mock('@/lib/learning/progress', () => ({
+  recalculateCourseEnrollments: mocks.recalculateCourseEnrollments,
+}));
 vi.mock('@/lib/security/sanitize', () => ({
   sanitizeRichContent: (val: string) => val.replace(/<script>.*?<\/script>/g, ''),
 }));
@@ -31,6 +35,7 @@ vi.mock('@/lib/db', () => {
       where: () => chain,
       orderBy: () => chain,
       limit: () => chain,
+      for: () => chain,
       then: (resolve: (rows: unknown[]) => unknown) => resolve(mocks.selectResults.shift() ?? []),
     };
     return chain;
@@ -51,7 +56,14 @@ vi.mock('@/lib/db', () => {
       mocks.deleteCalled += 1;
     },
   });
-  return { db: { select, insert, update, delete: del } };
+  const dbObj = {
+    select,
+    insert,
+    update,
+    delete: del,
+    transaction: async <T>(fn: (tx: unknown) => Promise<T>) => fn(dbObj),
+  };
+  return { db: dbObj };
 });
 
 import {
@@ -186,6 +198,11 @@ describe('POST /api/admin/courses/[id]/lessons validation', () => {
       orderIndex: 3,
       isFreePreview: true,
     });
+    expect(mocks.recalculateCourseEnrollments).toHaveBeenCalledWith(
+      expect.anything(),
+      'course-1',
+      { markCompletedWhenFull: false },
+    );
   });
 
   it('delegates to createLessonInSection when sectionId is provided', async () => {
@@ -292,5 +309,65 @@ describe('PUT & DELETE /api/admin/lessons/[lessonId]', () => {
     );
     expect(delRes.status).toBe(404);
     expect(mocks.deleteCalled).toBe(0);
+  });
+
+  it('rejects deleting the last lesson of a published course with 409', async () => {
+    mocks.selectResults.push(
+      [{ id: 'lesson-1', courseId: 'course-1', title: 'Only Lesson' }],
+      [{ id: 'course-1', status: 'published' }],
+      [{ lessonCount: 1 }],
+    );
+
+    const res = await deleteLesson(
+      new Request('http://localhost/api/admin/lessons/lesson-1', { method: 'DELETE' }),
+      lessonParams,
+    );
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: 'LAST_LESSON_PUBLISHED_COURSE' });
+    expect(mocks.deleteCalled).toBe(0);
+    expect(mocks.recalculateCourseEnrollments).not.toHaveBeenCalled();
+  });
+
+  it('allows deleting the last lesson of a draft course and recalculates enrollments', async () => {
+    mocks.selectResults.push(
+      [{ id: 'lesson-1', courseId: 'course-1', title: 'Draft Lesson' }],
+      [{ id: 'course-1', status: 'draft' }],
+      [{ lessonCount: 1 }],
+    );
+
+    const res = await deleteLesson(
+      new Request('http://localhost/api/admin/lessons/lesson-1', { method: 'DELETE' }),
+      lessonParams,
+    );
+
+    expect(res.status).toBe(200);
+    expect(mocks.deleteCalled).toBe(1);
+    expect(mocks.recalculateCourseEnrollments).toHaveBeenCalledWith(
+      expect.anything(),
+      'course-1',
+      { markCompletedWhenFull: true },
+    );
+  });
+
+  it('deletes a non-final lesson of a published course and recalculates enrollments', async () => {
+    mocks.selectResults.push(
+      [{ id: 'lesson-1', courseId: 'course-1', title: 'Lesson 1' }],
+      [{ id: 'course-1', status: 'published' }],
+      [{ lessonCount: 2 }],
+    );
+
+    const res = await deleteLesson(
+      new Request('http://localhost/api/admin/lessons/lesson-1', { method: 'DELETE' }),
+      lessonParams,
+    );
+
+    expect(res.status).toBe(200);
+    expect(mocks.deleteCalled).toBe(1);
+    expect(mocks.recalculateCourseEnrollments).toHaveBeenCalledWith(
+      expect.anything(),
+      'course-1',
+      { markCompletedWhenFull: true },
+    );
   });
 });

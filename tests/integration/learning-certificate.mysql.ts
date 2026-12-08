@@ -16,22 +16,33 @@ import {
 
 const mocks = vi.hoisted(() => ({
     sendCertificateEmail: vi.fn().mockResolvedValue(true),
+    auth: vi.fn(),
+    logAudit: vi.fn(),
+    revalidateCoursePagesById: vi.fn(),
 }));
 vi.mock('@/lib/notifications/email', () => ({ sendCertificateEmail: mocks.sendCertificateEmail }));
+vi.mock('@/lib/auth', () => ({ auth: mocks.auth }));
+vi.mock('@/lib/auditLog', () => ({ logAudit: mocks.logAudit }));
+vi.mock('@/lib/courses/revalidate', () => ({
+    revalidateCoursePagesById: mocks.revalidateCoursePagesById,
+}));
 
 let db: typeof import('@/lib/db').db;
 let issuance: typeof import('@/lib/certificates/issuance');
+let credentials: typeof import('@/lib/certificates/credentials');
 let progress: typeof import('@/lib/learning/progress');
+let deleteLessonRoute: typeof import('@/app/api/admin/lessons/[lessonId]/route').DELETE;
+let createLessonRoute: typeof import('@/app/api/admin/courses/[id]/lessons/route').POST;
 const suffix = randomBytes(6).toString('hex');
 let counter = 0;
 const created = { users: [] as string[], courses: [] as string[] };
 const id = (kind: string) => `lc-${suffix}-${kind}-${counter++}`;
 
-async function seedLearner(opts: { lessons?: number; completed?: boolean; enrolled?: boolean } = {}) {
+async function seedLearner(opts: { lessons?: number; completed?: boolean; enrolled?: boolean; courseStatus?: 'draft' | 'published' } = {}) {
     const userId = id('u');
     const courseId = id('c');
     await db.insert(users).values({ id: userId, email: `${userId}@example.test`, name: 'Learner Name' });
-    await db.insert(courses).values({ id: courseId, title: 'Course Title', slug: `course-${courseId}`, price: '0', status: 'published' });
+    await db.insert(courses).values({ id: courseId, title: 'Course Title', slug: `course-${courseId}`, price: '0', status: opts.courseStatus ?? 'published' });
     created.users.push(userId); created.courses.push(courseId);
     const lessonIds: string[] = [];
     for (let i = 0; i < (opts.lessons ?? 1); i++) {
@@ -44,7 +55,7 @@ async function seedLearner(opts: { lessons?: number; completed?: boolean; enroll
             userId, courseId, ...(opts.completed ? { completedAt: new Date(Date.now() - 60_000), progressPercent: 100 } : {}),
         });
     }
-    return { userId, courseId, lessonIds };
+    return { userId, courseId, courseSlug: `course-${courseId}`, lessonIds };
 }
 const certsFor = (userId: string) => db.select().from(certificates).where(eq(certificates.userId, userId));
 const enrollmentOf = async (userId: string, courseId: string) =>
@@ -58,7 +69,10 @@ beforeAll(async () => {
     assertIsolatedIntegrationDb();
     ({ db } = await import('@/lib/db'));
     issuance = await import('@/lib/certificates/issuance');
+    credentials = await import('@/lib/certificates/credentials');
     progress = await import('@/lib/learning/progress');
+    ({ DELETE: deleteLessonRoute } = await import('@/app/api/admin/lessons/[lessonId]/route'));
+    ({ POST: createLessonRoute } = await import('@/app/api/admin/courses/[id]/lessons/route'));
     await db.run(sql`SELECT 1`);
 });
 
@@ -242,5 +256,111 @@ describe('lesson progress on real MySQL', () => {
         const certs = await certsFor(a.userId);
         expect(certs).toHaveLength(1);
         expect(certs[0].revokedAt).toBeNull();
+    });
+});
+
+describe('lesson mutation recalculation and certificate repair on real MySQL', () => {
+    it('recalculates progress to 100% and sets completedAt when deleting an unfinished lesson completes the course', async () => {
+        const a = await seedLearner({ lessons: 2 });
+        mocks.auth.mockResolvedValue({ user: { id: a.userId, role: 'admin' } });
+
+        await complete(a.userId, a.lessonIds[0]);
+        expect((await enrollmentOf(a.userId, a.courseId)).progressPercent).toBe(50);
+        expect((await enrollmentOf(a.userId, a.courseId)).completedAt).toBeNull();
+
+        const res = await deleteLessonRoute(
+            new Request(`http://localhost/api/admin/lessons/${a.lessonIds[1]}`, { method: 'DELETE' }),
+            { params: Promise.resolve({ lessonId: a.lessonIds[1] }) },
+        );
+
+        expect(res.status).toBe(200);
+        const enrollment = await enrollmentOf(a.userId, a.courseId);
+        expect(enrollment.progressPercent).toBe(100);
+        expect(enrollment.completedAt).toBeInstanceOf(Date);
+
+        const cert = await issuance.ensureCompletedCertificate(a.userId, a.courseId);
+        expect(cert.kind).toBe('issued');
+    });
+
+    it('rejects deleting the last lesson of a published course with 409, while allowing it on a draft course', async () => {
+        const published = await seedLearner({ lessons: 1, courseStatus: 'published' });
+        const draft = await seedLearner({ lessons: 1, courseStatus: 'draft' });
+        mocks.auth.mockResolvedValue({ user: { id: published.userId, role: 'admin' } });
+
+        const blocked = await deleteLessonRoute(
+            new Request(`http://localhost/api/admin/lessons/${published.lessonIds[0]}`, { method: 'DELETE' }),
+            { params: Promise.resolve({ lessonId: published.lessonIds[0] }) },
+        );
+        expect(blocked.status).toBe(409);
+        expect(await blocked.json()).toMatchObject({ code: 'LAST_LESSON_PUBLISHED_COURSE' });
+        expect(await db.select().from(lessons).where(eq(lessons.courseId, published.courseId))).toHaveLength(1);
+
+        const allowed = await deleteLessonRoute(
+            new Request(`http://localhost/api/admin/lessons/${draft.lessonIds[0]}`, { method: 'DELETE' }),
+            { params: Promise.resolve({ lessonId: draft.lessonIds[0] }) },
+        );
+        expect(allowed.status).toBe(200);
+        expect(await db.select().from(lessons).where(eq(lessons.courseId, draft.courseId))).toHaveLength(0);
+    });
+
+    it('recalculates progress when adding a lesson without revoking existing completedAt', async () => {
+        const a = await seedLearner({ lessons: 2 });
+        mocks.auth.mockResolvedValue({ user: { id: a.userId, role: 'admin' } });
+
+        // Complete both lessons so completedAt is set.
+        await complete(a.userId, a.lessonIds[0]);
+        await complete(a.userId, a.lessonIds[1]);
+        const before = await enrollmentOf(a.userId, a.courseId);
+        expect(before.progressPercent).toBe(100);
+        expect(before.completedAt).toBeInstanceOf(Date);
+
+        // Add a third lesson: progressPercent recalculates (2/3 = 67%), completedAt stays preserved.
+        const res = await createLessonRoute(
+            new Request(`http://localhost/api/admin/courses/${a.courseId}/lessons`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title: 'Bonus Lesson' }),
+            }),
+            { params: Promise.resolve({ id: a.courseId }) },
+        );
+        expect(res.status).toBe(201);
+
+        const after = await enrollmentOf(a.userId, a.courseId);
+        expect(after.progressPercent).toBe(67);
+        expect(after.completedAt?.getTime()).toBe(before.completedAt?.getTime());
+    });
+
+    it('reconciles a stuck enrollment (all lessons completed, completedAt NULL) during certificate repair', async () => {
+        const a = await seedLearner({ lessons: 2 });
+        // Simulate a historical stuck state where all lessons are completed in lesson_progress
+        // but enrollments.completedAt was never set (e.g., before lesson-delete recalculation).
+        await db.insert(lessonProgress).values([
+            { userId: a.userId, lessonId: a.lessonIds[0], completed: true },
+            { userId: a.userId, lessonId: a.lessonIds[1], completed: true },
+        ]);
+        await db.update(enrollments).set({ progressPercent: 50, completedAt: null }).where(
+            and(eq(enrollments.userId, a.userId), eq(enrollments.courseId, a.courseId)),
+        );
+
+        const repaired = await credentials.repairOwnerCertificate(a.userId, a.courseSlug);
+
+        expect(repaired.kind).toBe('issued');
+        const enrollment = await enrollmentOf(a.userId, a.courseId);
+        expect(enrollment.progressPercent).toBe(100);
+        expect(enrollment.completedAt).toBeInstanceOf(Date);
+        expect(await certsFor(a.userId)).toHaveLength(1);
+    });
+
+    it('refuses to reconcile or issue during certificate repair when lessons remain incomplete', async () => {
+        const a = await seedLearner({ lessons: 2 });
+        await db.insert(lessonProgress).values([
+            { userId: a.userId, lessonId: a.lessonIds[0], completed: true },
+        ]);
+
+        const repaired = await credentials.repairOwnerCertificate(a.userId, a.courseSlug);
+
+        expect(repaired).toEqual({ kind: 'not_completed' });
+        expect((await enrollmentOf(a.userId, a.courseId)).completedAt).toBeNull();
+        expect(await certsFor(a.userId)).toHaveLength(0);
     });
 });

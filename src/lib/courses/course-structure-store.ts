@@ -5,6 +5,7 @@ import { and, asc, eq } from 'drizzle-orm';
 
 import { db } from '@/lib/db';
 import { courseSections, lessons } from '@/lib/db/schema';
+import { recalculateCourseEnrollments } from '@/lib/learning/progress';
 import {
   planCourseStructure,
   readCourseStructure,
@@ -120,5 +121,6 @@ export async function createLessonInSection(
     db.insert(lessons).values({ ...values, courseId, sectionId, orderIndex: created.orderIndex }),
     ...buildPlanStatements(withCreated, result.plan),
   ]);
+  await recalculateCourseEnrollments(db, courseId, { markCompletedWhenFull: false });
   return { ok: true };
 }
