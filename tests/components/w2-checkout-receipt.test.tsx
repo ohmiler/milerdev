@@ -4,7 +4,7 @@ import { createRef } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Session } from 'next-auth';
+import type { AppSession as Session } from '@/lib/auth/types';
 
 import CheckoutDialog from '@/components/checkout/CheckoutDialog';
 import OrderReviewSummary from '@/components/checkout/OrderReviewSummary';
