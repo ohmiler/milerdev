@@ -20,6 +20,7 @@ export const users = mysqlTable('users', {
     profileLinks: json('profile_links').$type<InstructorProfileLink[]>(),
     sessionVersion: int('session_version').default(0).notNull(),
     deactivatedAt: datetime('deactivated_at'),
+    emailVerified: boolean('email_verified').default(false).notNull(),
     emailVerifiedAt: datetime('email_verified_at'),
     resetToken: varchar('reset_token', { length: 255 }),
     resetExpires: datetime('reset_expires'),
@@ -36,6 +37,7 @@ export const usersRelations = relations(users, ({ many }) => ({
     payments: many(payments),
     lessonProgress: many(lessonProgress),
     accounts: many(accounts),
+    authSessions: many(authSessions),
 }));
 
 // =====================
@@ -51,12 +53,12 @@ export const emailRegistrations = mysqlTable('email_registrations', {
     index('idx_email_registrations_expiry').on(table.expiresAt),
 ]);
 
-// ACCOUNTS TABLE (OAuth — NextAuth)
+// ACCOUNTS TABLE (OAuth — NextAuth / Better Auth)
 // =====================
 export const accounts = mysqlTable('accounts', {
     id: varchar('id', { length: 36 }).primaryKey().$defaultFn(() => createId()),
     userId: varchar('userId', { length: 36 }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
-    type: varchar('type', { length: 255 }).notNull(),
+    type: varchar('type', { length: 255 }).default('oauth').notNull(),
     provider: varchar('provider', { length: 255 }).notNull(),
     providerAccountId: varchar('providerAccountId', { length: 255 }).notNull(),
     refresh_token: text('refresh_token'),
@@ -66,6 +68,11 @@ export const accounts = mysqlTable('accounts', {
     scope: varchar('scope', { length: 255 }),
     id_token: text('id_token'),
     session_state: varchar('session_state', { length: 255 }),
+    accessTokenExpiresAt: datetime('access_token_expires_at'),
+    refreshTokenExpiresAt: datetime('refresh_token_expires_at'),
+    password: varchar('password', { length: 255 }),
+    createdAt: datetime('created_at').$defaultFn(() => new Date()),
+    updatedAt: datetime('updated_at').$defaultFn(() => new Date()),
 }, (table) => [
     uniqueIndex('uq_accounts_provider_identity').on(table.provider, table.providerAccountId),
 ]);
@@ -76,6 +83,42 @@ export const accountsRelations = relations(accounts, ({ one }) => ({
         references: [users.id],
     }),
 }));
+
+// =====================
+// AUTH SESSIONS & VERIFICATIONS (Better Auth)
+// =====================
+export const authSessions = mysqlTable('auth_sessions', {
+    id: varchar('id', { length: 36 }).primaryKey().$defaultFn(() => createId()),
+    token: varchar('token', { length: 255 }).notNull().unique(),
+    userId: varchar('user_id', { length: 36 }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
+    expiresAt: datetime('expires_at').notNull(),
+    ipAddress: varchar('ip_address', { length: 45 }),
+    userAgent: text('user_agent'),
+    createdAt: datetime('created_at').$defaultFn(() => new Date()).notNull(),
+    updatedAt: datetime('updated_at').$defaultFn(() => new Date()).notNull(),
+}, (table) => [
+    index('idx_auth_sessions_user_id').on(table.userId),
+    index('idx_auth_sessions_expires_at').on(table.expiresAt),
+]);
+
+export const authSessionsRelations = relations(authSessions, ({ one }) => ({
+    user: one(users, {
+        fields: [authSessions.userId],
+        references: [users.id],
+    }),
+}));
+
+export const authVerifications = mysqlTable('auth_verifications', {
+    id: varchar('id', { length: 36 }).primaryKey().$defaultFn(() => createId()),
+    identifier: varchar('identifier', { length: 255 }).notNull(),
+    value: text('value').notNull(),
+    expiresAt: datetime('expires_at').notNull(),
+    createdAt: datetime('created_at').$defaultFn(() => new Date()),
+    updatedAt: datetime('updated_at').$defaultFn(() => new Date()),
+}, (table) => [
+    index('idx_auth_verifications_identifier').on(table.identifier),
+    index('idx_auth_verifications_expires_at').on(table.expiresAt),
+]);
 
 // =====================
 // COURSES TABLE
@@ -521,3 +564,7 @@ export type NewBundleCourse = typeof bundleCourses.$inferInsert;
 export type RateLimitBucket = typeof rateLimitBuckets.$inferSelect;
 export type RevokedSession = typeof revokedSessions.$inferSelect;
 export type NewRevokedSession = typeof revokedSessions.$inferInsert;
+export type AuthSession = typeof authSessions.$inferSelect;
+export type NewAuthSession = typeof authSessions.$inferInsert;
+export type AuthVerification = typeof authVerifications.$inferSelect;
+export type NewAuthVerification = typeof authVerifications.$inferInsert;
