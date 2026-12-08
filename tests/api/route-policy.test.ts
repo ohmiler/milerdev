@@ -46,7 +46,6 @@ const MANIFEST: Record<string, RouteClass> = {
     'stripe/bundle-checkout/route.ts': 'auth',
     'stripe/checkout/route.ts': 'auth',
     'stripe/webhook/route.ts': 'signature',
-    'tags/route.ts': 'public',
     // Guards itself with requireAdmin() although it lives outside /admin.
     'upload/route.ts': 'admin',
 };

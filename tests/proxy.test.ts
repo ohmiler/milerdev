@@ -659,7 +659,7 @@ describe('proxy', () => {
         it('does not force private no-store cache headers on public GET APIs', async () => {
             const { proxy } = await loadProxy();
 
-            for (const pathname of ['/api/courses', '/api/bundles', '/api/tags', '/api/health']) {
+            for (const pathname of ['/api/courses', '/api/bundles', '/api/health']) {
                 const response = proxy(makeRequest(pathname, { method: 'GET' }));
 
                 expect(response.status).toBe(200);

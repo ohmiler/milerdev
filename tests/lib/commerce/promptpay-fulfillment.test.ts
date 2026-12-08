@@ -42,7 +42,6 @@ const payment = {
   userId: 'student-1',
   courseId: 'course-archived',
   bundleId: null,
-  couponId: null,
   amount: '990.00',
   currency: 'THB',
   method: 'promptpay',

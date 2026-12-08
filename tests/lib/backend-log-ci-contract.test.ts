@@ -38,36 +38,22 @@ function sourceFiles(dir: string): string[] {
         .map((entry) => `${entry.parentPath}/${entry.name}`.replace(/\\/g, '/'));
 }
 
-/**
- * Money, enrollment and reconciliation routes still to be converted (separate PR, kept apart
- * because these are high-risk areas). Remove entries as they are converted; do not add new ones.
- */
-const ROUTES_STILL_TO_CONVERT: string[] = [];
-
 const LIB_FILES_EXCLUDED_FROM_LOG_CONTRACT = [
     '/src/lib/error-handler.ts',
     '/src/lib/memory-diagnostics.ts',
     '/src/lib/db/migrate.ts',
 ];
 
-/**
- * Library modules whose logError labels are being converted in a separate high-risk PR
- * (PR #3A commerce hardening). Remove entries once converted; do not add new ones.
- */
-const LIB_LABELS_STILL_TO_CONVERT: string[] = [];
-
 describe('server error logging contract', () => {
     const routeFiles = [
         ...sourceFiles('src/app/api'),
         resolve(process.cwd(), 'src/app/sitemap.ts').replace(/\\/g, '/'),
-    ].filter((file) => !ROUTES_STILL_TO_CONVERT.some((skip) => file.endsWith(skip)));
+    ];
 
     const libFiles = sourceFiles('src/lib')
         .filter((file) => !LIB_FILES_EXCLUDED_FROM_LOG_CONTRACT.some((skip) => file.endsWith(skip)));
 
     const files = [...routeFiles, ...libFiles];
-    const labelCheckedFiles = files
-        .filter((file) => !LIB_LABELS_STILL_TO_CONVERT.some((skip) => file.endsWith(skip)));
 
     it('never passes a raw error object, message, or stack to console.error in routes or server libs', () => {
         const offenders = files.filter((file) =>
@@ -79,7 +65,7 @@ describe('server error logging contract', () => {
 
     it('gives every logError a stable dot-style label of at most 100 characters', () => {
         const bad: string[] = [];
-        for (const file of labelCheckedFiles) {
+        for (const file of files) {
             const text = readFileSync(file, 'utf8');
             for (const match of text.matchAll(/logError\([^;]*?\{\s*action:\s*(['"])([^'"]*)\1/g)) {
                 const label = match[2];
