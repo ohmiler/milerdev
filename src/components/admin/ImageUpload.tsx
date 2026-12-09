@@ -16,6 +16,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
+import { optimizeImageForUpload } from '@/lib/media/client-image-optimizer';
 import { normalizeImageUrl } from '@/lib/url';
 
 export const MAX_IMAGE_UPLOAD_BYTES = 10 * 1024 * 1024;
@@ -72,8 +73,9 @@ export default function ImageUpload({ value, onChange, folder = 'courses' }: Ima
     setUploading(true);
 
     try {
+      const preparedFile = await optimizeImageForUpload(file);
       const formData = new FormData();
-      formData.append('file', file);
+      formData.append('file', preparedFile);
       formData.append('folder', folder);
 
       const response = await fetch('/api/upload', {
@@ -197,7 +199,7 @@ export default function ImageUpload({ value, onChange, folder = 'courses' }: Ima
                 {dragOver ? <ImageIcon className="size-5 text-primary" aria-hidden /> : <UploadCloud className="size-5 text-muted-foreground" aria-hidden />}
               </span>
               <p className="mt-3 text-sm font-medium text-foreground">คลิกหรือลากไฟล์มาวาง</p>
-              <p className="mt-1 text-xs text-muted-foreground">JPG, PNG, WEBP, GIF สูงสุด 10MB</p>
+              <p className="mt-1 text-xs text-muted-foreground">JPG, PNG, WEBP, GIF สูงสุด 10MB (ปรับขนาดและแปลงเป็น WebP อัตโนมัติ)</p>
             </div>
           )}
         </div>
