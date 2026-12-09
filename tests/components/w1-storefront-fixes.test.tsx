@@ -459,7 +459,7 @@ describe('W1.2 storefront visual and layout fixes', () => {
       expect(bar.className).toContain('z-30');
 
       const pages = [
-        ['src/app/page.tsx', '<HomeMobileActionBar'],
+        ['src/app/page.tsx', '<MobileActionBar'],
         ['src/app/sale/page.tsx', '<MobileActionBar'],
         ['src/app/courses/[slug]/page.tsx', 'renderMode="mobile-bar"'],
         ['src/app/bundles/[slug]/page.tsx', '<MobileActionBar'],

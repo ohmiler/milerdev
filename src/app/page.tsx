@@ -192,12 +192,12 @@ const PATH_GRID_COLUMNS: Record<number, string> = {
 export default async function HomePage() {
   const now = new Date();
   const [publishedCourses, freePreviewLessons, reviews, reviewSummary, promotion, publishedBundles] = await Promise.all([
-    getPublishedCourses(),
-    getPublishedHomeFreePreviewLessons(),
-    getHomeReviewCarousel(),
-    getHomeReviewSummary(),
-    getSitePromotion(now),
-    getPublishedBundles(now),
+    getPublishedCourses().catch(() => []),
+    getPublishedHomeFreePreviewLessons().catch(() => []),
+    getHomeReviewCarousel().catch(() => []),
+    getHomeReviewSummary().catch(() => null),
+    getSitePromotion(now).catch(() => null),
+    getPublishedBundles(now).catch(() => []),
   ]);
   const bundleOffer = pickHomeBundle(publishedBundles);
   const coursePlan = planHomeCourses(publishedCourses);
