@@ -240,6 +240,7 @@ export default async function HomePage() {
                 src={HOME_HERO_PHOTO.src}
                 alt={HOME_HERO_PHOTO.alt}
                 fill
+                priority
                 loading="eager"
                 fetchPriority="high"
                 sizes="(min-width: 1280px) 30rem, (min-width: 1024px) 26rem, 100vw"

@@ -6,6 +6,9 @@ import ThemeSurface from "@/components/theme/ThemeSurface";
 import { Toaster } from "@/components/ui/sonner";
 
 import { buildSiteJsonLd, serializeJsonLd, SITE_URL } from "@/lib/content/seo";
+import { parseBunnyHostname } from "@/lib/media/bunny-hosts";
+
+const BUNNY_CDN_ORIGIN = `https://${parseBunnyHostname(process.env.BUNNY_CDN_URL) ?? 'milerdev.b-cdn.net'}`;
 
 // Display headings (ADR 0024): crisp Thai + Latin neo-grotesque pairing cleanly with IBM Plex Sans Thai.
 const anuphan = Anuphan({
@@ -91,6 +94,10 @@ export default function RootLayout({
       className={`${anuphan.variable} ${plexThai.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
+      <head>
+        <link rel="preconnect" href={BUNNY_CDN_ORIGIN} />
+        <link rel="dns-prefetch" href={BUNNY_CDN_ORIGIN} />
+      </head>
       <body className="antialiased">
         <script
           type="application/ld+json"
