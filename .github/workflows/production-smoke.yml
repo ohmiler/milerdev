@@ -71,10 +71,12 @@ jobs:
 
       - name: Install Chromium
         if: steps.playwright-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 4
         run: npx playwright install --with-deps chromium
 
       - name: Install Chromium system dependencies
         if: steps.playwright-cache.outputs.cache-hit == 'true'
+        timeout-minutes: 4
         run: npx playwright install-deps chromium
 
       - name: Test production

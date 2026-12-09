@@ -199,7 +199,7 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         run: npm run db:fixtures:e2e
 
-      - name: Run MySQL integration tests on isolated MySQL
+      - name: Run real-DB integration tests on isolated SQLite/D1
         if: steps.scope.outputs.run == 'true'
         run: npx vitest run --config vitest.mysql.config.ts
 
@@ -220,10 +220,12 @@ jobs:
 
       - name: Install Chromium
         if: steps.scope.outputs.run == 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 4
         run: npx playwright install --with-deps chromium
 
       - name: Install Chromium system dependencies
         if: steps.scope.outputs.run == 'true' && steps.playwright-cache.outputs.cache-hit == 'true'
+        timeout-minutes: 4
         run: npx playwright install-deps chromium
 
       - name: Run required browser journey
