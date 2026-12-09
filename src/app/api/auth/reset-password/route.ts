@@ -6,7 +6,8 @@ import { and, eq, isNull, lte, or } from 'drizzle-orm';
 import { z } from 'zod';
 import { sendPasswordResetEmail } from '@/lib/notifications/email';
 import { randomBytes, createHash } from 'crypto';
-import { getClientThrottleKey, rateLimits, rateLimitResponse } from '@/lib/security/rate-limit';
+import { getClientIP, getClientThrottleKey, rateLimits, rateLimitResponse } from '@/lib/security/rate-limit';
+import { turnstileRejectedResponse, verifyTurnstileToken } from '@/lib/security/turnstile';
 import {
     authRateLimitUnavailableResponse,
     consumeAuthRateLimit,
@@ -24,6 +25,7 @@ const RESET_REQUEST_ACCEPTED = {
 const resetSchema = z.object({
     email: z.string().trim().max(255, 'รูปแบบอีเมลไม่ถูกต้อง').email('รูปแบบอีเมลไม่ถูกต้อง'),
     callbackUrl: z.unknown().optional(),
+    turnstileToken: z.string().max(2048).optional(),
 });
 
 export async function POST(request: Request) {
@@ -52,6 +54,15 @@ export async function POST(request: Request) {
                 { error: validation.error.issues[0]?.message || 'รูปแบบอีเมลไม่ถูกต้อง' },
                 { status: 400 }
             );
+        }
+
+        const turnstile = await verifyTurnstileToken({
+            token: validation.data.turnstileToken,
+            expectedAction: 'forgot-password',
+            clientIp: getClientIP(request),
+        });
+        if (!turnstile.ok) {
+            return turnstileRejectedResponse();
         }
 
         const email = validation.data.email.toLowerCase();

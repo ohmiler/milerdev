@@ -1,7 +1,8 @@
 import { after, NextResponse } from 'next/server';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { getClientThrottleKey, rateLimits, rateLimitResponse } from '@/lib/security/rate-limit';
+import { getClientIP, getClientThrottleKey, rateLimits, rateLimitResponse } from '@/lib/security/rate-limit';
+import { turnstileRejectedResponse, verifyTurnstileToken } from '@/lib/security/turnstile';
 import { authRateLimitUnavailableResponse, consumeAuthRateLimit } from '@/lib/auth/rate-limit';
 import { REGISTRATION_ACCEPTED, requestEmailRegistration } from '@/lib/auth/email-registration';
 import { logError } from '@/lib/error-handler';
@@ -9,6 +10,7 @@ import { logError } from '@/lib/error-handler';
 const schema = z.object({
     email: z.string().trim().email('รูปแบบอีเมลไม่ถูกต้อง').max(255),
     callbackUrl: z.unknown().optional(),
+    turnstileToken: z.string().max(2048).optional(),
 });
 
 export async function POST(request: Request) {
@@ -28,6 +30,12 @@ export async function POST(request: Request) {
         }
         const validation = schema.safeParse(await request.json().catch(() => null));
         if (!validation.success) return NextResponse.json({ error: 'กรุณากรอกอีเมลให้ถูกต้อง' }, { status: 400 });
+        const turnstile = await verifyTurnstileToken({
+            token: validation.data.turnstileToken,
+            expectedAction: 'register',
+            clientIp: getClientIP(request),
+        });
+        if (!turnstile.ok) return turnstileRejectedResponse();
         const email = validation.data.email.toLowerCase();
         const identifier = createHash('sha256').update(email).digest('hex');
         // Same neutral response for all account states and mailbox throttling.

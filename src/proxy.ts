@@ -207,8 +207,8 @@ function buildDocumentContentSecurityPolicy(
     includeUpgradeInsecureRequests: boolean
 ): string {
     const scriptSrc = isProduction
-        ? "script-src 'self' 'unsafe-inline'"
-        : "script-src 'self' 'unsafe-inline' 'unsafe-eval'";
+        ? "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com"
+        : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com";
     const imgSrc = isProduction
         ? "img-src 'self' data: blob: https:"
         : "img-src 'self' data: blob: https: http:";
@@ -219,8 +219,8 @@ function buildDocumentContentSecurityPolicy(
         "style-src 'self' 'unsafe-inline'",
         imgSrc,
         "font-src 'self'",
-        "connect-src 'self'",
-        "frame-src 'self' https://iframe.mediadelivery.net https://video.bunnycdn.com https://www.youtube-nocookie.com https://player.vimeo.com",
+        "connect-src 'self' https://challenges.cloudflare.com",
+        "frame-src 'self' https://challenges.cloudflare.com https://iframe.mediadelivery.net https://video.bunnycdn.com https://www.youtube-nocookie.com https://player.vimeo.com",
         "frame-ancestors 'none'",
         "object-src 'none'",
         "base-uri 'self'",

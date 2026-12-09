@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { CONTACT_TOPICS } from '@/lib/content/contact';
 import { authRateLimitUnavailableResponse, consumeAuthRateLimit } from '@/lib/auth/rate-limit';
 import { getClientIP, getClientThrottleKey, rateLimitResponse } from '@/lib/security/rate-limit';
+import { turnstileRejectedResponse, verifyTurnstileToken } from '@/lib/security/turnstile';
 import { sendContactNotification } from '@/lib/notifications/email';
 import { logError } from '@/lib/error-handler';
 
@@ -30,6 +31,7 @@ const contactSchema = z.object({
     // Optional best-effort anti-spam fields (abuse protection is enforced via durable MySQL rate limits)
     _honey: z.string().max(200).optional(),
     _timestamp: z.number().finite().optional(),
+    turnstileToken: z.string().max(2048).optional(),
 }).strict();
 
 export async function POST(request: Request) {
@@ -56,6 +58,15 @@ export async function POST(request: Request) {
                 { error: validation.error.issues[0]?.message || 'ข้อมูลไม่ถูกต้อง' },
                 { status: 400 }
             );
+        }
+
+        const turnstile = await verifyTurnstileToken({
+            token: validation.data.turnstileToken,
+            expectedAction: 'contact',
+            clientIp: clientIP,
+        });
+        if (!turnstile.ok) {
+            return turnstileRejectedResponse();
         }
 
         const { name, email, subject, message, _honey, _timestamp } = validation.data;

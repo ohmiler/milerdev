@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { CONTACT_EMAIL, CONTACT_RESPONSE_TIME, FACEBOOK_PAGE_URL } from '@/lib/content/contact';
 import { getSitePromotion } from '@/lib/courses/site-promotion';
 import { readNavbarSession } from '@/lib/navbar-session';
+import { getPublicTurnstileSiteKey } from '@/lib/security/turnstile';
 
 // The running promotion is read on each request so deploys never cache a build-time fallback.
 export const dynamic = 'force-dynamic';
@@ -35,7 +36,7 @@ export default async function ContactPage() {
                 <Button asChild variant={'link'} className={'h-auto w-fit justify-start px-0 py-0'}>
                   <Link href={'/faq'}>ลองดูคำถามที่พบบ่อยก่อน</Link>
                 </Button>
-                <ContactForm />
+                <ContactForm turnstileSiteKey={getPublicTurnstileSiteKey()} />
               </CardContent>
             </Card>
 

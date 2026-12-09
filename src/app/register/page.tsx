@@ -2,6 +2,7 @@ import AuthShell from '@/components/auth/AuthShell';
 import RegisterForm from '@/components/auth/RegisterForm';
 import { createAuthReturnHref, resolveSafeAuthReturn } from '@/lib/auth/safe-auth-return';
 import { getPurchaseContext } from '@/lib/courses/purchase-context';
+import { getPublicTurnstileSiteKey } from '@/lib/security/turnstile';
 
 export default async function RegisterPage({
   searchParams,
@@ -27,6 +28,7 @@ export default async function RegisterPage({
         returnTo={returnTo}
         loginHref={loginHref}
         forgotPasswordHref={forgotPasswordHref}
+        turnstileSiteKey={getPublicTurnstileSiteKey()}
       />
     </AuthShell>
   );
