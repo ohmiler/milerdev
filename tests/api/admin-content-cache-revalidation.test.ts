@@ -71,6 +71,7 @@ describe('admin content edits purge cached public pages', () => {
 
     function expectTagPagesPurged() {
       expect(revalidated()).toEqual(expect.arrayContaining(['/courses', '/courses/[slug]']));
+      expect(mocks.revalidateTag).toHaveBeenCalledWith('courses-catalog', { expire: 0 });
     }
 
     it('purges after creating, renaming and deleting a tag', async () => {

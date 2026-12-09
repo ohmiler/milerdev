@@ -1,9 +1,12 @@
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { eq } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { courses } from '@/lib/db/schema';
 
 type CourseSlug = string | null | undefined;
+
+/** Data-cache tag for the default unfiltered `/courses` catalog snapshot. */
+export const COURSE_CATALOG_CACHE_TAG = 'courses-catalog';
 
 /**
  * Purge the cached public pages that render course data. Pass every slug the
@@ -12,6 +15,7 @@ type CourseSlug = string | null | undefined;
 export function revalidateCoursePages(...slugs: CourseSlug[]): void {
   revalidatePath('/');
   revalidatePath('/courses');
+  revalidateTag(COURSE_CATALOG_CACHE_TAG, { expire: 0 });
   for (const slug of new Set(slugs)) {
     if (slug) revalidatePath(`/courses/${slug}`);
   }
