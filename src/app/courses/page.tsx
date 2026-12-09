@@ -1,12 +1,14 @@
 import MainContent from '@/components/layout/MainContent';
 import SectionHeader from '@/components/layout/SectionHeader';
 import Link from 'next/link';
+import { unstable_cache } from 'next/cache';
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import Navbar from '@/components/layout/Navbar';
 import { getSitePromotion } from '@/lib/courses/site-promotion';
 import Footer from '@/components/layout/Footer';
-import { getPublishedBundles } from '@/lib/bundles/published-bundles';
+import { getPublishedBundles, type PublishedBundle } from '@/lib/bundles/published-bundles';
+import { COURSE_CATALOG_CACHE_TAG } from '@/lib/courses/revalidate';
 import BundleCard from '@/components/bundle/BundleCard';
 import CatalogBundleStrip from '@/components/course/CatalogBundleStrip';
 import CourseCard from '@/components/course/CourseCard';
@@ -35,7 +37,7 @@ import {
   type CourseCatalogSort,
 } from '@/lib/courses/catalog-query';
 import { buildCourseCatalogJsonLd, serializeJsonLd } from '@/lib/content/seo';
-import { formatPromotionEnd } from '@/lib/courses/promotion-display';
+import { formatPromotionEnd, type SitePromotion } from '@/lib/courses/promotion-display';
 import { displayTopicName } from '@/lib/courses/topic-name';
 import { pickHomeBundle } from '@/lib/home/bundle-offer';
 import { describePathStep, HOME_LEARNING_PATH_SLUGS, planHomeCourses } from '@/lib/home/course-plan';
@@ -43,6 +45,8 @@ import { and, asc, avg, count, desc, eq, like, or, sql } from 'drizzle-orm';
 
 // A card shows at most two of the course's own learning outcomes, as on Home.
 const CARD_OUTCOMES = 2;
+const DEFAULT_CATALOG_LIMIT = 12;
+const DEFAULT_CATALOG_REVALIDATE_SECONDS = 300;
 
 type Props = {
   searchParams?: Promise<CourseCatalogQueryInput>;
@@ -82,6 +86,9 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 
   return {
     title: search ? `ผลการค้นหา "${search}"` : 'คอร์สเขียนโปรแกรมออนไลน์ภาษาไทย',
+    description: search
+      ? `ค้นหาคอร์สเขียนโปรแกรมออนไลน์ภาษาไทยสำหรับ "${search}" พร้อมบทเรียนทดลองฟรีและโปรเจกต์จริงบน MilerDev`
+      : 'รวมคอร์สเขียนโปรแกรมออนไลน์ภาษาไทยสำหรับมือใหม่ถึงทำงานจริง HTML, CSS, JavaScript, React และสาย Web Development พร้อมบทเรียนทดลองฟรี',
     alternates: { canonical: '/courses' },
     robots: hasFacets ? { index: false, follow: true } : { index: true, follow: true },
   };
@@ -377,21 +384,69 @@ function formatCoursesList(
   });
 }
 
+interface DefaultCatalogSnapshot {
+  publishedCount: number;
+  topics: CatalogTopic[];
+  pathLabels: Record<string, string>;
+  courseList: CourseListItem[];
+  bundlesList: PublishedBundle[];
+  promotion: SitePromotion | null;
+}
+
+const getCachedDefaultCatalog = unstable_cache(
+  async (): Promise<DefaultCatalogSnapshot> => {
+    const now = new Date();
+    const [publishedMeta, publishedTags, freeLessonRows, coursesResult, bundlesList, promotion] = await Promise.all([
+      getPublishedCoursesMeta(),
+      getPublishedCourseTags(),
+      getPublishedFreePreviewLessons(),
+      getCoursesPageRows({
+        page: 1,
+        limit: DEFAULT_CATALOG_LIMIT,
+        search: '',
+        priceFilter: 'all',
+        tagSlug: 'all',
+        previewFilter: 'all',
+        sort: 'recommended',
+        now,
+        includeCount: false,
+      }),
+      getPublishedBundles(now),
+      getSitePromotion(now),
+    ]);
+
+    const tagsByCourse = buildTagsByCourse(publishedTags);
+    return {
+      publishedCount: publishedMeta.length,
+      topics: buildCatalogTopics(publishedTags),
+      pathLabels: Object.fromEntries(buildPathLabels(publishedMeta)),
+      courseList: formatCoursesList(coursesResult.courseRows, tagsByCourse, freeLessonRows, now),
+      bundlesList,
+      promotion,
+    };
+  },
+  ['courses-default-catalog'],
+  {
+    revalidate: DEFAULT_CATALOG_REVALIDATE_SECONDS,
+    tags: [COURSE_CATALOG_CACHE_TAG],
+  },
+);
+
 export default async function CoursesPage({ searchParams }: Props) {
   const resolved = searchParams ? await searchParams : {};
   const rawTag = getSingleParam(resolved.tag);
   const hasSpecificTag = rawTag !== '' && rawTag !== 'all';
-  const now = new Date();
-  const limit = 12;
+  const limit = DEFAULT_CATALOG_LIMIT;
 
   let normalized: ReturnType<typeof normalizeCourseCatalogQuery>;
   let allTags: Tag[] = [];
-  let publishedMeta: PublishedCourseMeta[];
-  let publishedTags: PublishedCourseTagRow[];
-  let freeLessonRows: Array<{ courseId: string; id: string }>;
-  let coursesResult: Awaited<ReturnType<typeof getCoursesPageRows>>;
-  let bundlesList: Awaited<ReturnType<typeof getPublishedBundles>>;
-  let promotion: Awaited<ReturnType<typeof getSitePromotion>>;
+  let publishedCount: number;
+  let total: number;
+  let catalogTopicsList: CatalogTopic[];
+  let pathLabels: Map<string, string>;
+  let courseList: CourseListItem[];
+  let bundlesList: PublishedBundle[];
+  let promotion: SitePromotion | null;
 
   if (!hasSpecificTag) {
     normalized = normalizeCourseCatalogQuery(resolved, []);
@@ -400,34 +455,53 @@ export default async function CoursesPage({ searchParams }: Props) {
     }
 
     const catalogHref = buildCourseCatalogHref(normalized.query);
-    const showBundles = catalogHref === '/courses';
-    const isFiltering = Boolean(
-      normalized.query.search
-      || normalized.query.price !== 'all'
-      || normalized.query.preview !== 'all',
-    );
+    if (catalogHref === '/courses') {
+      const snapshot = await getCachedDefaultCatalog();
+      publishedCount = snapshot.publishedCount;
+      total = snapshot.publishedCount;
+      catalogTopicsList = snapshot.topics;
+      pathLabels = new Map(Object.entries(snapshot.pathLabels));
+      courseList = snapshot.courseList;
+      bundlesList = snapshot.bundlesList;
+      promotion = snapshot.promotion;
+    } else {
+      const now = new Date();
+      const isFiltering = Boolean(
+        normalized.query.search
+        || normalized.query.price !== 'all'
+        || normalized.query.preview !== 'all',
+      );
 
-    [publishedMeta, publishedTags, freeLessonRows, coursesResult, bundlesList, promotion] = await Promise.all([
-      getPublishedCoursesMeta(),
-      getPublishedCourseTags(),
-      getPublishedFreePreviewLessons(),
-      getCoursesPageRows({
-        page: normalized.query.page,
-        limit,
-        search: normalized.query.search,
-        priceFilter: normalized.query.price,
-        tagSlug: normalized.query.tag,
-        previewFilter: normalized.query.preview,
-        sort: normalized.query.sort,
-        now,
-        includeCount: isFiltering,
-      }),
-      showBundles ? getPublishedBundles(now) : Promise.resolve([]),
-      getSitePromotion(now),
-    ]);
+      const [publishedMeta, publishedTags, freeLessonRows, coursesResult, sitePromotion] = await Promise.all([
+        getPublishedCoursesMeta(),
+        getPublishedCourseTags(),
+        getPublishedFreePreviewLessons(),
+        getCoursesPageRows({
+          page: normalized.query.page,
+          limit,
+          search: normalized.query.search,
+          priceFilter: normalized.query.price,
+          tagSlug: normalized.query.tag,
+          previewFilter: normalized.query.preview,
+          sort: normalized.query.sort,
+          now,
+          includeCount: isFiltering,
+        }),
+        getSitePromotion(now),
+      ]);
+
+      publishedCount = publishedMeta.length;
+      total = coursesResult.total ?? publishedCount;
+      catalogTopicsList = buildCatalogTopics(publishedTags);
+      pathLabels = buildPathLabels(publishedMeta);
+      courseList = formatCoursesList(coursesResult.courseRows, buildTagsByCourse(publishedTags), freeLessonRows, now);
+      bundlesList = [];
+      promotion = sitePromotion;
+    }
   } else {
+    const now = new Date();
     const tentative = normalizeCourseCatalogQuery(resolved, [rawTag]);
-    [allTags, publishedMeta, publishedTags, freeLessonRows, coursesResult, promotion] = await Promise.all([
+    const [fetchedTags, publishedMeta, publishedTags, freeLessonRows, coursesResult, sitePromotion] = await Promise.all([
       getAllTags(),
       getPublishedCoursesMeta(),
       getPublishedCourseTags(),
@@ -445,6 +519,7 @@ export default async function CoursesPage({ searchParams }: Props) {
       }),
       getSitePromotion(now),
     ]);
+    allTags = fetchedTags;
     bundlesList = [];
 
     normalized = normalizeCourseCatalogQuery(
@@ -454,10 +529,15 @@ export default async function CoursesPage({ searchParams }: Props) {
     if (!normalized.isCanonical) {
       redirect(buildCourseCatalogHref(normalized.query));
     }
+
+    publishedCount = publishedMeta.length;
+    total = coursesResult.total ?? publishedCount;
+    catalogTopicsList = buildCatalogTopics(publishedTags);
+    pathLabels = buildPathLabels(publishedMeta);
+    courseList = formatCoursesList(coursesResult.courseRows, buildTagsByCourse(publishedTags), freeLessonRows, now);
+    promotion = sitePromotion;
   }
 
-  const publishedCount = publishedMeta.length;
-  const total = coursesResult.total ?? publishedCount;
   const pagination = {
     page: normalized.query.page,
     limit,
@@ -476,12 +556,9 @@ export default async function CoursesPage({ searchParams }: Props) {
   const catalogHref = buildCourseCatalogHref(normalized.query);
   const showBundles = catalogHref === '/courses';
   const catalogTopics = {
-    topics: buildCatalogTopics(publishedTags),
+    topics: catalogTopicsList,
     publishedCount,
   };
-  const pathLabels = buildPathLabels(publishedMeta);
-  const tagsByCourse = buildTagsByCourse(publishedTags);
-  const courseList = formatCoursesList(coursesResult.courseRows, tagsByCourse, freeLessonRows, now);
 
   const {
     search,
@@ -589,7 +666,7 @@ export default async function CoursesPage({ searchParams }: Props) {
                         outcomes={course.outcomes}
                         eyebrow={pathLabels.get(course.slug)}
                         freeLessonHref={course.freeLessonHref}
-                        eager={index < 3}
+                        eager={index === 0}
                       />
                     </li>
                   ))}

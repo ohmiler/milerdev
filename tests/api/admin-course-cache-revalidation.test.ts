@@ -5,10 +5,11 @@ const mocks = vi.hoisted(() => ({
   requireAdmin: vi.fn(),
   logAudit: vi.fn(),
   revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
   selectResults: [] as unknown[][],
 }));
 
-vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }));
+vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath, revalidateTag: mocks.revalidateTag }));
 vi.mock('@/lib/auth', () => ({ auth: mocks.auth }));
 vi.mock('@/lib/auth/helpers', () => ({ requireAdmin: mocks.requireAdmin }));
 vi.mock('@/lib/auditLog', async (importOriginal) => ({
@@ -132,6 +133,7 @@ describe('admin course edits purge cached public pages', () => {
 
     expect(response.status).toBe(201);
     expect(revalidated()).toEqual(expect.arrayContaining(['/courses', '/courses/old-slug']));
+    expect(mocks.revalidateTag).toHaveBeenCalledWith('courses-catalog', { expire: 0 });
   });
 
   it('revalidates the course page after reordering lessons', async () => {

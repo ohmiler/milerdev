@@ -18,7 +18,7 @@ vi.mock('@/lib/auditLog', async (importOriginal) => ({
     getAuditContext: mocks.getAuditContext,
     logAudit: vi.fn(),
 }));
-vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }));
+vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath, revalidateTag: vi.fn() }));
 vi.mock('@/lib/error-handler', () => ({ logError: vi.fn() }));
 vi.mock('@/lib/db', () => {
     const tx = {

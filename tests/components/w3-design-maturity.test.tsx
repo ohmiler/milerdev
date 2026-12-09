@@ -340,7 +340,7 @@ describe('W3.2a design system maturity, motion/toast, shell, and media hygiene',
       expect(lazyImg?.getAttribute('fetchpriority')).toBeNull();
 
       const catalogSource = readSource('src/app/courses/page.tsx');
-      expect(catalogSource).toContain('eager={index < 3}');
+      expect(catalogSource).toContain('eager={index === 0}');
     });
 
     it('uses host-aware image optimization on CourseInstructorCard and explicit dimensions + lazy/async on AdminCoursesTable', () => {

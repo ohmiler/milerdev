@@ -72,6 +72,7 @@ export default function CourseCard({
                   width={640}
                   height={360}
                   sizes="(min-width: 1280px) 33vw, (min-width: 768px) 50vw, 100vw"
+                  priority={eager}
                   loading={eager ? 'eager' : undefined}
                   fetchPriority={eager ? 'high' : undefined}
                   className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transform-none"
