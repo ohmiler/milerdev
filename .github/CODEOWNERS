@@ -41,6 +41,7 @@
 # Database schema and migrations
 /src/lib/db/ @ohmiler
 /drizzle/ @ohmiler
+/drizzle-d1/ @ohmiler
 
 # CI, repository rules and the agent's own rules
 /.github/ @ohmiler
@@ -48,6 +49,7 @@
 /AGENTS.md @ohmiler
 
 # Build, runtime configuration, lint guardrails and dependencies
+/cloudflare.config.ts @ohmiler
 /next.config.ts @ohmiler
 /src/instrumentation.ts @ohmiler
 /eslint.config.mjs @ohmiler
