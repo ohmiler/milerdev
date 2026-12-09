@@ -214,7 +214,12 @@ describe('proxy', () => {
 
             const directives = parseCspDirectives(csp!);
 
-            expect(directives['script-src']).toEqual(["'self'", "'unsafe-inline'", 'https://challenges.cloudflare.com']);
+            expect(directives['script-src']).toEqual([
+                "'self'",
+                "'unsafe-inline'",
+                'https://challenges.cloudflare.com',
+                'https://static.cloudflareinsights.com',
+            ]);
             expect(directives['script-src']).not.toContain("'unsafe-eval'");
             expect(directives['style-src']).toEqual(["'self'", "'unsafe-inline'"]);
             expect(directives['font-src']).toEqual(["'self'"]);
@@ -222,7 +227,11 @@ describe('proxy', () => {
             expect(directives['img-src']).toEqual(["'self'", 'data:', 'blob:', 'https:']);
             expect(directives['img-src']).not.toContain('http:');
 
-            expect(directives['connect-src']).toEqual(["'self'", 'https://challenges.cloudflare.com']);
+            expect(directives['connect-src']).toEqual([
+                "'self'",
+                'https://challenges.cloudflare.com',
+                'https://cloudflareinsights.com',
+            ]);
             expect(directives['frame-src']).toEqual([
                 "'self'",
                 'https://challenges.cloudflare.com',
