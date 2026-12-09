@@ -12,6 +12,7 @@ import { getAuthPublicError } from '@/lib/auth/public-error';
 import type { SafeAuthReturnPath } from '@/lib/auth/safe-auth-return';
 import { GoogleIcon } from './AuthIcons';
 import { AuthDivider, AuthError, AuthField, AuthFootnote } from './AuthFormLayout';
+import TurnstileWidget from '@/components/security/TurnstileWidget';
 
 const SENT_STEPS = [
   'เปิดอีเมลจาก MilerDev ถ้าไม่เจอ ดูในสแปมหรือโปรโมชัน',
@@ -19,8 +20,8 @@ const SENT_STEPS = [
   'ตั้งชื่อและรหัสผ่านเพื่อสมัครให้เสร็จ',
 ] as const;
 
-export default function RegisterForm({ returnTo, loginHref, forgotPasswordHref }: {
-  returnTo: SafeAuthReturnPath; loginHref: string; forgotPasswordHref: string;
+export default function RegisterForm({ returnTo, loginHref, forgotPasswordHref, turnstileSiteKey = null }: {
+  returnTo: SafeAuthReturnPath; loginHref: string; forgotPasswordHref: string; turnstileSiteKey?: string | null;
 }) {
   const emailRef = useRef<HTMLInputElement>(null);
   const [email, setEmail] = useState('');
@@ -30,6 +31,9 @@ export default function RegisterForm({ returnTo, loginHref, forgotPasswordHref }
   const [cooldown, setCooldown] = useState(0);
   const [error, setError] = useState('');
   const [emailError, setEmailError] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetSignal, setTurnstileResetSignal] = useState(0);
+  const turnstileRequired = Boolean(turnstileSiteKey);
   useEffect(() => {
     if (cooldown <= 0) return;
     const timer = window.setTimeout(() => setCooldown((seconds) => Math.max(0, seconds - 1)), 1000);
@@ -61,20 +65,33 @@ export default function RegisterForm({ returnTo, loginHref, forgotPasswordHref }
       emailRef.current?.focus();
       return;
     }
+    if (turnstileRequired && !turnstileToken) {
+      setError('กรุณายืนยันความปลอดภัยก่อนส่งคำขอ');
+      return;
+    }
     setEmail(normalizedEmail);
     setEmailError('');
     setLoading(true);
     try {
       const response = await fetch('/api/auth/register', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: normalizedEmail, callbackUrl: returnTo }),
+        body: JSON.stringify({
+          email: normalizedEmail,
+          callbackUrl: returnTo,
+          ...(turnstileRequired ? { turnstileToken } : {}),
+        }),
       });
       const data = await response.json();
       if (!response.ok) { setError(getAuthPublicError(response.status, data)); return; }
       setSent(true);
       setCooldown(60);
     } catch { setError('เกิดข้อผิดพลาด กรุณาลองใหม่'); }
-    finally { setLoading(false); }
+    finally {
+      setLoading(false);
+      if (turnstileRequired) {
+        setTurnstileResetSignal((count) => count + 1);
+      }
+    }
   }
 
   // Neutral on purpose: it never says whether the address has an account, and it does not repeat the address.
@@ -93,8 +110,16 @@ export default function RegisterForm({ returnTo, loginHref, forgotPasswordHref }
       ))}
     </ol>
     {error && <AuthError live="polite">{error}</AuthError>}
+    {turnstileRequired && (
+      <TurnstileWidget
+        siteKey={turnstileSiteKey}
+        action="register"
+        onTokenChange={setTurnstileToken}
+        resetSignal={turnstileResetSignal}
+      />
+    )}
     <div className="flex flex-wrap gap-3">
-      <Button type="button" variant="outline" className="flex-1 basis-56" onClick={() => void requestVerification()} disabled={loading || cooldown > 0} aria-busy={loading}>
+      <Button type="button" variant="outline" className="flex-1 basis-56" onClick={() => void requestVerification()} disabled={loading || cooldown > 0 || (turnstileRequired && !turnstileToken)} aria-busy={loading}>
         {loading && <Spinner data-icon="inline-start" aria-hidden="true" />}
         {loading ? 'กำลังส่งคำขอ...' : cooldown > 0 ? `ส่งอีกครั้งได้ใน ${cooldown} วินาที` : 'ส่งอีเมลอีกครั้ง'}
       </Button>
@@ -145,6 +170,14 @@ export default function RegisterForm({ returnTo, loginHref, forgotPasswordHref }
           aria-describedby={emailError ? 'register-email-error' : undefined}
         />
       </AuthField>
+      {turnstileRequired && (
+        <TurnstileWidget
+          siteKey={turnstileSiteKey}
+          action="register"
+          onTokenChange={setTurnstileToken}
+          resetSignal={turnstileResetSignal}
+        />
+      )}
       <Button type="submit" className="w-full" disabled={loading} aria-busy={loading}>
         {loading && <Spinner data-icon="inline-start" aria-hidden="true" />}
         {loading ? 'กำลังส่งคำขอ...' : 'ส่งลิงก์ยืนยันอีเมล'}

@@ -9,6 +9,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegen
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { CONTACT_TOPICS } from '@/lib/content/contact';
+import TurnstileWidget from '@/components/security/TurnstileWidget';
 
 type SubmitStatus = 'idle' | 'success' | 'error';
 
@@ -28,7 +29,7 @@ function validateContactForm(form: typeof emptyForm): FieldErrors {
   return errors;
 }
 
-export default function ContactForm() {
+export default function ContactForm({ turnstileSiteKey = null }: { turnstileSiteKey?: string | null }) {
   const [formData, setFormData] = useState(emptyForm);
   const [honey, setHoney] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -36,6 +37,9 @@ export default function ContactForm() {
   const [submitStatus, setSubmitStatus] = useState<SubmitStatus>('idle');
   const [errorMessage, setErrorMessage] = useState('');
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetSignal, setTurnstileResetSignal] = useState(0);
+  const turnstileRequired = Boolean(turnstileSiteKey);
   // When the form appeared, for the server's too-fast-to-be-human check. Set after mount: reading the clock is not pure.
   const formLoadTime = useRef(0);
   useEffect(() => {
@@ -67,6 +71,12 @@ export default function ContactForm() {
       return;
     }
 
+    if (turnstileRequired && !turnstileToken) {
+      setErrorMessage('กรุณายืนยันความปลอดภัยก่อนส่งข้อความ');
+      setSubmitStatus('error');
+      return;
+    }
+
     submitBusyRef.current = true;
     setIsSubmitting(true);
     setSubmitStatus('idle');
@@ -77,7 +87,12 @@ export default function ContactForm() {
       const response = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...formData, _honey: honey, _timestamp: formLoadTime.current }),
+        body: JSON.stringify({
+          ...formData,
+          _honey: honey,
+          _timestamp: formLoadTime.current,
+          ...(turnstileRequired ? { turnstileToken } : {}),
+        }),
       });
       const data = await response.json();
 
@@ -96,6 +111,9 @@ export default function ContactForm() {
     } finally {
       submitBusyRef.current = false;
       setIsSubmitting(false);
+      if (turnstileRequired) {
+        setTurnstileResetSignal((count) => count + 1);
+      }
     }
   };
 
@@ -190,12 +208,22 @@ export default function ContactForm() {
         </Field>
       </FieldGroup>
 
+      {turnstileRequired && (
+        <TurnstileWidget
+          siteKey={turnstileSiteKey}
+          action="contact"
+          onTokenChange={setTurnstileToken}
+          resetSignal={turnstileResetSignal}
+        />
+      )}
+
       <div className={'flex flex-col gap-4 border-t pt-5 sm:flex-row sm:items-center sm:justify-between'}>
         <p className={'max-w-md text-caption leading-5 text-muted-foreground'}>เมื่อส่งข้อความ คุณยืนยันว่าข้อมูลที่ระบุสามารถใช้เพื่อติดต่อกลับได้</p>
         <PendingButton
           className={'sm:min-w-44'}
           type={'submit'}
           pending={isSubmitting}
+          disabled={turnstileRequired && !turnstileToken}
           pendingLabel={'กำลังส่งข้อความ…'}
         >
           {submitStatus === 'error' ? 'ลองส่งข้อความอีกครั้ง' : 'ส่งข้อความถึงทีม'}

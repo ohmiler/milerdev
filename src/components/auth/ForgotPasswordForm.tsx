@@ -9,13 +9,16 @@ import { Spinner } from '@/components/ui/spinner';
 import { getAuthPublicError } from '@/lib/auth/public-error';
 import type { SafeAuthReturnPath } from '@/lib/auth/safe-auth-return';
 import { AuthError, AuthField, AuthFootnote, RecoveryState } from './AuthFormLayout';
+import TurnstileWidget from '@/components/security/TurnstileWidget';
 
 export default function ForgotPasswordForm({
   returnTo,
   loginHref,
+  turnstileSiteKey = null,
 }: {
   returnTo: SafeAuthReturnPath;
   loginHref: string;
+  turnstileSiteKey?: string | null;
 }) {
   const emailInputRef = useRef<HTMLInputElement>(null);
   const [email, setEmail] = useState('');
@@ -24,6 +27,9 @@ export default function ForgotPasswordForm({
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const [error, setError] = useState('');
   const [emailError, setEmailError] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetSignal, setTurnstileResetSignal] = useState(0);
+  const turnstileRequired = Boolean(turnstileSiteKey);
 
   useEffect(() => {
     if (!sent || cooldownSeconds <= 0) return;
@@ -51,6 +57,11 @@ export default function ForgotPasswordForm({
       return;
     }
 
+    if (turnstileRequired && !turnstileToken) {
+      setError('กรุณายืนยันความปลอดภัยก่อนส่งคำขอ');
+      return;
+    }
+
     setEmail(normalizedEmail);
     setEmailError('');
     setLoading(true);
@@ -59,7 +70,11 @@ export default function ForgotPasswordForm({
       const response = await fetch('/api/auth/reset-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: normalizedEmail, callbackUrl: returnTo }),
+        body: JSON.stringify({
+          email: normalizedEmail,
+          callbackUrl: returnTo,
+          ...(turnstileRequired ? { turnstileToken } : {}),
+        }),
       });
 
       const data = await response.json();
@@ -79,6 +94,9 @@ export default function ForgotPasswordForm({
       setError('เกิดข้อผิดพลาด กรุณาลองใหม่');
     } finally {
       setLoading(false);
+      if (turnstileRequired) {
+        setTurnstileResetSignal((count) => count + 1);
+      }
     }
   };
 
@@ -108,7 +126,7 @@ export default function ForgotPasswordForm({
           <Button
             type={'button'}
             variant={'outline'}
-            disabled={loading || cooldownSeconds > 0}
+            disabled={loading || cooldownSeconds > 0 || (turnstileRequired && !turnstileToken)}
             aria-busy={loading}
             onClick={requestReset}
           >
@@ -123,6 +141,16 @@ export default function ForgotPasswordForm({
       >
         <p>หากอีเมลเชื่อมกับบัญชีที่พร้อมใช้งาน ระบบจะส่งลิงก์สำหรับตั้งรหัสผ่านใหม่</p>
         <p>ตรวจสอบกล่องขาเข้าและโฟลเดอร์สแปม ลิงก์มีอายุ 1 ชั่วโมง</p>
+        {turnstileRequired && (
+          <div className="pt-2">
+            <TurnstileWidget
+              siteKey={turnstileSiteKey}
+              action="forgot-password"
+              onTokenChange={setTurnstileToken}
+              resetSignal={turnstileResetSignal}
+            />
+          </div>
+        )}
       </RecoveryState>
     );
   }
@@ -158,6 +186,14 @@ export default function ForgotPasswordForm({
             />
           </AuthField>
         </FieldGroup>
+        {turnstileRequired && (
+          <TurnstileWidget
+            siteKey={turnstileSiteKey}
+            action="forgot-password"
+            onTokenChange={setTurnstileToken}
+            resetSignal={turnstileResetSignal}
+          />
+        )}
         <Button type="submit" className="w-full" disabled={loading} aria-busy={loading}>
           {loading && <Spinner data-icon="inline-start" aria-hidden="true" />}
           {loading ? 'กำลังส่ง...' : 'ส่งลิงก์รีเซ็ตรหัสผ่าน'}

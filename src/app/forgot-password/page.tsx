@@ -1,6 +1,7 @@
 import AuthShell from '@/components/auth/AuthShell';
 import ForgotPasswordForm from '@/components/auth/ForgotPasswordForm';
 import { createAuthReturnHref, resolveSafeAuthReturn } from '@/lib/auth/safe-auth-return';
+import { getPublicTurnstileSiteKey } from '@/lib/security/turnstile';
 
 export default async function ForgotPasswordPage({
   searchParams,
@@ -25,7 +26,11 @@ export default async function ForgotPasswordPage({
         { label: 'ตั้งรหัสผ่าน', text: 'ใช้ลิงก์เพื่อตั้งรหัสผ่านใหม่' },
       ]}
     >
-      <ForgotPasswordForm returnTo={returnTo} loginHref={loginHref} />
+      <ForgotPasswordForm
+        returnTo={returnTo}
+        loginHref={loginHref}
+        turnstileSiteKey={getPublicTurnstileSiteKey()}
+      />
     </AuthShell>
   );
 }
