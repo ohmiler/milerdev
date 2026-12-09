@@ -178,7 +178,7 @@ export default function RegisterForm({ returnTo, loginHref, forgotPasswordHref, 
           resetSignal={turnstileResetSignal}
         />
       )}
-      <Button type="submit" className="w-full" disabled={loading || (turnstileRequired && !turnstileToken)} aria-busy={loading}>
+      <Button type="submit" className="w-full" disabled={loading} aria-busy={loading}>
         {loading && <Spinner data-icon="inline-start" aria-hidden="true" />}
         {loading ? 'กำลังส่งคำขอ...' : 'ส่งลิงก์ยืนยันอีเมล'}
       </Button>

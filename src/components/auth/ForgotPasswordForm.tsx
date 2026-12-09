@@ -194,7 +194,7 @@ export default function ForgotPasswordForm({
             resetSignal={turnstileResetSignal}
           />
         )}
-        <Button type="submit" className="w-full" disabled={loading || (turnstileRequired && !turnstileToken)} aria-busy={loading}>
+        <Button type="submit" className="w-full" disabled={loading} aria-busy={loading}>
           {loading && <Spinner data-icon="inline-start" aria-hidden="true" />}
           {loading ? 'กำลังส่ง...' : 'ส่งลิงก์รีเซ็ตรหัสผ่าน'}
         </Button>
