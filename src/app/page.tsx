@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import MainContent from '@/components/layout/MainContent';
-export const dynamic = 'force-dynamic';
+
+// Cache public Home HTML in Cloudflare KV ISR (revalidated on admin course/bundle/review edits).
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   alternates: {
@@ -8,7 +10,6 @@ export const metadata: Metadata = {
   },
 };
 
-import { cache, Suspense } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, Check, PlayCircle } from 'lucide-react';
@@ -17,8 +18,8 @@ import { and, avg, count, desc, eq, sql } from 'drizzle-orm';
 import { HOME_FAQ_ITEMS } from '@/app/faq/faq-data';
 import { YouTubeIcon } from '@/components/content/SocialIcons';
 import CourseCard from '@/components/course/CourseCard';
-import ContinueLearningBar from '@/components/home/ContinueLearningBar';
 import HomeBundleOffer from '@/components/home/HomeBundleOffer';
+import HomeContinueLearningSlot from '@/components/home/HomeContinueLearningSlot';
 import HomeCourseRow from '@/components/home/HomeCourseRow';
 import HomeFAQ from '@/components/home/HomeFAQ';
 import HomeHeroActions, { HOME_HERO_ACTIONS_ID } from '@/components/home/HomeHeroActions';
@@ -44,7 +45,6 @@ import { HOME_HERO_PHOTO } from '@/lib/content/founder';
 import { db } from '@/lib/db';
 import { courses, courseTags, lessons, reviews, tags, users } from '@/lib/db/schema';
 import { deriveCourseDecisionFacts } from '@/lib/commerce/course-decision-facts';
-import { getHomeContinueLearning } from '@/lib/home/continue-learning';
 import { describePathStep, planHomeCourses } from '@/lib/home/course-plan';
 import { getPublishedHomeFreePreviewLessons, selectHomeFreeLessonPreview } from '@/lib/home/free-lesson';
 import { pickHomeBundle } from '@/lib/home/bundle-offer';
@@ -54,46 +54,12 @@ import { formatPromotionEnd } from '@/lib/courses/promotion-display';
 import { getSitePromotion } from '@/lib/courses/site-promotion';
 import { displayTopicName } from '@/lib/courses/topic-name';
 import { getHomeReviewCarousel, getHomeReviewSummary } from '@/lib/home/proof';
-import { readNavbarSession } from '@/lib/navbar-session';
 import { cn } from '@/lib/utils';
 
 // The catalog is small; this cap only guards against an unexpectedly large one.
 const PUBLISHED_COURSE_LIMIT = 24;
 // A path card shows at most two of the course's own learning outcomes.
 const CARD_OUTCOMES = 2;
-
-const loadHomeContinueLearning = cache(async (memberId: string | null) => {
-  if (!memberId) return null;
-  return getHomeContinueLearning(memberId);
-});
-
-async function HomeContinueBar({ memberId }: { memberId: string | null }) {
-  const continueLearning = await loadHomeContinueLearning(memberId);
-  return continueLearning ? <ContinueLearningBar learning={continueLearning} /> : null;
-}
-
-async function HomeHeroActionsSlot({
-  memberId,
-  firstFreeLessonHref,
-  onSale,
-  rating,
-}: {
-  memberId: string | null;
-  firstFreeLessonHref: string | null;
-  onSale: boolean;
-  rating: { averageRating: number; reviewCount: number } | null;
-}) {
-  const continueLearning = await loadHomeContinueLearning(memberId);
-  const forVisitor = !continueLearning;
-  return (
-    <HomeHeroActions
-      forVisitor={forVisitor}
-      freeLessonHref={forVisitor ? firstFreeLessonHref : null}
-      onSale={onSale}
-      rating={rating}
-    />
-  );
-}
 
 function FinalCtaFreeLessonButton({ href }: { href: string }) {
   return (
@@ -103,43 +69,6 @@ function FinalCtaFreeLessonButton({ href }: { href: string }) {
         ดูบทเรียนแรกฟรี
       </Link>
     </Button>
-  );
-}
-
-async function HomeFinalCtaFreeLesson({
-  memberId,
-  firstFreeLessonHref,
-}: {
-  memberId: string | null;
-  firstFreeLessonHref: string | null;
-}) {
-  if (!firstFreeLessonHref) return null;
-  const continueLearning = await loadHomeContinueLearning(memberId);
-  return !continueLearning ? <FinalCtaFreeLessonButton href={firstFreeLessonHref} /> : null;
-}
-
-async function HomeMobileActionBar({
-  memberId,
-  promotionLine,
-  lowestPriceFormatted,
-}: {
-  memberId: string | null;
-  promotionLine: string | null;
-  lowestPriceFormatted: string | null;
-}) {
-  if (!promotionLine || !lowestPriceFormatted) return null;
-  const continueLearning = await loadHomeContinueLearning(memberId);
-  if (continueLearning) return null;
-  return (
-    <MobileActionBar
-      targetId="home-courses"
-      summary={`เริ่มที่ ${lowestPriceFormatted}`}
-      hint={promotionLine}
-      actionLabel="ดูคอร์สลดราคา"
-      href="/courses"
-      hiddenFrom="md"
-      quietWhileVisibleId={HOME_HERO_ACTIONS_ID}
-    />
   );
 }
 
@@ -262,16 +191,14 @@ const PATH_GRID_COLUMNS: Record<number, string> = {
 
 export default async function HomePage() {
   const now = new Date();
-  const [publishedCourses, freePreviewLessons, reviews, reviewSummary, promotion, publishedBundles, initialSession] = await Promise.all([
-    getPublishedCourses(),
-    getPublishedHomeFreePreviewLessons(),
-    getHomeReviewCarousel(),
-    getHomeReviewSummary(),
-    getSitePromotion(now),
-    getPublishedBundles(now),
-    readNavbarSession(),
+  const [publishedCourses, freePreviewLessons, reviews, reviewSummary, promotion, publishedBundles] = await Promise.all([
+    getPublishedCourses().catch(() => []),
+    getPublishedHomeFreePreviewLessons().catch(() => []),
+    getHomeReviewCarousel().catch(() => []),
+    getHomeReviewSummary().catch(() => null),
+    getSitePromotion(now).catch(() => null),
+    getPublishedBundles(now).catch(() => []),
   ]);
-  const memberId = initialSession?.user?.id ?? null;
   const bundleOffer = pickHomeBundle(publishedBundles);
   const coursePlan = planHomeCourses(publishedCourses);
   const catalog = describeHomeCatalog(publishedCourses.map((course) => course.decisionFacts));
@@ -296,14 +223,10 @@ export default async function HomePage() {
 
   return (
     <>
-      <Navbar promotion={promotion} initialSession={initialSession} />
+      <Navbar promotion={promotion} />
 
       <MainContent className="overflow-x-clip bg-background text-foreground">
-        {memberId ? (
-          <Suspense fallback={null}>
-            <HomeContinueBar memberId={memberId} />
-          </Suspense>
-        ) : null}
+        <HomeContinueLearningSlot />
 
         {/* ADR 0021: the founder facing the camera beside the offer on white, still, with the channel's numbers. */}
         <section
@@ -338,32 +261,12 @@ export default async function HomePage() {
                 คอร์สเรียนที่จะพาคุณเรียนรู้จากพื้นฐานทีละขั้น เข้าใจหลักการ จนถึงสามารถเอาไปต่อยอดใช้งานได้จริง
               </p>
 
-              {memberId ? (
-                <Suspense
-                  fallback={
-                    <HomeHeroActions
-                      forVisitor={true}
-                      freeLessonHref={firstFreeLessonHref}
-                      onSale={promotion !== null}
-                      rating={reviewSummary}
-                    />
-                  }
-                >
-                  <HomeHeroActionsSlot
-                    memberId={memberId}
-                    firstFreeLessonHref={firstFreeLessonHref}
-                    onSale={promotion !== null}
-                    rating={reviewSummary}
-                  />
-                </Suspense>
-              ) : (
-                <HomeHeroActions
-                  forVisitor={true}
-                  freeLessonHref={firstFreeLessonHref}
-                  onSale={promotion !== null}
-                  rating={reviewSummary}
-                />
-              )}
+              <HomeHeroActions
+                forVisitor={true}
+                freeLessonHref={firstFreeLessonHref}
+                onSale={promotion !== null}
+                rating={reviewSummary}
+              />
             </div>
           </div>
         </section>
@@ -549,15 +452,7 @@ export default async function HomePage() {
                     <ArrowRight data-icon="inline-end" aria-hidden="true" />
                   </Link>
                 </Button>
-                {memberId ? (
-                  <Suspense
-                    fallback={
-                      firstFreeLessonHref ? <FinalCtaFreeLessonButton href={firstFreeLessonHref} /> : null
-                    }
-                  >
-                    <HomeFinalCtaFreeLesson memberId={memberId} firstFreeLessonHref={firstFreeLessonHref} />
-                  </Suspense>
-                ) : firstFreeLessonHref ? (
+                {firstFreeLessonHref ? (
                   <FinalCtaFreeLessonButton href={firstFreeLessonHref} />
                 ) : null}
               </div>
@@ -567,21 +462,17 @@ export default async function HomePage() {
       </MainContent>
 
       <Footer />
-      {memberId ? (
-        <Suspense fallback={null}>
-          <HomeMobileActionBar
-            memberId={memberId}
-            promotionLine={promotionLine}
-            lowestPriceFormatted={catalog.lowestPriceFormatted}
-          />
-        </Suspense>
-      ) : (
-        <HomeMobileActionBar
-          memberId={null}
-          promotionLine={promotionLine}
-          lowestPriceFormatted={catalog.lowestPriceFormatted}
+      {promotionLine && catalog.lowestPriceFormatted ? (
+        <MobileActionBar
+          targetId="home-courses"
+          summary={`เริ่มที่ ${catalog.lowestPriceFormatted}`}
+          hint={promotionLine}
+          actionLabel="ดูคอร์สลดราคา"
+          href="/courses"
+          hiddenFrom="md"
+          quietWhileVisibleId={HOME_HERO_ACTIONS_ID}
         />
-      )}
+      ) : null}
     </>
   );
 }
