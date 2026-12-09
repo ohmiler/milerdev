@@ -10,7 +10,7 @@ export default defineConfig({
     name: "milerdev",
     entrypoint: "./worker/index.ts",
     compatibilityDate: "2026-12-08",
-    compatibilityFlags: ["nodejs_compat"],
+    compatibilityFlags: ["nodejs_compat", "fetch_redirect_error"],
     domains: ["milerdev.com", "www.milerdev.com"],
     workersDev: false,
     previewUrls: false,
