@@ -1,10 +1,12 @@
 'use client';
 
-import { ArrowLeft, Save } from 'lucide-react';
+import { ArrowLeft, BookOpen, Presentation, Save } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useMemo, useRef, useState } from 'react';
+
+import LessonTeachingGuideEditor from '@/components/admin/LessonTeachingGuideEditor';
 
 import { AdminConfirmActionDialog } from '@/components/admin/ui/AdminConfirmActionDialog';
 import {
@@ -79,6 +81,7 @@ function serializeLessonSnapshot(form: LessonFormState): string {
 export default function EditLessonPage() {
   const router = useRouter();
   const { lessonId } = useParams<{ lessonId: string }>();
+  const [activeTab, setActiveTab] = useState<'learner' | 'teaching'>('learner');
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -178,7 +181,22 @@ export default function EditLessonPage() {
         eyebrow="แก้ไขบทเรียน"
         title={formData.title || 'แก้ไขบทเรียน'}
         description="ปรับชื่อ เนื้อหา แหล่งวิดีโอ ความยาว และสิทธิ์บทเรียนทดลอง ก่อนกลับไปจัดลำดับในสารบัญ"
-        actions={<Button asChild variant="outline"><Link href={`/admin/courses/${lesson.courseId}/lessons`}><ArrowLeft data-icon="inline-start" aria-hidden />กลับไปจัดการบทเรียน</Link></Button>}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="outline">
+              <Link href={`/admin/lessons/${lesson.id}/present`} target="_blank" rel="noopener noreferrer">
+                <Presentation data-icon="inline-start" aria-hidden />
+                เปิดจอช่วยสอน
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href={`/admin/courses/${lesson.courseId}/lessons`}>
+                <ArrowLeft data-icon="inline-start" aria-hidden />
+                กลับไปจัดการบทเรียน
+              </Link>
+            </Button>
+          </div>
+        }
         meta={
           <AdminStatusBadge tone={isDirty ? 'warning' : 'success'}>
             {isDirty ? 'มีการแก้ไขที่ยังไม่บันทึก' : 'บันทึกครบแล้ว'}
@@ -193,6 +211,45 @@ export default function EditLessonPage() {
         <AdminMetricCard label="บทเรียนทดลอง" value={formData.isFreePreview ? 'เปิด' : 'เฉพาะผู้เรียน'} tone={formData.isFreePreview ? 'warning' : 'neutral'} detail={formData.isFreePreview ? 'เปิดให้ดูได้ก่อนลงทะเบียนเรียน' : 'จำกัดเฉพาะผู้เรียนที่มีสิทธิ์'} />
       </div>
 
+      <div className="flex flex-wrap items-center gap-2 border-b pb-3" role="tablist" aria-label="โหมดแก้ไขบทเรียน">
+        <Button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'learner'}
+          variant={activeTab === 'learner' ? 'default' : 'outline'}
+          onClick={() => setActiveTab('learner')}
+        >
+          <BookOpen data-icon="inline-start" aria-hidden />
+          เนื้อหาผู้เรียน
+        </Button>
+        <Button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'teaching'}
+          variant={activeTab === 'teaching' ? 'default' : 'outline'}
+          onClick={() => setActiveTab('teaching')}
+        >
+          <Presentation data-icon="inline-start" aria-hidden />
+          สคริปต์ &amp; เตรียมสอน (เฉพาะผู้สอน)
+        </Button>
+      </div>
+
+      {activeTab === 'teaching' ? (
+        <LessonTeachingGuideEditor
+          lessonId={lesson.id}
+          lessonTitle={formData.title || lesson.title}
+          onApplyLearnerNotes={(html) => {
+            setFormData((previous) => ({
+              ...previous,
+              content: previous.content.trim()
+                ? `${previous.content}\n${html}`
+                : html,
+            }));
+            setActiveTab('learner');
+          }}
+        />
+      ) : (
+      <>
       {saveError ? <Alert variant="destructive"><AlertTitle>บันทึกไม่สำเร็จ</AlertTitle><AlertDescription>{saveError}</AlertDescription></Alert> : null}
 
       <form id="lesson-edit-form" onSubmit={handleSubmit} className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -235,6 +292,8 @@ export default function EditLessonPage() {
           </Card>
         </aside>
       </form>
+      </>
+      )}
 
       <AdminConfirmActionDialog
         open={pendingHref !== null}

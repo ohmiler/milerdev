@@ -1,0 +1,698 @@
+'use client';
+
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  ClipboardCopy,
+  GitBranch,
+  Monitor,
+  Moon,
+  Pause,
+  Play,
+  RotateCcw,
+  Save,
+  Sun,
+  Terminal,
+  Trash2,
+} from 'lucide-react';
+import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+import { AdminErrorState, AdminLoadingState } from '@/components/admin/ui/AdminOperations';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { showToast } from '@/components/ui/Toast';
+import {
+  createEmptyTeachingGuide,
+  formatMarkersExportText,
+  formatMarkerTimestamp,
+  LESSON_PRODUCTION_STATUS_META,
+  RECORDING_MARKER_META,
+  type RecordingMarker,
+  type TeachingGuidePayload,
+} from '@/lib/courses/teaching-guide';
+import { loadErrorMessage, useLoad } from '@/lib/hooks/use-load';
+import { cn } from '@/lib/utils';
+
+interface LessonPresenterStudioProps {
+  lessonId: string;
+}
+
+interface PresenterLessonMeta {
+  id: string;
+  title: string;
+  courseId: string;
+}
+
+type SlideItem =
+  | { kind: 'hook'; id: 'hook'; title: string; body: string }
+  | {
+      kind: 'step';
+      id: string;
+      index: number;
+      title: string;
+      talkingPoints: string;
+      screenCue?: string;
+      command?: string;
+      codeSnippet?: string;
+      codeLanguage?: string;
+    };
+
+export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudioProps) {
+  const [lesson, setLesson] = useState<PresenterLessonMeta | null>(null);
+  const [guide, setGuide] = useState<TeachingGuidePayload>(() => createEmptyTeachingGuide(lessonId));
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [completedIds, setCompletedIds] = useState<Record<string, boolean>>({});
+  const [checkedChecklist, setCheckedChecklist] = useState<Record<number, boolean>>({});
+  const [darkTheme, setDarkTheme] = useState(true);
+  const [fontScale, setFontScale] = useState<number>(1);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [timerRunning, setTimerRunning] = useState(false);
+  const [markerNote, setMarkerNote] = useState('');
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+
+  const guideUrl = `/api/admin/lessons/${lessonId}/teaching-guide`;
+  const { loading, error, reload } = useLoad(guideUrl, async (signal) => {
+    const response = await fetch(guideUrl, { signal });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'โหลดจอช่วยสอนไม่สำเร็จ');
+    if (data.lesson) setLesson(data.lesson as PresenterLessonMeta);
+    if (data.guide) setGuide(data.guide as TeachingGuidePayload);
+  });
+  const loadError = loadErrorMessage(error, 'โหลดจอช่วยสอนไม่สำเร็จ');
+
+  const slides = useMemo<SlideItem[]>(() => {
+    const items: SlideItem[] = [];
+    if (guide.hook.trim()) {
+      items.push({ kind: 'hook', id: 'hook', title: 'Hook เปิดคลิป', body: guide.hook.trim() });
+    }
+    guide.scriptSteps.forEach((step, index) => {
+      items.push({
+        kind: 'step',
+        id: step.id,
+        index: index + 1,
+        title: step.title,
+        talkingPoints: step.talkingPoints,
+        screenCue: step.screenCue,
+        command: step.command,
+        codeSnippet: step.codeSnippet,
+        codeLanguage: step.codeLanguage,
+      });
+    });
+    return items;
+  }, [guide.hook, guide.scriptSteps]);
+
+  const safeIndex = slides.length > 0 ? Math.min(activeIndex, slides.length - 1) : 0;
+  const activeSlide = slides[safeIndex] ?? null;
+
+  useEffect(() => {
+    if (!timerRunning) return;
+    const interval = window.setInterval(() => {
+      setElapsedSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [timerRunning]);
+
+  const copyText = useCallback(async (text: string, successMessage: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(successMessage, 'success');
+    } catch {
+      showToast('คัดลอกไม่สำเร็จ', 'error');
+    }
+  }, []);
+
+  const addMarker = useCallback(
+    (kind: RecordingMarker['kind'], customNote?: string) => {
+      const marker: RecordingMarker = {
+        id: `m-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        timeSeconds: elapsedSeconds,
+        kind,
+        note: customNote?.trim() || undefined,
+      };
+      setGuide((prev) => ({
+        ...prev,
+        recordingMarkers: [...prev.recordingMarkers, marker],
+      }));
+      showToast(`จดจุดตัดต่อ ${formatMarkerTimestamp(elapsedSeconds)} [${RECORDING_MARKER_META[kind].label}]`, 'info');
+    },
+    [elapsedSeconds],
+  );
+
+  const persistGuide = useCallback(
+    async (nextGuide: TeachingGuidePayload, successLabel: string) => {
+      if (savingRef.current) return;
+      savingRef.current = true;
+      setSaving(true);
+      try {
+        const response = await fetch(guideUrl, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            productionStatus: nextGuide.productionStatus,
+            targetDurationMinutes: nextGuide.targetDurationMinutes,
+            gitBranch: nextGuide.gitBranch,
+            hook: nextGuide.hook,
+            scriptSteps: nextGuide.scriptSteps,
+            preRecordChecklist: nextGuide.preRecordChecklist,
+            recordingMarkers: nextGuide.recordingMarkers,
+          }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'บันทึกไม่สำเร็จ');
+        if (data.guide) setGuide(data.guide as TeachingGuidePayload);
+        showToast(successLabel, 'success');
+      } catch (caughtError) {
+        showToast(caughtError instanceof Error ? caughtError.message : 'บันทึกไม่สำเร็จ', 'error');
+      } finally {
+        savingRef.current = false;
+        setSaving(false);
+      }
+    },
+    [guideUrl],
+  );
+
+  const goStep = useCallback(
+    (delta: -1 | 1) => {
+      if (slides.length === 0) return;
+      setActiveIndex((prev) => {
+        const next = Math.max(0, Math.min(slides.length - 1, prev + delta));
+        if (delta > 0 && slides[prev]) {
+          setCompletedIds((done) => ({ ...done, [slides[prev].id]: true }));
+        }
+        return next;
+      });
+    },
+    [slides],
+  );
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (event.key === 'ArrowRight' || event.key === 'ArrowDown' || event.key === 'j' || event.key === 'J') {
+        event.preventDefault();
+        goStep(1);
+      } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp' || event.key === 'k' || event.key === 'K') {
+        event.preventDefault();
+        goStep(-1);
+      } else if (event.key === ' ') {
+        event.preventDefault();
+        setTimerRunning((prev) => !prev);
+      } else if (event.key === 'r' || event.key === 'R') {
+        event.preventDefault();
+        addMarker('retake');
+      } else if (event.key === 'x' || event.key === 'X') {
+        event.preventDefault();
+        addMarker('cut');
+      } else if (event.key === 'h' || event.key === 'H') {
+        event.preventDefault();
+        addMarker('highlight');
+      } else if ((event.key === 'c' || event.key === 'C') && !event.metaKey && !event.ctrlKey) {
+        if (activeSlide?.kind === 'step') {
+          const textToCopy = activeSlide.command?.trim() || activeSlide.codeSnippet?.trim();
+          if (textToCopy) {
+            event.preventDefault();
+            void copyText(textToCopy, 'คัดลอกคำสั่ง/โค้ดแล้ว');
+          }
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeSlide, addMarker, copyText, goStep]);
+
+  if (loading) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-background p-6">
+        <AdminLoadingState title="กำลังเปิดจอช่วยสอน" />
+      </div>
+    );
+  }
+
+  if (error || !lesson) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-background p-6">
+        <AdminErrorState
+          description={loadError || 'ไม่พบบทเรียน'}
+          action={
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={() => void reload()}>
+                ลองใหม่
+              </Button>
+              <Button asChild variant="outline">
+                <Link href={`/admin/lessons/${lessonId}/edit`}>กลับไปหน้าแก้ไข</Link>
+              </Button>
+            </div>
+          }
+        />
+      </div>
+    );
+  }
+
+  const targetSeconds = (guide.targetDurationMinutes ?? 0) * 60;
+  const timerState =
+    targetSeconds > 0 && elapsedSeconds > targetSeconds
+      ? 'over'
+      : targetSeconds > 0 && elapsedSeconds >= targetSeconds * 0.85
+        ? 'near'
+        : 'normal';
+
+  const surfaceClass = darkTheme
+    ? 'bg-slate-950 text-slate-50'
+    : 'bg-slate-50 text-slate-950';
+  const panelClass = darkTheme
+    ? 'border-slate-800 bg-slate-900/90'
+    : 'border-slate-200 bg-white';
+  const mutedTextClass = darkTheme ? 'text-slate-400' : 'text-slate-600';
+
+  return (
+    <div className={cn('fixed inset-0 z-50 flex flex-col overflow-hidden', surfaceClass)}>
+      {/* Top Studio Bar */}
+      <header className={cn('flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 sm:px-6', panelClass)}>
+        <div className="flex min-w-0 items-center gap-3">
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/admin/lessons/${lessonId}/edit`}>
+              <ArrowLeft className="size-4" aria-hidden />
+              ออก
+            </Link>
+          </Button>
+          <div className="min-w-0">
+            <h1 className="truncate text-base font-semibold sm:text-lg">{lesson.title}</h1>
+            <div className={cn('flex flex-wrap items-center gap-2 text-xs', mutedTextClass)}>
+              <span>สถานะ: {LESSON_PRODUCTION_STATUS_META[guide.productionStatus].label}</span>
+              {guide.gitBranch ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() => void copyText(`git checkout ${guide.gitBranch}`, 'คัดลอกคำสั่ง git checkout แล้ว')}
+                  className="h-6 font-mono text-xs"
+                >
+                  <GitBranch className="size-3" aria-hidden />
+                  {guide.gitBranch}
+                  <ClipboardCopy className="size-3" aria-hidden />
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        </div>
+
+        {/* Timer & Studio Controls */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            className={cn(
+              'flex items-center gap-2 rounded-lg border px-3 py-1.5 font-mono text-base font-semibold',
+              timerState === 'over'
+                ? 'border-rose-500/60 bg-rose-500/15 text-rose-400'
+                : timerState === 'near'
+                  ? 'border-amber-500/60 bg-amber-500/15 text-amber-400'
+                  : darkTheme
+                    ? 'border-slate-700 bg-slate-950'
+                    : 'border-slate-300 bg-slate-100',
+            )}
+          >
+            <span>{formatMarkerTimestamp(elapsedSeconds)}</span>
+            {guide.targetDurationMinutes ? (
+              <span className={cn('text-xs font-normal', mutedTextClass)}>
+                / {guide.targetDurationMinutes}:00
+              </span>
+            ) : null}
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              onClick={() => setTimerRunning((prev) => !prev)}
+              aria-label={timerRunning ? 'หยุดจับเวลา' : 'เริ่มจับเวลา'}
+            >
+              {timerRunning ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
+            </Button>
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              onClick={() => {
+                setTimerRunning(false);
+                setElapsedSeconds(0);
+              }}
+              aria-label="รีเซ็ตเวลา"
+            >
+              <RotateCcw className="size-4" aria-hidden />
+            </Button>
+          </div>
+
+          <div className="flex items-center gap-1">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setFontScale((prev) => Math.max(0.85, Number((prev - 0.15).toFixed(2))))}
+            >
+              A-
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setFontScale((prev) => Math.min(1.6, Number((prev + 0.15).toFixed(2))))}
+            >
+              A+
+            </Button>
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="outline"
+              onClick={() => setDarkTheme((prev) => !prev)}
+              aria-label="สลับโหมดสีหน้าจอ"
+            >
+              {darkTheme ? <Sun className="size-4" aria-hidden /> : <Moon className="size-4" aria-hidden />}
+            </Button>
+          </div>
+
+          <Button
+            type="button"
+            size="sm"
+            disabled={saving}
+            onClick={() =>
+              void persistGuide(
+                { ...guide, productionStatus: 'recorded' },
+                'อัปเดตสถานะเป็น "อัดแล้ว" และบันทึกจุดตัดต่อเรียบร้อย',
+              )
+            }
+          >
+            <CheckCircle2 className="size-4" aria-hidden />
+            จบ: ตั้งเป็นอัดแล้ว
+          </Button>
+        </div>
+      </header>
+
+      {/* Main Split Workspace */}
+      <div className="grid min-h-0 flex-1 lg:grid-cols-[19rem_minmax(0,1fr)]">
+        {/* Left Rail: Outline & Pre-record Checklist */}
+        <aside className={cn('hidden flex-col justify-between overflow-y-auto border-r p-4 lg:flex', panelClass)}>
+          <div className="grid gap-2">
+            <div className={cn('text-xs font-semibold uppercase tracking-wide', mutedTextClass)}>
+              ลำดับการสอน (กด J / K เลื่อน)
+            </div>
+            {slides.length === 0 ? (
+              <p className={cn('text-sm', mutedTextClass)}>ยังไม่มีขั้นตอนในสคริปต์</p>
+            ) : (
+              slides.map((slide, index) => {
+                const isActive = index === safeIndex;
+                const isDone = Boolean(completedIds[slide.id]);
+                return (
+                  <Button
+                    key={slide.id}
+                    type="button"
+                    variant="ghost"
+                    onClick={() => setActiveIndex(index)}
+                    className={cn(
+                      'h-auto w-full justify-start gap-2 rounded-lg border px-3 py-2 text-left text-sm whitespace-normal',
+                      isActive
+                        ? 'border-sky-500 bg-sky-500/15 font-semibold'
+                        : darkTheme
+                          ? 'border-transparent hover:bg-slate-800/70'
+                          : 'border-transparent hover:bg-slate-100',
+                    )}
+                  >
+                    <span className="mt-0.5 shrink-0 text-xs">
+                      {isDone ? <Check className="size-4 text-emerald-400" aria-hidden /> : `${index + 1}.`}
+                    </span>
+                    <span className="line-clamp-2">{slide.title}</span>
+                  </Button>
+                );
+              })
+            )}
+          </div>
+
+          <div className="mt-6 border-t border-current/10 pt-4">
+            <div className={cn('mb-2 text-xs font-semibold uppercase tracking-wide', mutedTextClass)}>
+              เช็กลิสต์ก่อนอัด
+            </div>
+            <div className="grid gap-1.5">
+              {guide.preRecordChecklist.map((item, index) => {
+                const checked = Boolean(checkedChecklist[index]);
+                return (
+                  <label
+                    key={`${item}-${index}`}
+                    className={cn(
+                      'flex cursor-pointer items-start gap-2 rounded px-1.5 py-1 text-xs',
+                      checked && 'line-through opacity-60',
+                    )}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(event) =>
+                        setCheckedChecklist((prev) => ({ ...prev, [index]: event.target.checked }))
+                      }
+                      className="mt-0.5"
+                    />
+                    <span>{item}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        </aside>
+
+        {/* Center Active Script Focus */}
+        <main className="flex min-h-0 flex-col justify-between overflow-y-auto p-5 sm:p-8">
+          {!activeSlide ? (
+            <div className="m-auto max-w-md text-center">
+              <p className="text-lg font-semibold">ยังไม่มีสคริปต์สำหรับบทเรียนนี้</p>
+              <p className={cn('mt-2 text-sm', mutedTextClass)}>
+                กลับไปที่แท็บ &ldquo;สคริปต์ &amp; เตรียมสอน&rdquo; เพื่อเพิ่ม Hook และขั้นตอนการสอนก่อนเปิดจอช่วยอัด
+              </p>
+              <Button asChild className="mt-4">
+                <Link href={`/admin/lessons/${lessonId}/edit`}>ไปเขียนสคริปต์บทนี้</Link>
+              </Button>
+            </div>
+          ) : (
+            <div className="mx-auto grid w-full max-w-4xl gap-6" style={{ fontSize: `${fontScale}rem` }}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className={cn('text-sm font-medium', mutedTextClass)}>
+                  ขั้นที่ {safeIndex + 1} / {slides.length}
+                </span>
+                <span className={cn('text-xs', mutedTextClass)}>
+                  คีย์ลัด: Space จับเวลา · J/K เลื่อนขั้น · C คัดลอกโค้ด · R/X/H จดจุดตัดต่อ
+                </span>
+              </div>
+
+              <h2 className="text-[1.75em] font-bold leading-tight">{activeSlide.title}</h2>
+
+              {activeSlide.kind === 'hook' ? (
+                <div className={cn('rounded-2xl border p-6 leading-relaxed whitespace-pre-wrap text-[1.15em]', panelClass)}>
+                  {activeSlide.body}
+                </div>
+              ) : (
+                <>
+                  {activeSlide.screenCue?.trim() ? (
+                    <div className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-[0.95em]">
+                      <Monitor className="mt-0.5 size-5 shrink-0 text-amber-400" aria-hidden />
+                      <div>
+                        <div className="text-xs font-semibold uppercase tracking-wide text-amber-400">
+                          Screen Cue
+                        </div>
+                        <div className="mt-0.5">{activeSlide.screenCue}</div>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {activeSlide.talkingPoints.trim() ? (
+                    <div className={cn('rounded-2xl border p-6', panelClass)}>
+                      <div className={cn('mb-3 text-xs font-semibold uppercase tracking-wide', mutedTextClass)}>
+                        ประเด็นที่ต้องพูด
+                      </div>
+                      <ul className="grid gap-3 leading-relaxed text-[1.1em]">
+                        {activeSlide.talkingPoints
+                          .split('\n')
+                          .map((line) => line.replace(/^[-•*]\s*/, '').trim())
+                          .filter(Boolean)
+                          .map((line, index) => (
+                            <li key={index} className="flex items-start gap-3">
+                              <span className="mt-2 size-2 shrink-0 rounded-full bg-sky-400" />
+                              <span>{line}</span>
+                            </li>
+                          ))}
+                      </ul>
+                    </div>
+                  ) : null}
+
+                  {activeSlide.command?.trim() ? (
+                    <div className={cn('overflow-hidden rounded-xl border', panelClass)}>
+                      <div className="flex items-center justify-between border-b border-current/10 px-4 py-2 text-xs">
+                        <span className="inline-flex items-center gap-1.5 font-medium">
+                          <Terminal className="size-3.5" aria-hidden />
+                          คำสั่ง Terminal
+                        </span>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void copyText(activeSlide.command!.trim(), 'คัดลอกคำสั่งแล้ว')}
+                        >
+                          <ClipboardCopy className="size-3.5" aria-hidden />
+                          Copy (C)
+                        </Button>
+                      </div>
+                      <pre className="overflow-x-auto p-4 font-mono text-[0.9em]">{activeSlide.command.trim()}</pre>
+                    </div>
+                  ) : null}
+
+                  {activeSlide.codeSnippet?.trim() ? (
+                    <div className={cn('overflow-hidden rounded-xl border', panelClass)}>
+                      <div className="flex items-center justify-between border-b border-current/10 px-4 py-2 text-xs">
+                        <span className="font-mono font-medium">
+                          {activeSlide.codeLanguage?.trim() || 'code'}
+                        </span>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void copyText(activeSlide.codeSnippet!.trim(), 'คัดลอกโค้ดแล้ว')}
+                        >
+                          <ClipboardCopy className="size-3.5" aria-hidden />
+                          Copy (C)
+                        </Button>
+                      </div>
+                      <pre className="overflow-x-auto p-4 font-mono text-[0.85em] leading-relaxed">
+                        {activeSlide.codeSnippet.trim()}
+                      </pre>
+                    </div>
+                  ) : null}
+                </>
+              )}
+
+              <div className="flex items-center justify-between pt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  disabled={safeIndex === 0}
+                  onClick={() => goStep(-1)}
+                >
+                  <ArrowLeft className="size-4" aria-hidden />
+                  ขั้นก่อนหน้า
+                </Button>
+                <Button
+                  type="button"
+                  size="lg"
+                  disabled={safeIndex >= slides.length - 1}
+                  onClick={() => goStep(1)}
+                >
+                  ขั้นถัดไป
+                  <ArrowRight className="size-4" aria-hidden />
+                </Button>
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
+
+      {/* Bottom Recording Markers Bar */}
+      <footer className={cn('border-t px-4 py-3 sm:px-6', panelClass)}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={cn('text-xs font-semibold', mutedTextClass)}>จดจุดตัดต่อ:</span>
+            <Button type="button" size="sm" variant="outline" onClick={() => addMarker('retake')}>
+              [R] พูดผิด / เอาใหม่
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={() => addMarker('cut')}>
+              [X] ตัดออก
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={() => addMarker('highlight')}>
+              [H] ไฮไลต์
+            </Button>
+            <div className="flex items-center gap-1.5">
+              <Input
+                value={markerNote}
+                onChange={(event) => setMarkerNote(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && markerNote.trim()) {
+                    event.preventDefault();
+                    addMarker('note', markerNote);
+                    setMarkerNote('');
+                  }
+                }}
+                placeholder="จดโน้ตสั้นๆ + Enter"
+                className="h-8 w-44 text-xs"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {guide.recordingMarkers.length > 0 ? (
+              <>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    void copyText(
+                      formatMarkersExportText(lesson.title, guide.recordingMarkers),
+                      'คัดลอกรายการจุดตัดต่อแล้ว',
+                    )
+                  }
+                >
+                  <ClipboardCopy className="size-3.5" aria-hidden />
+                  Copy ({guide.recordingMarkers.length})
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={saving}
+                  onClick={() => void persistGuide(guide, 'บันทึกจุดตัดต่อลงฐานข้อมูลแล้ว')}
+                >
+                  <Save className="size-3.5" aria-hidden />
+                  บันทึกจุดตัดต่อ
+                </Button>
+              </>
+            ) : null}
+          </div>
+        </div>
+
+        {guide.recordingMarkers.length > 0 ? (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {guide.recordingMarkers.slice(-6).map((marker) => (
+              <span
+                key={marker.id}
+                className="inline-flex items-center gap-1.5 rounded-full border border-current/20 px-2.5 py-0.5 text-xs"
+              >
+                <span className="font-mono font-semibold">{formatMarkerTimestamp(marker.timeSeconds)}</span>
+                <span>{RECORDING_MARKER_META[marker.kind].label}</span>
+                {marker.note ? <span className={mutedTextClass}>({marker.note})</span> : null}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={() =>
+                    setGuide((prev) => ({
+                      ...prev,
+                      recordingMarkers: prev.recordingMarkers.filter((item) => item.id !== marker.id),
+                    }))
+                  }
+                  aria-label="ลบจุดตัดต่อ"
+                  className="size-5 opacity-60 hover:opacity-100"
+                >
+                  <Trash2 className="size-3" aria-hidden />
+                </Button>
+              </span>
+            ))}
+          </div>
+        ) : null}
+      </footer>
+    </div>
+  );
+}

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
-import { courseSections, lessons } from '@/lib/db/schema';
+import { courseSections, lessons, lessonTeachingGuides } from '@/lib/db/schema';
 import { eq, asc } from 'drizzle-orm';
 import { createId } from '@paralleldrive/cuid2';
 import { logAudit } from '@/lib/auditLog';
@@ -78,8 +78,21 @@ export async function GET(request: Request, { params }: RouteParams) {
 
     const [courseLessons, sections] = await Promise.all([
       db
-        .select()
+        .select({
+          id: lessons.id,
+          courseId: lessons.courseId,
+          sectionId: lessons.sectionId,
+          title: lessons.title,
+          content: lessons.content,
+          videoUrl: lessons.videoUrl,
+          videoDuration: lessons.videoDuration,
+          orderIndex: lessons.orderIndex,
+          isFreePreview: lessons.isFreePreview,
+          createdAt: lessons.createdAt,
+          productionStatus: lessonTeachingGuides.productionStatus,
+        })
         .from(lessons)
+        .leftJoin(lessonTeachingGuides, eq(lessons.id, lessonTeachingGuides.lessonId))
         .where(eq(lessons.courseId, courseId))
         .orderBy(asc(lessons.orderIndex), asc(lessons.id)),
       db
@@ -89,7 +102,13 @@ export async function GET(request: Request, { params }: RouteParams) {
         .orderBy(asc(courseSections.orderIndex), asc(courseSections.id)),
     ]);
 
-    return NextResponse.json({ lessons: courseLessons, sections });
+    return NextResponse.json({
+      lessons: courseLessons.map((lesson) => ({
+        ...lesson,
+        productionStatus: lesson.productionStatus ?? 'outline',
+      })),
+      sections,
+    });
   } catch (error) {
     logError(error, { action: 'admin.courses.id.lessons.fetch_failed' });
     return NextResponse.json(

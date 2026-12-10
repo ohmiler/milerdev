@@ -16,6 +16,7 @@ import {
   AdminPageHeader,
   AdminPendingLabel,
   AdminSection,
+  AdminStatusBadge,
 } from '@/components/admin/ui/AdminOperations';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -50,6 +51,10 @@ const RichTextEditor = dynamic(() => import('@/components/admin/RichTextEditor')
 });
 
 import { parseDurationInput } from '@/lib/format';
+import {
+  LESSON_PRODUCTION_STATUS_META,
+  LESSON_PRODUCTION_STATUS_ORDER,
+} from '@/lib/courses/teaching-guide';
 
 function toDurationSeconds(value: string) {
   return parseDurationInput(value);
@@ -269,6 +274,11 @@ export default function ManageLessonsPage() {
   const lessonsWithVideo = lessons.filter((lesson) => Boolean(lesson.videoUrl)).length;
   const lessonsWithContent = lessons.filter((lesson) => Boolean(lesson.content?.trim())).length;
   const freePreviewCount = lessons.filter((lesson) => Boolean(lesson.isFreePreview)).length;
+  const productionCounts = LESSON_PRODUCTION_STATUS_ORDER.map((status) => ({
+    status,
+    meta: LESSON_PRODUCTION_STATUS_META[status],
+    count: lessons.filter((lesson) => (lesson.productionStatus ?? 'outline') === status).length,
+  }));
   const sectionDeleteIndex = sectionDeleteTarget ? sections.findIndex((section) => section.id === sectionDeleteTarget.id) : -1;
   const sectionDeleteDestination = sectionDeleteIndex > 0 ? `หมวด “${sections[sectionDeleteIndex - 1].title}”` : 'กลุ่มที่ยังไม่อยู่ในหมวด';
 
@@ -314,6 +324,17 @@ export default function ManageLessonsPage() {
             <AdminMetricCard label="มีเนื้อหาแล้ว" value={lessonsWithContent.toLocaleString('th-TH')} tone="success" detail="มีรายละเอียดประกอบ" />
             <AdminMetricCard label="บทเรียนทดลอง" value={freePreviewCount.toLocaleString('th-TH')} tone="warning" detail="เปิดให้ดูได้ก่อนลงทะเบียนเรียน" />
           </div>
+
+          {totalLessons > 0 ? (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card px-4 py-3 text-xs">
+              <span className="font-medium text-muted-foreground">สถานะการผลิตบทเรียน:</span>
+              {productionCounts.map(({ status, meta, count }) => (
+                <AdminStatusBadge key={status} tone={count > 0 ? meta.tone : 'neutral'}>
+                  {meta.label} {count.toLocaleString('th-TH')}
+                </AdminStatusBadge>
+              ))}
+            </div>
+          ) : null}
 
           {loadError ? (
             <AdminErrorState
