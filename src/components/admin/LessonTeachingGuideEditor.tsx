@@ -93,6 +93,7 @@ export default function LessonTeachingGuideEditor({
         {
           id: makeStepId(),
           title: `ขั้นตอนที่ ${prev.scriptSteps.length + 1}`,
+          slidePoints: '',
           talkingPoints: '',
           screenCue: '',
           command: '',
@@ -359,7 +360,22 @@ export default function LessonTeachingGuideEditor({
                     </div>
 
                     <Field>
-                      <FieldLabel htmlFor={`step-points-${step.id}`}>ประเด็นที่ต้องพูด (ขึ้นบรรทัดใหม่ทีละข้อ)</FieldLabel>
+                      <FieldLabel htmlFor={`step-slide-points-${step.id}`}>
+                        หัวข้อบนสไลด์ (คนดูเห็นบน Slide View — ใส่คีย์เวิร์ดสั้นๆ 3-4 ข้อ)
+                      </FieldLabel>
+                      <Textarea
+                        id={`step-slide-points-${step.id}`}
+                        rows={2}
+                        value={step.slidePoints ?? ''}
+                        onChange={(event) => updateStep(step.id, { slidePoints: event.target.value })}
+                        placeholder={'- ตาราง workshops + bookedCount\n- ตาราง bookings + uniqueIndex กันจองซ้ำ'}
+                      />
+                    </Field>
+
+                    <Field>
+                      <FieldLabel htmlFor={`step-points-${step.id}`}>
+                        สคริปต์พูด (เห็นเฉพาะผู้สอนใน Presenter Mode — ซ่อนจากสไลด์)
+                      </FieldLabel>
                       <Textarea
                         id={`step-points-${step.id}`}
                         rows={3}

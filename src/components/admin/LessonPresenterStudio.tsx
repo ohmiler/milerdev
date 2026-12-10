@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardCopy,
+  Code2,
   GitBranch,
   Link2,
   Monitor,
@@ -68,6 +69,7 @@ type SlideItem =
       id: string;
       index: number;
       title: string;
+      slidePoints?: string;
       talkingPoints: string;
       screenCue?: string;
       command?: string;
@@ -84,6 +86,7 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
   const [completedIds, setCompletedIds] = useState<Record<string, boolean>>({});
   const [checkedChecklist, setCheckedChecklist] = useState<Record<number, boolean>>({});
   const [slidePeerConnected, setSlidePeerConnected] = useState(false);
+  const [showCodeOnSlide, setShowCodeOnSlide] = useState(false);
   const [darkTheme, setDarkTheme] = useState(false);
   const [fontScale, setFontScale] = useState<number>(1);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -115,6 +118,7 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
         id: step.id,
         index: index + 1,
         title: step.title,
+        slidePoints: step.slidePoints,
         talkingPoints: step.talkingPoints,
         screenCue: step.screenCue,
         command: step.command,
@@ -152,6 +156,10 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
         setSlidePeerConnected(true);
         const matchedIndex = resolveSyncedSlideIndex(slides, message.slideId);
         if (matchedIndex >= 0) setActiveIndex(matchedIndex);
+        return;
+      }
+      if (message.type === 'toggle-code' && message.lessonId === lessonId) {
+        setShowCodeOnSlide(message.visible);
       }
     });
     syncChannelRef.current = channel;
@@ -503,6 +511,27 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
             </div>
           ) : null}
 
+          <Button
+            type="button"
+            size="sm"
+            variant={showCodeOnSlide ? 'default' : 'outline'}
+            onClick={() => {
+              setShowCodeOnSlide((prev) => {
+                const next = !prev;
+                syncChannelRef.current?.post({
+                  type: 'toggle-code',
+                  lessonId,
+                  visible: next,
+                  sender: 'presenter',
+                });
+                return next;
+              });
+            }}
+          >
+            <Code2 className="size-4" aria-hidden />
+            {showCodeOnSlide ? 'ซ่อน Prompt บนสไลด์' : 'โชว์ Prompt บนสไลด์'}
+          </Button>
+
           <Button asChild size="sm" variant="outline">
             <Link href={`/admin/lessons/${lessonId}/slides`} target="_blank" rel="noopener noreferrer">
               <Monitor className="size-4" aria-hidden />
@@ -638,10 +667,30 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
                     </div>
                   ) : null}
 
+                  {activeSlide.slidePoints?.trim() ? (
+                    <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 text-foreground">
+                      <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        สิ่งที่ฉายบนสไลด์ (คนดูเห็น)
+                      </div>
+                      <ul className="grid gap-1.5 text-[0.95em]">
+                        {activeSlide.slidePoints
+                          .split('\n')
+                          .map((line) => line.replace(/^[-•*]\s*/, '').trim())
+                          .filter(Boolean)
+                          .map((line, index) => (
+                            <li key={index} className="flex items-start gap-2">
+                              <span className="mt-2 size-1.5 shrink-0 rounded-full bg-primary" />
+                              <span>{line}</span>
+                            </li>
+                          ))}
+                      </ul>
+                    </div>
+                  ) : null}
+
                   {activeSlide.talkingPoints.trim() ? (
                     <div className="rounded-2xl border border-border bg-card p-6 text-card-foreground">
                       <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        ประเด็นที่ต้องพูด
+                        สคริปต์พูด (เห็นเฉพาะผู้สอน — ไม่แสดงบนสไลด์)
                       </div>
                       <ul className="grid gap-3 leading-relaxed text-[1.1em]">
                         {activeSlide.talkingPoints

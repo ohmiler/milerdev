@@ -2,6 +2,7 @@ export const TEACHING_SYNC_CHANNEL = 'milerdev-teaching-sync';
 
 export type TeachingSyncMessage =
   | { type: 'slide-change'; lessonId: string; slideId: string; sender: 'presenter' | 'slides' }
+  | { type: 'toggle-code'; lessonId: string; visible: boolean; sender: 'presenter' | 'slides' }
   | { type: 'navigate-lesson'; lessonId: string; sender: 'presenter' | 'slides' }
   | { type: 'request-sync'; lessonId: string; sender: 'presenter' | 'slides' }
   | { type: 'peer-ready'; lessonId: string; sender: 'presenter' | 'slides' };
