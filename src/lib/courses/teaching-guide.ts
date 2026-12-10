@@ -2,10 +2,15 @@ import { z } from 'zod';
 import type {
   LessonProductionStatus,
   RecordingMarker,
-  TeachingScriptStep,
+  TeachingScriptStep as BaseTeachingScriptStep,
 } from '@/lib/db/schema';
 
-export type { LessonProductionStatus, RecordingMarker, TeachingScriptStep };
+export type TeachingScriptStep = BaseTeachingScriptStep & {
+  /** Concise slide-only bullet keywords shown to viewers on Slide View (separate from spoken notes). */
+  slidePoints?: string;
+};
+
+export type { LessonProductionStatus, RecordingMarker };
 
 export const LESSON_PRODUCTION_STATUS_ORDER: LessonProductionStatus[] = [
   'outline',
@@ -46,6 +51,7 @@ export const DEFAULT_PRE_RECORD_CHECKLIST: string[] = [
 const teachingScriptStepSchema = z.object({
   id: z.string().trim().min(1).max(64),
   title: z.string().trim().min(1, 'กรุณาระบุชื่อขั้นตอน').max(200, 'ชื่อขั้นตอนยาวเกิน 200 ตัวอักษร'),
+  slidePoints: z.string().max(4_000, 'หัวข้อบนสไลด์ยาวเกิน 4,000 ตัวอักษร').optional().default(''),
   talkingPoints: z.string().max(10_000, 'ประเด็นที่ต้องพูดยาวเกิน 10,000 ตัวอักษร').default(''),
   screenCue: z.string().trim().max(500, 'คำแนะนำหน้าจอยาวเกิน 500 ตัวอักษร').optional().default(''),
   command: z.string().max(2_000, 'คำสั่งยาวเกิน 2,000 ตัวอักษร').optional().default(''),

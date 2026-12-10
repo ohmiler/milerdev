@@ -18,6 +18,7 @@ describe('teaching-guide helpers', () => {
         {
           id: 'step-1',
           title: 'เปิดไฟล์ schema.ts',
+          slidePoints: '- ตาราง workshops\n- ตาราง bookings + uniqueIndex',
           talkingPoints: '- อธิบายตาราง\n- ย้ำ uniqueIndex',
           screenCue: 'ซูมไปบรรทัดที่ 10',
           command: 'npm run db:generate',

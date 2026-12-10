@@ -3,6 +3,7 @@
 import {
   ArrowLeft,
   ArrowRight,
+  Code2,
   Eye,
   EyeOff,
   GitBranch,
@@ -45,7 +46,6 @@ type DeckSlide =
       kind: 'cover';
       id: 'cover';
       lessonTitle: string;
-      hook: string;
       gitBranch: string;
       stepCount: number;
     }
@@ -54,7 +54,7 @@ type DeckSlide =
       id: string;
       stepNumber: number;
       title: string;
-      bullets: string[];
+      slideBullets: string[];
       command?: string;
       codeSnippet?: string;
       codeLanguage?: string;
@@ -66,6 +66,7 @@ export default function LessonSlideDeck({ lessonId }: LessonSlideDeckProps) {
   const [guide, setGuide] = useState<TeachingGuidePayload>(() => createEmptyTeachingGuide(lessonId));
   const [activeIndex, setActiveIndex] = useState(0);
   const [darkTheme, setDarkTheme] = useState(true);
+  const [showCodeOnSlide, setShowCodeOnSlide] = useState(false);
   const [hideHud, setHideHud] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const syncChannelRef = useRef<ReturnType<typeof openTeachingSyncChannel> | null>(null);
@@ -87,13 +88,13 @@ export default function LessonSlideDeck({ lessonId }: LessonSlideDeckProps) {
         kind: 'cover',
         id: 'cover',
         lessonTitle: lesson.title,
-        hook: guide.hook.trim(),
         gitBranch: guide.gitBranch.trim(),
         stepCount: guide.scriptSteps.length,
       },
     ];
     guide.scriptSteps.forEach((step, index) => {
-      const bullets = step.talkingPoints
+      // Strictly render concise slidePoints on Slide View — spoken talkingPoints stay presenter-only.
+      const slideBullets = (step.slidePoints ?? '')
         .split('\n')
         .map((line) => line.replace(/^[-•*]\s*/, '').trim())
         .filter(Boolean);
@@ -102,14 +103,14 @@ export default function LessonSlideDeck({ lessonId }: LessonSlideDeckProps) {
         id: step.id,
         stepNumber: index + 1,
         title: step.title,
-        bullets,
+        slideBullets,
         command: step.command?.trim() || undefined,
         codeSnippet: step.codeSnippet?.trim() || undefined,
         codeLanguage: step.codeLanguage?.trim() || undefined,
       });
     });
     return deck;
-  }, [guide.gitBranch, guide.hook, guide.scriptSteps, lesson]);
+  }, [guide.gitBranch, guide.scriptSteps, lesson]);
 
   const safeIndex = slides.length > 0 ? Math.min(activeIndex, slides.length - 1) : 0;
   const currentSlide = slides[safeIndex] ?? null;
@@ -128,6 +129,10 @@ export default function LessonSlideDeck({ lessonId }: LessonSlideDeckProps) {
       if (message.type === 'slide-change' && message.lessonId === lessonId) {
         const matchedIndex = resolveSyncedSlideIndex(slides, message.slideId);
         if (matchedIndex >= 0) setActiveIndex(matchedIndex);
+        return;
+      }
+      if (message.type === 'toggle-code' && message.lessonId === lessonId) {
+        setShowCodeOnSlide(message.visible);
       }
     });
     syncChannelRef.current = channel;
@@ -201,6 +206,18 @@ export default function LessonSlideDeck({ lessonId }: LessonSlideDeckProps) {
       } else if (event.key === 't' || event.key === 'T') {
         event.preventDefault();
         setDarkTheme((prev) => !prev);
+      } else if (event.key === 'p' || event.key === 'P') {
+        event.preventDefault();
+        setShowCodeOnSlide((prev) => {
+          const next = !prev;
+          syncChannelRef.current?.post({
+            type: 'toggle-code',
+            lessonId,
+            visible: next,
+            sender: 'slides',
+          });
+          return next;
+        });
       } else if (event.key === 'f' || event.key === 'F') {
         event.preventDefault();
         void toggleFullscreen();
@@ -209,7 +226,7 @@ export default function LessonSlideDeck({ lessonId }: LessonSlideDeckProps) {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [goSlide, toggleFullscreen]);
+  }, [goSlide, lessonId, toggleFullscreen]);
 
   if (loading) {
     return (
@@ -281,12 +298,6 @@ export default function LessonSlideDeck({ lessonId }: LessonSlideDeckProps) {
               <h1 className="text-4xl font-bold leading-tight tracking-tight text-foreground sm:text-5xl lg:text-6xl">
                 {currentSlide.lessonTitle}
               </h1>
-
-              {currentSlide.hook ? (
-                <div className="rounded-2xl border border-border bg-card p-6 text-lg leading-relaxed text-card-foreground sm:p-8 sm:text-2xl">
-                  {currentSlide.hook}
-                </div>
-              ) : null}
             </div>
           ) : (
             <div className="grid gap-6">
@@ -306,12 +317,12 @@ export default function LessonSlideDeck({ lessonId }: LessonSlideDeckProps) {
                 {currentSlide.title}
               </h2>
 
-              {currentSlide.bullets.length > 0 ? (
+              {currentSlide.slideBullets.length > 0 ? (
                 <div className="rounded-2xl border border-border bg-card p-6 text-card-foreground sm:p-8">
-                  <ul className="grid gap-4 text-lg leading-relaxed sm:text-2xl">
-                    {currentSlide.bullets.map((bullet, index) => (
+                  <ul className="grid gap-4 text-xl leading-relaxed sm:text-3xl">
+                    {currentSlide.slideBullets.map((bullet, index) => (
                       <li key={index} className="flex items-start gap-4">
-                        <span className="mt-3 size-2.5 shrink-0 rounded-full bg-primary" />
+                        <span className="mt-3.5 size-2.5 shrink-0 rounded-full bg-primary" />
                         <span>{bullet}</span>
                       </li>
                     ))}
@@ -319,7 +330,7 @@ export default function LessonSlideDeck({ lessonId }: LessonSlideDeckProps) {
                 </div>
               ) : null}
 
-              {currentSlide.command ? (
+              {showCodeOnSlide && currentSlide.command ? (
                 <div className="overflow-hidden rounded-2xl border border-border bg-card text-card-foreground">
                   <div className="flex items-center gap-2 border-b border-border bg-muted/60 px-5 py-2.5 text-sm font-medium text-muted-foreground">
                     <Terminal className="size-4" aria-hidden />
@@ -331,7 +342,7 @@ export default function LessonSlideDeck({ lessonId }: LessonSlideDeckProps) {
                 </div>
               ) : null}
 
-              {currentSlide.codeSnippet ? (
+              {showCodeOnSlide && currentSlide.codeSnippet ? (
                 <div className="overflow-hidden rounded-2xl border border-border bg-card text-card-foreground">
                   <div className="border-b border-border bg-muted/60 px-5 py-2.5 font-mono text-sm font-medium text-muted-foreground">
                     {currentSlide.codeLanguage === 'prompt'
@@ -359,7 +370,7 @@ export default function LessonSlideDeck({ lessonId }: LessonSlideDeckProps) {
               </Link>
             </Button>
             <span className="hidden sm:inline">
-              คีย์ลัด: ←/→ เลื่อนสไลด์ · H ซ่อนแถบนี้ตอนอัด · F เต็มจอ · T สลับสี
+              คีย์ลัด: ←/→ เลื่อนสไลด์ · P โชว์/ซ่อน Prompt · H ซ่อนแถบนี้ · F เต็มจอ · T สลับสี
             </span>
           </div>
 
@@ -388,6 +399,26 @@ export default function LessonSlideDeck({ lessonId }: LessonSlideDeckProps) {
               <ArrowRight className="size-3.5" aria-hidden />
             </Button>
 
+            <Button
+              type="button"
+              variant={showCodeOnSlide ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => {
+                setShowCodeOnSlide((prev) => {
+                  const next = !prev;
+                  syncChannelRef.current?.post({
+                    type: 'toggle-code',
+                    lessonId,
+                    visible: next,
+                    sender: 'slides',
+                  });
+                  return next;
+                });
+              }}
+            >
+              <Code2 className="size-3.5" aria-hidden />
+              {showCodeOnSlide ? 'ซ่อน Prompt (P)' : 'โชว์ Prompt (P)'}
+            </Button>
             <Button
               type="button"
               variant="outline"
