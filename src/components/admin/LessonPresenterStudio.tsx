@@ -5,8 +5,11 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   ClipboardCopy,
   GitBranch,
+  Link2,
   Monitor,
   Moon,
   Pause,
@@ -18,12 +21,17 @@ import {
   Trash2,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { AdminErrorState, AdminLoadingState } from '@/components/admin/ui/AdminOperations';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { showToast } from '@/components/ui/Toast';
+import {
+  openTeachingSyncChannel,
+  resolveSyncedSlideIndex,
+} from '@/lib/courses/presenter-sync';
 import {
   createEmptyTeachingGuide,
   formatMarkersExportText,
@@ -46,6 +54,13 @@ interface PresenterLessonMeta {
   courseId: string;
 }
 
+interface LessonNavigationMeta {
+  position: number | null;
+  total: number;
+  prevLesson: { id: string; title: string } | null;
+  nextLesson: { id: string; title: string } | null;
+}
+
 type SlideItem =
   | { kind: 'hook'; id: 'hook'; title: string; body: string }
   | {
@@ -61,11 +76,14 @@ type SlideItem =
     };
 
 export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudioProps) {
+  const router = useRouter();
   const [lesson, setLesson] = useState<PresenterLessonMeta | null>(null);
+  const [navigation, setNavigation] = useState<LessonNavigationMeta | null>(null);
   const [guide, setGuide] = useState<TeachingGuidePayload>(() => createEmptyTeachingGuide(lessonId));
   const [activeIndex, setActiveIndex] = useState(0);
   const [completedIds, setCompletedIds] = useState<Record<string, boolean>>({});
   const [checkedChecklist, setCheckedChecklist] = useState<Record<number, boolean>>({});
+  const [slidePeerConnected, setSlidePeerConnected] = useState(false);
   const [darkTheme, setDarkTheme] = useState(false);
   const [fontScale, setFontScale] = useState<number>(1);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -73,6 +91,7 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
   const [markerNote, setMarkerNote] = useState('');
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+  const syncChannelRef = useRef<ReturnType<typeof openTeachingSyncChannel> | null>(null);
 
   const guideUrl = `/api/admin/lessons/${lessonId}/teaching-guide`;
   const { loading, error, reload } = useLoad(guideUrl, async (signal) => {
@@ -81,6 +100,7 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
     if (!response.ok) throw new Error(data.error || 'โหลดจอช่วยสอนไม่สำเร็จ');
     if (data.lesson) setLesson(data.lesson as PresenterLessonMeta);
     if (data.guide) setGuide(data.guide as TeachingGuidePayload);
+    if (data.navigation) setNavigation(data.navigation as LessonNavigationMeta);
   });
   const loadError = loadErrorMessage(error, 'โหลดจอช่วยสอนไม่สำเร็จ');
 
@@ -107,6 +127,68 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
 
   const safeIndex = slides.length > 0 ? Math.min(activeIndex, slides.length - 1) : 0;
   const activeSlide = slides[safeIndex] ?? null;
+  const activeSlideIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    activeSlideIdRef.current = activeSlide?.id ?? null;
+  }, [activeSlide?.id]);
+
+  useEffect(() => {
+    const channel = openTeachingSyncChannel((message) => {
+      if (message.sender === 'presenter') return;
+      if (message.type === 'peer-ready' || message.type === 'request-sync') {
+        setSlidePeerConnected(true);
+        if (message.lessonId === lessonId && activeSlideIdRef.current) {
+          channel.post({
+            type: 'slide-change',
+            lessonId,
+            slideId: activeSlideIdRef.current,
+            sender: 'presenter',
+          });
+        }
+        return;
+      }
+      if (message.type === 'slide-change' && message.lessonId === lessonId) {
+        setSlidePeerConnected(true);
+        const matchedIndex = resolveSyncedSlideIndex(slides, message.slideId);
+        if (matchedIndex >= 0) setActiveIndex(matchedIndex);
+      }
+    });
+    syncChannelRef.current = channel;
+    channel.post({ type: 'peer-ready', lessonId, sender: 'presenter' });
+    return () => {
+      channel.close();
+      syncChannelRef.current = null;
+    };
+  }, [lessonId, slides]);
+
+  const selectSlide = useCallback(
+    (nextIndex: number) => {
+      setActiveIndex(nextIndex);
+      const targetSlide = slides[nextIndex];
+      if (targetSlide) {
+        syncChannelRef.current?.post({
+          type: 'slide-change',
+          lessonId,
+          slideId: targetSlide.id,
+          sender: 'presenter',
+        });
+      }
+    },
+    [lessonId, slides],
+  );
+
+  const navigateToLesson = useCallback(
+    (targetLessonId: string) => {
+      syncChannelRef.current?.post({
+        type: 'navigate-lesson',
+        lessonId: targetLessonId,
+        sender: 'presenter',
+      });
+      router.push(`/admin/lessons/${targetLessonId}/present`);
+    },
+    [router],
+  );
 
   useEffect(() => {
     if (!timerRunning) return;
@@ -183,10 +265,19 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
         if (delta > 0 && slides[prev]) {
           setCompletedIds((done) => ({ ...done, [slides[prev].id]: true }));
         }
+        const targetSlide = slides[next];
+        if (targetSlide) {
+          syncChannelRef.current?.post({
+            type: 'slide-change',
+            lessonId,
+            slideId: targetSlide.id,
+            sender: 'presenter',
+          });
+        }
         return next;
       });
     },
-    [slides],
+    [lessonId, slides],
   );
 
   useEffect(() => {
@@ -287,7 +378,18 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
           <div className="min-w-0">
             <h1 className="truncate text-base font-semibold text-foreground sm:text-lg">{lesson.title}</h1>
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              {navigation?.position ? (
+                <span>
+                  บทที่ {navigation.position} / {navigation.total}
+                </span>
+              ) : null}
               <span>สถานะ: {LESSON_PRODUCTION_STATUS_META[guide.productionStatus].label}</span>
+              {slidePeerConnected ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 font-medium text-emerald-600 dark:text-emerald-400">
+                  <Link2 className="size-3" aria-hidden />
+                  ซิงก์สไลด์ 2 จอแล้ว
+                </span>
+              ) : null}
               {guide.gitBranch ? (
                 <Button
                   type="button"
@@ -374,6 +476,33 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
             </Button>
           </div>
 
+          {navigation?.prevLesson || navigation?.nextLesson ? (
+            <div className="flex items-center gap-1">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!navigation.prevLesson}
+                onClick={() => navigation.prevLesson && navigateToLesson(navigation.prevLesson.id)}
+                title={navigation.prevLesson?.title}
+              >
+                <ChevronLeft className="size-4" aria-hidden />
+                บทก่อน
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!navigation.nextLesson}
+                onClick={() => navigation.nextLesson && navigateToLesson(navigation.nextLesson.id)}
+                title={navigation.nextLesson?.title}
+              >
+                บทถัดไป
+                <ChevronRight className="size-4" aria-hidden />
+              </Button>
+            </div>
+          ) : null}
+
           <Button asChild size="sm" variant="outline">
             <Link href={`/admin/lessons/${lessonId}/slides`} target="_blank" rel="noopener noreferrer">
               <Monitor className="size-4" aria-hidden />
@@ -417,7 +546,7 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
                     key={slide.id}
                     type="button"
                     variant="ghost"
-                    onClick={() => setActiveIndex(index)}
+                    onClick={() => selectSlide(index)}
                     className={cn(
                       'h-auto w-full justify-start gap-2 rounded-lg border px-3 py-2 text-left text-sm whitespace-normal',
                       isActive

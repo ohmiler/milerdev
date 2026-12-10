@@ -40,6 +40,16 @@ function mockSelectChain(result: unknown[]) {
   };
 }
 
+function mockSelectOrderChain(result: unknown[]) {
+  return {
+    from: vi.fn().mockReturnValue({
+      where: vi.fn().mockReturnValue({
+        orderBy: vi.fn().mockResolvedValue(result),
+      }),
+    }),
+  };
+}
+
 describe('/api/admin/lessons/[lessonId]/teaching-guide', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -77,23 +87,36 @@ describe('/api/admin/lessons/[lessonId]/teaching-guide', () => {
     expect(res.status).toBe(404);
   });
 
-  it('returns empty default guide when lesson exists without a saved guide', async () => {
+  it('returns empty default guide and lesson navigation when lesson exists without a saved guide', async () => {
     selectMock
       .mockReturnValueOnce(
-        mockSelectChain([{ id: 'l1', title: 'บทที่ 1', courseId: 'c1', videoUrl: null, videoDuration: 0 }]),
+        mockSelectChain([{ id: 'l2', title: 'บทที่ 2', courseId: 'c1', videoUrl: null, videoDuration: 0 }]),
       )
-      .mockReturnValueOnce(mockSelectChain([]));
+      .mockReturnValueOnce(mockSelectChain([]))
+      .mockReturnValueOnce(
+        mockSelectOrderChain([
+          { id: 'l1', title: 'บทที่ 1' },
+          { id: 'l2', title: 'บทที่ 2' },
+          { id: 'l3', title: 'บทที่ 3' },
+        ]),
+      );
 
-    const res = await GET(new Request('http://localhost/api/admin/lessons/l1/teaching-guide'), {
-      params: Promise.resolve({ lessonId: 'l1' }),
+    const res = await GET(new Request('http://localhost/api/admin/lessons/l2/teaching-guide'), {
+      params: Promise.resolve({ lessonId: 'l2' }),
     });
     const data = await res.json();
 
     expect(res.status).toBe(200);
     expect(data.exists).toBe(false);
-    expect(data.lesson.title).toBe('บทที่ 1');
+    expect(data.lesson.title).toBe('บทที่ 2');
     expect(data.guide.productionStatus).toBe('outline');
     expect(data.guide.preRecordChecklist.length).toBeGreaterThan(0);
+    expect(data.navigation).toEqual({
+      position: 2,
+      total: 3,
+      prevLesson: { id: 'l1', title: 'บทที่ 1' },
+      nextLesson: { id: 'l3', title: 'บทที่ 3' },
+    });
   });
 
   it('rejects invalid PUT payloads with 400', async () => {
