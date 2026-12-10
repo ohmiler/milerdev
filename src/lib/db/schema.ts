@@ -213,6 +213,60 @@ export const lessonsRelations = relations(lessons, ({ one, many }) => ({
         references: [courseSections.id],
     }),
     progress: many(lessonProgress),
+    teachingGuide: one(lessonTeachingGuides, {
+        fields: [lessons.id],
+        references: [lessonTeachingGuides.lessonId],
+    }),
+}));
+
+// =====================
+// LESSON TEACHING GUIDES TABLE (Instructor-only)
+// =====================
+// Kept in a separate 1:1 table so public and learner queries on `lessons` never read or
+// accidentally expose instructor scripts, cues, or recording markers.
+export type LessonProductionStatus = 'outline' | 'scripted' | 'recorded' | 'edited' | 'published';
+
+export type TeachingScriptStep = {
+    id: string;
+    title: string;
+    talkingPoints: string;
+    screenCue?: string;
+    command?: string;
+    codeSnippet?: string;
+    codeLanguage?: string;
+};
+
+export type RecordingMarker = {
+    id: string;
+    timeSeconds: number;
+    kind: 'retake' | 'cut' | 'highlight' | 'note';
+    note?: string;
+};
+
+export const lessonTeachingGuides = sqliteTable('lesson_teaching_guides', {
+    lessonId: text('lesson_id')
+        .primaryKey()
+        .references(() => lessons.id, { onDelete: 'cascade' }),
+    productionStatus: text('production_status', {
+        enum: ['outline', 'scripted', 'recorded', 'edited', 'published'],
+    }).default('outline').notNull(),
+    targetDurationMinutes: integer('target_duration_minutes'),
+    gitBranch: text('git_branch'),
+    hook: text('hook'),
+    scriptSteps: text('script_steps', { mode: 'json' }).$type<TeachingScriptStep[]>(),
+    preRecordChecklist: text('pre_record_checklist', { mode: 'json' }).$type<string[]>(),
+    recordingMarkers: text('recording_markers', { mode: 'json' }).$type<RecordingMarker[]>(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).$defaultFn(() => new Date()),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).$defaultFn(() => new Date()),
+}, (table) => [
+    index('idx_lesson_teaching_guides_status').on(table.productionStatus),
+]);
+
+export const lessonTeachingGuidesRelations = relations(lessonTeachingGuides, ({ one }) => ({
+    lesson: one(lessons, {
+        fields: [lessonTeachingGuides.lessonId],
+        references: [lessons.id],
+    }),
 }));
 
 // =====================
@@ -538,6 +592,8 @@ export type NewUser = typeof users.$inferInsert;
 export type Course = typeof courses.$inferSelect;
 export type NewCourse = typeof courses.$inferInsert;
 export type NewLesson = typeof lessons.$inferInsert;
+export type LessonTeachingGuide = typeof lessonTeachingGuides.$inferSelect;
+export type NewLessonTeachingGuide = typeof lessonTeachingGuides.$inferInsert;
 export type NewCourseSection = typeof courseSections.$inferInsert;
 export type Payment = typeof payments.$inferSelect;
 export type NewReview = typeof reviews.$inferInsert;
