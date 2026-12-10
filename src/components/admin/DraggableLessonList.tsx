@@ -9,6 +9,7 @@ import {
   Info,
   MoreHorizontal,
   Pencil,
+  Presentation,
   Save,
   Search,
   Trash2,
@@ -73,6 +74,10 @@ import {
   readCourseStructure,
   type CourseStructure,
 } from '@/lib/courses/course-structure';
+import {
+  LESSON_PRODUCTION_STATUS_META,
+  type LessonProductionStatus,
+} from '@/lib/courses/teaching-guide';
 import { parseDurationInput } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -85,6 +90,7 @@ export interface Lesson {
   orderIndex: number | null;
   isFreePreview: boolean | null;
   sectionId?: string | null;
+  productionStatus?: LessonProductionStatus | null;
 }
 
 export interface LessonSection {
@@ -312,6 +318,11 @@ function SortableItem({
                 {lesson.title}
               </Link>
               <AdminStatusBadge tone={health.tone}>{health.label}</AdminStatusBadge>
+              {lesson.productionStatus ? (
+                <AdminStatusBadge tone={LESSON_PRODUCTION_STATUS_META[lesson.productionStatus].tone}>
+                  {LESSON_PRODUCTION_STATUS_META[lesson.productionStatus].label}
+                </AdminStatusBadge>
+              ) : null}
             </CardTitle>
             <CardDescription className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption">
               <span className="tabular-nums">{formatLessonDuration(lesson.videoDuration)}</span>
@@ -379,6 +390,12 @@ function SortableItem({
           >
             <Video data-icon="inline-start" aria-hidden />
             {lesson.videoUrl ? 'แก้วิดีโอ' : 'เพิ่มวิดีโอ'}
+          </Button>
+          <Button asChild type="button" variant="outline" size="sm">
+            <Link href={`/admin/lessons/${lesson.id}/present`} target="_blank" rel="noopener noreferrer">
+              <Presentation data-icon="inline-start" aria-hidden />
+              จอสอน
+            </Link>
           </Button>
           <Button asChild type="button" variant="outline" size="sm">
             <Link href={`/admin/lessons/${lesson.id}/edit`}>
