@@ -6,6 +6,7 @@ import {
   ClipboardCopy,
   FileDown,
   GitBranch,
+  Monitor,
   Plus,
   Presentation,
   RotateCcw,
@@ -497,6 +498,13 @@ export default function LessonTeachingGuideEditor({
               <Link href={`/admin/lessons/${lessonId}/present`} target="_blank" rel="noopener noreferrer">
                 <Presentation data-icon="inline-start" aria-hidden />
                 เปิดจอช่วยสอน (แท็บใหม่)
+              </Link>
+            </Button>
+
+            <Button asChild variant="outline">
+              <Link href={`/admin/lessons/${lessonId}/slides`} target="_blank" rel="noopener noreferrer">
+                <Monitor data-icon="inline-start" aria-hidden />
+                เปิดสไลด์ฉายจอ (แท็บใหม่)
               </Link>
             </Button>
 
