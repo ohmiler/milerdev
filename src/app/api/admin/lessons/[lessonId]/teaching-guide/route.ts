@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 
 import { logAudit } from '@/lib/auditLog';
 import { requireAdmin } from '@/lib/auth/helpers';
@@ -64,16 +64,35 @@ export async function GET(_request: Request, { params }: RouteParams) {
       return NextResponse.json({ error: 'ไม่พบบทเรียน' }, { status: 404 });
     }
 
-    const [guideRow] = await db
-      .select()
-      .from(lessonTeachingGuides)
-      .where(eq(lessonTeachingGuides.lessonId, lessonId))
-      .limit(1);
+    const [[guideRow], courseLessons] = await Promise.all([
+      db
+        .select()
+        .from(lessonTeachingGuides)
+        .where(eq(lessonTeachingGuides.lessonId, lessonId))
+        .limit(1),
+      db
+        .select({ id: lessons.id, title: lessons.title })
+        .from(lessons)
+        .where(eq(lessons.courseId, lesson.courseId))
+        .orderBy(asc(lessons.orderIndex), asc(lessons.id)),
+    ]);
+
+    const currentIdx = courseLessons.findIndex((item) => item.id === lesson.id);
+    const navigation = {
+      position: currentIdx >= 0 ? currentIdx + 1 : null,
+      total: courseLessons.length,
+      prevLesson: currentIdx > 0 ? courseLessons[currentIdx - 1] : null,
+      nextLesson:
+        currentIdx >= 0 && currentIdx < courseLessons.length - 1
+          ? courseLessons[currentIdx + 1]
+          : null,
+    };
 
     return NextResponse.json({
       lesson,
       guide: serializeGuide(lessonId, guideRow),
       exists: Boolean(guideRow),
+      navigation,
     });
   } catch (error) {
     logError(error, { action: 'admin.lessons.teaching_guide.fetch_failed' });

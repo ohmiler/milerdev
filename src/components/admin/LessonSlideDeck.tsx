@@ -14,10 +14,15 @@ import {
   Terminal,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { AdminErrorState, AdminLoadingState } from '@/components/admin/ui/AdminOperations';
 import { Button } from '@/components/ui/button';
+import {
+  openTeachingSyncChannel,
+  resolveSyncedSlideIndex,
+} from '@/lib/courses/presenter-sync';
 import {
   createEmptyTeachingGuide,
   type TeachingGuidePayload,
@@ -56,12 +61,14 @@ type DeckSlide =
     };
 
 export default function LessonSlideDeck({ lessonId }: LessonSlideDeckProps) {
+  const router = useRouter();
   const [lesson, setLesson] = useState<SlideLessonMeta | null>(null);
   const [guide, setGuide] = useState<TeachingGuidePayload>(() => createEmptyTeachingGuide(lessonId));
   const [activeIndex, setActiveIndex] = useState(0);
   const [darkTheme, setDarkTheme] = useState(true);
   const [hideHud, setHideHud] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const syncChannelRef = useRef<ReturnType<typeof openTeachingSyncChannel> | null>(null);
 
   const guideUrl = `/api/admin/lessons/${lessonId}/teaching-guide`;
   const { loading, error, reload } = useLoad(guideUrl, async (signal) => {
@@ -107,12 +114,48 @@ export default function LessonSlideDeck({ lessonId }: LessonSlideDeckProps) {
   const safeIndex = slides.length > 0 ? Math.min(activeIndex, slides.length - 1) : 0;
   const currentSlide = slides[safeIndex] ?? null;
 
+  useEffect(() => {
+    const channel = openTeachingSyncChannel((message) => {
+      if (message.sender === 'slides') return;
+      if (message.type === 'navigate-lesson' && message.lessonId !== lessonId) {
+        router.push(`/admin/lessons/${message.lessonId}/slides`);
+        return;
+      }
+      if (message.type === 'peer-ready' && message.lessonId === lessonId) {
+        channel.post({ type: 'request-sync', lessonId, sender: 'slides' });
+        return;
+      }
+      if (message.type === 'slide-change' && message.lessonId === lessonId) {
+        const matchedIndex = resolveSyncedSlideIndex(slides, message.slideId);
+        if (matchedIndex >= 0) setActiveIndex(matchedIndex);
+      }
+    });
+    syncChannelRef.current = channel;
+    channel.post({ type: 'request-sync', lessonId, sender: 'slides' });
+    return () => {
+      channel.close();
+      syncChannelRef.current = null;
+    };
+  }, [lessonId, router, slides]);
+
   const goSlide = useCallback(
     (delta: -1 | 1) => {
       if (slides.length === 0) return;
-      setActiveIndex((prev) => Math.max(0, Math.min(slides.length - 1, prev + delta)));
+      setActiveIndex((prev) => {
+        const next = Math.max(0, Math.min(slides.length - 1, prev + delta));
+        const target = slides[next];
+        if (target) {
+          syncChannelRef.current?.post({
+            type: 'slide-change',
+            lessonId,
+            slideId: target.id,
+            sender: 'slides',
+          });
+        }
+        return next;
+      });
     },
-    [slides.length],
+    [lessonId, slides],
   );
 
   const toggleFullscreen = useCallback(async () => {
