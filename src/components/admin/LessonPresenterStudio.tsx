@@ -374,6 +374,13 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
             </Button>
           </div>
 
+          <Button asChild size="sm" variant="outline">
+            <Link href={`/admin/lessons/${lessonId}/slides`} target="_blank" rel="noopener noreferrer">
+              <Monitor className="size-4" aria-hidden />
+              เปิดสไลด์ฉายจอ
+            </Link>
+          </Button>
+
           <Button
             type="button"
             size="sm"

@@ -7,6 +7,7 @@ import {
   Film,
   GripVertical,
   Info,
+  Monitor,
   MoreHorizontal,
   Pencil,
   Presentation,
@@ -390,6 +391,12 @@ function SortableItem({
           >
             <Video data-icon="inline-start" aria-hidden />
             {lesson.videoUrl ? 'แก้วิดีโอ' : 'เพิ่มวิดีโอ'}
+          </Button>
+          <Button asChild type="button" variant="outline" size="sm">
+            <Link href={`/admin/lessons/${lesson.id}/slides`} target="_blank" rel="noopener noreferrer">
+              <Monitor data-icon="inline-start" aria-hidden />
+              สไลด์
+            </Link>
           </Button>
           <Button asChild type="button" variant="outline" size="sm">
             <Link href={`/admin/lessons/${lesson.id}/present`} target="_blank" rel="noopener noreferrer">
