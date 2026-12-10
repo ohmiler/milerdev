@@ -66,7 +66,7 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
   const [activeIndex, setActiveIndex] = useState(0);
   const [completedIds, setCompletedIds] = useState<Record<string, boolean>>({});
   const [checkedChecklist, setCheckedChecklist] = useState<Record<number, boolean>>({});
-  const [darkTheme, setDarkTheme] = useState(true);
+  const [darkTheme, setDarkTheme] = useState(false);
   const [fontScale, setFontScale] = useState<number>(1);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [timerRunning, setTimerRunning] = useState(false);
@@ -268,18 +268,15 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
         ? 'near'
         : 'normal';
 
-  const surfaceClass = darkTheme
-    ? 'bg-slate-950 text-slate-50'
-    : 'bg-slate-50 text-slate-950';
-  const panelClass = darkTheme
-    ? 'border-slate-800 bg-slate-900/90'
-    : 'border-slate-200 bg-white';
-  const mutedTextClass = darkTheme ? 'text-slate-400' : 'text-slate-600';
-
   return (
-    <div className={cn('fixed inset-0 z-50 flex flex-col overflow-hidden', surfaceClass)}>
+    <div
+      className={cn(
+        'fixed inset-0 z-50 flex flex-col overflow-hidden bg-background text-foreground',
+        darkTheme && 'dark',
+      )}
+    >
       {/* Top Studio Bar */}
-      <header className={cn('flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 sm:px-6', panelClass)}>
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-4 py-3 text-card-foreground sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <Button asChild variant="outline" size="sm">
             <Link href={`/admin/lessons/${lessonId}/edit`}>
@@ -288,8 +285,8 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
             </Link>
           </Button>
           <div className="min-w-0">
-            <h1 className="truncate text-base font-semibold sm:text-lg">{lesson.title}</h1>
-            <div className={cn('flex flex-wrap items-center gap-2 text-xs', mutedTextClass)}>
+            <h1 className="truncate text-base font-semibold text-foreground sm:text-lg">{lesson.title}</h1>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span>สถานะ: {LESSON_PRODUCTION_STATUS_META[guide.productionStatus].label}</span>
               {guide.gitBranch ? (
                 <Button
@@ -314,17 +311,15 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
             className={cn(
               'flex items-center gap-2 rounded-lg border px-3 py-1.5 font-mono text-base font-semibold',
               timerState === 'over'
-                ? 'border-rose-500/60 bg-rose-500/15 text-rose-400'
+                ? 'border-destructive/60 bg-destructive/15 text-destructive'
                 : timerState === 'near'
-                  ? 'border-amber-500/60 bg-amber-500/15 text-amber-400'
-                  : darkTheme
-                    ? 'border-slate-700 bg-slate-950'
-                    : 'border-slate-300 bg-slate-100',
+                  ? 'border-amber-500/60 bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                  : 'border-border bg-muted text-foreground',
             )}
           >
             <span>{formatMarkerTimestamp(elapsedSeconds)}</span>
             {guide.targetDurationMinutes ? (
-              <span className={cn('text-xs font-normal', mutedTextClass)}>
+              <span className="text-xs font-normal text-muted-foreground">
                 / {guide.targetDurationMinutes}:00
               </span>
             ) : null}
@@ -397,15 +392,15 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
       </header>
 
       {/* Main Split Workspace */}
-      <div className="grid min-h-0 flex-1 lg:grid-cols-[19rem_minmax(0,1fr)]">
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* Left Rail: Outline & Pre-record Checklist */}
-        <aside className={cn('hidden flex-col justify-between overflow-y-auto border-r p-4 lg:flex', panelClass)}>
+        <aside className="hidden w-80 shrink-0 flex-col justify-between overflow-y-auto border-r border-border bg-card p-4 text-card-foreground lg:flex">
           <div className="grid gap-2">
-            <div className={cn('text-xs font-semibold uppercase tracking-wide', mutedTextClass)}>
+            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               ลำดับการสอน (กด J / K เลื่อน)
             </div>
             {slides.length === 0 ? (
-              <p className={cn('text-sm', mutedTextClass)}>ยังไม่มีขั้นตอนในสคริปต์</p>
+              <p className="text-sm text-muted-foreground">ยังไม่มีขั้นตอนในสคริปต์</p>
             ) : (
               slides.map((slide, index) => {
                 const isActive = index === safeIndex;
@@ -419,14 +414,12 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
                     className={cn(
                       'h-auto w-full justify-start gap-2 rounded-lg border px-3 py-2 text-left text-sm whitespace-normal',
                       isActive
-                        ? 'border-sky-500 bg-sky-500/15 font-semibold'
-                        : darkTheme
-                          ? 'border-transparent hover:bg-slate-800/70'
-                          : 'border-transparent hover:bg-slate-100',
+                        ? 'border-primary bg-primary/10 font-semibold text-foreground'
+                        : 'border-transparent text-foreground hover:bg-muted',
                     )}
                   >
                     <span className="mt-0.5 shrink-0 text-xs">
-                      {isDone ? <Check className="size-4 text-emerald-400" aria-hidden /> : `${index + 1}.`}
+                      {isDone ? <Check className="size-4 text-emerald-500" aria-hidden /> : `${index + 1}.`}
                     </span>
                     <span className="line-clamp-2">{slide.title}</span>
                   </Button>
@@ -435,8 +428,8 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
             )}
           </div>
 
-          <div className="mt-6 border-t border-current/10 pt-4">
-            <div className={cn('mb-2 text-xs font-semibold uppercase tracking-wide', mutedTextClass)}>
+          <div className="mt-6 border-t border-border pt-4">
+            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               เช็กลิสต์ก่อนอัด
             </div>
             <div className="grid gap-1.5">
@@ -446,7 +439,7 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
                   <label
                     key={`${item}-${index}`}
                     className={cn(
-                      'flex cursor-pointer items-start gap-2 rounded px-1.5 py-1 text-xs',
+                      'flex cursor-pointer items-start gap-2 rounded px-1.5 py-1 text-xs text-foreground',
                       checked && 'line-through opacity-60',
                     )}
                   >
@@ -467,11 +460,11 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
         </aside>
 
         {/* Center Active Script Focus */}
-        <main className="flex min-h-0 flex-col justify-between overflow-y-auto p-5 sm:p-8">
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col justify-between overflow-y-auto bg-background p-5 text-foreground sm:p-8">
           {!activeSlide ? (
             <div className="m-auto max-w-md text-center">
-              <p className="text-lg font-semibold">ยังไม่มีสคริปต์สำหรับบทเรียนนี้</p>
-              <p className={cn('mt-2 text-sm', mutedTextClass)}>
+              <p className="text-lg font-semibold text-foreground">ยังไม่มีสคริปต์สำหรับบทเรียนนี้</p>
+              <p className="mt-2 text-sm text-muted-foreground">
                 กลับไปที่แท็บ &ldquo;สคริปต์ &amp; เตรียมสอน&rdquo; เพื่อเพิ่ม Hook และขั้นตอนการสอนก่อนเปิดจอช่วยอัด
               </p>
               <Button asChild className="mt-4">
@@ -481,27 +474,27 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
           ) : (
             <div className="mx-auto grid w-full max-w-4xl gap-6" style={{ fontSize: `${fontScale}rem` }}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className={cn('text-sm font-medium', mutedTextClass)}>
+                <span className="text-sm font-medium text-muted-foreground">
                   ขั้นที่ {safeIndex + 1} / {slides.length}
                 </span>
-                <span className={cn('text-xs', mutedTextClass)}>
+                <span className="text-xs text-muted-foreground">
                   คีย์ลัด: Space จับเวลา · J/K เลื่อนขั้น · C คัดลอกโค้ด · R/X/H จดจุดตัดต่อ
                 </span>
               </div>
 
-              <h2 className="text-[1.75em] font-bold leading-tight">{activeSlide.title}</h2>
+              <h2 className="text-[1.75em] font-bold leading-tight text-foreground">{activeSlide.title}</h2>
 
               {activeSlide.kind === 'hook' ? (
-                <div className={cn('rounded-2xl border p-6 leading-relaxed whitespace-pre-wrap text-[1.15em]', panelClass)}>
+                <div className="rounded-2xl border border-border bg-card p-6 leading-relaxed whitespace-pre-wrap text-[1.15em] text-card-foreground">
                   {activeSlide.body}
                 </div>
               ) : (
                 <>
                   {activeSlide.screenCue?.trim() ? (
-                    <div className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-[0.95em]">
-                      <Monitor className="mt-0.5 size-5 shrink-0 text-amber-400" aria-hidden />
+                    <div className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-[0.95em] text-foreground">
+                      <Monitor className="mt-0.5 size-5 shrink-0 text-amber-500" aria-hidden />
                       <div>
-                        <div className="text-xs font-semibold uppercase tracking-wide text-amber-400">
+                        <div className="text-xs font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-400">
                           Screen Cue
                         </div>
                         <div className="mt-0.5">{activeSlide.screenCue}</div>
@@ -510,8 +503,8 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
                   ) : null}
 
                   {activeSlide.talkingPoints.trim() ? (
-                    <div className={cn('rounded-2xl border p-6', panelClass)}>
-                      <div className={cn('mb-3 text-xs font-semibold uppercase tracking-wide', mutedTextClass)}>
+                    <div className="rounded-2xl border border-border bg-card p-6 text-card-foreground">
+                      <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                         ประเด็นที่ต้องพูด
                       </div>
                       <ul className="grid gap-3 leading-relaxed text-[1.1em]">
@@ -521,7 +514,7 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
                           .filter(Boolean)
                           .map((line, index) => (
                             <li key={index} className="flex items-start gap-3">
-                              <span className="mt-2 size-2 shrink-0 rounded-full bg-sky-400" />
+                              <span className="mt-2 size-2 shrink-0 rounded-full bg-primary" />
                               <span>{line}</span>
                             </li>
                           ))}
@@ -530,8 +523,8 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
                   ) : null}
 
                   {activeSlide.command?.trim() ? (
-                    <div className={cn('overflow-hidden rounded-xl border', panelClass)}>
-                      <div className="flex items-center justify-between border-b border-current/10 px-4 py-2 text-xs">
+                    <div className="overflow-hidden rounded-xl border border-border bg-card text-card-foreground">
+                      <div className="flex items-center justify-between border-b border-border bg-muted/50 px-4 py-2 text-xs">
                         <span className="inline-flex items-center gap-1.5 font-medium">
                           <Terminal className="size-3.5" aria-hidden />
                           คำสั่ง Terminal
@@ -551,8 +544,8 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
                   ) : null}
 
                   {activeSlide.codeSnippet?.trim() ? (
-                    <div className={cn('overflow-hidden rounded-xl border', panelClass)}>
-                      <div className="flex items-center justify-between border-b border-current/10 px-4 py-2 text-xs">
+                    <div className="overflow-hidden rounded-xl border border-border bg-card text-card-foreground">
+                      <div className="flex items-center justify-between border-b border-border bg-muted/50 px-4 py-2 text-xs">
                         <span className="font-mono font-medium">
                           {activeSlide.codeLanguage?.trim() || 'code'}
                         </span>
@@ -601,10 +594,10 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
       </div>
 
       {/* Bottom Recording Markers Bar */}
-      <footer className={cn('border-t px-4 py-3 sm:px-6', panelClass)}>
+      <footer className="border-t border-border bg-card px-4 py-3 text-card-foreground sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className={cn('text-xs font-semibold', mutedTextClass)}>จดจุดตัดต่อ:</span>
+            <span className="text-xs font-semibold text-muted-foreground">จดจุดตัดต่อ:</span>
             <Button type="button" size="sm" variant="outline" onClick={() => addMarker('retake')}>
               [R] พูดผิด / เอาใหม่
             </Button>
@@ -668,11 +661,11 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
             {guide.recordingMarkers.slice(-6).map((marker) => (
               <span
                 key={marker.id}
-                className="inline-flex items-center gap-1.5 rounded-full border border-current/20 px-2.5 py-0.5 text-xs"
+                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs text-foreground"
               >
                 <span className="font-mono font-semibold">{formatMarkerTimestamp(marker.timeSeconds)}</span>
                 <span>{RECORDING_MARKER_META[marker.kind].label}</span>
-                {marker.note ? <span className={mutedTextClass}>({marker.note})</span> : null}
+                {marker.note ? <span className="text-muted-foreground">({marker.note})</span> : null}
                 <Button
                   type="button"
                   variant="ghost"
