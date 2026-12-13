@@ -1,5 +1,5 @@
 import Stripe from 'stripe';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { getAffectedRows } from '@/lib/db/compat';
 import { activePaymentColumns, type ActivePayment } from '@/lib/db/projections';
@@ -9,11 +9,12 @@ import {
   auditLogs,
   courses,
   enrollments,
+  paymentCourseGrants,
   payments,
   stripeEvents,
 } from '@/lib/db/schema';
 import { isDuplicateKeyError } from '@/lib/db/safe-insert';
-import { grantedCourseIds, recordPaymentCourseGrants } from '@/lib/commerce/payment-grants';
+import { grantedCourseIds } from '@/lib/commerce/payment-grants';
 import { createAuditLogValues, type AuditContext } from '@/lib/auditLog';
 
 type PaymentTarget =
@@ -105,18 +106,42 @@ function readSessionIdentity(
   };
 }
 
-async function insertEnrollment(
+type BatchStatement = Parameters<typeof db.batch>[0][number];
+
+function buildUnbackedEnrollmentCleanupStatement(
   tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
-  userId: string,
-  courseId: string,
-): Promise<boolean> {
-  try {
-    await tx.insert(enrollments).values({ userId, courseId });
-    return true;
-  } catch (error) {
-    if (!isDuplicateKeyError(error)) throw error;
-    return false;
-  }
+  params: { paymentId: string; userId: string; courseIds: readonly string[] },
+): BatchStatement {
+  // Defense against concurrent refund/failure races on D1 (which has no SELECT ... FOR UPDATE):
+  // if the payment is no longer `completed` when this atomic batch runs, immediately remove any
+  // non-revoked enrollment for these courses that is not backed by another completed payment.
+  return tx.delete(enrollments).where(and(
+    eq(enrollments.userId, params.userId),
+    inArray(enrollments.courseId, [...params.courseIds]),
+    isNull(enrollments.revokedAt),
+    sql`EXISTS (SELECT 1 FROM payments WHERE id = ${params.paymentId} AND status != 'completed')`,
+    sql`NOT EXISTS (
+      SELECT 1 FROM payments p2
+      WHERE p2.user_id = ${params.userId}
+        AND p2.status = 'completed'
+        AND p2.id != ${params.paymentId}
+        AND (
+          p2.course_id = enrollments.course_id
+          OR EXISTS (
+            SELECT 1 FROM payment_course_grants pcg
+            WHERE pcg.payment_id = p2.id AND pcg.course_id = enrollments.course_id
+          )
+          OR (
+            p2.bundle_id IS NOT NULL
+            AND NOT EXISTS (SELECT 1 FROM payment_course_grants pcg2 WHERE pcg2.payment_id = p2.id)
+            AND EXISTS (
+              SELECT 1 FROM bundle_courses bc
+              WHERE bc.bundle_id = p2.bundle_id AND bc.course_id = enrollments.course_id
+            )
+          )
+        )
+    )`,
+  ));
 }
 
 /**
@@ -201,28 +226,16 @@ export async function fulfillStripeCheckoutSession({
         reject('PAYMENT_INTENT_MISMATCH');
       }
 
-      if (event) {
-        await tx.insert(stripeEvents).values({
-          id: event.id,
-          type: event.type,
-          paymentId: identity.paymentId,
-          processedAt: new Date(),
-        });
-        eventRecorded = true;
-      }
-
       const wasCompleted = payment.status === 'completed';
-      if (!wasCompleted) {
-        const updateResult = await tx
-          .update(payments)
-          .set({ status: 'completed', stripePaymentId: paymentIntentId })
-          .where(and(eq(payments.id, payment.id), eq(payments.status, 'pending')));
-        if (getAffectedRows(updateResult) !== 1) reject('PAYMENT_STATE_RACE', true);
-      }
 
+      // Resolve target courses and email metadata before mutating so all entitlement
+      // writes and stripeEvents deduplication commit together in one atomic D1 batch.
       let emailDetails: FulfillmentEmailDetails | null = null;
+      let courseIdsToGrant: string[] = [];
+      let shouldRecordGrants = false;
+
       if (identity.target.type === 'course') {
-        await insertEnrollment(tx, identity.userId, identity.target.itemId);
+        courseIdsToGrant = [identity.target.itemId];
         const course = await tx.query.courses.findFirst({
           where: eq(courses.id, identity.target.itemId),
           columns: { title: true, slug: true },
@@ -238,9 +251,7 @@ export async function fulfillStripeCheckoutSession({
           // repair enrollments strictly for the originally granted courses so later
           // additions to bundle_courses cannot expand entitlements on replay, and still
           // populate emailDetails so a webhook arriving after the return page sends emails.
-          for (const courseId of existingGrants) {
-            await insertEnrollment(tx, identity.userId, courseId);
-          }
+          courseIdsToGrant = existingGrants;
 
           const [[bundle], grantedCourses] = await Promise.all([
             tx
@@ -270,10 +281,8 @@ export async function fulfillStripeCheckoutSession({
             .innerJoin(courses, eq(bundleCourses.courseId, courses.id))
             .where(eq(bundleCourses.bundleId, identity.target.itemId));
 
-          for (const includedCourse of includedCourses) {
-            await insertEnrollment(tx, identity.userId, includedCourse.courseId);
-          }
-          await recordPaymentCourseGrants(tx, payment.id, includedCourses.map((course) => course.courseId));
+          courseIdsToGrant = includedCourses.map((course) => course.courseId);
+          shouldRecordGrants = courseIdsToGrant.length > 0;
 
           const [bundle] = await tx
             .select()
@@ -288,6 +297,54 @@ export async function fulfillStripeCheckoutSession({
             };
           }
         }
+      }
+
+      if (!wasCompleted) {
+        const updateResult = await tx
+          .update(payments)
+          .set({ status: 'completed', stripePaymentId: paymentIntentId })
+          .where(and(eq(payments.id, payment.id), eq(payments.status, 'pending')));
+        if (getAffectedRows(updateResult) !== 1) reject('PAYMENT_STATE_RACE', true);
+      }
+
+      const batchStatements: BatchStatement[] = [
+        ...(event
+          ? [
+              tx.insert(stripeEvents).values({
+                id: event.id,
+                type: event.type,
+                paymentId: identity.paymentId,
+                processedAt: new Date(),
+              }),
+            ]
+          : []),
+        ...courseIdsToGrant.map((courseId) =>
+          tx.insert(enrollments).values({ userId: identity.userId, courseId }).onConflictDoNothing(),
+        ),
+        ...(shouldRecordGrants
+          ? [
+              tx
+                .insert(paymentCourseGrants)
+                .values(courseIdsToGrant.map((courseId) => ({ paymentId: payment.id, courseId })))
+                .onConflictDoNothing(),
+            ]
+          : []),
+        ...(courseIdsToGrant.length > 0
+          ? [
+              buildUnbackedEnrollmentCleanupStatement(tx, {
+                paymentId: payment.id,
+                userId: identity.userId,
+                courseIds: courseIdsToGrant,
+              }),
+            ]
+          : []),
+      ];
+
+      if (batchStatements.length > 0) {
+        await tx.batch(batchStatements as [BatchStatement, ...BatchStatement[]]);
+      }
+      if (event) {
+        eventRecorded = true;
       }
 
       return {
@@ -345,22 +402,31 @@ export async function expireStripeCheckoutSession({
         return { status: 'payment_not_found' as const };
       }
 
-      await tx.insert(stripeEvents).values({
-        id: event.id,
-        type: event.type,
-        paymentId: payment.id,
-        processedAt: new Date(),
-      });
-      eventRecorded = true;
-
       if (payment.status !== 'pending') {
+        await tx.insert(stripeEvents).values({
+          id: event.id,
+          type: event.type,
+          paymentId: payment.id,
+          processedAt: new Date(),
+        });
+        eventRecorded = true;
         return { status: 'already_handled' as const };
       }
 
-      const updateResult = await tx
-        .update(payments)
-        .set({ status: 'failed' })
-        .where(and(eq(payments.id, payment.id), eq(payments.status, 'pending')));
+      const [, updateResult] = await tx.batch([
+        tx.insert(stripeEvents).values({
+          id: event.id,
+          type: event.type,
+          paymentId: payment.id,
+          processedAt: new Date(),
+        }),
+        tx
+          .update(payments)
+          .set({ status: 'failed' })
+          .where(and(eq(payments.id, payment.id), eq(payments.status, 'pending'))),
+      ]);
+      eventRecorded = true;
+
       if (getAffectedRows(updateResult) !== 1) {
         return { status: 'already_handled' as const };
       }
@@ -429,9 +495,22 @@ export async function fulfillManualPayment({
         reject('PAYMENT_STATUS_INVALID');
       }
 
-      let updateResult: unknown;
-      try {
-        updateResult = await tx
+      let courseIdsToGrant: string[] = [];
+      let isBundle = false;
+      if (payment.courseId) {
+        courseIdsToGrant = [payment.courseId];
+      } else if (payment.bundleId) {
+        isBundle = true;
+        const includedCourses = await tx
+          .select({ courseId: bundleCourses.courseId })
+          .from(bundleCourses)
+          .where(eq(bundleCourses.bundleId, payment.bundleId));
+        if (includedCourses.length === 0) reject('BUNDLE_HAS_NO_COURSES');
+        courseIdsToGrant = includedCourses.map((course) => course.courseId);
+      }
+
+      const batchStatements: BatchStatement[] = [
+        tx
           .update(payments)
           .set({
             status: 'completed',
@@ -439,39 +518,54 @@ export async function fulfillManualPayment({
             lastRetryAt: new Date(),
             ...(normalizedTransRef ? { promptpayTransRef: normalizedTransRef } : {}),
           })
-          .where(and(eq(payments.id, payment.id), eq(payments.status, payment.status)));
+          .where(and(eq(payments.id, payment.id), eq(payments.status, payment.status))),
+        ...courseIdsToGrant.map((courseId) =>
+          tx.insert(enrollments).values({ userId: payment.userId!, courseId }).onConflictDoNothing(),
+        ),
+        ...(isBundle
+          ? [
+              tx
+                .insert(paymentCourseGrants)
+                .values(courseIdsToGrant.map((courseId) => ({ paymentId: payment.id, courseId })))
+                .onConflictDoNothing(),
+            ]
+          : []),
+        ...(courseIdsToGrant.length > 0
+          ? [
+              buildUnbackedEnrollmentCleanupStatement(tx, {
+                paymentId: payment.id,
+                userId: payment.userId,
+                courseIds: courseIdsToGrant,
+              }),
+            ]
+          : []),
+        tx.insert(auditLogs).values(createAuditLogValues({
+          userId: actorId,
+          action: 'update',
+          entityType: 'payment',
+          entityId: payment.id,
+          oldValue: `status: ${payment.status}`,
+          newValue: `status: completed; manual approval; reason: ${reason.trim()}`,
+        }, auditContext ?? { ipAddress: null, userAgent: null })),
+      ];
+
+      let batchResults: unknown[];
+      try {
+        batchResults = await tx.batch(batchStatements as [BatchStatement, ...BatchStatement[]]);
       } catch (error) {
         if (normalizedTransRef && isDuplicateKeyError(error)) {
           reject('DUPLICATE_SLIP_REFERENCE');
         }
         throw error;
       }
-      if (getAffectedRows(updateResult) !== 1) reject('PAYMENT_STATE_RACE', true);
+
+      if (getAffectedRows(batchResults[0]) !== 1) reject('PAYMENT_STATE_RACE', true);
 
       let enrolledCount = 0;
-      if (payment.courseId) {
-        if (await insertEnrollment(tx, payment.userId, payment.courseId)) enrolledCount += 1;
-      } else if (payment.bundleId) {
-        const includedCourses = await tx
-          .select({ courseId: bundleCourses.courseId })
-          .from(bundleCourses)
-          .where(eq(bundleCourses.bundleId, payment.bundleId));
-        if (includedCourses.length === 0) reject('BUNDLE_HAS_NO_COURSES');
-
-        for (const includedCourse of includedCourses) {
-          if (await insertEnrollment(tx, payment.userId, includedCourse.courseId)) enrolledCount += 1;
-        }
-        await recordPaymentCourseGrants(tx, payment.id, includedCourses.map((course) => course.courseId));
+      for (let i = 0; i < courseIdsToGrant.length; i++) {
+        const affected = getAffectedRows(batchResults[1 + i]);
+        if (affected === null || affected > 0) enrolledCount += 1;
       }
-
-      await tx.insert(auditLogs).values(createAuditLogValues({
-        userId: actorId,
-        action: 'update',
-        entityType: 'payment',
-        entityId: payment.id,
-        oldValue: `status: ${payment.status}`,
-        newValue: `status: completed; manual approval; reason: ${reason.trim()}`,
-      }, auditContext ?? { ipAddress: null, userAgent: null }));
 
       return {
         status: 'fulfilled',

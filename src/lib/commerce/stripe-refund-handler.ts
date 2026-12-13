@@ -1,7 +1,7 @@
 import 'server-only';
 
 import Stripe from 'stripe';
-import { and, asc, eq, isNull, or } from 'drizzle-orm';
+import { and, asc, eq, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { getAffectedRows } from '@/lib/db/compat';
 import { activePaymentColumns, type ActivePayment } from '@/lib/db/projections';
@@ -13,10 +13,7 @@ import {
   users,
 } from '@/lib/db/schema';
 import { isDuplicateKeyError } from '@/lib/db/safe-insert';
-import {
-  collectPaymentCourseIds,
-  hasOtherCompletedEntitlement,
-} from '@/lib/commerce/refund-entitlements';
+import { collectPaymentCourseIds } from '@/lib/commerce/refund-entitlements';
 
 type DatabaseTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -182,54 +179,34 @@ async function lockTargetPaymentAndPeers(
   return payment;
 }
 
-async function revokeUnbackedEnrollments(
-  tx: DatabaseTransaction,
-  payment: ActivePayment,
-  mode: 'delete' | 'revoke',
-): Promise<string[]> {
-  if (!payment.userId) return [];
-
-  const courseIdsToCheck = await collectPaymentCourseIds(tx, payment);
-  const revokedCourseIds: string[] = [];
-  const revokedAt = new Date();
-
-  for (const courseId of courseIdsToCheck) {
-    const hasOther = await hasOtherCompletedEntitlement(tx, {
-      userId: payment.userId,
-      courseId,
-      excludingPaymentId: payment.id,
-    });
-    if (hasOther) continue;
-
-    if (mode === 'delete') {
-      // A revoked row stays: deleting it would let another grant path insert a fresh one.
-      const deleteResult = await tx.delete(enrollments).where(and(
-        eq(enrollments.userId, payment.userId),
-        eq(enrollments.courseId, courseId),
-        isNull(enrollments.revokedAt),
-      ));
-      const affected = getAffectedRows(deleteResult);
-      if (affected === null || affected > 0) {
-        revokedCourseIds.push(courseId);
-      }
-    } else {
-      // Keep the row and mark revokedAt so re-enrollment stays blocked until an admin restores it.
-      const updateResult = await tx
-        .update(enrollments)
-        .set({ revokedAt })
-        .where(and(
-          eq(enrollments.userId, payment.userId),
-          eq(enrollments.courseId, courseId),
-          isNull(enrollments.revokedAt),
-        ));
-      const affected = getAffectedRows(updateResult);
-      if (affected === null || affected > 0) {
-        revokedCourseIds.push(courseId);
-      }
-    }
-  }
-
-  return revokedCourseIds;
+function noOtherCompletedEntitlementSql(params: {
+  userId: string;
+  courseId: string;
+  excludingPaymentId: string;
+}) {
+  // Evaluated atomically inside the D1 batch after this payment transitions to `refunded`,
+  // so concurrent dual refunds of overlapping payments serialize cleanly with zero orphan access.
+  return sql`NOT EXISTS (
+    SELECT 1 FROM payments p2
+    WHERE p2.user_id = ${params.userId}
+      AND p2.status = 'completed'
+      AND p2.id != ${params.excludingPaymentId}
+      AND (
+        p2.course_id = ${params.courseId}
+        OR EXISTS (
+          SELECT 1 FROM payment_course_grants pcg
+          WHERE pcg.payment_id = p2.id AND pcg.course_id = ${params.courseId}
+        )
+        OR (
+          p2.bundle_id IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM payment_course_grants pcg2 WHERE pcg2.payment_id = p2.id)
+          AND EXISTS (
+            SELECT 1 FROM bundle_courses bc
+            WHERE bc.bundle_id = p2.bundle_id AND bc.course_id = ${params.courseId}
+          )
+        )
+      )
+  )`;
 }
 
 /**
@@ -280,36 +257,70 @@ export async function handleStripeChargeRefunded({
         return { status: 'retryable_unfulfilled' as const, paymentId: payment.id };
       }
 
-      await tx.insert(stripeEvents).values({
-        id: event.id,
-        type: event.type,
-        paymentId: payment.id,
-        processedAt: new Date(),
-      });
-      eventRecorded = true;
-
       if (payment.status !== 'completed') {
+        await tx.insert(stripeEvents).values({
+          id: event.id,
+          type: event.type,
+          paymentId: payment.id,
+          processedAt: new Date(),
+        });
+        eventRecorded = true;
         return { status: 'already_handled' as const };
       }
 
-      const updateResult = await tx
-        .update(payments)
-        .set({ status: 'refunded' })
-        .where(and(eq(payments.id, payment.id), eq(payments.status, 'completed')));
-      if (getAffectedRows(updateResult) !== 1) {
+      const courseIdsToCheck = payment.userId
+        ? [...(await collectPaymentCourseIds(tx, payment))]
+        : [];
+      const batchStatements: Parameters<typeof tx.batch>[0] = [
+        tx.insert(stripeEvents).values({
+          id: event.id,
+          type: event.type,
+          paymentId: payment.id,
+          processedAt: new Date(),
+        }),
+        tx
+          .update(payments)
+          .set({ status: 'refunded' })
+          .where(and(eq(payments.id, payment.id), eq(payments.status, 'completed'))),
+        ...(payment.userId
+          ? courseIdsToCheck.map((courseId) =>
+              // A revoked row stays: deleting it would let another grant path insert a fresh one.
+              tx.delete(enrollments).where(and(
+                eq(enrollments.userId, payment.userId!),
+                eq(enrollments.courseId, courseId),
+                isNull(enrollments.revokedAt),
+                noOtherCompletedEntitlementSql({
+                  userId: payment.userId!,
+                  courseId,
+                  excludingPaymentId: payment.id,
+                }),
+              )),
+            )
+          : []),
+        tx.insert(auditLogs).values({
+          userId: null,
+          action: 'update',
+          entityType: 'payment',
+          entityId: payment.id,
+          oldValue: 'status: completed',
+          newValue: 'status: refunded; reason: Stripe full refund webhook',
+        }),
+      ];
+
+      const batchResults = await tx.batch(batchStatements);
+      eventRecorded = true;
+
+      if (getAffectedRows(batchResults[1]) !== 1) {
         throw new Error('Payment refund state transition failed');
       }
 
-      const revokedCourseIds = await revokeUnbackedEnrollments(tx, payment, 'delete');
-
-      await tx.insert(auditLogs).values({
-        userId: null,
-        action: 'update',
-        entityType: 'payment',
-        entityId: payment.id,
-        oldValue: 'status: completed',
-        newValue: 'status: refunded; reason: Stripe full refund webhook',
-      });
+      const revokedCourseIds: string[] = [];
+      for (let i = 0; i < courseIdsToCheck.length; i++) {
+        const affected = getAffectedRows(batchResults[2 + i]);
+        if (affected === null || affected > 0) {
+          revokedCourseIds.push(courseIdsToCheck[i]);
+        }
+      }
 
       return {
         status: 'refunded' as const,
@@ -370,39 +381,82 @@ export async function handleStripeChargeDisputeCreated({
         return { status: 'retryable_unfulfilled' as const, paymentId: payment.id };
       }
 
-      await tx.insert(stripeEvents).values({
-        id: event.id,
-        type: event.type,
-        paymentId: payment.id,
-        processedAt: new Date(),
-      });
-      eventRecorded = true;
-
       if (payment.status !== 'completed' && payment.status !== 'refunded') {
+        await tx.insert(stripeEvents).values({
+          id: event.id,
+          type: event.type,
+          paymentId: payment.id,
+          processedAt: new Date(),
+        });
+        eventRecorded = true;
         return { status: 'already_handled' as const };
       }
 
       const previousStatus = payment.status;
-      if (previousStatus === 'completed') {
-        const updateResult = await tx
-          .update(payments)
-          .set({ status: 'refunded' })
-          .where(and(eq(payments.id, payment.id), eq(payments.status, 'completed')));
-        if (getAffectedRows(updateResult) !== 1) {
-          throw new Error('Payment dispute state transition failed');
-        }
+      const courseIdsToCheck = payment.userId
+        ? [...(await collectPaymentCourseIds(tx, payment))]
+        : [];
+      const revokedAt = new Date();
+      const transitionIndex = previousStatus === 'completed' ? 1 : -1;
+      const revokeStartIndex = previousStatus === 'completed' ? 2 : 1;
+
+      const batchStatements: Parameters<typeof tx.batch>[0] = [
+        tx.insert(stripeEvents).values({
+          id: event.id,
+          type: event.type,
+          paymentId: payment.id,
+          processedAt: new Date(),
+        }),
+        ...(previousStatus === 'completed'
+          ? [
+              tx
+                .update(payments)
+                .set({ status: 'refunded' })
+                .where(and(eq(payments.id, payment.id), eq(payments.status, 'completed'))),
+            ]
+          : []),
+        ...(payment.userId
+          ? courseIdsToCheck.map((courseId) =>
+              // Keep the row and mark revokedAt so re-enrollment stays blocked until an admin restores it.
+              tx
+                .update(enrollments)
+                .set({ revokedAt })
+                .where(and(
+                  eq(enrollments.userId, payment.userId!),
+                  eq(enrollments.courseId, courseId),
+                  isNull(enrollments.revokedAt),
+                  noOtherCompletedEntitlementSql({
+                    userId: payment.userId!,
+                    courseId,
+                    excludingPaymentId: payment.id,
+                  }),
+                )),
+            )
+          : []),
+        tx.insert(auditLogs).values({
+          userId: null,
+          action: 'update',
+          entityType: 'payment',
+          entityId: payment.id,
+          oldValue: `status: ${previousStatus}`,
+          newValue: 'status: refunded; reason: Stripe chargeback dispute created',
+        }),
+      ];
+
+      const batchResults = await tx.batch(batchStatements);
+      eventRecorded = true;
+
+      if (transitionIndex >= 0 && getAffectedRows(batchResults[transitionIndex]) !== 1) {
+        throw new Error('Payment dispute state transition failed');
       }
 
-      const revokedCourseIds = await revokeUnbackedEnrollments(tx, payment, 'revoke');
-
-      await tx.insert(auditLogs).values({
-        userId: null,
-        action: 'update',
-        entityType: 'payment',
-        entityId: payment.id,
-        oldValue: `status: ${previousStatus}`,
-        newValue: 'status: refunded; reason: Stripe chargeback dispute created',
-      });
+      const revokedCourseIds: string[] = [];
+      for (let i = 0; i < courseIdsToCheck.length; i++) {
+        const affected = getAffectedRows(batchResults[revokeStartIndex + i]);
+        if (affected === null || affected > 0) {
+          revokedCourseIds.push(courseIdsToCheck[i]);
+        }
+      }
 
       return {
         status: 'disputed' as const,

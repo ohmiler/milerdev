@@ -24,9 +24,16 @@ const tx = {
   insert: vi.fn(() => ({
     values: vi.fn((value: unknown) => {
       inserted.push(value);
-      return Promise.resolve();
+      const promise = Promise.resolve([{ affectedRows: 1 }]);
+      return Object.assign(promise, {
+        onConflictDoNothing: vi.fn(() => Promise.resolve([{ affectedRows: 1 }])),
+      });
     }),
   })),
+  delete: vi.fn(() => ({
+    where: vi.fn(() => Promise.resolve([{ affectedRows: 0 }])),
+  })),
+  batch: vi.fn(async (queries: Promise<unknown>[]) => Promise.all(queries)),
 };
 
 vi.mock('@/lib/db', () => ({

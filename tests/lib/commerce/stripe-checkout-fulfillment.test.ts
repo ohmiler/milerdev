@@ -59,10 +59,18 @@ function transactionAdapter() {
       set: vi.fn(() => ({ where: vi.fn().mockResolvedValue([{ affectedRows: 1 }]) })),
     })),
     insert: vi.fn(() => ({
-      values: vi.fn(async (row: Record<string, unknown>) => {
+      values: vi.fn((row: Record<string, unknown>) => {
         insertedRows.push(row);
+        const promise = Promise.resolve([{ affectedRows: 1 }]);
+        return Object.assign(promise, {
+          onConflictDoNothing: vi.fn(() => Promise.resolve([{ affectedRows: 1 }])),
+        });
       }),
     })),
+    delete: vi.fn(() => ({
+      where: vi.fn().mockResolvedValue([{ affectedRows: 0 }]),
+    })),
+    batch: vi.fn(async (queries: Promise<unknown>[]) => Promise.all(queries)),
     query: {
       courses: {
         findFirst: vi.fn().mockResolvedValue({ title: 'Course One', slug: 'course-one' }),
@@ -180,13 +188,21 @@ describe('Stripe checkout fulfillment', () => {
       }),
       update: vi.fn(),
       insert: vi.fn(() => ({
-        values: vi.fn((row: Record<string, unknown>) => {
-          insertedRows.push(row);
-          return Object.assign(Promise.resolve(undefined), {
-            onConflictDoNothing: onDuplicateKeyUpdateMock,
+        values: vi.fn((row: Record<string, unknown> | Array<Record<string, unknown>>) => {
+          if (Array.isArray(row)) {
+            onDuplicateKeyUpdateMock(row);
+          } else {
+            insertedRows.push(row);
+          }
+          return Object.assign(Promise.resolve([{ affectedRows: 1 }]), {
+            onConflictDoNothing: vi.fn(() => Promise.resolve([{ affectedRows: 1 }])),
           });
         }),
       })),
+      delete: vi.fn(() => ({
+        where: vi.fn().mockResolvedValue([{ affectedRows: 0 }]),
+      })),
+      batch: vi.fn(async (queries: Promise<unknown>[]) => Promise.all(queries)),
     }));
 
     const result = await fulfillStripeCheckoutSession({ session: bundleSession as never });
@@ -277,13 +293,21 @@ describe('Stripe checkout fulfillment', () => {
       }),
       update: vi.fn(),
       insert: vi.fn(() => ({
-        values: vi.fn((row: Record<string, unknown>) => {
-          insertedRows.push(row);
-          return Object.assign(Promise.resolve(undefined), {
-            onConflictDoNothing: onDuplicateKeyUpdateMock,
+        values: vi.fn((row: Record<string, unknown> | Array<Record<string, unknown>>) => {
+          if (Array.isArray(row)) {
+            onDuplicateKeyUpdateMock(row);
+          } else {
+            insertedRows.push(row);
+          }
+          return Object.assign(Promise.resolve([{ affectedRows: 1 }]), {
+            onConflictDoNothing: vi.fn(() => Promise.resolve([{ affectedRows: 1 }])),
           });
         }),
       })),
+      delete: vi.fn(() => ({
+        where: vi.fn().mockResolvedValue([{ affectedRows: 0 }]),
+      })),
+      batch: vi.fn(async (queries: Promise<unknown>[]) => Promise.all(queries)),
     }));
 
     const result = await fulfillStripeCheckoutSession({ session: bundleSession as never });
