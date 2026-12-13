@@ -16,6 +16,7 @@ vi.mock('@/lib/auth', () => ({
 }));
 
 import { GET, POST } from '@/app/api/auth/[...nextauth]/route';
+import { GET as sessionGET } from '@/app/api/auth/session/route';
 
 describe('/api/auth/[...nextauth] route allowlist', () => {
     beforeEach(() => {
@@ -26,7 +27,7 @@ describe('/api/auth/[...nextauth] route allowlist', () => {
     });
 
     it('serves GET /api/auth/session through auth() with private no-store headers', async () => {
-        const res = await GET(new NextRequest('http://localhost:3000/api/auth/session'));
+        const res = await sessionGET(new NextRequest('http://localhost:3000/api/auth/session'));
         expect(res.status).toBe(200);
         expect(res.headers.get('cache-control')).toBe('private, no-store');
         expect(res.headers.get('vary')).toBe('Cookie');
