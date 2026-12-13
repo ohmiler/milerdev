@@ -118,10 +118,13 @@ vi.mock('@/lib/db', () => ({
       insert: vi.fn().mockReturnValue({
         values: vi.fn().mockImplementation((value: Record<string, unknown>) => {
           state.transactionInsertValues.push(value);
-          return Promise.resolve(undefined);
+          return Object.assign(Promise.resolve([{ affectedRows: 1 }]), {
+            onConflictDoNothing: vi.fn().mockResolvedValue([{ affectedRows: 1 }]),
+          });
         }),
       }),
-      delete: mocks.transactionDelete.mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }),
+      delete: mocks.transactionDelete.mockReturnValue({ where: vi.fn().mockResolvedValue([{ affectedRows: 0 }]) }),
+      batch: vi.fn().mockImplementation(async (queries: Promise<unknown>[]) => Promise.all(queries)),
       select: vi.fn(() => transactionSelectChain()),
       query: {
         enrollments: { findFirst: vi.fn().mockResolvedValue({ id: 'existing-enrollment' }) },
