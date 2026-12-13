@@ -2,8 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadLearningStart, loadPaymentReturn } from '@/lib/commerce/payment-return';
 import { paymentRecord } from '../../fixtures/payment-record';
 
-const mocks = vi.hoisted(() => ({ product: vi.fn(), retrieve: vi.fn(), fulfill: vi.fn(), record: vi.fn(), select: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  product: vi.fn(),
+  retrieve: vi.fn(),
+  fulfill: vi.fn(),
+  record: vi.fn(),
+  select: vi.fn(),
+  rateLimit: vi.fn(),
+}));
 vi.mock('@/lib/db', () => ({ db: { query: { courses: { findFirst: mocks.product }, bundles: { findFirst: mocks.product } }, select: mocks.select } }));
+vi.mock('@/lib/auth/rate-limit', () => ({ consumeAuthRateLimit: mocks.rateLimit }));
 vi.mock('@/lib/commerce/stripe', () => ({ stripe: { checkout: { sessions: { retrieve: mocks.retrieve } } } }));
 vi.mock('@/lib/commerce/payment-fulfillment', () => ({ fulfillStripeCheckoutSession: mocks.fulfill }));
 vi.mock('@/lib/commerce/payment-records', () => ({ loadPaymentRecord: mocks.record }));
@@ -14,6 +22,7 @@ beforeEach(() => {
   mocks.retrieve.mockResolvedValue(session);
   mocks.record.mockResolvedValue(paymentRecord({ status: 'completed' }, 1));
   mocks.fulfill.mockResolvedValue({ status: 'already_fulfilled' });
+  mocks.rateLimit.mockResolvedValue({ success: true, remaining: 19, resetTime: Date.now() + 60_000 });
 });
 
 describe('learning start after a confirmed purchase', () => {
@@ -89,4 +98,11 @@ it.each(['failed', 'refunded'] as const)('keeps the exact local %s state and nev
   mocks.record.mockResolvedValue(record);
   expect(await loadPaymentReturn('member-1', 'course', 'thai', 'cs_test_return')).toEqual(record);
   expect(mocks.fulfill).not.toHaveBeenCalled();
+});
+
+it('returns unconfirmed without calling Stripe when rate-limited', async () => {
+  mocks.rateLimit.mockResolvedValueOnce({ success: false, remaining: 0, resetTime: Date.now() + 60_000 });
+  const result = await loadPaymentReturn('member-1', 'course', 'thai', 'cs_test_return');
+  expect(result?.presentation.payment.state).toBe('unconfirmed');
+  expect(mocks.retrieve).not.toHaveBeenCalled();
 });

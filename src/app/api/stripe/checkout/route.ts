@@ -104,7 +104,7 @@ export async function POST(request: Request) {
         let priceNumber = isPromoActive ? parseFloat(course.promoPrice!.toString()) : originalPrice;
 
         priceNumber = Math.round(priceNumber * 100) / 100;
-        if (priceNumber <= 0) {
+        if (!Number.isFinite(priceNumber) || priceNumber <= 0) {
             return NextResponse.json(
                 { error: "This course is free" },
                 { status: 400 }

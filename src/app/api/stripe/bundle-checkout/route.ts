@@ -60,7 +60,7 @@ export async function POST(request: Request) {
 
         const priceNumber = parseFloat(bundle.price);
 
-        if (priceNumber <= 0) {
+        if (!Number.isFinite(priceNumber) || priceNumber <= 0) {
             return NextResponse.json(
                 { error: "This bundle is free" },
                 { status: 400 }
