@@ -16,14 +16,37 @@ import {
 import { PromptPayIntentError } from '@/lib/commerce/promptpay-intent';
 import { slipTimeProblem, slipTransferredAt, type SlipTimeProblem } from '@/lib/commerce/promptpay-slip-time';
 import { matchesImageSignature } from '@/lib/media/image-signature';
-import { rateLimits, rateLimitResponse } from '@/lib/security/rate-limit';
+import { getClientThrottleKey, rateLimits, rateLimitResponse } from '@/lib/security/rate-limit';
 
 const allowedTypes = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
 const MAX_SLIP_REQUEST_BYTES = 6 * 1024 * 1024;
+const SLIP_VERIFY_IP_LIMIT = { maxRequests: 20, windowMs: 60_000 } as const;
+const SLIP_VERIFY_DAILY_LIMIT = { maxRequests: 30, windowMs: 24 * 60 * 60 * 1000 } as const;
+const SLIP_VERIFY_INTENT_LIMIT = { maxRequests: 5, windowMs: 30 * 60 * 1000 } as const;
 
-// SlipOK error code: the slip's receiver is not the account bound to the branch.
+// SlipOK error codes mapped to fixed Thai user-facing messages so upstream operational
+// errors (API key, branch quota, account billing) are never reflected directly to clients.
 const SLIPOK_WRONG_RECEIVER = 1014;
 const WRONG_RECEIVER_ERROR = 'สลิปนี้ไม่ได้โอนเข้าบัญชีของ MilerDev กรุณาตรวจสอบบัญชีปลายทาง';
+const AMOUNT_MISMATCH_ERROR = 'ยอดเงินในสลิปไม่ตรงกับยอดที่ต้องชำระ กรุณาตรวจสอบสลิปหรือติดต่อทีมงาน';
+const GENERIC_SLIP_ERROR = 'ไม่สามารถตรวจสอบสลิปได้ กรุณาลองใหม่';
+
+const SLIPOK_ERROR_MESSAGES: Readonly<Record<number, string>> = {
+  1007: 'ไม่สามารถอ่านข้อมูลสลิปได้ กรุณาตรวจสอบรูปสลิปให้ชัดเจนแล้วลองใหม่',
+  1008: 'ไม่สามารถอ่านข้อมูลสลิปได้ กรุณาตรวจสอบรูปสลิปให้ชัดเจนแล้วลองใหม่',
+  1009: 'ระบบธนาคารปลายทางขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้ง',
+  1010: 'ธนาคารยังอยู่ระหว่างตรวจสอบรายการ กรุณารอสักครู่แล้วลองใหม่',
+  1012: 'สลิปนี้ถูกใช้งานไปแล้ว กรุณาใช้สลิปการโอนเงินใหม่',
+  1013: AMOUNT_MISMATCH_ERROR,
+  [SLIPOK_WRONG_RECEIVER]: WRONG_RECEIVER_ERROR,
+};
+
+function mapSlipOkErrorMessage(code: number | undefined): string {
+  if (typeof code === 'number' && code in SLIPOK_ERROR_MESSAGES) {
+    return SLIPOK_ERROR_MESSAGES[code];
+  }
+  return GENERIC_SLIP_ERROR;
+}
 
 interface SlipReceiver {
   displayName?: unknown;
@@ -99,6 +122,22 @@ export async function handlePromptPaySlip(
     if (!rateLimit) return authRateLimitUnavailableResponse();
     if (!rateLimit.success) return rateLimitResponse(rateLimit.resetTime);
 
+    const ipRateLimit = await consumeAuthRateLimit({
+      namespace: 'slip-verify-ip',
+      identifier: getClientThrottleKey(request),
+      ...SLIP_VERIFY_IP_LIMIT,
+    }).catch(() => null);
+    if (!ipRateLimit) return authRateLimitUnavailableResponse();
+    if (!ipRateLimit.success) return rateLimitResponse(ipRateLimit.resetTime);
+
+    const dailyRateLimit = await consumeAuthRateLimit({
+      namespace: 'slip-verify-daily',
+      identifier: session.user.id!,
+      ...SLIP_VERIFY_DAILY_LIMIT,
+    }).catch(() => null);
+    if (!dailyRateLimit) return authRateLimitUnavailableResponse();
+    if (!dailyRateLimit.success) return rateLimitResponse(dailyRateLimit.resetTime);
+
     const rawContentLength = request.headers.get('content-length')?.trim();
     if (rawContentLength !== undefined) {
       const contentLength = /^\d+$/.test(rawContentLength) ? Number(rawContentLength) : NaN;
@@ -126,6 +165,14 @@ export async function handlePromptPaySlip(
         { status: 400 },
       );
     }
+
+    const intentRateLimit = await consumeAuthRateLimit({
+      namespace: 'slip-verify-intent',
+      identifier: paymentId,
+      ...SLIP_VERIFY_INTENT_LIMIT,
+    }).catch(() => null);
+    if (!intentRateLimit) return authRateLimitUnavailableResponse();
+    if (!intentRateLimit.success) return rateLimitResponse(intentRateLimit.resetTime);
 
     const claim = await claimPromptPayIntent({
       paymentId,
@@ -199,14 +246,18 @@ export async function handlePromptPaySlip(
 
     if (!slipResult.success || amountMismatch || !promptpayTransRef) {
       await releasePromptPayIntent(paymentId);
-      const wrongReceiver = slipResult.code === SLIPOK_WRONG_RECEIVER || slipResult.data?.code === SLIPOK_WRONG_RECEIVER;
+      const providerCode = typeof slipResult.code === 'number'
+        ? slipResult.code
+        : typeof slipResult.data?.code === 'number'
+          ? slipResult.data.code
+          : undefined;
       return NextResponse.json({
         success: false,
-        error: wrongReceiver
+        error: providerCode === SLIPOK_WRONG_RECEIVER
           ? WRONG_RECEIVER_ERROR
           : slipResult.success && amountMismatch
-            ? 'ยอดเงินในสลิปไม่ตรงกับยอดที่ต้องชำระ กรุณาตรวจสอบสลิปหรือติดต่อทีมงาน'
-            : slipResult.message || 'ไม่สามารถตรวจสอบสลิปได้ กรุณาลองใหม่',
+            ? AMOUNT_MISMATCH_ERROR
+            : mapSlipOkErrorMessage(providerCode),
       }, { status: 400 });
     }
 

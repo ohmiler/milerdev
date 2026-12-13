@@ -6,6 +6,7 @@ vi.mock('@/lib/auth/rate-limit', () => ({
   authRateLimitUnavailableResponse: () => new Response(JSON.stringify({ error: 'Service temporarily unavailable.' }), { status: 503 }),
 }));
 vi.mock('@/lib/security/rate-limit', () => ({
+  getClientThrottleKey: vi.fn(() => '127.0.0.1'),
   rateLimits: { sensitive: { maxRequests: 10, windowMs: 60_000 } },
   rateLimitResponse: vi.fn(() => new Response(JSON.stringify({ error: 'Too many requests' }), { status: 429 })),
 }));
@@ -247,6 +248,7 @@ describe('PromptPay slip verification boundary', () => {
 describe('PromptPay slip receiver and transfer time', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(consumeAuthRateLimit).mockResolvedValue({ success: true, remaining: 9, resetTime: Date.now() + 60_000 });
     delete process.env.SLIPOK_EXPECTED_RECEIVER_DIGITS;
     delete process.env.SLIPOK_EXPECTED_RECEIVER_NAME;
     vi.mocked(auth).mockResolvedValue(session as never);
@@ -438,5 +440,42 @@ describe('PromptPay slip receiver and transfer time', () => {
 
     expect(response.status).toBe(503);
     expect(claimPromptPayIntent).not.toHaveBeenCalled();
+  });
+
+  it('enforces per-paymentId attempt cap before claiming or calling SlipOK', async () => {
+    vi.mocked(consumeAuthRateLimit).mockImplementation(async ({ namespace }) => (
+      namespace === 'slip-verify-intent'
+        ? { success: false, remaining: 0, resetTime: Date.now() + 60_000 }
+        : { success: true, remaining: 9, resetTime: Date.now() + 60_000 }
+    ));
+    const provider = vi.spyOn(globalThis, 'fetch');
+
+    const { POST } = await import('@/app/api/slip/verify/route');
+    const response = await POST(slipRequest('payment-1'));
+
+    expect(response.status).toBe(429);
+    expect(claimPromptPayIntent).not.toHaveBeenCalled();
+    expect(provider).not.toHaveBeenCalled();
+    provider.mockRestore();
+  });
+
+  it('maps upstream SlipOK errors to fixed Thai messages without leaking provider operational messages', async () => {
+    claimed();
+    const provider = slipOk({
+      success: false,
+      code: 1001,
+      message: 'Branch 12345 quota exhausted / invalid API key',
+    });
+
+    const { POST } = await import('@/app/api/slip/verify/route');
+    const response = await POST(slipRequest('payment-1'));
+
+    expect(response.status).toBe(400);
+    const body = await response.json();
+    expect(body.error).toBe('ไม่สามารถตรวจสอบสลิปได้ กรุณาลองใหม่');
+    expect(body.error).not.toContain('quota');
+    expect(body.error).not.toContain('API key');
+    expect(releasePromptPayIntent).toHaveBeenCalledWith('payment-1');
+    provider.mockRestore();
   });
 });

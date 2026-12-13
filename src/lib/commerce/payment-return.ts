@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { and, asc, eq } from 'drizzle-orm';
+import { consumeAuthRateLimit } from '@/lib/auth/rate-limit';
 import { db } from '@/lib/db';
 import { bundleCourses, bundles, courses } from '@/lib/db/schema';
 import { stripe } from '@/lib/commerce/stripe';
@@ -26,6 +27,8 @@ export function isStripeReturnId(value: unknown): value is string {
   return typeof value === 'string' && /^cs_[a-zA-Z0-9_-]{1,240}$/.test(value);
 }
 
+const STRIPE_RETURN_RATE_LIMIT = { maxRequests: 20, windowMs: 60_000 } as const;
+
 export async function loadPaymentReturn(userId: string, type: 'course' | 'bundle', slug: string, sessionId?: string) {
   const product = type === 'course'
     ? await db.query.courses.findFirst({ where: eq(courses.slug, slug), columns: { id: true, title: true, slug: true } })
@@ -37,6 +40,12 @@ export async function loadPaymentReturn(userId: string, type: 'course' | 'bundle
     access: { enrolledCount: 0, totalCount: 1 },
   }, { now: new Date() }) };
   if (!isStripeReturnId(sessionId)) return unconfirmed;
+  const rateLimit = await consumeAuthRateLimit({
+    namespace: 'stripe-return',
+    identifier: userId,
+    ...STRIPE_RETURN_RATE_LIMIT,
+  }).catch(() => null);
+  if (!rateLimit?.success) return unconfirmed;
   try {
     const session = await stripe.checkout.sessions.retrieve(sessionId);
     const metadata = session.metadata;
