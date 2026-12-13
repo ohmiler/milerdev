@@ -27,17 +27,7 @@ function normalizeGoogleIssuer(request: NextRequest): NextRequest {
     }) as NextRequest;
 }
 
-const ALLOWED_DELEGATED_GET_PATHS = new Set([
-    '/api/auth/callback/google',
-    '/api/auth/error',
-]);
-
-const ALLOWED_DELEGATED_POST_PATHS = new Set([
-    '/api/auth/credentials/signin',
-    '/api/auth/sign-in/social',
-    '/api/auth/sign-out',
-    '/api/auth/callback/google',
-]);
+type AuthRouteHandler = (request: NextRequest) => Promise<Response>;
 
 function notFoundResponse() {
     return NextResponse.json(
@@ -46,30 +36,43 @@ function notFoundResponse() {
     );
 }
 
-export async function GET(request: NextRequest) {
-    const pathname = request.nextUrl.pathname;
+async function handleSessionGet(request: NextRequest): Promise<Response> {
+    const session = await auth(request.headers);
+    return NextResponse.json(session, {
+        headers: {
+            'Cache-Control': 'private, no-store',
+            Vary: 'Cookie',
+        },
+    });
+}
 
-    if (pathname === '/api/auth/session') {
-        const session = await auth(request.headers);
-        return NextResponse.json(session, {
-            headers: {
-                'Cache-Control': 'private, no-store',
-                Vary: 'Cookie',
-            },
-        });
-    }
-
-    if (!ALLOWED_DELEGATED_GET_PATHS.has(pathname)) {
-        return notFoundResponse();
-    }
-
+async function handleDelegatedGet(request: NextRequest): Promise<Response> {
     return handlers.GET(normalizeGoogleIssuer(request));
 }
 
-export async function POST(request: NextRequest) {
-    if (!ALLOWED_DELEGATED_POST_PATHS.has(request.nextUrl.pathname)) {
-        return notFoundResponse();
-    }
-
+async function handleDelegatedPost(request: NextRequest): Promise<Response> {
     return handlers.POST(normalizeGoogleIssuer(request));
+}
+
+const GET_ROUTE_HANDLERS = new Map<string, AuthRouteHandler>([
+    ['/api/auth/session', handleSessionGet],
+    ['/api/auth/callback/google', handleDelegatedGet],
+    ['/api/auth/error', handleDelegatedGet],
+]);
+
+const POST_ROUTE_HANDLERS = new Map<string, AuthRouteHandler>([
+    ['/api/auth/credentials/signin', handleDelegatedPost],
+    ['/api/auth/sign-in/social', handleDelegatedPost],
+    ['/api/auth/sign-out', handleDelegatedPost],
+    ['/api/auth/callback/google', handleDelegatedPost],
+]);
+
+export async function GET(request: NextRequest) {
+    const handler = GET_ROUTE_HANDLERS.get(request.nextUrl.pathname);
+    return handler ? handler(request) : notFoundResponse();
+}
+
+export async function POST(request: NextRequest) {
+    const handler = POST_ROUTE_HANDLERS.get(request.nextUrl.pathname);
+    return handler ? handler(request) : notFoundResponse();
 }
