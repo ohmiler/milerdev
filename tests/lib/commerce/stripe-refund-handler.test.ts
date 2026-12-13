@@ -105,6 +105,7 @@ interface MockTxOptions {
   stripeEventInsertError?: Error;
   paymentUpdateAffectedRows?: number;
   enrollmentAffectedRows?: number;
+  enrollmentAffectedRowsQueue?: number[];
 }
 
 function setupPreLookup(candidate: { id: string; userId: string | null } | null) {
@@ -124,6 +125,12 @@ function createMockTx(options: MockTxOptions) {
   const lockOrder: string[] = [];
   let directIdx = 0;
   let bundleIdx = 0;
+  let enrollmentAffectedIdx = 0;
+  const nextEnrollmentAffected = () => (
+    options.enrollmentAffectedRowsQueue
+      ? (options.enrollmentAffectedRowsQueue[enrollmentAffectedIdx++] ?? 0)
+      : (options.enrollmentAffectedRows ?? 1)
+  );
 
   const candidate = options.candidate !== undefined
     ? options.candidate
@@ -190,32 +197,43 @@ function createMockTx(options: MockTxOptions) {
     })),
 
     insert: vi.fn((table: unknown) => ({
-      values: vi.fn(async (values: Record<string, unknown>) => {
+      values: vi.fn((values: Record<string, unknown>) => {
         if (table === stripeEvents && options.stripeEventInsertError) {
-          throw options.stripeEventInsertError;
+          return Promise.reject(options.stripeEventInsertError);
         }
         inserted.push({ table, values });
+        return Promise.resolve([{ affectedRows: 1 }]);
       }),
     })),
 
     update: vi.fn((table: unknown) => ({
       set: vi.fn((values: Record<string, unknown>) => ({
-        where: vi.fn(async () => {
+        where: vi.fn(() => {
           updated.push({ table, values });
           if (table === payments) {
-            return [{ affectedRows: options.paymentUpdateAffectedRows ?? 1 }];
+            return Promise.resolve([{ affectedRows: options.paymentUpdateAffectedRows ?? 1 }]);
           }
-          return [{ affectedRows: options.enrollmentAffectedRows ?? 1 }];
+          return Promise.resolve([{ affectedRows: nextEnrollmentAffected() }]);
         }),
       })),
     })),
 
     delete: vi.fn((table: unknown) => ({
-      where: vi.fn(async () => {
+      where: vi.fn(() => {
         deletedTables.push(table);
-        return [{ affectedRows: options.enrollmentAffectedRows ?? 1 }];
+        return Promise.resolve([{ affectedRows: nextEnrollmentAffected() }]);
       }),
     })),
+
+    batch: vi.fn(async (queries: Promise<unknown>[]) => {
+      const results = await Promise.all(queries).catch((err) => {
+        inserted.length = 0;
+        updated.length = 0;
+        deletedTables.length = 0;
+        throw err;
+      });
+      return results;
+    }),
   };
 
   return { tx, inserted, updated, deletedTables, lockOrder };
@@ -321,14 +339,10 @@ describe('handleStripeChargeRefunded', () => {
     const harness = createMockTx({
       payment: makePayment({ courseId: null, bundleId: 'bundle-1' }),
       bundleCourseIds: ['course-a', 'course-b'],
-      // course-removed: direct=0, bundle=0, recordedGrant=false -> delete
-      // course-a: direct=1 -> preserve
-      // course-b: direct=0, bundle=0, recordedGrant=true -> preserve
-      directEntitlementCounts: [0, 1, 0],
-      bundleEntitlementCounts: [0, 0],
+      // SQL WHERE NOT EXISTS deletes course-removed (1 row) and leaves course-a untouched (0 rows).
+      enrollmentAffectedRowsQueue: [1, 0],
     });
     mocks.grantedCourseIds.mockResolvedValue(['course-removed', 'course-a']);
-    mocks.hasOtherRecordedGrant.mockImplementation(async (_tx, args) => args.courseId === 'course-b');
     mocks.dbTransaction.mockImplementation(async (fn) => fn(harness.tx));
 
     const result = await handleStripeChargeRefunded({
@@ -341,7 +355,7 @@ describe('handleStripeChargeRefunded', () => {
       paymentId: 'pay-1',
       revokedCourseIds: ['course-removed'],
     });
-    expect(harness.deletedTables).toEqual([enrollments]);
+    expect(harness.deletedTables).toEqual([enrollments, enrollments]);
   });
 
   it('commits stripeEvents dedupe row and returns already_handled when payment is not completed', async () => {
@@ -485,8 +499,8 @@ describe('handleStripeChargeDisputeCreated', () => {
     const harness = createMockTx({
       payment: makePayment({ courseId: null, bundleId: 'bundle-1' }),
       bundleCourseIds: ['course-1', 'course-2'],
-      directEntitlementCounts: [0, 0],
-      bundleEntitlementCounts: [0, 1],
+      // SQL WHERE NOT EXISTS revokes course-1 (1 row) and preserves course-2 (0 rows).
+      enrollmentAffectedRowsQueue: [1, 0],
     });
     mocks.dbTransaction.mockImplementation(async (fn) => fn(harness.tx));
 
@@ -501,7 +515,7 @@ describe('handleStripeChargeDisputeCreated', () => {
       revokedCourseIds: ['course-1'],
     });
     expect(harness.deletedTables).toHaveLength(0);
-    expect(harness.updated.filter((entry) => entry.table === enrollments)).toHaveLength(1);
+    expect(harness.updated.filter((entry) => entry.table === enrollments)).toHaveLength(2);
   });
 
   it('returns replayed on duplicate dispute event id without mutating records', async () => {

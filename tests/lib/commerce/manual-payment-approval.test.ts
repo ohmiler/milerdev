@@ -54,10 +54,25 @@ function transactionAdapter() {
       }),
     })),
     insert: vi.fn(() => ({
-      values: vi.fn(async (row: Record<string, unknown>) => {
+      values: vi.fn((row: Record<string, unknown>) => {
         insertedRows.push(row);
+        const promise = Promise.resolve([{ affectedRows: 1 }]);
+        return Object.assign(promise, {
+          onConflictDoNothing: vi.fn(() => Promise.resolve([{ affectedRows: 1 }])),
+        });
       }),
     })),
+    delete: vi.fn(() => ({
+      where: vi.fn(() => Promise.resolve([{ affectedRows: 0 }])),
+    })),
+    batch: vi.fn(async (queries: Promise<unknown>[]) => {
+      const results = await Promise.all(queries).catch((err) => {
+        insertedRows.length = 0;
+        updatedSets.length = 0;
+        throw err;
+      });
+      return results;
+    }),
   };
 }
 
