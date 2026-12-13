@@ -299,7 +299,7 @@ export default function ManageLessonsPage() {
             <Button asChild variant="outline"><Link href={`/admin/courses/${courseId}/edit`}><Pencil data-icon="inline-start" aria-hidden />แก้ไขคอร์ส</Link></Button>
             <Button asChild variant="outline"><Link href={`/admin/courses/${courseId}/enrollments`}><Users data-icon="inline-start" aria-hidden />ผู้ลงทะเบียนเรียน</Link></Button>
             {courseMeta?.status === 'published' && courseMeta.slug ? (
-              <Button asChild variant="outline"><Link href={`/courses/${courseMeta.slug}`} target="_blank">ดูหน้าเว็บ<ExternalLink data-icon="inline-end" aria-hidden /></Link></Button>
+              <Button asChild variant="outline"><Link href={`/courses/${courseMeta.slug}`} target="_blank" rel="noopener noreferrer">ดูหน้าเว็บ<ExternalLink data-icon="inline-end" aria-hidden /></Link></Button>
             ) : null}
             {!isInitialError ? (
               <>

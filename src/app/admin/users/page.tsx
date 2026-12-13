@@ -231,7 +231,7 @@ export default function AdminUsersPage() {
 
   const handleExport = () => {
     const params = new URLSearchParams({ role: roleFilter, status: statusFilter });
-    window.open(`/api/admin/users/export?${params}`, '_blank');
+    window.open(`/api/admin/users/export?${params}`, '_blank', 'noopener,noreferrer');
   };
 
   const toggleSelectUser = (userId: string) => {
