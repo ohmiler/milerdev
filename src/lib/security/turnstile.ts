@@ -2,6 +2,7 @@ import 'server-only';
 
 import { NextResponse } from 'next/server';
 import { logError } from '@/lib/error-handler';
+import { shouldEnforceProductionEnv } from '@/lib/runtime/startup-env';
 
 export const DEFAULT_TURNSTILE_SITE_KEY = '0x4AAAAAAGnmlADxAAImkm3Q';
 const TURNSTILE_SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
@@ -70,6 +71,12 @@ export async function verifyTurnstileToken(params: {
 }): Promise<TurnstileVerifyResult> {
   const secret = getTurnstileSecret();
   if (!secret) {
+    if (shouldEnforceProductionEnv(process.env)) {
+      logError(new Error('TURNSTILE_SECRET is not configured in production'), {
+        action: 'security.turnstile.secret_missing',
+      });
+      return { ok: false, reason: 'missing_secret' };
+    }
     return { ok: true, skipped: true };
   }
 

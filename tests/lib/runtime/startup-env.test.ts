@@ -27,6 +27,8 @@ const VALID_PROD_ENV = {
   PROMPTPAY_ID: '0812345678',
   BUNNY_LIBRARY_ID: '12345',
   BUNNY_STREAM_TOKEN_KEY: 'bunny_token_secret_123',
+  TURNSTILE_SECRET: 'turnstile_secret_123',
+  TURNSTILE_HOSTNAMES: 'milerdev.com,www.milerdev.com',
 } as const;
 
 describe('production startup env validation', () => {
@@ -157,6 +159,8 @@ describe('production startup env validation', () => {
     expect(mocks.logEvent).toHaveBeenCalledWith('runtime.env.promptpay_id_missing', 'warn');
     expect(mocks.logEvent).toHaveBeenCalledWith('runtime.env.bunny_library_id_missing', 'warn');
     expect(mocks.logEvent).toHaveBeenCalledWith('runtime.env.bunny_stream_token_key_missing', 'warn');
-    expect(mocks.logEvent).toHaveBeenCalledTimes(10);
+    expect(mocks.logEvent).toHaveBeenCalledWith('runtime.env.turnstile_secret_missing', 'warn');
+    expect(mocks.logEvent).toHaveBeenCalledWith('runtime.env.turnstile_hostnames_missing', 'warn');
+    expect(mocks.logEvent).toHaveBeenCalledTimes(12);
   });
 });
