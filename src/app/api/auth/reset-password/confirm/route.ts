@@ -1,10 +1,9 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getAffectedRows } from '@/lib/db/compat';
-import { users } from '@/lib/db/schema';
+import { authSessions, users } from '@/lib/db/schema';
 import { eq, and, gt, isNull, sql } from 'drizzle-orm';
 import { hashNewPassword } from '@/lib/auth/password-storage';
-import { revokeUserAuthSessions } from '@/lib/auth/revoked-sessions';
 import { z } from 'zod';
 import { getClientThrottleKey, rateLimits, rateLimitResponse } from '@/lib/security/rate-limit';
 import {
@@ -84,27 +83,30 @@ export async function POST(request: Request) {
         // Hash new password and clear reset token
         const passwordHash = await hashNewPassword(newPassword);
 
-        const updateResult = await db
-            .update(users)
-            .set({
-                passwordHash,
-                resetToken: null,
-                resetExpires: null,
-                sessionVersion: sql`${users.sessionVersion} + 1`,
-                updatedAt: new Date(),
-            })
-            .where(and(
-                eq(users.id, user.id),
-                eq(users.resetToken, tokenHash),
-                gt(users.resetExpires, new Date()),
-                isNull(users.deactivatedAt)
-            ));
+        const [updateResult] = await db.batch([
+            db
+                .update(users)
+                .set({
+                    passwordHash,
+                    resetToken: null,
+                    resetExpires: null,
+                    sessionVersion: sql`${users.sessionVersion} + 1`,
+                    updatedAt: new Date(),
+                })
+                .where(and(
+                    eq(users.id, user.id),
+                    eq(users.resetToken, tokenHash),
+                    gt(users.resetExpires, new Date()),
+                    isNull(users.deactivatedAt)
+                )),
+            db
+                .delete(authSessions)
+                .where(eq(authSessions.userId, user.id)),
+        ]);
 
         if (getAffectedRows(updateResult) !== 1) {
             return invalidResetLinkResponse();
         }
-
-        await revokeUserAuthSessions(user.id).catch(() => undefined);
 
         return NextResponse.json({
             message: 'ตั้งรหัสผ่านใหม่สำเร็จ',

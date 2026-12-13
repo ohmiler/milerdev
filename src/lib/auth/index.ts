@@ -23,6 +23,44 @@ const EXPECTED_AUTH_ERROR_TYPES = new Set(['CredentialsSignin', 'MissingCSRF']);
 const SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
 const SESSION_UPDATE_AGE_SECONDS = 24 * 60 * 60;
 
+// Better Auth mounts many default endpoints (e.g. /update-user, /get-session, /get-access-token)
+// that bypass MilerDev's profile validation, rate limits, and 24h admin session ceiling.
+// Keep them disabled at the router level in addition to the route handler allowlist.
+export const DISABLED_BETTER_AUTH_PATHS = [
+    '/update-user',
+    '/update-session',
+    '/get-session',
+    '/list-sessions',
+    '/revoke-session',
+    '/revoke-sessions',
+    '/revoke-other-sessions',
+    '/link-social',
+    '/unlink-account',
+    '/list-accounts',
+    '/get-access-token',
+    '/refresh-token',
+    '/account-info',
+    '/sign-up/email',
+    '/sign-in/email',
+    '/change-email',
+    '/delete-user',
+    '/request-password-reset',
+    '/verify-password',
+    '/send-verification-email',
+    '/verify-email',
+] as const;
+
+export function stripPersistedOAuthTokens<T extends Record<string, unknown>>(account: T): T {
+    return {
+        ...account,
+        accessToken: null,
+        refreshToken: null,
+        idToken: null,
+        accessTokenExpiresAt: null,
+        refreshTokenExpiresAt: null,
+    };
+}
+
 function isLocalHttpUrl(rawUrl: string | undefined): boolean {
     if (!rawUrl) return false;
     try {
@@ -219,6 +257,7 @@ export const authServer = betterAuth({
     appName: 'MilerDev',
     basePath: '/api/auth',
     baseURL: resolveAuthBaseUrl(),
+    disabledPaths: [...DISABLED_BETTER_AUTH_PATHS],
     secret:
         process.env.AUTH_SECRET
         || process.env.BETTER_AUTH_SECRET
@@ -263,6 +302,7 @@ export const authServer = betterAuth({
         },
     },
     account: {
+        updateAccountOnSignIn: false,
         accountLinking: {
             enabled: false,
         },
@@ -290,7 +330,12 @@ export const authServer = betterAuth({
         user: {
             create: {
                 before: async (user) => {
-                    if (user.emailVerified && !(user as Record<string, unknown>).emailVerifiedAt) {
+                    // Only social sign-ups (Google) flow through Better Auth's user creation hook.
+                    // Reject unverified provider emails before persisting a new account.
+                    if (user.emailVerified !== true) {
+                        return false;
+                    }
+                    if (!(user as Record<string, unknown>).emailVerifiedAt) {
                         return {
                             data: {
                                 ...user,
@@ -300,6 +345,18 @@ export const authServer = betterAuth({
                     }
                     return { data: user };
                 },
+            },
+        },
+        account: {
+            create: {
+                before: async (account) => ({
+                    data: stripPersistedOAuthTokens(account),
+                }),
+            },
+            update: {
+                before: async (account) => ({
+                    data: stripPersistedOAuthTokens(account),
+                }),
             },
         },
         session: {

@@ -27,8 +27,29 @@ function normalizeGoogleIssuer(request: NextRequest): NextRequest {
     }) as NextRequest;
 }
 
+const ALLOWED_DELEGATED_GET_PATHS = new Set([
+    '/api/auth/callback/google',
+    '/api/auth/error',
+]);
+
+const ALLOWED_DELEGATED_POST_PATHS = new Set([
+    '/api/auth/credentials/signin',
+    '/api/auth/sign-in/social',
+    '/api/auth/sign-out',
+    '/api/auth/callback/google',
+]);
+
+function notFoundResponse() {
+    return NextResponse.json(
+        { error: 'Not found' },
+        { status: 404 },
+    );
+}
+
 export async function GET(request: NextRequest) {
-    if (request.nextUrl.pathname === '/api/auth/session') {
+    const pathname = request.nextUrl.pathname;
+
+    if (pathname === '/api/auth/session') {
         const session = await auth(request.headers);
         return NextResponse.json(session, {
             headers: {
@@ -38,9 +59,17 @@ export async function GET(request: NextRequest) {
         });
     }
 
+    if (!ALLOWED_DELEGATED_GET_PATHS.has(pathname)) {
+        return notFoundResponse();
+    }
+
     return handlers.GET(normalizeGoogleIssuer(request));
 }
 
 export async function POST(request: NextRequest) {
+    if (!ALLOWED_DELEGATED_POST_PATHS.has(request.nextUrl.pathname)) {
+        return notFoundResponse();
+    }
+
     return handlers.POST(normalizeGoogleIssuer(request));
 }

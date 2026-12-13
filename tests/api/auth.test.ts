@@ -75,6 +75,9 @@ const mockDbState = {
     updateWhere: null as SQL | null,
     updateWhereArgs: [] as unknown[],
     updateAffectedRows: 1,
+    deleteCalled: false,
+    batchCalled: false,
+    batchError: null as Error | null,
 };
 
 vi.mock('@/lib/db', () => ({
@@ -105,6 +108,19 @@ vi.mock('@/lib/db', () => ({
                     }),
                 };
             }),
+        }),
+        delete: vi.fn().mockReturnValue({
+            where: vi.fn().mockImplementation(() => {
+                mockDbState.deleteCalled = true;
+                return Promise.resolve([{ affectedRows: 1 }]);
+            }),
+        }),
+        batch: vi.fn().mockImplementation(async (queries: Promise<unknown>[]) => {
+            mockDbState.batchCalled = true;
+            if (mockDbState.batchError) {
+                throw mockDbState.batchError;
+            }
+            return Promise.all(queries);
         }),
         query: {
             users: { findFirst: vi.fn() },
@@ -148,6 +164,9 @@ describe('POST /api/auth/reset-password', () => {
         mockDbState.updateWhere = null;
         mockDbState.updateWhereArgs = [];
         mockDbState.updateAffectedRows = 1;
+        mockDbState.deleteCalled = false;
+        mockDbState.batchCalled = false;
+        mockDbState.batchError = null;
         mockedRateLimit.mockReset().mockResolvedValue({ success: true, remaining: 10, resetTime: Date.now() + 60000 });
     });
 
@@ -432,6 +451,9 @@ describe('POST /api/auth/reset-password/confirm', () => {
         mockDbState.updateWhere = null;
         mockDbState.updateWhereArgs = [];
         mockDbState.updateAffectedRows = 1;
+        mockDbState.deleteCalled = false;
+        mockDbState.batchCalled = false;
+        mockDbState.batchError = null;
         mockedRateLimit.mockReset().mockResolvedValue({ success: true, remaining: 10, resetTime: Date.now() + 60000 });
     });
 
@@ -479,6 +501,19 @@ describe('POST /api/auth/reset-password/confirm', () => {
         expect(mockDbState.updateSet).toHaveProperty('resetExpires', null);
         expect(mockDbState.updateSet).toHaveProperty('passwordHash');
         expect(mockDbState.updateSet).toHaveProperty('sessionVersion');
+        expect(mockDbState.batchCalled).toBe(true);
+        expect(mockDbState.deleteCalled).toBe(true);
+    });
+
+    it('returns 500 and logs when atomic password reset + session revocation batch fails', async () => {
+        const failure = new Error('d1 batch failed');
+        mockDbState.selectResult = [{ id: 'user-1', resetToken: VALID_TOKEN, resetExpires: new Date(Date.now() + 3600000), deactivatedAt: null }];
+        mockDbState.batchError = failure;
+
+        const res = await callResetConfirm({ token: VALID_TOKEN, newPassword: 'NewPassphrase123!' });
+
+        expect(res.status).toBe(500);
+        expect(mockedLogError).toHaveBeenCalledWith(failure, { action: 'auth.reset_password.confirm_failed' });
     });
 
     it('should reject a reset token that loses the conditional consume race', async () => {
@@ -555,6 +590,9 @@ describe('POST /api/auth/change-password', () => {
         mockDbState.updateSet = null;
         mockDbState.updateWhere = null;
         mockDbState.updateAffectedRows = 1;
+        mockDbState.deleteCalled = false;
+        mockDbState.batchCalled = false;
+        mockDbState.batchError = null;
         mockedRateLimit.mockReset().mockResolvedValue({ success: true, remaining: 10, resetTime: Date.now() + 60000 });
     });
 
@@ -783,5 +821,40 @@ describe('POST /api/auth/change-password', () => {
         mockedRateLimit.mockResolvedValue({ success: false, remaining: 0, resetTime: Date.now() + 60000 });
         const res = await callChangePassword({ currentPassword: 'Old passphrase 1234!', newPassword: 'New passphrase 1234!' });
         expect(res.status).toBe(429);
+    });
+
+    it('atomically updates password and revokes auth sessions via db.batch', async () => {
+        mockedAuth.mockResolvedValue({
+            user: { id: 'user-1', role: 'student' },
+            expires: new Date(Date.now() + 86400000).toISOString(),
+        } as never);
+        mockDbState.selectResult = [{ id: 'user-1', passwordHash: '$2a$12$existing', deactivatedAt: null }];
+        mockedBcrypt.verifyPassword
+            .mockResolvedValueOnce(true as never)
+            .mockResolvedValueOnce(false as never);
+
+        const res = await callChangePassword({ currentPassword: 'Old passphrase 1234!', newPassword: 'New passphrase 1234!' });
+
+        expect(res.status).toBe(200);
+        expect(mockDbState.batchCalled).toBe(true);
+        expect(mockDbState.deleteCalled).toBe(true);
+    });
+
+    it('returns 500 and logs when atomic password change + session revocation batch fails', async () => {
+        const failure = new Error('d1 batch failed');
+        mockedAuth.mockResolvedValue({
+            user: { id: 'user-1', role: 'student' },
+            expires: new Date(Date.now() + 86400000).toISOString(),
+        } as never);
+        mockDbState.selectResult = [{ id: 'user-1', passwordHash: '$2a$12$existing', deactivatedAt: null }];
+        mockedBcrypt.verifyPassword
+            .mockResolvedValueOnce(true as never)
+            .mockResolvedValueOnce(false as never);
+        mockDbState.batchError = failure;
+
+        const res = await callChangePassword({ currentPassword: 'Old passphrase 1234!', newPassword: 'New passphrase 1234!' });
+
+        expect(res.status).toBe(500);
+        expect(mockedLogError).toHaveBeenCalledWith(failure, { action: 'auth.change_password.handler_failed' });
     });
 });
