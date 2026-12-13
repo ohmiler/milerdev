@@ -59,6 +59,8 @@ const RECOMMENDED_PRODUCTION_VARS = [
   ['PROMPTPAY_ID', 'runtime.env.promptpay_id_missing'],
   ['BUNNY_LIBRARY_ID', 'runtime.env.bunny_library_id_missing'],
   ['BUNNY_STREAM_TOKEN_KEY', 'runtime.env.bunny_stream_token_key_missing'],
+  ['TURNSTILE_SECRET', 'runtime.env.turnstile_secret_missing'],
+  ['TURNSTILE_HOSTNAMES', 'runtime.env.turnstile_hostnames_missing'],
 ] as const;
 
 /**

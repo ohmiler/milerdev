@@ -31,7 +31,7 @@ describe('Cloudflare Turnstile server-side verification', () => {
     vi.unstubAllEnvs();
   });
 
-  it('skips verification and hides sitekey when TURNSTILE_SECRET is not configured', async () => {
+  it('skips verification and hides sitekey when TURNSTILE_SECRET is not configured outside production', async () => {
     expect(isTurnstileEnabled()).toBe(false);
     expect(getPublicTurnstileSiteKey()).toBeNull();
 
@@ -41,6 +41,42 @@ describe('Cloudflare Turnstile server-side verification', () => {
       clientIp: '203.0.113.10',
     });
     expect(result).toEqual({ ok: true, skipped: true });
+    expect(mocks.logError).not.toHaveBeenCalled();
+  });
+
+  it('fails closed and logs an error when TURNSTILE_SECRET is missing in production', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://milerdev.com');
+
+    const result = await verifyTurnstileToken({
+      token: 'any-token',
+      expectedAction: 'register',
+      clientIp: '203.0.113.10',
+    });
+
+    expect(result).toEqual({ ok: false, reason: 'missing_secret' });
+    expect(mocks.logError).toHaveBeenCalledWith(
+      expect.any(Error),
+      { action: 'security.turnstile.secret_missing' },
+    );
+  });
+
+  it('still skips missing TURNSTILE_SECRET in local E2E and loopback production builds', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://milerdev.com');
+    vi.stubEnv('E2E_LOCAL_MODE', '1');
+
+    expect(
+      await verifyTurnstileToken({ token: undefined, expectedAction: 'contact' }),
+    ).toEqual({ ok: true, skipped: true });
+
+    vi.stubEnv('E2E_LOCAL_MODE', '');
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'http://127.0.0.1:3100');
+
+    expect(
+      await verifyTurnstileToken({ token: undefined, expectedAction: 'forgot-password' }),
+    ).toEqual({ ok: true, skipped: true });
+    expect(mocks.logError).not.toHaveBeenCalled();
   });
 
   it('returns the configured or default public sitekey when TURNSTILE_SECRET is set', () => {
