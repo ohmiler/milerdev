@@ -1,10 +1,9 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getAffectedRows } from '@/lib/db/compat';
-import { users } from '@/lib/db/schema';
+import { authSessions, users } from '@/lib/db/schema';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { hashNewPassword, verifyPassword } from '@/lib/auth/password-storage';
-import { revokeUserAuthSessions } from '@/lib/auth/revoked-sessions';
 import { z } from 'zod';
 import { newPasswordSchema } from '@/lib/auth/password-validation';
 import { PasswordSecurityError } from '@/lib/auth/password-errors';
@@ -151,20 +150,25 @@ export async function POST(request: Request) {
             );
         }
 
-        const updateResult = await db
-            .update(users)
-            .set({
-                passwordHash: newHash,
-                resetToken: null,
-                resetExpires: null,
-                sessionVersion: sql`${users.sessionVersion} + 1`,
-                updatedAt: new Date(),
-            })
-            .where(and(
-                eq(users.id, session.user.id),
-                eq(users.passwordHash, user.passwordHash),
-                isNull(users.deactivatedAt),
-            ));
+        const [updateResult] = await db.batch([
+            db
+                .update(users)
+                .set({
+                    passwordHash: newHash,
+                    resetToken: null,
+                    resetExpires: null,
+                    sessionVersion: sql`${users.sessionVersion} + 1`,
+                    updatedAt: new Date(),
+                })
+                .where(and(
+                    eq(users.id, session.user.id),
+                    eq(users.passwordHash, user.passwordHash),
+                    isNull(users.deactivatedAt),
+                )),
+            db
+                .delete(authSessions)
+                .where(eq(authSessions.userId, session.user.id)),
+        ]);
 
         if (getAffectedRows(updateResult) !== 1) {
             return NextResponse.json(
@@ -172,8 +176,6 @@ export async function POST(request: Request) {
                 { status: 409 }
             );
         }
-
-        await revokeUserAuthSessions(session.user.id).catch(() => undefined);
 
         return NextResponse.json({ message: 'เปลี่ยนรหัสผ่านสำเร็จ' });
     } catch (error) {

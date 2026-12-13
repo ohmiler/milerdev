@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { auth, handlers } from '@/lib/auth';
+import { handlers } from '@/lib/auth';
 import { normalizeGoogleCallbackIssuer } from '@/lib/auth/google';
 
 function normalizeGoogleIssuer(request: NextRequest): NextRequest {
@@ -27,20 +27,31 @@ function normalizeGoogleIssuer(request: NextRequest): NextRequest {
     }) as NextRequest;
 }
 
-export async function GET(request: NextRequest) {
-    if (request.nextUrl.pathname === '/api/auth/session') {
-        const session = await auth(request.headers);
-        return NextResponse.json(session, {
-            headers: {
-                'Cache-Control': 'private, no-store',
-                Vary: 'Cookie',
-            },
-        });
-    }
+function notFoundResponse() {
+    return NextResponse.json(
+        { error: 'Not found' },
+        { status: 404 },
+    );
+}
 
-    return handlers.GET(normalizeGoogleIssuer(request));
+export async function GET(request: NextRequest) {
+    switch (request.nextUrl.pathname) {
+        case '/api/auth/callback/google':
+        case '/api/auth/error':
+            return handlers.GET(normalizeGoogleIssuer(request));
+        default:
+            return notFoundResponse();
+    }
 }
 
 export async function POST(request: NextRequest) {
-    return handlers.POST(normalizeGoogleIssuer(request));
+    switch (request.nextUrl.pathname) {
+        case '/api/auth/credentials/signin':
+        case '/api/auth/sign-in/social':
+        case '/api/auth/sign-out':
+        case '/api/auth/callback/google':
+            return handlers.POST(normalizeGoogleIssuer(request));
+        default:
+            return notFoundResponse();
+    }
 }

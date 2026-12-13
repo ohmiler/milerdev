@@ -9,9 +9,11 @@ vi.mock('@/lib/error-handler', () => ({ logError: mocks.logError }));
 
 import {
     authServer,
+    DISABLED_BETTER_AUTH_PATHS,
     logAuthError,
     normalizeAuthErrorType,
     shouldUseSecureAuthCookies,
+    stripPersistedOAuthTokens,
 } from '@/lib/auth';
 import {
     ADMIN_MAX_SESSION_AGE_SECONDS,
@@ -28,9 +30,104 @@ describe('Better Auth configuration and security policy', () => {
         vi.unstubAllEnvs();
     });
 
-    it('configures Better Auth on /api/auth with implicit account linking disabled', () => {
+    it('configures Better Auth on /api/auth with implicit account linking disabled and unused endpoints blocked', () => {
         expect(authServer.options.basePath).toBe('/api/auth');
         expect(authServer.options.account?.accountLinking?.enabled).toBe(false);
+        expect(authServer.options.account?.updateAccountOnSignIn).toBe(false);
+        expect(authServer.options.disabledPaths).toEqual(expect.arrayContaining([
+            '/update-user',
+            '/get-session',
+            '/list-sessions',
+            '/get-access-token',
+            '/refresh-token',
+            '/link-social',
+            '/unlink-account',
+            '/sign-up/email',
+            '/sign-in/email',
+        ]));
+        expect(authServer.options.disabledPaths).toEqual([...DISABLED_BETTER_AUTH_PATHS]);
+    });
+
+    it('strips plaintext OAuth tokens before persisting accounts', async () => {
+        const stripped = stripPersistedOAuthTokens({
+            id: 'acc-1',
+            userId: 'user-1',
+            providerId: 'google',
+            accountId: 'google-sub-1',
+            accessToken: 'ya29.secret-access',
+            refreshToken: '1//secret-refresh',
+            idToken: 'eyJ.secret-id',
+            accessTokenExpiresAt: new Date(),
+            refreshTokenExpiresAt: new Date(),
+        });
+
+        expect(stripped.accessToken).toBeNull();
+        expect(stripped.refreshToken).toBeNull();
+        expect(stripped.idToken).toBeNull();
+        expect(stripped.accessTokenExpiresAt).toBeNull();
+        expect(stripped.refreshTokenExpiresAt).toBeNull();
+        expect(stripped.accountId).toBe('google-sub-1');
+
+        const accountCreateBefore = authServer.options.databaseHooks?.account?.create?.before;
+        const accountUpdateBefore = authServer.options.databaseHooks?.account?.update?.before;
+        expect(accountCreateBefore).toBeTypeOf('function');
+        expect(accountUpdateBefore).toBeTypeOf('function');
+
+        const createResult = await accountCreateBefore!(
+            {
+                id: 'acc-1',
+                userId: 'user-1',
+                providerId: 'google',
+                accountId: 'google-sub-1',
+                accessToken: 'secret',
+                refreshToken: 'secret',
+                idToken: 'secret',
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            } as never,
+        );
+        expect(createResult).toMatchObject({
+            data: {
+                accessToken: null,
+                refreshToken: null,
+                idToken: null,
+            },
+        });
+    });
+
+    it('rejects unverified social sign-ups in the user create hook and stamps emailVerifiedAt for verified ones', async () => {
+        const userCreateBefore = authServer.options.databaseHooks?.user?.create?.before;
+        expect(userCreateBefore).toBeTypeOf('function');
+
+        const unverified = await userCreateBefore!(
+            {
+                id: 'user-unverified',
+                email: 'unverified@example.test',
+                name: 'Unverified',
+                emailVerified: false,
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            } as never,
+        );
+        expect(unverified).toBe(false);
+
+        const verified = await userCreateBefore!(
+            {
+                id: 'user-verified',
+                email: 'verified@example.test',
+                name: 'Verified',
+                emailVerified: true,
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            } as never,
+        );
+        expect(verified).toMatchObject({
+            data: {
+                email: 'verified@example.test',
+                emailVerified: true,
+                emailVerifiedAt: expect.any(Date),
+            },
+        });
     });
 
     it('uses secure auth cookies in production except on loopback HTTP URLs', () => {

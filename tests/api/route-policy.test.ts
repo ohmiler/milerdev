@@ -22,6 +22,7 @@ const MANIFEST: Record<string, RouteClass> = {
     'auth/register/route.ts': 'public',
     'auth/reset-password/confirm/route.ts': 'public',
     'auth/reset-password/route.ts': 'public',
+    'auth/session/route.ts': 'public',
     'bundles/enroll/route.ts': 'auth',
     'bundles/route.ts': 'public',
     'bundles/slip/verify/route.ts': 'auth',

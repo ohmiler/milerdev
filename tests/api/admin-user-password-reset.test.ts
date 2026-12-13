@@ -7,6 +7,9 @@ const mocks = vi.hoisted(() => ({
     selectLimit: vi.fn(),
     updateSet: null as Record<string, unknown> | null,
     affectedRows: 1,
+    deleteCalled: false,
+    batchCalled: false,
+    batchError: null as Error | null,
 }));
 
 vi.mock('@/lib/auth/helpers', () => ({ requireAdmin: mocks.requireAdmin }));
@@ -30,6 +33,19 @@ vi.mock('@/lib/db', () => ({
                 };
             }),
         }),
+        delete: vi.fn().mockReturnValue({
+            where: vi.fn().mockImplementation(() => {
+                mocks.deleteCalled = true;
+                return Promise.resolve([{ affectedRows: 1 }]);
+            }),
+        }),
+        batch: vi.fn().mockImplementation(async (queries: Promise<unknown>[]) => {
+            mocks.batchCalled = true;
+            if (mocks.batchError) {
+                throw mocks.batchError;
+            }
+            return Promise.all(queries);
+        }),
     },
 }));
 
@@ -38,6 +54,9 @@ describe('Admin user password reset lifecycle contract', () => {
         vi.clearAllMocks();
         mocks.updateSet = null;
         mocks.affectedRows = 1;
+        mocks.deleteCalled = false;
+        mocks.batchCalled = false;
+        mocks.batchError = null;
         mocks.requireAdmin.mockResolvedValue({
             session: {
                 user: { id: 'admin-a', role: 'admin' },
@@ -72,6 +91,8 @@ describe('Admin user password reset lifecycle contract', () => {
         });
         expect(mocks.updateSet).toHaveProperty('sessionVersion');
         expect(mocks.updateSet).not.toHaveProperty('deactivatedAt');
+        expect(mocks.batchCalled).toBe(true);
+        expect(mocks.deleteCalled).toBe(true);
         expect(mocks.logAudit).toHaveBeenCalledWith(expect.objectContaining({
             entityId: 'student-a',
             newValue: expect.not.stringContaining('student@example.test'),

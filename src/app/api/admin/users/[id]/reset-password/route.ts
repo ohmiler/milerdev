@@ -3,10 +3,9 @@ import { logError } from '@/lib/error-handler';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
 import { getAffectedRows } from '@/lib/db/compat';
-import { users } from '@/lib/db/schema';
+import { authSessions, users } from '@/lib/db/schema';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import { hashNewPassword } from '@/lib/auth/password-storage';
-import { revokeUserAuthSessions } from '@/lib/auth/revoked-sessions';
 import { newPasswordSchema } from '@/lib/auth/password-validation';
 import { PasswordSecurityError } from '@/lib/auth/password-errors';
 import { z } from 'zod';
@@ -62,18 +61,26 @@ export async function POST(request: Request, { params }: RouteParams) {
       );
     }
 
-    // Hash and update password
+    // Hash and update password atomically with session revocation
     const hashedPassword = await hashNewPassword(newPassword);
-    const updateResult = await db
-      .update(users)
-      .set({
-        passwordHash: hashedPassword,
-        resetToken: null,
-        resetExpires: null,
-        sessionVersion: sql`${users.sessionVersion} + 1`,
-        updatedAt: new Date(),
-      })
-      .where(and(eq(users.id, id), ne(users.role, 'admin')));
+    const [updateResult] = await db.batch([
+      db
+        .update(users)
+        .set({
+          passwordHash: hashedPassword,
+          resetToken: null,
+          resetExpires: null,
+          sessionVersion: sql`${users.sessionVersion} + 1`,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(users.id, id), ne(users.role, 'admin'))),
+      db
+        .delete(authSessions)
+        .where(and(
+          eq(authSessions.userId, id),
+          sql`EXISTS (SELECT 1 FROM users WHERE id = ${id} AND role != 'admin')`,
+        )),
+    ]);
 
     if (getAffectedRows(updateResult) !== 1) {
       return NextResponse.json(
@@ -81,8 +88,6 @@ export async function POST(request: Request, { params }: RouteParams) {
         { status: 409 }
       );
     }
-
-    await revokeUserAuthSessions(id).catch(() => undefined);
 
     await logAudit({
       userId: session.user.id,
