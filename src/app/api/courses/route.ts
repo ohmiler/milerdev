@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { courses, users, lessons, courseTags, tags } from "@/lib/db/schema";
-import { eq, desc, asc, and, count, like, gt, sql } from "drizzle-orm";
+import { eq, desc, asc, and, count, gt, sql } from "drizzle-orm";
 import { checkRateLimit, getClientThrottleKey, rateLimits, rateLimitResponse } from "@/lib/security/rate-limit";
 import { logError } from '@/lib/error-handler';
 
@@ -16,7 +16,7 @@ export async function GET(request: Request) {
         const { searchParams } = new URL(request.url);
         const page = Math.max(1, parseInt(searchParams.get("page") || "1") || 1);
         const limit = Math.min(50, Math.max(1, parseInt(searchParams.get("limit") || "12") || 12));
-        const search = searchParams.get("search") || "";
+        const search = (searchParams.get("search") || "").trim().slice(0, 100);
         const priceFilter = searchParams.get("price") || "all";
         const tagSlug = searchParams.get("tag") || "all";
         const sort = searchParams.get("sort") || "newest";
@@ -26,7 +26,8 @@ export async function GET(request: Request) {
         const conditions = [eq(courses.status, "published")];
         
         if (search) {
-            conditions.push(like(courses.title, `%${search}%`));
+            const escapedSearch = search.replace(/[\\%_]/g, "\\$&");
+            conditions.push(sql`${courses.title} LIKE ${`%${escapedSearch}%`} ESCAPE '\\'`);
         }
 
         if (priceFilter === "free") {

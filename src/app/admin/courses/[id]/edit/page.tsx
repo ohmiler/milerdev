@@ -334,7 +334,7 @@ export default function EditCoursePage() {
           <>
             <Button asChild variant="outline"><Link href="/admin/courses"><ArrowLeft data-icon="inline-start" aria-hidden />คอร์สทั้งหมด</Link></Button>
             <Button asChild variant="outline"><Link href={`/admin/courses/${courseId}/lessons`}>จัดการบทเรียน</Link></Button>
-            {isPublished ? <Button asChild variant="outline"><Link href={`/courses/${normalizedSlug}`} target="_blank">ดูหน้าเว็บ<ExternalLink data-icon="inline-end" aria-hidden /></Link></Button> : null}
+            {isPublished ? <Button asChild variant="outline"><Link href={`/courses/${encodeURIComponent(normalizedSlug)}`} target="_blank" rel="noopener noreferrer">ดูหน้าเว็บ<ExternalLink data-icon="inline-end" aria-hidden /></Link></Button> : null}
           </>
         }
         meta={
