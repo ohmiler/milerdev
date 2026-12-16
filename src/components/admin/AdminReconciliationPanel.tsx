@@ -417,7 +417,7 @@ export default function AdminReconciliationPanel({
                   <TableCell className="text-center tabular-nums text-muted-foreground" data-label="ลองซ้ำ">{payment.retryCount || 0}</TableCell>
                   <TableCell className="max-md:col-span-2" data-label="จัดการ">
                     <div className="flex justify-end gap-2 max-md:justify-start max-md:pt-1">
-                      {payment.status === 'verifying' || payment.status === 'failed' ? (
+                      {payment.status === 'pending' || payment.status === 'verifying' || payment.status === 'failed' ? (
                         <>
                           <Button size="sm" variant="outline" disabled={showingStaleRows} onClick={() => openAction({ type: 'single', payment, action: 'approve' })}>อนุมัติ</Button>
                           <Button size="sm" variant="destructive" disabled={showingStaleRows} onClick={() => openAction({ type: 'single', payment, action: 'reject' })}>ปฏิเสธ</Button>

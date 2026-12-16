@@ -128,10 +128,18 @@ describe('GET /api/admin/reconciliation/[paymentId]', () => {
     expect((await (await get()).json()).payment.transactionReference).toBe('REF123');
   });
 
+  it('allows a decision for a pending PromptPay payment (e.g. after a rejected slip releases the intent)', async () => {
+    mocks.selectResults.push([{ ...basePayment, status: 'pending' }], [{ enrolled: 0 }], []);
+
+    const body = await (await get()).json();
+
+    expect(body.payment.status).toBe('pending');
+    expect(body.decision).toEqual({ canDecide: true, maxRetries: 5 });
+  });
+
   it.each([
     ['completed payment', { status: 'completed' }],
     ['refunded payment', { status: 'refunded' }],
-    ['pending payment', { status: 'pending' }],
     ['non-PromptPay payment', { method: 'stripe' }],
     ['payment with all retries used', { retryCount: 5 }],
   ])('does not allow a decision for a %s', async (_label, override) => {

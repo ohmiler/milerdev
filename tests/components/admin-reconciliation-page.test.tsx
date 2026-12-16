@@ -356,6 +356,28 @@ describe('Admin reconciliation queue states', () => {
       expect(confirmButton().disabled).toBe(true);
     });
 
+    it('allows approving or rejecting a pending PromptPay payment from the pending tab', async () => {
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.startsWith('/api/admin/reconciliation/payment-001')) {
+          return new Response(JSON.stringify(detail({ status: 'pending', retryCount: 0 })), { status: 200 });
+        }
+        return okResponse(makePayments(1, 'pending'), { ...summary, pending: 1 });
+      });
+
+      navigation.searchParams = new URLSearchParams('status=pending');
+      render(<ReconciliationPage />);
+      await screen.findByText('คอร์ส 1');
+
+      expect(screen.getByRole('button', { name: 'ปฏิเสธ' })).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'อนุมัติ' }));
+      fireEvent.change(await screen.findByLabelText('เหตุผลและหลักฐาน'), { target: { value: 'ตรวจยอดโอนในบัญชีแล้ว' } });
+
+      expect(await screen.findByText(/ระบบไม่เก็บรูปสลิป/)).toBeTruthy();
+      await waitFor(() => expect(confirmButton().disabled).toBe(false));
+      navigation.searchParams = new URLSearchParams();
+    });
+
     it('blocks the decision when the retry limit is used up', async () => {
       respond(() => new Response(JSON.stringify(detail({ retryCount: 5 }, { canDecide: false, maxRetries: 5 })), { status: 200 }));
 

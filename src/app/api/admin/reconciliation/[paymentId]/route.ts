@@ -93,7 +93,7 @@ export async function GET(
             })),
             decision: {
                 canDecide: payment.method === 'promptpay'
-                    && (payment.status === 'verifying' || payment.status === 'failed')
+                    && (payment.status === 'pending' || payment.status === 'verifying' || payment.status === 'failed')
                     && retryCount < MAX_RECONCILIATION_RETRIES,
                 maxRetries: MAX_RECONCILIATION_RETRIES,
             },
