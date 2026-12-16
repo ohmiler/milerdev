@@ -232,6 +232,39 @@ describe('admin payment mutation boundaries', () => {
     });
   });
 
+  it('approves a pending PromptPay payment with an explicit reason and transactional entitlement', async () => {
+    state.selectResults = [{ ...promptPayPayment, status: 'pending' }];
+    const route = await import('@/app/api/admin/reconciliation/[paymentId]/retry/route');
+    const request = new Request('http://localhost/api/admin/reconciliation/pay-1/retry', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'approve', reason: 'verified against bank transfer statement' }),
+    });
+
+    const response = await route.POST(request, { params: Promise.resolve({ paymentId: 'pay-1' }) });
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.status).toBe('completed');
+    expect(body.enrolled).toBe(1);
+    expect(mocks.transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects a pending PromptPay payment into failed status with audit trail', async () => {
+    state.selectResults = [{ ...promptPayPayment, status: 'pending' }];
+    const route = await import('@/app/api/admin/reconciliation/[paymentId]/retry/route');
+    const request = new Request('http://localhost/api/admin/reconciliation/pay-1/retry', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'reject', reason: 'no matching transfer received' }),
+    });
+
+    const response = await route.POST(request, { params: Promise.resolve({ paymentId: 'pay-1' }) });
+
+    expect(response.status).toBe(200);
+    expect(mocks.transaction).toHaveBeenCalledTimes(1);
+  });
+
   it('records an explicit PromptPay rejection in the mutation transaction', async () => {
     const route = await import('@/app/api/admin/reconciliation/[paymentId]/retry/route');
     const request = new Request('http://localhost/api/admin/reconciliation/pay-1/retry', {

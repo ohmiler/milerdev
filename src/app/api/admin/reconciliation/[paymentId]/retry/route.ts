@@ -55,7 +55,7 @@ export async function POST(
         { status: 400 },
       );
     }
-    if (payment.status !== 'verifying' && payment.status !== 'failed') {
+    if (payment.status !== 'pending' && payment.status !== 'verifying' && payment.status !== 'failed') {
       return NextResponse.json(
         { error: `Cannot reconcile payment with status: ${payment.status}` },
         { status: 400 },
