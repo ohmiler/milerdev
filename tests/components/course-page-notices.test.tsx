@@ -47,7 +47,7 @@ describe('CoursePageNotices', () => {
 
   it('keeps /courses/[slug] configured for on-demand ISR without server searchParams', () => {
     const source = readFileSync(resolve(process.cwd(), 'src/app/courses/[slug]/page.tsx'), 'utf8');
-    expect(source).toContain('export const revalidate = 3600;');
+    expect(source).toContain('export const revalidate = 21600;');
     expect(source).toContain('export async function generateStaticParams()');
     expect(source).not.toMatch(/\bsearchParams\b/);
     expect(source).toContain('<CoursePageNotices />');

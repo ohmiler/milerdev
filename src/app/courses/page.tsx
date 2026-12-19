@@ -46,7 +46,8 @@ import { and, asc, avg, count, desc, eq, like, or, sql } from 'drizzle-orm';
 // A card shows at most two of the course's own learning outcomes, as on Home.
 const CARD_OUTCOMES = 2;
 const DEFAULT_CATALOG_LIMIT = 12;
-const DEFAULT_CATALOG_REVALIDATE_SECONDS = 300;
+// Revalidated on demand via COURSE_CATALOG_CACHE_TAG on admin course/bundle/tag/review edits.
+const DEFAULT_CATALOG_REVALIDATE_SECONDS = 3600;
 
 type Props = {
   searchParams?: Promise<CourseCatalogQueryInput>;
