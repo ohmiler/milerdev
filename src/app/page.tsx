@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import MainContent from '@/components/layout/MainContent';
 
-// Cache public Home HTML in Cloudflare KV ISR (revalidated on admin course/bundle/review edits).
-export const revalidate = 300;
+// Cache public Home HTML in Cloudflare KV ISR (revalidated on admin course/bundle/tag/review edits).
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
   alternates: {
