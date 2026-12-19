@@ -1,19 +1,22 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomBytes } from 'node:crypto';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
-import { courses } from '@/lib/db/schema';
+import { bundleCourses, bundles, courses } from '@/lib/db/schema';
 
 let db: typeof import('@/lib/db').db;
 let coursesRoute: typeof import('@/app/api/courses/route');
 let catalogSql: typeof import('@/lib/courses/catalog-sql');
+let publishedBundles: typeof import('@/lib/bundles/published-bundles');
 
 const suffix = randomBytes(6).toString('hex');
 const tag = `catalog-sql-${suffix}`;
 const createdCourseIds: string[] = [];
+const createdBundleIds: string[] = [];
 
 async function seedCourse(values: {
   key: string;
   price: string;
+  status?: 'draft' | 'published' | 'archived';
   promoPrice?: string | null;
   promoStartsAt?: Date | null;
   promoEndsAt?: Date | null;
@@ -28,9 +31,33 @@ async function seedCourse(values: {
     promoPrice: values.promoPrice ?? null,
     promoStartsAt: values.promoStartsAt ?? null,
     promoEndsAt: values.promoEndsAt ?? null,
-    status: 'published',
+    status: values.status ?? 'published',
   });
   createdCourseIds.push(id);
+  return id;
+}
+
+async function seedBundle(values: {
+  key: string;
+  courseIds: string[];
+}) {
+  const id = `bd-${suffix}-${values.key}`;
+  await db.insert(bundles).values({
+    id,
+    title: `${tag} Bundle ${values.key}`,
+    slug: `${tag}-bundle-${values.key}`,
+    price: '990.00',
+    status: 'published',
+  });
+  createdBundleIds.push(id);
+  for (const [index, courseId] of values.courseIds.entries()) {
+    await db.insert(bundleCourses).values({
+      id: `${id}-c${index}`,
+      bundleId: id,
+      courseId,
+      orderIndex: index,
+    });
+  }
   return id;
 }
 
@@ -40,6 +67,7 @@ beforeAll(async () => {
   ({ db } = await import('@/lib/db'));
   coursesRoute = await import('@/app/api/courses/route');
   catalogSql = await import('@/lib/courses/catalog-sql');
+  publishedBundles = await import('@/lib/bundles/published-bundles');
   await db.run(sql`SELECT 1`);
 
   const past = new Date(Date.now() - 86_400_000 * 7);
@@ -57,6 +85,9 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (!db) return;
+  if (createdBundleIds.length) {
+    await db.delete(bundles).where(inArray(bundles.id, createdBundleIds));
+  }
   if (createdCourseIds.length) {
     await db.delete(courses).where(inArray(courses.id, createdCourseIds));
   }
@@ -131,5 +162,24 @@ describe('Course catalog numeric price filtering & sorting on real SQLite/D1', (
       .orderBy(asc(courses.slug));
 
     expect(rows.map((row) => row.slug)).toEqual([`${tag}-literal-percent`]);
+  });
+
+  it('excludes published bundles containing draft, archived, or missing courses', async () => {
+    const pubA = await seedCourse({ key: 'bundle-pub-a', price: '590.00', status: 'published' });
+    const pubB = await seedCourse({ key: 'bundle-pub-b', price: '790.00', status: 'published' });
+    const draftCourse = await seedCourse({ key: 'bundle-draft', price: '790.00', status: 'draft' });
+    const archivedCourse = await seedCourse({ key: 'bundle-archived', price: '790.00', status: 'archived' });
+
+    await seedBundle({ key: 'valid', courseIds: [pubA, pubB] });
+    await seedBundle({ key: 'with-draft', courseIds: [pubA, draftCourse] });
+    await seedBundle({ key: 'with-archived', courseIds: [pubA, archivedCourse] });
+    await seedBundle({ key: 'empty', courseIds: [] });
+
+    const listed = await publishedBundles.getPublishedBundles(new Date());
+    const ownSlugs = listed
+      .map((bundle) => bundle.slug)
+      .filter((slug) => slug.startsWith(`${tag}-bundle-`));
+
+    expect(ownSlugs).toEqual([`${tag}-bundle-valid`]);
   });
 });

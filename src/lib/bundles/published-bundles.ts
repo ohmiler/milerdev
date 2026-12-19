@@ -2,6 +2,10 @@
 import { asc, count, eq, sql } from 'drizzle-orm';
 
 import {
+  requirePublishedBundleCourses,
+  type BundleCourseStatusRecord,
+} from '@/lib/commerce/bundle-commerce';
+import {
   deriveBundleDecisionFacts,
   type BundleCourseDecisionSource,
   type BundleDecisionFacts,
@@ -35,9 +39,11 @@ export async function getPublishedBundles(now: Date): Promise<PublishedBundle[]>
       description: bundles.description,
       price: bundles.price,
       createdAt: bundles.createdAt,
+      bundleCourseCourseId: bundleCourses.courseId,
       courseId: courses.id,
       courseTitle: courses.title,
       courseSlug: courses.slug,
+      courseStatus: courses.status,
       coursePrice: courses.price,
       coursePromoPrice: courses.promoPrice,
       coursePromoStartsAt: courses.promoStartsAt,
@@ -59,6 +65,8 @@ export async function getPublishedBundles(now: Date): Promise<PublishedBundle[]>
     description: string | null;
     price: string;
     courses: BundleCourseDecisionSource[];
+    courseStatuses: BundleCourseStatusRecord[];
+    hasMissingCourse: boolean;
   }>();
 
   for (const row of rows) {
@@ -69,7 +77,17 @@ export async function getPublishedBundles(now: Date): Promise<PublishedBundle[]>
       description: row.description,
       price: row.price,
       courses: [],
+      courseStatuses: [],
+      hasMissingCourse: false,
     };
+
+    if (row.bundleCourseCourseId && !row.courseId) {
+      existing.hasMissingCourse = true;
+    }
+
+    if (row.courseId && row.courseStatus) {
+      existing.courseStatuses.push({ id: row.courseId, status: row.courseStatus });
+    }
 
     if (
       row.courseId
@@ -97,15 +115,25 @@ export async function getPublishedBundles(now: Date): Promise<PublishedBundle[]>
     bundleMap.set(row.id, existing);
   }
 
-  return Array.from(bundleMap.values()).map((bundle) => ({
-    id: bundle.id,
-    slug: bundle.slug,
-    title: bundle.title,
-    description: bundle.description,
-    decisionFacts: deriveBundleDecisionFacts({
+  return Array.from(bundleMap.values())
+    .filter((bundle) => {
+      if (bundle.hasMissingCourse) return false;
+      try {
+        requirePublishedBundleCourses(bundle.courseStatuses);
+        return true;
+      } catch {
+        return false;
+      }
+    })
+    .map((bundle) => ({
+      id: bundle.id,
       slug: bundle.slug,
-      price: bundle.price,
-      courses: bundle.courses,
-    }, { now }),
-  }));
+      title: bundle.title,
+      description: bundle.description,
+      decisionFacts: deriveBundleDecisionFacts({
+        slug: bundle.slug,
+        price: bundle.price,
+        courses: bundle.courses,
+      }, { now }),
+    }));
 }
