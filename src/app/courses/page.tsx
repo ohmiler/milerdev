@@ -36,12 +36,13 @@ import {
   type CourseCatalogQueryInput,
   type CourseCatalogSort,
 } from '@/lib/courses/catalog-query';
+import { effectiveCoursePriceSql, escapeSqlLike } from '@/lib/courses/catalog-sql';
 import { buildCourseCatalogJsonLd, serializeJsonLd } from '@/lib/content/seo';
 import { formatPromotionEnd, type SitePromotion } from '@/lib/courses/promotion-display';
 import { displayTopicName } from '@/lib/courses/topic-name';
 import { pickHomeBundle } from '@/lib/home/bundle-offer';
 import { describePathStep, HOME_LEARNING_PATH_SLUGS, planHomeCourses } from '@/lib/home/course-plan';
-import { and, asc, avg, count, desc, eq, like, or, sql } from 'drizzle-orm';
+import { and, asc, avg, count, desc, eq, or, sql } from 'drizzle-orm';
 
 // A card shows at most two of the course's own learning outcomes, as on Home.
 const CARD_OUTCOMES = 2;
@@ -201,23 +202,17 @@ async function getCoursesPageRows(input: {
   const { page, limit, search, priceFilter, tagSlug, previewFilter, sort, now, includeCount } = input;
   const offset = (page - 1) * limit;
   const conditions = [eq(courses.status, 'published')];
-  const effectivePrice = sql<string>`CASE
-    WHEN ${courses.promoPrice} IS NOT NULL
-      AND (${courses.promoStartsAt} IS NULL OR ${courses.promoStartsAt} <= ${now})
-      AND (${courses.promoEndsAt} IS NULL OR ${courses.promoEndsAt} >= ${now})
-    THEN ${courses.promoPrice}
-    ELSE ${courses.price}
-  END`;
+  const effectivePrice = effectiveCoursePriceSql(now);
 
   if (search) {
-    const pattern = `%${search}%`;
+    const pattern = `%${escapeSqlLike(search)}%`;
     const searchCondition = or(
-      like(courses.title, pattern),
-      like(courses.summary, pattern),
+      sql`${courses.title} LIKE ${pattern} ESCAPE '\\'`,
+      sql`${courses.summary} LIKE ${pattern} ESCAPE '\\'`,
       sql`EXISTS (
         SELECT 1 FROM course_tags ct
         INNER JOIN tags t ON ct.tag_id = t.id
-        WHERE ct.course_id = ${courses.id} AND t.name LIKE ${pattern}
+        WHERE ct.course_id = ${courses.id} AND t.name LIKE ${pattern} ESCAPE '\\'
       )`,
     );
     if (searchCondition) conditions.push(searchCondition);
@@ -253,10 +248,10 @@ async function getCoursesPageRows(input: {
       orderBy = [asc(courses.createdAt)];
       break;
     case 'price-low':
-      orderBy = [asc(effectivePrice)];
+      orderBy = [asc(effectivePrice), desc(courses.createdAt)];
       break;
     case 'price-high':
-      orderBy = [desc(effectivePrice)];
+      orderBy = [desc(effectivePrice), desc(courses.createdAt)];
       break;
     default:
       orderBy = [asc(learningPathRank()), desc(courses.createdAt)];
