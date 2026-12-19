@@ -9,7 +9,19 @@ import { createId } from '@paralleldrive/cuid2';
 import { checkRateLimit, getClientThrottleKey, rateLimits, rateLimitResponse } from '@/lib/security/rate-limit';
 import { stripHtml } from '@/lib/security/sanitize';
 import { getCourseReviewStats } from '@/lib/courses/review-stats';
+import { revalidateCoursePages } from '@/lib/courses/revalidate';
 import { isDuplicateKeyError } from '@/lib/db/safe-insert';
+
+function sanitizeReviewComment(raw: string): string {
+  // stripHtml() returns HTML-escaped text ("&amp;", "&lt;", "&gt;"), which React text nodes
+  // would render literally. Decode back to plain text while preserving user line breaks.
+  return stripHtml(raw)
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+    .trim()
+    .slice(0, 2000);
+}
 
 type RouteParams = { params: Promise<{ slug: string }> };
 
@@ -91,7 +103,7 @@ export async function GET(request: Request, { params }: RouteParams) {
         .from(reviews)
         .leftJoin(users, eq(reviews.userId, users.id))
         .where(whereCondition)
-        .orderBy(orderBy)
+        .orderBy(orderBy, desc(reviews.id))
         .limit(limit)
         .offset(offset),
       db
@@ -196,8 +208,8 @@ export async function POST(request: Request, { params }: RouteParams) {
       .where(eq(users.id, session.user.id!))
       .limit(1);
 
-    // Sanitize comment: strip all HTML and limit length
-    const safeComment = comment ? stripHtml(comment).trim().slice(0, 2000) : null;
+    // Sanitize comment: strip HTML tags, decode entities for React text nodes, and cap length
+    const safeComment = comment ? sanitizeReviewComment(comment) : null;
 
     const newReview = {
       id: createId(),
@@ -211,6 +223,7 @@ export async function POST(request: Request, { params }: RouteParams) {
     };
 
     await db.insert(reviews).values(newReview);
+    revalidateCoursePages(slug);
 
     return NextResponse.json({ review: newReview }, { status: 201 });
   } catch (error) {

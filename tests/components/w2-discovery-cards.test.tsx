@@ -228,9 +228,9 @@ describe('W2.3a catalog discovery filters and search ergonomics', () => {
 
     expect(source).not.toContain('<MainContent key={catalogHref}');
     expect(source).toContain('<MainContent className="bg-background">');
-    expect(source).toContain('like(courses.title, pattern)');
-    expect(source).toContain('like(courses.summary, pattern)');
-    expect(source).toContain('t.name LIKE ${pattern}');
+    expect(source).toContain("${courses.title} LIKE ${pattern} ESCAPE '\\\\'");
+    expect(source).toContain("${courses.summary} LIKE ${pattern} ESCAPE '\\\\'");
+    expect(source).toContain("t.name LIKE ${pattern} ESCAPE '\\\\'");
     expect(source).toContain('id="course-catalog" className="bg-muted');
     expect(source).toContain('variant="inverseOutline"');
   });
