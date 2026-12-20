@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { getPasswordPolicyError } from '@/lib/auth/password-policy';
 import { assertPasswordNotCompromised } from '@/lib/auth/password-screening';
 import { PasswordSecurityError } from '@/lib/auth/password-errors';
+import { logError } from '@/lib/error-handler';
 
 const PBKDF2_PREFIX = '$pbkdf2-sha256$';
 // Cloudflare Workers WebCrypto caps PBKDF2 at 100,000 iterations.
@@ -186,7 +187,10 @@ export async function verifyPassword(password: string, passwordHash: string): Pr
       return await bcrypt.compare(password, passwordHash);
     }
     return false;
-  } catch {
+  } catch (error) {
+    // Log structured error without password/hash/PII so Workers runtime caps
+    // (e.g. WebCrypto PBKDF2 >100k iterations or Argon2id OOM/CPU errors) stay observable.
+    logError(error, { action: 'auth.password.verify_failed' });
     return false;
   }
 }

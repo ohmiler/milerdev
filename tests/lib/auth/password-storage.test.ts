@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import { hashNewPassword, MAX_VERIFY_PASSWORD_LENGTH, PBKDF2_ITERATIONS, verifyPassword } from '@/lib/auth/password-storage';
 import { assertPasswordNotCompromised } from '@/lib/auth/password-screening';
 import { PasswordSecurityError } from '@/lib/auth/password-errors';
+import * as errorHandler from '@/lib/error-handler';
 vi.mock('@/lib/auth/password-screening', () => ({ assertPasswordNotCompromised: vi.fn() }));
 beforeEach(() => { vi.mocked(assertPasswordNotCompromised).mockReset().mockResolvedValue(undefined); });
 
@@ -91,6 +92,19 @@ describe('password storage boundary', () => {
       expect(compareSpy).toHaveBeenCalledTimes(1);
     } finally {
       compareSpy.mockRestore();
+    }
+  });
+  it('logs a structured error without leaking credentials when WebCrypto verification throws', async () => {
+    const stored = await hashNewPassword('a valid long passphrase');
+    const logSpy = vi.spyOn(errorHandler, 'logError').mockImplementation(() => {});
+    const subtleSpy = vi.spyOn(globalThis.crypto.subtle, 'deriveBits').mockRejectedValueOnce(new Error('Iterations exceeded Workers cap'));
+    try {
+      expect(await verifyPassword('a valid long passphrase', stored)).toBe(false);
+      expect(logSpy).toHaveBeenCalledTimes(1);
+      expect(logSpy).toHaveBeenCalledWith(expect.any(Error), { action: 'auth.password.verify_failed' });
+    } finally {
+      subtleSpy.mockRestore();
+      logSpy.mockRestore();
     }
   });
 });

@@ -56,7 +56,7 @@ export async function POST(request: Request) {
         }
 
         const bundlePrice = parseFloat(bundle.price);
-        if (!Number.isFinite(bundlePrice) || bundlePrice > 0) {
+        if (!Number.isFinite(bundlePrice) || bundlePrice !== 0) {
             return NextResponse.json({ error: 'Payment required for this bundle' }, { status: 402 });
         }
 
@@ -86,23 +86,35 @@ export async function POST(request: Request) {
         }
 
         const courseIds = bCourses.map((course) => course.courseId);
-        const existingEnrollments = await db
-            .select({ courseId: enrollments.courseId, revokedAt: enrollments.revokedAt })
-            .from(enrollments)
-            .where(and(
-                eq(enrollments.userId, session.user.id),
-                inArray(enrollments.courseId, courseIds),
-            ));
+        // Stay below D1's 100 bound-parameter limit per statement for large bundles.
+        const D1_IN_CHUNK_SIZE = 90;
+        const existingEnrollments: Array<{ courseId: string; revokedAt: Date | null }> = [];
+        for (let i = 0; i < courseIds.length; i += D1_IN_CHUNK_SIZE) {
+            const chunk = courseIds.slice(i, i + D1_IN_CHUNK_SIZE);
+            const rows = await db
+                .select({ courseId: enrollments.courseId, revokedAt: enrollments.revokedAt })
+                .from(enrollments)
+                .where(and(
+                    eq(enrollments.userId, session.user.id),
+                    inArray(enrollments.courseId, chunk),
+                ));
+            existingEnrollments.push(...rows);
+        }
         if (existingEnrollments.some((row) => row.revokedAt)) {
             return NextResponse.json({ error: BUNDLE_ACCESS_WITHDRAWN_MESSAGE }, { status: 403 });
         }
 
-        const lessonCountRows = await db.select({
-            courseId: lessons.courseId,
-            lessonCount: count(lessons.id),
-        }).from(lessons)
-            .where(inArray(lessons.courseId, courseIds))
-            .groupBy(lessons.courseId);
+        const lessonCountRows: Array<{ courseId: string; lessonCount: number }> = [];
+        for (let i = 0; i < courseIds.length; i += D1_IN_CHUNK_SIZE) {
+            const chunk = courseIds.slice(i, i + D1_IN_CHUNK_SIZE);
+            const rows = await db.select({
+                courseId: lessons.courseId,
+                lessonCount: count(lessons.id),
+            }).from(lessons)
+                .where(inArray(lessons.courseId, chunk))
+                .groupBy(lessons.courseId);
+            lessonCountRows.push(...rows);
+        }
         const lessonCounts = new Map(lessonCountRows.map((row) => [row.courseId, row.lessonCount]));
         try {
             requireReadyBundleCourses(bCourses.map((course) => ({

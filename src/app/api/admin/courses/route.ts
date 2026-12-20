@@ -63,8 +63,12 @@ export async function POST(request: Request) {
     }
 
     const courseId = createId();
+    const now = new Date();
+    const uniqueTagIds = Array.isArray(tagIds) ? [...new Set<string>(tagIds)] : [];
 
-    await db.insert(courses).values({
+    // 3 bound columns per row (id, course_id, tag_id) -> 30 rows = 90 params (< D1 100-param cap).
+    const COURSE_TAG_CHUNK_SIZE = 30;
+    const insertCourseStmt = db.insert(courses).values({
       id: courseId,
       title,
       slug: finalSlug,
@@ -73,19 +77,27 @@ export async function POST(request: Request) {
       status: status || 'draft',
       thumbnailUrl: thumbnailUrl || null,
       instructorId: session.user.id,
-      createdAt: new Date(),
-      updatedAt: new Date(),
+      createdAt: now,
+      updatedAt: now,
     });
 
-    // Save tags
-    if (tagIds && Array.isArray(tagIds) && tagIds.length > 0) {
-      await db.insert(courseTags).values(
-        tagIds.map((tagId: string) => ({
-          id: createId(),
-          courseId,
-          tagId,
-        }))
-      );
+    if (uniqueTagIds.length === 0) {
+      await insertCourseStmt;
+    } else {
+      const tagStatements = [];
+      for (let i = 0; i < uniqueTagIds.length; i += COURSE_TAG_CHUNK_SIZE) {
+        const chunk = uniqueTagIds.slice(i, i + COURSE_TAG_CHUNK_SIZE);
+        tagStatements.push(
+          db.insert(courseTags).values(
+            chunk.map((tagId) => ({
+              id: createId(),
+              courseId,
+              tagId,
+            })),
+          ),
+        );
+      }
+      await db.batch([insertCourseStmt, ...tagStatements]);
     }
 
     await logAudit({ userId: session.user.id, action: 'create', entityType: 'course', entityId: courseId, newValue: title });

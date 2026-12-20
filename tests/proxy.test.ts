@@ -461,6 +461,83 @@ describe('proxy', () => {
             expect(railwayOk.status).toBe(200);
         });
 
+        it('rejects spoofed Host and X-Forwarded-Proto origins in production when canonical origin env is set', async () => {
+            vi.stubEnv('NODE_ENV', 'production');
+            vi.stubEnv('AUTH_URL', 'https://milerdev.com');
+            const { proxy } = await loadProxy();
+
+            const canonicalOk = proxy(
+                makeRequest(
+                    '/api/profile',
+                    {
+                        method: 'PUT',
+                        headers: {
+                            host: 'milerdev.com',
+                            'x-forwarded-proto': 'https',
+                            origin: 'https://milerdev.com',
+                            'sec-fetch-site': 'same-origin',
+                            'content-type': 'application/json',
+                        },
+                    },
+                    'https://milerdev.com'
+                )
+            );
+            expect(canonicalOk.status).toBe(200);
+
+            const spoofedHost = proxy(
+                makeRequest(
+                    '/api/profile',
+                    {
+                        method: 'PUT',
+                        headers: {
+                            host: 'evil.example',
+                            'x-forwarded-proto': 'https',
+                            origin: 'https://evil.example',
+                            'sec-fetch-site': 'same-origin',
+                            'content-type': 'application/json',
+                        },
+                    },
+                    'https://milerdev.com'
+                )
+            );
+            expect(spoofedHost.status).toBe(403);
+
+            const spoofedProto = proxy(
+                makeRequest(
+                    '/api/profile',
+                    {
+                        method: 'PUT',
+                        headers: {
+                            host: 'milerdev.com',
+                            'x-forwarded-proto': 'http',
+                            origin: 'http://milerdev.com',
+                            'sec-fetch-site': 'same-origin',
+                            'content-type': 'application/json',
+                        },
+                    },
+                    'https://milerdev.com'
+                )
+            );
+            expect(spoofedProto.status).toBe(403);
+
+            const loopbackOk = proxy(
+                makeRequest(
+                    '/api/profile',
+                    {
+                        method: 'PUT',
+                        headers: {
+                            host: '127.0.0.1:3100',
+                            origin: 'http://127.0.0.1:3100',
+                            'sec-fetch-site': 'same-origin',
+                            'content-type': 'application/json',
+                        },
+                    },
+                    'http://127.0.0.1:3100'
+                )
+            );
+            expect(loopbackOk.status).toBe(200);
+        });
+
         it('enforces CSRF Origin and JSON Content-Type on custom /api/auth/* routes', async () => {
             const { proxy } = await loadProxy();
 
