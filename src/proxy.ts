@@ -152,20 +152,16 @@ function shouldEmitUpgradeInsecureRequests(request: NextRequest, isProduction: b
     return !LOOPBACK_HOSTS.has(getEffectiveHostname(request));
 }
 
+function isLoopbackOrigin(origin: string): boolean {
+    try {
+        return LOOPBACK_HOSTS.has(new URL(origin).hostname.toLowerCase());
+    } catch {
+        return false;
+    }
+}
+
 function getAllowedOrigins(request: NextRequest): Set<string> {
     const allowed = new Set<string>();
-    const effectiveProtocol = getForwardedProtocol(request) ?? request.nextUrl.protocol;
-    const hostHeader = request.headers.get('host')?.trim();
-    const requestOrigin = hostHeader && !/[\s/@\\]/.test(hostHeader)
-        ? normalizeOrigin(`${effectiveProtocol}//${hostHeader}`)
-        : normalizeOrigin(`${effectiveProtocol}//${request.nextUrl.host}`);
-
-    if (requestOrigin) {
-        allowed.add(requestOrigin);
-    } else {
-        const fallbackOrigin = normalizeOrigin(request.nextUrl.origin);
-        if (fallbackOrigin) allowed.add(fallbackOrigin);
-    }
 
     for (const candidate of [
         process.env.AUTH_URL,
@@ -176,6 +172,20 @@ function getAllowedOrigins(request: NextRequest): Set<string> {
         if (normalized) {
             allowed.add(normalized);
         }
+    }
+
+    const effectiveProtocol = getForwardedProtocol(request) ?? request.nextUrl.protocol;
+    const hostHeader = request.headers.get('host')?.trim();
+    const requestOrigin = (hostHeader && !/[\s/@\\]/.test(hostHeader)
+        ? normalizeOrigin(`${effectiveProtocol}//${hostHeader}`)
+        : normalizeOrigin(`${effectiveProtocol}//${request.nextUrl.host}`))
+        ?? normalizeOrigin(request.nextUrl.origin);
+
+    // In production, trust configured canonical origins rather than spoofable Host/X-Forwarded-Proto
+    // headers, except for loopback test/preview runs or when no canonical origin env is set.
+    const isProduction = process.env.NODE_ENV === 'production';
+    if (requestOrigin && (!isProduction || allowed.size === 0 || isLoopbackOrigin(requestOrigin))) {
+        allowed.add(requestOrigin);
     }
 
     return allowed;
