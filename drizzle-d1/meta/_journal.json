@@ -15,6 +15,13 @@
       "when": 1796878691803,
       "tag": "0001_woozy_slayback",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797777606861,
+      "tag": "0002_blushing_tenebrous",
+      "breakpoints": true
     }
   ]
 }

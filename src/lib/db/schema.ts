@@ -75,6 +75,7 @@ export const accounts = sqliteTable('accounts', {
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).$defaultFn(() => new Date()),
 }, (table) => [
     uniqueIndex('uq_accounts_provider_identity').on(table.provider, table.providerAccountId),
+    index('idx_accounts_user_id').on(table.userId),
 ]);
 
 export const accountsRelations = relations(accounts, ({ one }) => ({
@@ -148,6 +149,8 @@ export const courses = sqliteTable('courses', {
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).$defaultFn(() => new Date()),
 }, (table) => [
     index('idx_courses_status').on(table.status),
+    index('idx_courses_instructor_id').on(table.instructorId),
+    index('idx_courses_prerequisite_course_id').on(table.prerequisiteCourseId),
 ]);
 
 export const coursesRelations = relations(courses, ({ one, many }) => ({
@@ -283,6 +286,7 @@ export const enrollments = sqliteTable('enrollments', {
     revokedAt: integer('revoked_at', { mode: 'timestamp_ms' }),
 }, (table) => [
     uniqueIndex('uq_enrollment_user_course').on(table.userId, table.courseId),
+    index('idx_enrollments_course_id').on(table.courseId),
     index('idx_enrollments_enrolled_at').on(table.enrolledAt),
 ]);
 
@@ -345,6 +349,8 @@ export const payments = sqliteTable('payments', {
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).$defaultFn(() => new Date()),
 }, (table) => [
     index('idx_payments_user_id').on(table.userId),
+    index('idx_payments_course_id').on(table.courseId),
+    index('idx_payments_bundle_id').on(table.bundleId),
     index('idx_payments_created_at').on(table.createdAt),
     index('idx_payments_status').on(table.status),
     uniqueIndex('uq_payments_promptpay_trans_ref').on(table.promptpayTransRef),
@@ -445,6 +451,7 @@ export const auditLogs = sqliteTable('audit_logs', {
     index('idx_audit_logs_created_at').on(table.createdAt),
     index('idx_audit_logs_action').on(table.action),
     index('idx_audit_logs_entity').on(table.entityType, table.entityId),
+    index('idx_audit_logs_user_id').on(table.userId),
 ]);
 
 export const auditLogsRelations = relations(auditLogs, ({ one }) => ({
@@ -468,7 +475,10 @@ export const courseTags = sqliteTable('course_tags', {
     id: text('id').primaryKey().$defaultFn(() => createId()),
     courseId: text('course_id').references(() => courses.id, { onDelete: 'cascade' }).notNull(),
     tagId: text('tag_id').references(() => tags.id, { onDelete: 'cascade' }).notNull(),
-});
+}, (table) => [
+    index('idx_course_tags_course_tag').on(table.courseId, table.tagId),
+    index('idx_course_tags_tag_id').on(table.tagId),
+]);
 
 export const tagsRelations = relations(tags, ({ many }) => ({
     courseTags: many(courseTags),
@@ -528,7 +538,9 @@ export const bundles = sqliteTable('bundles', {
     status: text('status', { enum: ['draft', 'published', 'archived'] }).default('draft').notNull(),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).$defaultFn(() => new Date()),
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).$defaultFn(() => new Date()),
-});
+}, (table) => [
+    index('idx_bundles_status').on(table.status),
+]);
 
 export const bundleCourses = sqliteTable('bundle_courses', {
     id: text('id').primaryKey().$defaultFn(() => createId()),
@@ -537,6 +549,7 @@ export const bundleCourses = sqliteTable('bundle_courses', {
     orderIndex: integer('order_index').default(0),
 }, (table) => [
     index('idx_bundle_courses_bundle_id').on(table.bundleId),
+    index('idx_bundle_courses_course_id').on(table.courseId),
 ]);
 
 export const bundlesRelations = relations(bundles, ({ many }) => ({
@@ -570,6 +583,7 @@ export const certificates = sqliteTable('certificates', {
     revokedReason: text('revoked_reason'),
 }, (table) => [
     index('idx_certificates_user_id').on(table.userId),
+    index('idx_certificates_course_id').on(table.courseId),
     uniqueIndex('uq_certificates_user_course').on(table.userId, table.courseId),
 ]);
 
