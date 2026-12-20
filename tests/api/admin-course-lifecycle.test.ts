@@ -34,6 +34,8 @@ vi.mock('@/lib/db', () => {
             limit: mocks.dbLimit,
             update: mocks.dbUpdate,
             delete: mocks.dbDelete,
+            insert: vi.fn(() => ({ values: vi.fn().mockResolvedValue(undefined) })),
+            batch: vi.fn(async (queries: Promise<unknown>[]) => Promise.all(queries)),
             transaction: vi.fn(async (cb: (client: typeof tx) => unknown) => cb(tx)),
         },
     };

@@ -44,6 +44,7 @@ vi.mock('@/lib/db', () => {
     insert: write,
     update: write,
     delete: write,
+    batch: async (queries: Promise<unknown>[]) => Promise.all(queries),
     transaction: async <T>(fn: (tx: unknown) => Promise<T>) => fn(dbObj),
   };
   return { db: dbObj };

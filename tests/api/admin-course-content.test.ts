@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   dbWhere: vi.fn(),
   dbDelete: vi.fn(),
   dbInsertValues: vi.fn(),
+  dbBatch: vi.fn(),
 }));
 
 vi.mock('@/lib/auth/helpers', () => ({ requireAdmin: mocks.requireAdmin }));
@@ -34,6 +35,8 @@ vi.mock('@/lib/db', () => {
       limit: mocks.dbLimit,
       update: mocks.dbUpdate,
       delete: mocks.dbDelete,
+      insert: vi.fn(() => ({ values: mocks.dbInsertValues })),
+      batch: mocks.dbBatch,
       transaction: vi.fn(async (cb: (client: typeof tx) => unknown) => cb(tx)),
     },
   };
@@ -80,6 +83,7 @@ describe('Admin course page content', () => {
     mocks.dbUpdate.mockReturnValue({ set: mocks.dbSet });
     mocks.dbDelete.mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) });
     mocks.dbInsertValues.mockResolvedValue(undefined);
+    mocks.dbBatch.mockImplementation(async (queries: Promise<unknown>[]) => Promise.all(queries));
   });
 
   it('stores trimmed lists without blank items, and blanks as null', async () => {
@@ -208,19 +212,16 @@ describe('Admin course page content', () => {
     }));
   });
 
-  it('deduplicates tagIds inside the course update transaction', async () => {
+  it('deduplicates tagIds and inserts each tag atomically inside db.batch', async () => {
     mocks.dbLimit.mockResolvedValueOnce([existingCourse]);
 
     const response = await put({ tagIds: ['tag-1', 'tag-2', 'tag-1'] });
 
     expect(response.status).toBe(200);
-    expect(mocks.dbInsertValues).toHaveBeenCalledWith(
-      expect.arrayContaining([
-        expect.objectContaining({ courseId: 'course-a', tagId: 'tag-1' }),
-        expect.objectContaining({ courseId: 'course-a', tagId: 'tag-2' }),
-      ]),
-    );
-    expect((mocks.dbInsertValues.mock.calls[0]?.[0] as unknown[]).length).toBe(2);
+    expect(mocks.dbBatch).toHaveBeenCalledTimes(1);
+    expect(mocks.dbInsertValues).toHaveBeenCalledTimes(2);
+    expect(mocks.dbInsertValues).toHaveBeenCalledWith(expect.objectContaining({ courseId: 'course-a', tagId: 'tag-1' }));
+    expect(mocks.dbInsertValues).toHaveBeenCalledWith(expect.objectContaining({ courseId: 'course-a', tagId: 'tag-2' }));
   });
 
   it('removes legacy POST handler from public /api/courses route', async () => {
