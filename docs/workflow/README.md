@@ -13,15 +13,15 @@
 | Application code (tier B) | affected tests, lint และ `tsc` ก่อนเปิด PR; CI รัน build และ `Required E2E` ให้ ถ้าแก้ required journeys หรือ fixtures ให้รัน `npm run test:e2e:local` ด้วย |
 | Application code (tier C) | เหมือน tier B และรัน `npm run test:e2e:local` ก่อนเปิด PR |
 | ข้อความแอดมินภาษาไทย | `npm run check:admin-text` เพิ่มจากการตรวจที่เกี่ยวข้อง |
-| Auth/payment/enrollment/certificate/data | ตรวจ authorization, validation, replay/idempotency และ recovery บน MySQL จริง (`milerdev_e2e`) และ mock providers; รายงานส่วนที่ยังไม่ทดสอบ |
+| Auth/payment/enrollment/certificate/data | ตรวจ authorization, validation, replay/idempotency และ recovery บน SQLite/D1 จริง (`.data/milerdev_e2e.sqlite`) และ mock providers; รายงานส่วนที่ยังไม่ทดสอบ |
 
 ก่อนส่งมอบรัน `git diff --check` และ `git status --short` เสมอ
 ภาพก่อนและหลังของงานที่ผู้ใช้มองเห็น ถ่ายที่จอมือถือ 390px และเดสก์ท็อป 1440px
 
-`npm run test:e2e:local` รันงาน `Required E2E` ของ CI ในเครื่อง: ล้างฐาน loopback `milerdev_e2e` (ฐานนี้มีไว้ทดสอบอย่างเดียว) รัน migrations สร้าง fixtures แล้วรัน integration tests บน MySQL และ required browser journeys
+`npm run test:e2e:local` รันงาน `Required E2E` ของ CI ในเครื่อง: ล้างไฟล์ `.data/milerdev_e2e.sqlite` (ไฟล์นี้มีไว้ทดสอบอย่างเดียว) รัน migrations จาก `drizzle-d1/` สร้าง fixtures แล้วรัน integration tests บน SQLite/D1 และ required browser journeys
 ใช้ค่า secret ชั่วคราวทั้งหมด ไม่ยอมทำงานกับฐานอื่น และเซิร์ฟเวอร์ทดสอบบล็อกการเรียกออกนอกเครื่อง ([server-network-guard.mjs](../../e2e/required/server-network-guard.mjs))
 
-การเลือกชุดตรวจในเครื่องไม่เปลี่ยน CI: ทุก PR ที่เข้า `master` รันทุก job ส่วน PR ที่แก้เฉพาะ `docs/` หรือไฟล์ `.md` ที่ root นั้น `Required E2E` ข้ามขั้น MySQL และ browser แต่ยังรายงานผ่าน (ดู [docs-only-scope.mjs](../../scripts/ci/docs-only-scope.mjs))
+การเลือกชุดตรวจในเครื่องไม่เปลี่ยน CI: ทุก PR ที่เข้า `master` รันทุก job ส่วน PR ที่แก้เฉพาะ `docs/` หรือไฟล์ `.md` ที่ root นั้น `Required E2E` ข้ามขั้น SQLite/D1 และ browser แต่ยังรายงานผ่าน (ดู [docs-only-scope.mjs](../../scripts/ci/docs-only-scope.mjs))
 
 ## CI gates
 
@@ -30,10 +30,10 @@
 
 | Job | สิ่งที่ตรวจ |
 | --- | --- |
-| Lint & Type Check | admin-text scan, ESLint, `tsc`, และ `schema.ts` ตรงกับ `drizzle/` |
+| Lint & Type Check | admin-text scan, ESLint, `tsc`, และ `schema.ts` ตรงกับ `drizzle-d1/` |
 | Test | Vitest unit/component suite |
-| Required E2E | MySQL 9 แยก (รุ่นหลักเดียวกับ production), migrations, fixtures, integration tests บน MySQL จริง และ required browser journeys; PR ที่แก้เฉพาะเอกสารข้ามขั้นเหล่านี้ |
-| Build | production build |
+| Required E2E | SQLite/D1 แยก (`.data/milerdev_e2e.sqlite`), migrations จาก `drizzle-d1/`, fixtures, integration tests บน SQLite/D1 จริง และ required browser journeys; PR ที่แก้เฉพาะเอกสารข้ามขั้นเหล่านี้ |
+| Build | Next.js production build และ Cloudflare Workers (`vinext`) bundle build |
 | CI passed | ด่านรวม: รอทุก job ข้างต้น และล้มถ้า job ใดไม่ `success` รวมถึงถูก skipped หรือถูกยกเลิก |
 
 Build และ Required E2E เก็บ `.next/cache` ไว้ใน GitHub cache เพื่อให้ Turbopack เริ่ม build จากงานรอบก่อน

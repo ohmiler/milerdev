@@ -1,28 +1,22 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-
 import { describe, expect, it } from 'vitest';
 
 import { assertLocalDatabase } from '../../scripts/local-database-target';
+import { assertLocalSqliteSeedTarget } from '../../scripts/seed';
 
 describe('local developer database script guards', () => {
-  it.each(['scripts/seed.ts'])(
-    '%s enforces assertLocalDatabase() before connecting',
-    (scriptPath) => {
-      const source = readFileSync(resolve(process.cwd(), scriptPath), 'utf8');
+  it('refuses to run local SQLite seeding when NODE_ENV=production or path is empty', () => {
+    expect(() =>
+      assertLocalSqliteSeedTarget('.data/milerdev.sqlite', 'production'),
+    ).toThrow('NODE_ENV=production');
 
-      expect(source).toContain("from './local-database-target'");
-      expect(source).toContain('assertLocalDatabase(');
+    expect(() =>
+      assertLocalSqliteSeedTarget('   ', 'development'),
+    ).toThrow('SQLITE_DB_PATH');
 
-      const guardIndex = source.indexOf('assertLocalDatabase(');
-      const connectIndex = Math.max(
-        source.indexOf('mysql.createConnection'),
-        source.indexOf("import('../src/lib/db')"),
-      );
-      expect(guardIndex).toBeGreaterThan(-1);
-      expect(connectIndex).toBeGreaterThan(guardIndex);
-    },
-  );
+    expect(() =>
+      assertLocalSqliteSeedTarget('.data/milerdev.sqlite', 'development'),
+    ).not.toThrow();
+  });
 
   it('rejects production NODE_ENV and non-loopback hosts', () => {
     expect(() =>

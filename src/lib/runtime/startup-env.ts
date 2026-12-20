@@ -25,11 +25,6 @@ function isValidHttpsUrl(rawValue: string | undefined): boolean {
   return Boolean(parsed && parsed.protocol === 'https:' && parsed.hostname);
 }
 
-function isValidMysqlUrl(rawValue: string | undefined): boolean {
-  const parsed = parseUrlSafely(rawValue);
-  return Boolean(parsed && parsed.protocol === 'mysql:' && parsed.hostname);
-}
-
 /**
  * Determines whether startup should enforce production runtime configuration checks.
  * Skips non-production runs, Next.js build phase, and explicit/exclusively loopback local E2E servers.
@@ -67,8 +62,7 @@ const RECOMMENDED_PRODUCTION_VARS = [
  * Validates critical production environment variables on startup.
  *
  * Hard-throws ONLY for guaranteed-fatal misconfigurations:
- * - Missing AUTH_SECRET
- * - Missing or invalid DATABASE_URL (must be a valid mysql:// URL)
+ * - Missing AUTH_SECRET / BETTER_AUTH_SECRET
  * - Explicitly configured AUTH_URL / NEXTAUTH_URL / NEXT_PUBLIC_APP_URL that is not a valid https:// URL
  *
  * Emits structured warnings (never logging values) for missing fallback-supported or provider-specific
@@ -79,14 +73,8 @@ export function assertProductionStartupEnv(env: EnvRecord = process.env): void {
 
   const fatalProblems: string[] = [];
 
-  if (!env.AUTH_SECRET?.trim()) {
+  if (!env.AUTH_SECRET?.trim() && !env.BETTER_AUTH_SECRET?.trim()) {
     fatalProblems.push('AUTH_SECRET (missing)');
-  }
-
-  if (!env.DATABASE_URL?.trim()) {
-    fatalProblems.push('DATABASE_URL (missing)');
-  } else if (!isValidMysqlUrl(env.DATABASE_URL)) {
-    fatalProblems.push('DATABASE_URL (must be a valid mysql:// URL)');
   }
 
   const authUrl = env.AUTH_URL?.trim();
