@@ -31,6 +31,7 @@ vi.mock('@/lib/db', () => {
     update,
     insert: () => ({ values: async () => undefined }),
     delete: () => ({ where: async () => undefined }),
+    batch: async (queries: Promise<unknown>[]) => Promise.all(queries),
   };
   return {
     db: {

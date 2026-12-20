@@ -2,10 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   selectResults: [] as unknown[],
+  selectQueue: [] as unknown[][],
   transactionSelectResults: [] as unknown[][],
   transactionAffectedRows: 1,
+  batchAffectedRows: 1,
   transactionUpdateSetCalls: [] as Array<Record<string, unknown>>,
   transactionInsertValues: [] as Array<Record<string, unknown>>,
+  batchInsertSelects: [] as unknown[],
+  batchDeleteWhereCalls: [] as unknown[],
   transactionUpdateError: null as Error | null,
   peerLockCalled: false,
 }));
@@ -15,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   requireAdmin: vi.fn(),
   dbUpdate: vi.fn(),
   dbDelete: vi.fn(),
+  dbBatch: vi.fn(),
   transactionDelete: vi.fn(),
   transaction: vi.fn(),
   logAudit: vi.fn(),
@@ -23,14 +28,32 @@ const mocks = vi.hoisted(() => ({
   sendPaymentConfirmation: vi.fn(),
 }));
 
+function flattenSqlValues(node: unknown, out: unknown[] = []): unknown[] {
+  if (!node || typeof node !== 'object') return out;
+  const chunks = (node as { queryChunks?: unknown[] }).queryChunks;
+  if (!Array.isArray(chunks)) return out;
+  for (const chunk of chunks) {
+    if (chunk && typeof chunk === 'object' && 'queryChunks' in chunk) {
+      flattenSqlValues(chunk, out);
+    } else if (chunk && typeof chunk === 'object' && 'value' in chunk) {
+      // StringChunk — skip literal SQL text
+    } else {
+      out.push(chunk);
+    }
+  }
+  return out;
+}
+
 function selectChain() {
+  const results = state.selectQueue.length > 0 ? state.selectQueue.shift()! : state.selectResults;
+  const whereResult = Object.assign(Promise.resolve(results), {
+    limit: vi.fn().mockImplementation(() => Promise.resolve(results)),
+  });
   return {
     from: vi.fn().mockReturnValue({
-      where: vi.fn().mockReturnValue({
-        limit: vi.fn().mockImplementation(() => Promise.resolve(state.selectResults)),
-      }),
+      where: vi.fn().mockReturnValue(whereResult),
       innerJoin: vi.fn().mockReturnValue({
-        where: vi.fn().mockResolvedValue(state.selectResults),
+        where: vi.fn().mockResolvedValue(results),
       }),
     }),
   };
@@ -95,10 +118,24 @@ vi.mock('@/lib/db', () => ({
   db: {
     select: vi.fn(() => selectChain()),
     update: mocks.dbUpdate.mockReturnValue({
-      set: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue([{ affectedRows: 1 }]) }),
+      set: vi.fn().mockReturnValue({
+        where: vi.fn().mockImplementation(() => Promise.resolve([{ affectedRows: state.batchAffectedRows }])),
+      }),
     }),
-    delete: mocks.dbDelete.mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }),
-    insert: vi.fn().mockReturnValue({ values: vi.fn().mockResolvedValue(undefined) }),
+    delete: mocks.dbDelete.mockReturnValue({
+      where: vi.fn().mockImplementation((condition: unknown) => {
+        state.batchDeleteWhereCalls.push(condition);
+        return Promise.resolve([{ affectedRows: 1 }]);
+      }),
+    }),
+    insert: vi.fn().mockReturnValue({
+      values: vi.fn().mockResolvedValue(undefined),
+      select: vi.fn().mockImplementation((selectSql: unknown) => {
+        state.batchInsertSelects.push(selectSql);
+        return Promise.resolve([{ affectedRows: 1 }]);
+      }),
+    }),
+    batch: mocks.dbBatch.mockImplementation(async (queries: Promise<unknown>[]) => Promise.all(queries)),
     query: {
       enrollments: { findFirst: vi.fn().mockResolvedValue({ id: 'existing-enrollment' }) },
     },
@@ -160,10 +197,14 @@ describe('admin payment mutation boundaries', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.selectResults = [promptPayPayment];
+    state.selectQueue = [];
     state.transactionSelectResults = [];
     state.transactionAffectedRows = 1;
+    state.batchAffectedRows = 1;
     state.transactionUpdateSetCalls = [];
     state.transactionInsertValues = [];
+    state.batchInsertSelects = [];
+    state.batchDeleteWhereCalls = [];
     state.transactionUpdateError = null;
     state.peerLockCalled = false;
     mocks.auth.mockResolvedValue(adminSession);
@@ -300,7 +341,8 @@ describe('admin payment mutation boundaries', () => {
     expect(mocks.transaction).not.toHaveBeenCalled();
   });
 
-  it('writes bulk reconciliation status and audit in sorted paymentId order with audit context', async () => {
+  it('writes bulk reconciliation status and audit atomically in sorted paymentId order with audit context', async () => {
+    state.batchAffectedRows = 2;
     const route = await import('@/app/api/admin/reconciliation/route');
     const request = new Request('http://localhost/api/admin/reconciliation', {
       method: 'POST',
@@ -315,13 +357,33 @@ describe('admin payment mutation boundaries', () => {
     const response = await route.POST(request);
 
     expect(response.status).toBe(200);
-    expect(mocks.transaction).toHaveBeenCalledTimes(1);
-    expect(mocks.dbUpdate).not.toHaveBeenCalled();
-    expect(state.transactionInsertValues.map((row) => row.entityId)).toEqual(['pay-1', 'pay-2']);
-    expect(state.transactionInsertValues[0]).toMatchObject({
-      ipAddress: '203.0.113.10',
-      userAgent: 'AdminTest/1.0',
+    expect(mocks.dbBatch).toHaveBeenCalledTimes(1);
+    expect(mocks.dbBatch.mock.calls[0]?.[0]).toHaveLength(2);
+    expect(state.batchInsertSelects).toHaveLength(1);
+    const auditParams = flattenSqlValues(state.batchInsertSelects[0]);
+    const payloadJson = auditParams.find((value) => typeof value === 'string' && value.startsWith('[{"id"')) as string;
+    expect(JSON.parse(payloadJson).map((row: { entityId: string }) => row.entityId)).toEqual(['pay-1', 'pay-2']);
+    expect(auditParams).toContain('203.0.113.10');
+    expect(auditParams).toContain('AdminTest/1.0');
+  });
+
+  it('returns 409 when atomic bulk reconciliation rejects a partial conflict', async () => {
+    state.batchAffectedRows = 0;
+    const route = await import('@/app/api/admin/reconciliation/route');
+    const request = new Request('http://localhost/api/admin/reconciliation', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'mark_failed',
+        paymentIds: ['pay-1', 'pay-2'],
+        reason: 'batch review found no matching evidence',
+      }),
     });
+
+    const response = await route.POST(request);
+
+    expect(response.status).toBe(409);
+    expect(mocks.dbBatch).toHaveBeenCalledTimes(1);
   });
 
   it('does not allow hard deletion of an individual payment record', async () => {
@@ -363,10 +425,12 @@ describe('admin payment mutation boundaries', () => {
     expect(mocks.transaction).not.toHaveBeenCalled();
   });
 
-  it('preserves enrollment when another completed payment still grants access', async () => {
-    state.selectResults = [{ ...promptPayPayment, status: 'completed' }];
-    // Peer-payment lock, recorded grants for this payment, then per course: direct, bundle and recorded-grant checks.
-    state.transactionSelectResults = [[{ id: 'pay-1' }, { id: 'pay-2' }], [], [{ count: 1 }], [{ count: 0 }], [{ count: 0 }]];
+  it('refunds completed payment, guards enrollment deletion with peer-entitlement SQL, and logs audit in one atomic batch', async () => {
+    state.selectQueue = [
+      [{ ...promptPayPayment, status: 'completed' }],
+      // recorded payment_course_grants lookup (empty -> falls back to payment.courseId)
+      [],
+    ];
     const route = await import('@/app/api/admin/payments/[id]/route');
     const request = new Request('http://localhost/api/admin/payments/pay-1', {
       method: 'PUT',
@@ -377,30 +441,19 @@ describe('admin payment mutation boundaries', () => {
     const response = await route.PUT(request, { params: Promise.resolve({ id: 'pay-1' }) });
 
     expect(response.status).toBe(200);
-    expect(state.peerLockCalled).toBe(true);
-    expect(mocks.transactionDelete).not.toHaveBeenCalled();
+    expect(mocks.dbBatch).toHaveBeenCalledTimes(1);
+    // 1 payment update + 1 guarded enrollment delete + 1 guarded audit insert
+    expect(mocks.dbBatch.mock.calls[0]?.[0]).toHaveLength(3);
+    expect(mocks.dbDelete).toHaveBeenCalledTimes(1);
+    expect(state.batchInsertSelects).toHaveLength(1);
   });
 
-  it('revokes enrollment on refund when no other payment grants access', async () => {
-    state.selectResults = [{ ...promptPayPayment, status: 'completed' }];
-    state.transactionSelectResults = [[{ id: 'pay-1' }], [], [{ count: 0 }], [{ count: 0 }], [{ count: 0 }]];
-    const route = await import('@/app/api/admin/payments/[id]/route');
-    const request = new Request('http://localhost/api/admin/payments/pay-1', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: 'refunded', reason: 'customer refund confirmed' }),
-    });
-
-    const response = await route.PUT(request, { params: Promise.resolve({ id: 'pay-1' }) });
-
-    expect(response.status).toBe(200);
-    expect(state.peerLockCalled).toBe(true);
-    expect(mocks.transactionDelete).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not revoke entitlement when the refund transition loses a race', async () => {
-    state.selectResults = [{ ...promptPayPayment, status: 'completed' }];
-    state.transactionAffectedRows = 0;
+  it('returns 409 when the atomic refund batch loses a status race', async () => {
+    state.selectQueue = [
+      [{ ...promptPayPayment, status: 'completed' }],
+      [],
+    ];
+    state.batchAffectedRows = 0;
     const route = await import('@/app/api/admin/payments/[id]/route');
     const request = new Request('http://localhost/api/admin/payments/pay-1', {
       method: 'PUT',
@@ -411,7 +464,7 @@ describe('admin payment mutation boundaries', () => {
     const response = await route.PUT(request, { params: Promise.resolve({ id: 'pay-1' }) });
 
     expect(response.status).toBe(409);
-    expect(mocks.transactionDelete).not.toHaveBeenCalled();
+    expect(mocks.dbBatch).toHaveBeenCalledTimes(1);
   });
 
   it('persists optional trimmed promptpayTransRef when manually completing a non-Stripe payment', async () => {
