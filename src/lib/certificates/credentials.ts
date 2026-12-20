@@ -4,6 +4,7 @@ import { and, asc, count, eq, isNotNull, isNull, or } from 'drizzle-orm';
 
 import { ensureCompletedCertificate } from '@/lib/certificates/issuance';
 import { db } from '@/lib/db';
+import { getAffectedRows } from '@/lib/db/compat';
 import { certificates, courses, enrollments, lessonProgress, lessons } from '@/lib/db/schema';
 import { logError } from '@/lib/error-handler';
 
@@ -177,48 +178,47 @@ const databaseRepairAdapter: CertificateRepairAdapter = {
     let completedAt = enrollment.completedAt;
     if (!completedAt && !enrollment.revokedAt) {
       // Reconcile enrollments left at 100% with completedAt = NULL (e.g. after historical lesson deletion).
-      completedAt = await db.transaction(async (tx) => {
-        const [locked] = await tx
-          .select({
-            id: enrollments.id,
-            completedAt: enrollments.completedAt,
-            revokedAt: enrollments.revokedAt,
-          })
-          .from(enrollments)
-          .where(eq(enrollments.id, enrollment.id))
-          .limit(1);
-        if (!locked || locked.revokedAt) return locked?.completedAt ?? null;
-        if (locked.completedAt) return locked.completedAt;
+      const [[totalRow], [completedRow]] = await Promise.all([
+        db
+          .select({ totalLessons: count() })
+          .from(lessons)
+          .where(eq(lessons.courseId, enrollment.courseId)),
+        db
+          .select({ completedLessons: count() })
+          .from(lessonProgress)
+          .innerJoin(lessons, eq(lessonProgress.lessonId, lessons.id))
+          .where(and(
+            eq(lessonProgress.userId, memberId),
+            eq(lessons.courseId, enrollment.courseId),
+            eq(lessonProgress.completed, true),
+          )),
+      ]);
 
-        const [[totalRow], [completedRow]] = await Promise.all([
-          tx
-            .select({ totalLessons: count() })
-            .from(lessons)
-            .where(eq(lessons.courseId, enrollment.courseId)),
-          tx
-            .select({ completedLessons: count() })
-            .from(lessonProgress)
-            .innerJoin(lessons, eq(lessonProgress.lessonId, lessons.id))
-            .where(and(
-              eq(lessonProgress.userId, memberId),
-              eq(lessons.courseId, enrollment.courseId),
-              eq(lessonProgress.completed, true),
-            )),
-        ]);
-
-        const totalLessons = Number(totalRow?.totalLessons ?? 0);
-        const completedLessons = Number(completedRow?.completedLessons ?? 0);
-        if (totalLessons <= 0 || completedLessons < totalLessons) {
-          return null;
-        }
-
+      const totalLessons = Number(totalRow?.totalLessons ?? 0);
+      const completedLessons = Number(completedRow?.completedLessons ?? 0);
+      if (totalLessons > 0 && completedLessons >= totalLessons) {
         const reconciledAt = new Date();
-        await tx
+        // Conditional update prevents stamping a concurrently revoked enrollment or
+        // overwriting an already-recorded `completedAt` timestamp.
+        const updateResult = await db
           .update(enrollments)
           .set({ progressPercent: 100, completedAt: reconciledAt })
-          .where(eq(enrollments.id, locked.id));
-        return reconciledAt;
-      });
+          .where(and(
+            eq(enrollments.id, enrollment.id),
+            isNull(enrollments.revokedAt),
+            isNull(enrollments.completedAt),
+          ));
+        if (getAffectedRows(updateResult) === 1) {
+          completedAt = reconciledAt;
+        } else {
+          const [reread] = await db
+            .select({ completedAt: enrollments.completedAt })
+            .from(enrollments)
+            .where(eq(enrollments.id, enrollment.id))
+            .limit(1);
+          completedAt = reread?.completedAt ?? null;
+        }
+      }
     }
 
     const [certificate] = await db

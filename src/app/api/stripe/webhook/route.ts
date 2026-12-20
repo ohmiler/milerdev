@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import Stripe from 'stripe';
 import { stripe } from '@/lib/commerce/stripe';
 import { sendEnrollmentEmail, sendPaymentConfirmation } from '@/lib/notifications/email';
+import { runInBackground } from '@/lib/runtime/background';
 import { logError, logEvent } from '@/lib/error-handler';
 import {
   expireStripeCheckoutSession,
@@ -202,7 +203,7 @@ export async function POST(request: Request) {
 
     // Emails go to the account that owns the payment, never to customer_details: the payer types
     // that email and name at Checkout, so it could be anyone's address and any text.
-    void loadPaymentRecipient(payment.userId).then((recipient) => {
+    runInBackground(loadPaymentRecipient(payment.userId).then((recipient) => {
       if (!recipient) return;
       const name = recipient.name || 'Customer';
       return Promise.all([
@@ -223,7 +224,7 @@ export async function POST(request: Request) {
     }).catch((error) => logError(
       error instanceof Error ? error : new Error(String(error)),
       { action: 'stripe.webhook.email_failed' },
-    ));
+    )));
   }
 
   logEvent(`stripe.webhook.fulfilled.${result.status}`);

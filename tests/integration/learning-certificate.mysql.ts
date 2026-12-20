@@ -363,4 +363,103 @@ describe('lesson mutation recalculation and certificate repair on real MySQL', (
         expect((await enrollmentOf(a.userId, a.courseId)).completedAt).toBeNull();
         expect(await certsFor(a.userId)).toHaveLength(0);
     });
+
+    it('keeps completed=true and highest watchTimeSeconds when a watch-time ping races completion', async () => {
+        const a = await seedLearner({ lessons: 1 });
+
+        await Promise.all([
+            progress.updateLearningProgress({
+                userId: a.userId,
+                lessonId: a.lessonIds[0],
+                completed: true,
+                watchTimeSeconds: 90,
+            }),
+            progress.updateLearningProgress({
+                userId: a.userId,
+                lessonId: a.lessonIds[0],
+                watchTimeSeconds: 15,
+            }),
+        ]);
+
+        const [row] = await db
+            .select({
+                completed: lessonProgress.completed,
+                watchTimeSeconds: lessonProgress.watchTimeSeconds,
+            })
+            .from(lessonProgress)
+            .where(and(
+                eq(lessonProgress.userId, a.userId),
+                eq(lessonProgress.lessonId, a.lessonIds[0]),
+            ));
+        expect(row.completed).toBe(true);
+        expect(row.watchTimeSeconds).toBe(90);
+
+        // A later watch-time-only ping with lower watchTimeSeconds must still never regress.
+        await progress.updateLearningProgress({
+            userId: a.userId,
+            lessonId: a.lessonIds[0],
+            watchTimeSeconds: 20,
+        });
+        const [afterPing] = await db
+            .select({
+                completed: lessonProgress.completed,
+                watchTimeSeconds: lessonProgress.watchTimeSeconds,
+            })
+            .from(lessonProgress)
+            .where(and(
+                eq(lessonProgress.userId, a.userId),
+                eq(lessonProgress.lessonId, a.lessonIds[0]),
+            ));
+        expect(afterPing.completed).toBe(true);
+        expect(afterPing.watchTimeSeconds).toBe(90);
+    });
+
+    it('self-heals a stuck enrollment (all lessons completed, completedAt NULL) during updateLearningProgress', async () => {
+        const a = await seedLearner({ lessons: 2 });
+        await db.insert(lessonProgress).values([
+            { userId: a.userId, lessonId: a.lessonIds[0], completed: true, watchTimeSeconds: 30 },
+            { userId: a.userId, lessonId: a.lessonIds[1], completed: true, watchTimeSeconds: 45 },
+        ]);
+        await db.update(enrollments).set({ progressPercent: 50, completedAt: null }).where(
+            and(eq(enrollments.userId, a.userId), eq(enrollments.courseId, a.courseId)),
+        );
+
+        // Sending a watch-time ping on an already-completed lesson breaks the deadlock and issues the certificate.
+        const result = await progress.updateLearningProgress({
+            userId: a.userId,
+            lessonId: a.lessonIds[1],
+            watchTimeSeconds: 50,
+        });
+
+        expect(result.status).toBe('saved');
+        if (result.status === 'saved') {
+            expect(result.courseCompleted).toBe(true);
+        }
+        const enrollment = await enrollmentOf(a.userId, a.courseId);
+        expect(enrollment.progressPercent).toBe(100);
+        expect(enrollment.completedAt).toBeInstanceOf(Date);
+        expect(await certsFor(a.userId)).toHaveLength(1);
+    });
+
+    it('never stamps completedAt on a revoked enrollment during certificate repair', async () => {
+        const a = await seedLearner({ lessons: 1 });
+        await db.insert(lessonProgress).values({
+            userId: a.userId,
+            lessonId: a.lessonIds[0],
+            completed: true,
+        });
+        await db.update(enrollments).set({
+            revokedAt: new Date(),
+            completedAt: null,
+        }).where(and(
+            eq(enrollments.userId, a.userId),
+            eq(enrollments.courseId, a.courseId),
+        ));
+
+        const repaired = await credentials.repairOwnerCertificate(a.userId, a.courseSlug);
+
+        expect(repaired).toEqual({ kind: 'not_completed' });
+        expect((await enrollmentOf(a.userId, a.courseId)).completedAt).toBeNull();
+        expect(await certsFor(a.userId)).toHaveLength(0);
+    });
 });

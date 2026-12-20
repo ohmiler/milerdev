@@ -5,6 +5,7 @@ import { db } from '@/lib/db';
 import { bundles, bundleCourses, courses, enrollments, lessons } from '@/lib/db/schema';
 import { eq, and, count, inArray } from 'drizzle-orm';
 import { sendEnrollmentEmail } from '@/lib/notifications/email';
+import { runInBackground } from '@/lib/runtime/background';
 import { checkRateLimit, rateLimits, rateLimitResponse } from '@/lib/security/rate-limit';
 import { requirePublishedBundleCourses, requireReadyBundleCourses } from '@/lib/commerce/bundle-commerce';
 import { fulfillFreeEnrollment } from '@/lib/commerce/free-enrollment-fulfillment';
@@ -122,14 +123,14 @@ export async function POST(request: Request) {
             }
         }
 
-        // Send enrollment email for all new courses (non-blocking)
+        // Send enrollment email for all new courses (registered with waitUntil / after)
         if (session.user.email && session.user.name && enrolled.length > 0) {
-            sendEnrollmentEmail({
+            runInBackground(sendEnrollmentEmail({
                 email: session.user.email,
                 name: session.user.name,
                 courseName: `${bundle.title} (${enrolled.length} คอร์ส)`,
                 courseSlug: bCourses[0].courseSlug,
-            }).catch((err) => logError(err, { action: 'bundles.enroll.email_failed' }));
+            }).catch((err) => logError(err, { action: 'bundles.enroll.email_failed' })));
         }
 
         return NextResponse.json({
