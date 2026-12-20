@@ -805,6 +805,18 @@ describe('POST /api/enroll', () => {
         expect(res.status).toBe(402);
     });
 
+    it('should reject negative course or promo prices as non-free (402 defense-in-depth)', async () => {
+        vi.mocked(db.query.courses.findFirst).mockResolvedValueOnce({ ...publishedCourse, price: '-100.00' } as never);
+        vi.mocked(db.query.enrollments.findFirst).mockResolvedValueOnce(null as never);
+        const negCourseRes = await callEnroll({ courseId: 'course-1' });
+        expect(negCourseRes.status).toBe(402);
+
+        vi.mocked(db.query.courses.findFirst).mockResolvedValueOnce({ ...promoCourse, promoPrice: '-1.00' } as never);
+        vi.mocked(db.query.enrollments.findFirst).mockResolvedValueOnce(null as never);
+        const negPromoRes = await callEnroll({ courseId: 'course-1' });
+        expect(negPromoRes.status).toBe(402);
+    });
+
     it('should reject unpublished course', async () => {
         vi.mocked(db.query.courses.findFirst).mockResolvedValue({ ...publishedCourse, status: 'draft' } as never);
         const res = await callEnroll({ courseId: 'course-1' });
@@ -1254,6 +1266,19 @@ describe('POST /api/bundles/enroll', () => {
         expect(res.status).toBe(201);
         const body = await res.json();
         expect(body).toMatchObject({ totalEnrolled: 1, totalSkipped: 0 });
+    });
+
+    it('should reject negative bundle price as non-free (402 defense-in-depth)', async () => {
+        vi.mocked(db.select).mockReturnValueOnce({
+            from: vi.fn().mockReturnValue({
+                where: vi.fn().mockReturnValue({
+                    limit: vi.fn().mockResolvedValue([{ id: 'bundle-neg', title: 'Negative Bundle', status: 'published', price: '-50.00' }]),
+                }),
+            }),
+        } as never);
+
+        const res = await callBundleEnroll({ bundleId: 'bundle-neg' });
+        expect(res.status).toBe(402);
     });
 
     it('should return 429 when rate limited', async () => {

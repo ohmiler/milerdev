@@ -129,7 +129,7 @@ export async function handleFreeCourseEnrollment(
     }
 
     const coursePrice = resolveEffectiveCoursePrice(course);
-    if (!Number.isFinite(coursePrice) || coursePrice > 0) {
+    if (!Number.isFinite(coursePrice) || coursePrice !== 0) {
       return NextResponse.json(
         { error: th ? 'คอร์สนี้ต้องชำระเงินก่อนลงทะเบียน' : 'Payment required for this course' },
         { status: 402 },

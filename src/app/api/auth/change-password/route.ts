@@ -118,9 +118,9 @@ export async function POST(request: Request) {
             );
         }
 
-        // Reject identical inputs before touching the stored hash so callers cannot
-        // probe currentPassword non-destructively via same-password rejection.
-        if (currentPassword === newPassword) {
+        // Reject identical inputs (including NFC-equivalent Unicode forms) before touching
+        // the stored hash so callers cannot probe currentPassword non-destructively.
+        if (currentPassword === newPassword || currentPassword.normalize('NFC') === newPassword.normalize('NFC')) {
             return NextResponse.json(
                 { error: 'รหัสผ่านใหม่ต้องไม่เหมือนรหัสผ่านเดิม' },
                 { status: 400 }
@@ -141,15 +141,22 @@ export async function POST(request: Request) {
             );
         }
 
-        // Prevent using an equivalent password (e.g. legacy bcrypt >72 bytes or Unicode form)
-        const isSame = await verifyPassword(newPassword, user.passwordHash);
-        if (isSame) {
-            return NextResponse.json(
-                { error: 'รหัสผ่านใหม่ต้องไม่เหมือนรหัสผ่านเดิม' },
-                { status: 400 }
-            );
+        // Legacy bcrypt hashes only authenticate the first 72 bytes, so a distinct raw string
+        // with the same 72-byte prefix can still match the old hash. Non-bcrypt hashes
+        // (PBKDF2-SHA256 and legacy Argon2id) authenticate the full NFC-normalized password,
+        // so skipping a second verify avoids doubling Argon2id memory/CPU cost on Workers.
+        if (/^\$2[aby]\$/.test(user.passwordHash)) {
+            const isSame = await verifyPassword(newPassword, user.passwordHash);
+            if (isSame) {
+                return NextResponse.json(
+                    { error: 'รหัสผ่านใหม่ต้องไม่เหมือนรหัสผ่านเดิม' },
+                    { status: 400 }
+                );
+            }
         }
 
+        const now = new Date();
+        const nowMs = now.getTime();
         const [updateResult] = await db.batch([
             db
                 .update(users)
@@ -158,7 +165,7 @@ export async function POST(request: Request) {
                     resetToken: null,
                     resetExpires: null,
                     sessionVersion: sql`${users.sessionVersion} + 1`,
-                    updatedAt: new Date(),
+                    updatedAt: now,
                 })
                 .where(and(
                     eq(users.id, session.user.id),
@@ -167,7 +174,16 @@ export async function POST(request: Request) {
                 )),
             db
                 .delete(authSessions)
-                .where(eq(authSessions.userId, session.user.id)),
+                .where(and(
+                    eq(authSessions.userId, session.user.id),
+                    sql`EXISTS (
+                        SELECT 1 FROM ${users}
+                        WHERE ${users.id} = ${session.user.id}
+                          AND ${users.passwordHash} = ${newHash}
+                          AND ${users.deactivatedAt} IS NULL
+                          AND ${users.updatedAt} = ${nowMs}
+                    )`,
+                )),
         ]);
 
         if (getAffectedRows(updateResult) !== 1) {
