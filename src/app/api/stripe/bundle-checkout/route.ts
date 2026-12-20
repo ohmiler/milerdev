@@ -84,12 +84,20 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: 'Bundle not available' }, { status: 409 });
         }
 
-        const lessonCountRows = await db.select({
-            courseId: lessons.courseId,
-            lessonCount: count(lessons.id),
-        }).from(lessons)
-            .where(inArray(lessons.courseId, bCourses.map((course) => course.courseId)))
-            .groupBy(lessons.courseId);
+        const bundleCourseIds = bCourses.map((course) => course.courseId);
+        // Stay below D1's 100 bound-parameter limit per statement for large bundles.
+        const D1_IN_CHUNK_SIZE = 90;
+        const lessonCountRows: Array<{ courseId: string; lessonCount: number }> = [];
+        for (let i = 0; i < bundleCourseIds.length; i += D1_IN_CHUNK_SIZE) {
+            const chunk = bundleCourseIds.slice(i, i + D1_IN_CHUNK_SIZE);
+            const rows = await db.select({
+                courseId: lessons.courseId,
+                lessonCount: count(lessons.id),
+            }).from(lessons)
+                .where(inArray(lessons.courseId, chunk))
+                .groupBy(lessons.courseId);
+            lessonCountRows.push(...rows);
+        }
         const lessonCounts = new Map(lessonCountRows.map((row) => [row.courseId, row.lessonCount]));
         try {
             requireReadyBundleCourses(bCourses.map((course) => ({

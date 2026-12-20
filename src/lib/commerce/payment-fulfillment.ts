@@ -277,16 +277,27 @@ export async function fulfillStripeCheckoutSession({
           // populate emailDetails so a webhook arriving after the return page sends emails.
           courseIdsToGrant = existingGrants;
 
+          const D1_IN_CHUNK_SIZE = 90;
+          const loadGrantedCourses = async () => {
+            const results: Array<{ id: string; slug: string }> = [];
+            for (let i = 0; i < existingGrants.length; i += D1_IN_CHUNK_SIZE) {
+              const chunk = existingGrants.slice(i, i + D1_IN_CHUNK_SIZE);
+              const rows = await tx
+                .select({ id: courses.id, slug: courses.slug })
+                .from(courses)
+                .where(inArray(courses.id, chunk));
+              results.push(...rows);
+            }
+            return results;
+          };
+
           const [[bundle], grantedCourses] = await Promise.all([
             tx
               .select({ title: bundles.title })
               .from(bundles)
               .where(eq(bundles.id, identity.target.itemId))
               .limit(1),
-            tx
-              .select({ id: courses.id, slug: courses.slug })
-              .from(courses)
-              .where(inArray(courses.id, existingGrants)),
+            loadGrantedCourses(),
           ]);
           const firstSlug = grantedCourses.find((c) => c.id === existingGrants[0])?.slug
             ?? grantedCourses[0]?.slug
