@@ -36,7 +36,19 @@ describe('csvCell', () => {
   });
 
   it('turns a formula into text', () => {
-    for (const formula of ['=1+1', '+1', '-1', '@SUM(A1)', '\tx', '\rx', '\n=1+1']) {
+    for (const formula of [
+      '=1+1',
+      '+1',
+      '-1',
+      '@SUM(A1)',
+      '|cmd',
+      ' =HYPERLINK("https://evil.example")',
+      '  +1',
+      ' |cmd',
+      '\tx',
+      '\rx',
+      '\n=1+1',
+    ]) {
       expect(csvCell(formula).replace(/^"|"$/g, '').startsWith("'")).toBe(true);
     }
   });
