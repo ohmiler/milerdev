@@ -433,4 +433,80 @@ describe('bundle replay, enroll, manual transRef, and concurrent refund hardenin
     expect(await isEnrolled(studentId, courseA)).toBe(false);
     expect(await isEnrolled(studentId, courseB)).toBe(false);
   });
+
+  it('writes zero enrollments, grants, or false audit logs when fulfillManualPayment loses a state race', async () => {
+    const studentId = await seedStudent();
+    const courseA = await seedCourse('manual-race-a');
+    const courseB = await seedCourse('manual-race-b');
+    const { bundleId } = await seedBundle([courseA, courseB]);
+    const paymentId = await seedPayment({
+      userId: studentId,
+      bundleId,
+      method: 'promptpay',
+      status: 'pending',
+    });
+
+    const realBatch = db.batch.bind(db);
+    const batchSpy = vi.spyOn(db, 'batch').mockImplementationOnce(async (statements) => {
+      await db.update(payments).set({ status: 'refunded' }).where(eq(payments.id, paymentId));
+      return realBatch(statements);
+    });
+
+    try {
+      const result = await fulfillManual({
+        paymentId,
+        actorId: adminId,
+        reason: 'manual approval that loses race',
+      });
+      expect(result).toEqual({ status: 'rejected', code: 'PAYMENT_STATE_RACE', retryable: true });
+    } finally {
+      batchSpy.mockRestore();
+    }
+
+    expect(await isEnrolled(studentId, courseA)).toBe(false);
+    expect(await isEnrolled(studentId, courseB)).toBe(false);
+    expect(await grantsOf(paymentId)).toEqual([]);
+    const logs = await db
+      .select()
+      .from(auditLogs)
+      .where(and(eq(auditLogs.entityType, 'payment'), eq(auditLogs.entityId, paymentId)));
+    expect(logs).toHaveLength(0);
+  });
+
+  it('records exactly one manual-approval audit log when two admins race in the same millisecond', async () => {
+    const studentId = await seedStudent();
+    const courseA = await seedCourse('same-ms-a');
+    const courseB = await seedCourse('same-ms-b');
+    const { bundleId } = await seedBundle([courseA, courseB]);
+    const paymentId = await seedPayment({
+      userId: studentId,
+      bundleId,
+      method: 'promptpay',
+      status: 'pending',
+    });
+
+    const fixedNow = new Date('2026-12-20T12:00:00.000Z');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(fixedNow);
+
+    try {
+      const [r1, r2] = await Promise.all([
+        fulfillManual({ paymentId, actorId: adminId, reason: 'concurrent admin approval 1' }),
+        fulfillManual({ paymentId, actorId: adminId, reason: 'concurrent admin approval 2' }),
+      ]);
+      const statuses = [r1.status, r2.status].sort();
+      expect(statuses).toEqual(['fulfilled', 'rejected']);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(await isEnrolled(studentId, courseA)).toBe(true);
+    expect(await isEnrolled(studentId, courseB)).toBe(true);
+    expect(await grantsOf(paymentId)).toEqual([courseA, courseB].sort());
+    const logs = await db
+      .select()
+      .from(auditLogs)
+      .where(and(eq(auditLogs.entityType, 'payment'), eq(auditLogs.entityId, paymentId)));
+    expect(logs).toHaveLength(1);
+  });
 });

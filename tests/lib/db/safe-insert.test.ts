@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { DrizzleQueryError } from 'drizzle-orm';
-import { isDuplicateKeyError } from '@/lib/db/safe-insert';
+import {
+    isDuplicateKeyError,
+    isPromptPayTransRefDuplicateError,
+    isStripeEventDuplicateError,
+} from '@/lib/db/safe-insert';
 
 describe('isDuplicateKeyError', () => {
     it('detects MySQL duplicate entry error', () => {
@@ -44,4 +48,45 @@ it('terminates cyclic causes and keeps non-duplicate driver errors visible', () 
     const cyclic = new Error('query'); cyclic.cause = cyclic;
     expect(isDuplicateKeyError(cyclic)).toBe(false);
     expect(isDuplicateKeyError(Object.assign(new Error('Duplicate entry in a query parameter'), { code: 'ER_NO_REFERENCED_ROW_2' }))).toBe(false);
+});
+
+describe('narrow duplicate-key helpers', () => {
+    it('matches only stripe_events.id collisions and never swallows payments.stripe_payment_id collisions', () => {
+        const sqliteEventDup = Object.assign(
+            new Error('UNIQUE constraint failed: stripe_events.id'),
+            { code: 'ERR_SQLITE_ERROR', errcode: 1555 },
+        );
+        const sqlitePaymentIntentDup = Object.assign(
+            new Error('UNIQUE constraint failed: payments.stripe_payment_id'),
+            { code: 'ERR_SQLITE_ERROR', errcode: 2067 },
+        );
+        const mysqlEventDup = new Error("Duplicate entry 'evt_1' for key 'stripe_events.PRIMARY'");
+        const mockEventDup = new Error("Duplicate entry 'evt_1' for key 'stripe_events_id'");
+
+        expect(isStripeEventDuplicateError(new DrizzleQueryError('insert stripe_events', [], sqliteEventDup))).toBe(true);
+        expect(isStripeEventDuplicateError(mysqlEventDup)).toBe(true);
+        expect(isStripeEventDuplicateError(mockEventDup)).toBe(true);
+        expect(isStripeEventDuplicateError(new DrizzleQueryError('update payments', [], sqlitePaymentIntentDup))).toBe(false);
+
+        const nonDupDriver = Object.assign(new Error('busy'), { code: 'SQLITE_BUSY' });
+        expect(isStripeEventDuplicateError(
+            new DrizzleQueryError('UNIQUE constraint failed: stripe_events.id', [], nonDupDriver),
+        )).toBe(false);
+    });
+
+    it('matches only payments.promptpay_trans_ref collisions', () => {
+        const sqliteTransRefDup = Object.assign(
+            new Error('UNIQUE constraint failed: payments.promptpay_trans_ref'),
+            { code: 'ERR_SQLITE_ERROR', errcode: 2067 },
+        );
+        const sqliteOtherDup = Object.assign(
+            new Error('UNIQUE constraint failed: enrollments.user_id, enrollments.course_id'),
+            { code: 'ERR_SQLITE_ERROR', errcode: 2067 },
+        );
+        const mysqlTransRefDup = new Error("Duplicate entry 'ref-1' for key 'uq_payments_promptpay_trans_ref'");
+
+        expect(isPromptPayTransRefDuplicateError(new DrizzleQueryError('update payments', [], sqliteTransRefDup))).toBe(true);
+        expect(isPromptPayTransRefDuplicateError(mysqlTransRefDup)).toBe(true);
+        expect(isPromptPayTransRefDuplicateError(new DrizzleQueryError('insert enrollments', [], sqliteOtherDup))).toBe(false);
+    });
 });
