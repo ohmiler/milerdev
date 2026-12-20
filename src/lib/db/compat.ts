@@ -6,12 +6,11 @@ import { sql, type AnyColumn, type SQL } from 'drizzle-orm';
  */
 
 /**
- * Format a timestamp column as `YYYY-MM` for monthly report grouping.
- * Centralized here so switching from MySQL (`DATE_FORMAT`) to SQLite/D1
- * (`strftime`) in Phase 3 is a single-site change.
+ * Format a timestamp column as `YYYY-MM` in Thailand time (UTC+7, +25200s) for monthly report grouping.
+ * Centralized here so SQLite/D1 monthly buckets align with `Asia/Bangkok` boundaries instead of UTC.
  */
 export function monthBucketSql(column: AnyColumn): SQL<string> {
-  return sql<string>`strftime('%Y-%m', ${column} / 1000, 'unixepoch')`;
+  return sql<string>`strftime('%Y-%m', ${column} / 1000 + 25200, 'unixepoch')`;
 }
 
 /**
