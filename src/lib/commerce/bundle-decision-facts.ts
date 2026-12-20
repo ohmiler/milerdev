@@ -232,7 +232,7 @@ export function deriveBundleDecisionFacts(
       : 'partial';
   const bundleFormatted = thbFormatter.format(bundlePrice);
   const acquisition = readiness === 'preparing'
-    ? { kind: 'unavailable', label: 'ยังไม่เปิดรับสมัคร', href: null } as const
+    ? { kind: 'unavailable', label: 'ยังไม่เปิดให้ลงทะเบียนเรียน', href: null } as const
     : bundlePrice === 0
       ? { kind: 'enroll-free', label: 'ลงทะเบียนชุดคอร์สฟรี', href: null } as const
       : { kind: 'start-checkout', label: `ซื้อชุดคอร์ส ${bundleFormatted}`, href: null } as const;

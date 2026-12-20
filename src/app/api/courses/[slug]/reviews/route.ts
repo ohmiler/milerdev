@@ -119,7 +119,7 @@ export async function GET(request: Request, { params }: RouteParams) {
     return NextResponse.json({
       reviews: reviewList.map(({ userName, ...r }) => ({
         ...r,
-        displayName: r.displayName || userName || 'ผู้ใช้',
+        displayName: r.displayName || userName || 'ผู้เรียน',
       })),
       stats,
       pagination: {

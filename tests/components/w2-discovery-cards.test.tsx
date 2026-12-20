@@ -478,7 +478,7 @@ describe('W2.3a Visual Restraint Rule #1, HomeReviews, CourseFit, hero tags, and
     const unownedPage = await BundleDetailPage({ params: Promise.resolve({ slug: 'web-pack' }) });
     render(unownedPage);
 
-    const purchaseAside = screen.getByRole('complementary', { name: 'สรุปและสมัครชุดคอร์ส' });
+    const purchaseAside = screen.getByRole('complementary', { name: 'สรุปและการลงทะเบียนชุดคอร์ส' });
     expect(within(purchaseAside).getByText('฿2,990')).toBeTruthy();
     expect(within(purchaseAside).getByText(/ตรวจสอบคอร์สและยอดชำระก่อนยืนยัน/)).toBeTruthy();
   });
