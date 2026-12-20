@@ -1,12 +1,18 @@
 import { z } from 'zod';
-import { imageUrlSchema } from '@/lib/validations/admin';
-
-const MAX_BUNDLE_PRICE = 99_999_999.99;
+import { imageUrlSchema, parseStrictThbPrice } from '@/lib/validations/admin';
 
 const bundlePriceSchema = z.union([z.string(), z.number()])
-  .transform((value) => Number(value))
-  .refine((value) => Number.isFinite(value) && value >= 0 && value <= MAX_BUNDLE_PRICE, 'Invalid price')
-  .transform((value) => value.toFixed(2));
+  .transform((value, ctx) => {
+    const normalized = parseStrictThbPrice(value);
+    if (normalized === null) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Invalid price',
+      });
+      return z.NEVER;
+    }
+    return normalized;
+  });
 
 export function sanitizeBundleSlug(value: string): string {
   return value

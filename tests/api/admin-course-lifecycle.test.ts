@@ -202,7 +202,7 @@ describe('Admin course lifecycle API', () => {
         expect(response.status).toBe(200);
         expect(mocks.dbSet).toHaveBeenCalledWith(expect.objectContaining({
             title: 'Changed title',
-            price: '1200',
+            price: '1200.00',
         }));
         expect(mocks.dbSet.mock.calls[0][0]).not.toHaveProperty('status');
     });

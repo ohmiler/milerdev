@@ -382,7 +382,7 @@ export default function EditCoursePage() {
           <AdminSection title="ราคา สถานะ และโปรโมชั่น" description="การบันทึกราคาไม่เปลี่ยนสถานะคอร์ส จึงไม่เผลอเปิดหรือหยุดขายโดยไม่ตั้งใจ">
             <FieldGroup>
               <div className="grid gap-5 sm:grid-cols-2">
-                <Field><FieldLabel htmlFor="course-price">ราคา (บาท)</FieldLabel><Input id="course-price" type="number" min="0" value={formData.price} onChange={(event) => setFormData((previous) => ({ ...previous, price: event.target.value }))} /><FieldDescription>ใช้ 0 สำหรับคอร์สฟรี</FieldDescription></Field>
+                <Field><FieldLabel htmlFor="course-price">ราคา (บาท)</FieldLabel><Input id="course-price" type="number" min="0" step="0.01" required value={formData.price} onChange={(event) => setFormData((previous) => ({ ...previous, price: event.target.value }))} /><FieldDescription>ใช้ 0 สำหรับคอร์สฟรี</FieldDescription></Field>
                 <Field><FieldLabel htmlFor="course-status">สถานะ</FieldLabel><NativeSelect id="course-status" className="w-full" value={formData.status} disabled aria-describedby="course-status-help"><NativeSelectOption value="draft">แบบร่าง</NativeSelectOption><NativeSelectOption value="published">เผยแพร่</NativeSelectOption><NativeSelectOption value="archived">เก็บเข้าคลัง</NativeSelectOption></NativeSelect><FieldDescription id="course-status-help">เปลี่ยนได้ที่กล่อง <a href="#course-status-actions" className="text-link underline underline-offset-2">เปลี่ยนสถานะคอร์ส</a></FieldDescription></Field>
               </div>
               <div className="rounded-xl border bg-muted/30 p-4">
@@ -394,6 +394,7 @@ export default function EditCoursePage() {
                       id="promo-price"
                       type="number"
                       min="0"
+                      step="0.01"
                       value={formData.promoPrice}
                       onChange={(event) => setFormData((previous) => ({ ...previous, promoPrice: event.target.value }))}
                       placeholder="เช่น 990"

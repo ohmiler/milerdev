@@ -5,6 +5,7 @@ import {
     updateUserSchema,
     createTagSchema,
     createLessonSchema,
+    parseStrictThbPrice,
     validateBody,
 } from '@/lib/validations/admin';
 
@@ -39,21 +40,53 @@ describe('Admin Validation Schemas', () => {
             expect(result.success).toBe(false);
         });
 
-        it('should accept price as number or string', () => {
-            expect(createCourseSchema.safeParse({ title: 'Test', price: 1990 }).success).toBe(true);
-            expect(createCourseSchema.safeParse({ title: 'Test', price: '1990' }).success).toBe(true);
-            expect(createCourseSchema.safeParse({ title: 'Test', price: 0 }).success).toBe(true);
-            expect(createCourseSchema.safeParse({ title: 'Test', price: '0' }).success).toBe(true);
-            expect(createCourseSchema.safeParse({ title: 'Test', price: '' }).success).toBe(true);
+        it('should normalize valid course prices as canonical two-decimal THB strings', () => {
+            expect(createCourseSchema.safeParse({ title: 'Test', price: 1990 })).toMatchObject({ success: true, data: { price: '1990.00' } });
+            expect(createCourseSchema.safeParse({ title: 'Test', price: '1990' })).toMatchObject({ success: true, data: { price: '1990.00' } });
+            expect(createCourseSchema.safeParse({ title: 'Test', price: '1990.5' })).toMatchObject({ success: true, data: { price: '1990.50' } });
+            expect(createCourseSchema.safeParse({ title: 'Test', price: 19.99 })).toMatchObject({ success: true, data: { price: '19.99' } });
+            expect(createCourseSchema.safeParse({ title: 'Test', price: 0 })).toMatchObject({ success: true, data: { price: '0.00' } });
+            expect(createCourseSchema.safeParse({ title: 'Test', price: '0' })).toMatchObject({ success: true, data: { price: '0.00' } });
+            expect(createCourseSchema.safeParse({ title: 'Test', price: '99999999.99' })).toMatchObject({ success: true, data: { price: '99999999.99' } });
         });
 
-        it.each([-1, '-100', 'abc', 100_000_000, '999999999.99', Number.NaN, Number.POSITIVE_INFINITY])(
-            'should reject invalid, negative, or overflowing course price %j',
+        it.each([
+            '',
+            '   ',
+            -1,
+            '-100',
+            '+100',
+            'abc',
+            '1e2',
+            1e-7,
+            '0x10',
+            '1,000',
+            '10.',
+            '.5',
+            '10.123',
+            10.123,
+            '0.004',
+            100_000_000,
+            '999999999.99',
+            Number.NaN,
+            Number.POSITIVE_INFINITY,
+        ])(
+            'should reject blank, malformed, sub-satang, negative, or overflowing course price %j',
             (price) => {
                 const result = createCourseSchema.safeParse({ title: 'Test', price });
                 expect(result.success).toBe(false);
             },
         );
+
+        it('parses strict THB prices with exact satang arithmetic', () => {
+            expect(parseStrictThbPrice('000')).toBe('0.00');
+            expect(parseStrictThbPrice('0019.9')).toBe('19.90');
+            expect(parseStrictThbPrice(19.99)).toBe('19.99');
+            expect(parseStrictThbPrice('99999999.99')).toBe('99999999.99');
+            expect(parseStrictThbPrice('100000000.00')).toBeNull();
+            expect(parseStrictThbPrice('')).toBeNull();
+            expect(parseStrictThbPrice('19.999')).toBeNull();
+        });
 
         it('should accept empty thumbnailUrl', () => {
             const result = createCourseSchema.safeParse({ title: 'Test', thumbnailUrl: '' });
@@ -79,17 +112,19 @@ describe('Admin Validation Schemas', () => {
 
         it('should accept promoPrice field and clear empty string to null', () => {
             const parsedNum = updateCourseSchema.safeParse({ promoPrice: '990' });
-            expect(parsedNum.success && parsedNum.data.promoPrice).toBe(990);
+            expect(parsedNum.success && parsedNum.data.promoPrice).toBe('990.00');
             const parsedZero = updateCourseSchema.safeParse({ promoPrice: 0 });
-            expect(parsedZero.success && parsedZero.data.promoPrice).toBe(0);
+            expect(parsedZero.success && parsedZero.data.promoPrice).toBe('0.00');
             const parsedEmpty = updateCourseSchema.safeParse({ promoPrice: '' });
             expect(parsedEmpty.success && parsedEmpty.data.promoPrice).toBeNull();
+            const parsedWhitespace = updateCourseSchema.safeParse({ promoPrice: '   ' });
+            expect(parsedWhitespace.success && parsedWhitespace.data.promoPrice).toBeNull();
             const parsedNull = updateCourseSchema.safeParse({ promoPrice: null });
             expect(parsedNull.success && parsedNull.data.promoPrice).toBeNull();
         });
 
-        it.each([-1, '-50', 'abc', 100_000_000, Number.NaN])(
-            'should reject invalid, negative, or overflowing promoPrice %j',
+        it.each([-1, '-50', 'abc', '99.999', 99.999, '1e2', '0x10', '1,000', 100_000_000, Number.NaN])(
+            'should reject invalid, sub-satang, negative, or overflowing promoPrice %j',
             (promoPrice) => {
                 const result = updateCourseSchema.safeParse({ promoPrice });
                 expect(result.success).toBe(false);

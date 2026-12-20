@@ -26,57 +26,62 @@ export const imageUrlSchema = (label: string) => z.string()
         return normalized;
     });
 
-const MAX_THB_PRICE = 99_999_999.99;
+const MAX_THB_SATANG = BigInt(9_999_999_999); // 99,999,999.99 THB
+const HUNDRED_SATANG = BigInt(100);
+const ZERO_SATANG = BigInt(0);
+const THB_DECIMAL_RE = /^\d+(?:\.\d{1,2})?$/;
+
+/**
+ * Parse a non-negative THB price (string or finite number) with at most 2 decimal places
+ * into a canonical two-decimal string (e.g. "0.00", "1990.50") using exact integer satang math.
+ * Rejects blank/whitespace strings, scientific/hex notation, signs, commas, and >2 decimals.
+ */
+export function parseStrictThbPrice(value: string | number): string | null {
+    let raw: string;
+    if (typeof value === 'number') {
+        if (!Number.isFinite(value) || value < 0) return null;
+        raw = String(value);
+    } else {
+        raw = value.trim();
+    }
+
+    if (!THB_DECIMAL_RE.test(raw)) return null;
+
+    const [wholePart, fracPart = ''] = raw.split('.');
+    const satang = BigInt(wholePart) * HUNDRED_SATANG + BigInt(fracPart.padEnd(2, '0'));
+    if (satang < ZERO_SATANG || satang > MAX_THB_SATANG) return null;
+
+    const whole = (satang / HUNDRED_SATANG).toString();
+    const frac = (satang % HUNDRED_SATANG).toString().padStart(2, '0');
+    return `${whole}.${frac}`;
+}
 
 const nonNegativePriceSchema = (label: string) => z.union([z.string(), z.number()])
     .transform((value, ctx) => {
-        if (typeof value === 'string') {
-            const trimmed = value.trim();
-            if (trimmed === '') return 0;
-            const parsed = Number(trimmed);
-            if (!Number.isFinite(parsed) || parsed < 0 || parsed > MAX_THB_PRICE) {
-                ctx.addIssue({
-                    code: 'custom',
-                    message: `${label}ต้องเป็นตัวเลขระหว่าง 0 ถึง 99,999,999.99 บาท`,
-                });
-                return z.NEVER;
-            }
-            return parsed;
-        }
-        if (!Number.isFinite(value) || value < 0 || value > MAX_THB_PRICE) {
+        const normalized = parseStrictThbPrice(value);
+        if (normalized === null) {
             ctx.addIssue({
                 code: 'custom',
-                message: `${label}ต้องเป็นตัวเลขระหว่าง 0 ถึง 99,999,999.99 บาท`,
+                message: `${label}ต้องเป็นตัวเลขระหว่าง 0 ถึง 99,999,999.99 บาท (ทศนิยมไม่เกิน 2 ตำแหน่ง)`,
             });
             return z.NEVER;
         }
-        return value;
+        return normalized;
     });
 
 const optionalNonNegativePriceSchema = (label: string) => z.union([z.string(), z.number(), z.null()])
     .transform((value, ctx) => {
         if (value === null) return null;
-        if (typeof value === 'string') {
-            const trimmed = value.trim();
-            if (trimmed === '') return null;
-            const parsed = Number(trimmed);
-            if (!Number.isFinite(parsed) || parsed < 0 || parsed > MAX_THB_PRICE) {
-                ctx.addIssue({
-                    code: 'custom',
-                    message: `${label}ต้องเป็นตัวเลขระหว่าง 0 ถึง 99,999,999.99 บาท`,
-                });
-                return z.NEVER;
-            }
-            return parsed;
-        }
-        if (!Number.isFinite(value) || value < 0 || value > MAX_THB_PRICE) {
+        if (typeof value === 'string' && value.trim() === '') return null;
+        const normalized = parseStrictThbPrice(value);
+        if (normalized === null) {
             ctx.addIssue({
                 code: 'custom',
-                message: `${label}ต้องเป็นตัวเลขระหว่าง 0 ถึง 99,999,999.99 บาท`,
+                message: `${label}ต้องเป็นตัวเลขระหว่าง 0 ถึง 99,999,999.99 บาท (ทศนิยมไม่เกิน 2 ตำแหน่ง)`,
             });
             return z.NEVER;
         }
-        return value;
+        return normalized;
     });
 
 // Course validation
