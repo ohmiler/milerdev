@@ -1,4 +1,41 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+function monitorRuntimeErrors(page: Page) {
+  const pageErrors: string[] = [];
+  const consoleErrors: string[] = [];
+  const failedSameOriginResponses: string[] = [];
+
+  page.on('pageerror', (error) => {
+    pageErrors.push(error.message);
+  });
+  page.on('console', (message) => {
+    if (message.type() === 'error') {
+      consoleErrors.push(message.text());
+    }
+  });
+  page.on('response', (response) => {
+    if (response.status() < 400) return;
+    const currentUrl = page.url();
+    if (!currentUrl || currentUrl === 'about:blank') return;
+    try {
+      const responseOrigin = new URL(response.url()).origin;
+      const pageOrigin = new URL(currentUrl).origin;
+      if (responseOrigin === pageOrigin) {
+        failedSameOriginResponses.push(`${response.status()} ${response.url()}`);
+      }
+    } catch {
+      // Ignore non-HTTP URLs
+    }
+  });
+
+  return {
+    assertClean() {
+      expect(pageErrors, 'unexpected uncaught pageerror events').toEqual([]);
+      expect(consoleErrors, 'unexpected browser console.error logs').toEqual([]);
+      expect(failedSameOriginResponses, 'unexpected same-origin >=400 responses').toEqual([]);
+    },
+  };
+}
 
 test.describe('Production deployment', () => {
   test('health endpoint confirms the app and database are ready', async ({ request }) => {
@@ -9,7 +46,8 @@ test.describe('Production deployment', () => {
     expect(response.headers()['cache-control']).toContain('no-store');
   });
 
-  test('homepage renders with hardened security headers', async ({ page }) => {
+  test('homepage renders with hardened security headers and zero runtime errors', async ({ page }) => {
+    const monitor = monitorRuntimeErrors(page);
     const response = await page.goto('/');
 
     expect(response?.ok()).toBe(true);
@@ -19,17 +57,34 @@ test.describe('Production deployment', () => {
     expect(headers['x-content-type-options']).toBe('nosniff');
     await expect(page).toHaveTitle(/Miler/i);
     await expect(page.locator('main')).toBeVisible();
+    monitor.assertClean();
   });
 
-  test('login page renders its credential fields', async ({ page }) => {
+  test('login page renders its credential fields without runtime errors', async ({ page }) => {
+    const monitor = monitorRuntimeErrors(page);
     const response = await page.goto('/login');
 
     expect(response?.ok()).toBe(true);
     await expect(page.locator('input[type="email"]')).toBeVisible();
     await expect(page.locator('input[type="password"]')).toBeVisible();
+    monitor.assertClean();
   });
 
-  test('courses catalog and first published course detail page render', async ({ page }) => {
+  test('unauthenticated /admin redirects cleanly to login', async ({ request, page }) => {
+    const rawResponse = await request.get('/admin', { maxRedirects: 0 });
+    expect([302, 303, 307, 308]).toContain(rawResponse.status());
+    expect(rawResponse.headers()['location']).toContain('/login?error=unauthorized');
+
+    const monitor = monitorRuntimeErrors(page);
+    await page.goto('/admin');
+    await expect(page).toHaveURL(/\/login\?error=unauthorized/);
+    await expect(page.locator('input[type="email"]')).toBeVisible();
+    await expect(page.locator('input[type="password"]')).toBeVisible();
+    monitor.assertClean();
+  });
+
+  test('courses catalog and first published course detail page render cleanly', async ({ page }) => {
+    const monitor = monitorRuntimeErrors(page);
     const response = await page.goto('/courses');
 
     expect(response?.ok()).toBe(true);
@@ -45,9 +100,16 @@ test.describe('Production deployment', () => {
     expect(detailResponse?.ok()).toBe(true);
     await expect(page.locator('main')).toBeVisible();
     await expect(page.locator('main h1')).toBeVisible();
+    monitor.assertClean();
   });
 
-  test('bundles API and sitemap XML respond cleanly', async ({ request }) => {
+  test('courses API, bundles API, and sitemap XML respond cleanly', async ({ request }) => {
+    const coursesRes = await request.get('/api/courses');
+    expect(coursesRes.status()).toBe(200);
+    const coursesPayload = await coursesRes.json() as { courses?: unknown; pagination?: unknown };
+    expect(Array.isArray(coursesPayload.courses)).toBe(true);
+    expect(coursesPayload.pagination).toBeTruthy();
+
     const bundlesRes = await request.get('/api/bundles');
     expect(bundlesRes.status()).toBe(200);
     const bundlesPayload = await bundlesRes.json() as { bundles?: unknown };
@@ -59,10 +121,12 @@ test.describe('Production deployment', () => {
   });
 
   test('sale page renders without error', async ({ page }) => {
+    const monitor = monitorRuntimeErrors(page);
     const response = await page.goto('/sale');
 
     expect(response?.ok()).toBe(true);
     await expect(page.locator('main')).toBeVisible();
     await expect(page.locator('main h1')).toBeVisible();
+    monitor.assertClean();
   });
 });

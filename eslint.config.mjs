@@ -14,8 +14,8 @@ function findUseClientAppFiles(rootDir = path.resolve(process.cwd(), "src/app"))
       if (entry.isDirectory()) {
         walk(fullPath);
       } else if (entry.isFile() && /\.(ts|tsx)$/.test(entry.name)) {
-        const head = fs.readFileSync(fullPath, "utf8").slice(0, 256);
-        if (/^\s*(?:\/\*[\s\S]*?\*\/\s*|\/\/[^\n]*\n\s*)*['"]use client['"]\s*;?/.test(head)) {
+        const sourceText = fs.readFileSync(fullPath, "utf8");
+        if (/^\s*(?:\/\*[\s\S]*?\*\/\s*|\/\/[^\n]*\n\s*)*['"]use client['"]\s*;?/.test(sourceText)) {
           results.push(path.relative(process.cwd(), fullPath).replace(/\\/g, "/"));
         }
       }
@@ -70,6 +70,40 @@ const clientServerBoundaryRules = {
           allowTypeImports: true,
           message: "Client modules must not import server-only Bunny modules.",
         },
+        {
+          group: [
+            "@/lib/commerce/*",
+            "!@/lib/commerce/bundle-decision-facts",
+            "!@/lib/commerce/course-decision-facts",
+            "!@/lib/commerce/payment-presentation",
+            "!@/lib/commerce/payment-records",
+            "!@/lib/commerce/payment-return",
+          ],
+          allowTypeImports: true,
+          message: "Client modules must not import server-only commerce modules.",
+        },
+        {
+          group: [
+            "@/lib/security/*",
+            "!@/lib/security/sanitize",
+          ],
+          allowTypeImports: true,
+          message: "Client modules must not import server-only security modules.",
+        },
+        {
+          group: [
+            "@/lib/users/*",
+            "!@/lib/users/admin-lifecycle-ui",
+            "!@/lib/users/profile-policy",
+          ],
+          allowTypeImports: true,
+          message: "Client modules must not import server-only user lifecycle modules.",
+        },
+        {
+          group: ["@/lib/certificates/*"],
+          allowTypeImports: true,
+          message: "Client modules must not import server-only certificate modules.",
+        },
       ],
     },
   ],
@@ -123,8 +157,9 @@ const eslintConfig = defineConfig([
     // Generated local artifacts
     "output/**",
     ".playwright-cli/**",
-    // Utility scripts
+    // Utility scripts (keep scripts/ci/** linted!)
     "scripts/**",
+    "!scripts/ci/**",
     // Local agent tooling and generated review state
     ".claude/**",
     ".impeccable/**",
