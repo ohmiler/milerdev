@@ -1,10 +1,11 @@
 import 'server-only';
 
 import { createId } from '@paralleldrive/cuid2';
-import { and, asc, count, eq, isNull } from 'drizzle-orm';
+import { and, asc, count, eq, isNull, sql } from 'drizzle-orm';
 
 import { ensureCompletedCertificate } from '@/lib/certificates/issuance';
 import { db } from '@/lib/db';
+import { getAffectedRows } from '@/lib/db/compat';
 import {
   courses,
   enrollments,
@@ -210,12 +211,23 @@ export async function updateLearningProgress(
       watchTimeSeconds: Number(existingProgress?.watchTimeSeconds ?? 0),
     }, input);
 
+    const now = new Date();
+    // Always merge watchTimeSeconds monotonically in SQL so concurrent pings cannot move progress backward.
+    // For `completed`: mark-complete uses monotonic MAX(..., 1), explicit false preserves intentional
+    // un-complete, and omitted `completed` (watch-time ping) leaves the persisted `completed` untouched.
+    const monotonicWatchTime = sql<number>`MAX(COALESCE(${lessonProgress.watchTimeSeconds}, 0), ${nextWatchTimeSeconds})`;
+    const completedUpdatePatch = input.completed === true
+      ? { completed: sql<boolean>`MAX(COALESCE(${lessonProgress.completed}, 0), 1)` }
+      : input.completed === false
+        ? { completed: false }
+        : {};
+
     if (existingProgress) {
       if (progressChanged) {
         await db.update(lessonProgress).set({
-          watchTimeSeconds: nextWatchTimeSeconds,
-          completed: nextCompleted,
-          lastWatchedAt: new Date(),
+          watchTimeSeconds: monotonicWatchTime,
+          ...completedUpdatePatch,
+          lastWatchedAt: now,
         }).where(eq(lessonProgress.id, existingProgress.id));
       }
     } else {
@@ -225,18 +237,24 @@ export async function updateLearningProgress(
         lessonId: input.lessonId,
         watchTimeSeconds: nextWatchTimeSeconds,
         completed: nextCompleted,
-        lastWatchedAt: new Date(),
+        lastWatchedAt: now,
       }).onConflictDoUpdate({
         target: [lessonProgress.userId, lessonProgress.lessonId],
         set: {
-          watchTimeSeconds: nextWatchTimeSeconds,
-          completed: nextCompleted,
-          lastWatchedAt: new Date(),
+          watchTimeSeconds: monotonicWatchTime,
+          ...completedUpdatePatch,
+          lastWatchedAt: now,
         },
       });
     }
 
-    if (!enrollment || wasCompleted === nextCompleted) {
+    // Re-evaluate course completion when completion status changed OR when a completed lesson
+    // belongs to an active enrollment still missing `completedAt` (heals stuck 100%/NULL state).
+    const needsCompletionCheck =
+      wasCompleted !== nextCompleted
+      || (nextCompleted && !enrollment?.completedAt);
+
+    if (!enrollment || !needsCompletionCheck) {
       return {
         status: 'saved',
         courseCompleted: false,
@@ -263,14 +281,31 @@ export async function updateLearningProgress(
       totalLessons,
     );
 
-    await db.update(enrollments).set({
+    if (wasCompleted === nextCompleted && !courseCompleted) {
+      return {
+        status: 'saved',
+        courseCompleted: false,
+        courseId: lesson.courseId,
+        enrollmentId: enrollment.id,
+      };
+    }
+
+    const completedNowMs = Date.now();
+    const enrollmentUpdate = await db.update(enrollments).set({
       progressPercent,
-      completedAt: courseCompleted ? enrollment.completedAt ?? new Date() : null,
-    }).where(eq(enrollments.id, enrollment.id));
+      completedAt: courseCompleted
+        ? sql`COALESCE(${enrollments.completedAt}, ${completedNowMs})`
+        : null,
+    }).where(and(
+      eq(enrollments.id, enrollment.id),
+      isNull(enrollments.revokedAt),
+    ));
+
+    const enrollmentUpdated = getAffectedRows(enrollmentUpdate) !== 0;
 
     return {
       status: 'saved',
-      courseCompleted,
+      courseCompleted: enrollmentUpdated && courseCompleted,
       courseId: lesson.courseId,
       enrollmentId: enrollment.id,
     };
