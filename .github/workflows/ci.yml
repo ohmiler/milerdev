@@ -102,6 +102,11 @@ jobs:
         env:
           NEXT_PUBLIC_APP_URL: https://milerdev.com
 
+      - name: Smoke test Cloudflare Workers runtime (workerd)
+        run: npm run smoke:vinext
+        env:
+          AUTH_SECRET: ci-workerd-smoke-secret-placeholder
+
   test:
     name: Test
     runs-on: ubuntu-latest
