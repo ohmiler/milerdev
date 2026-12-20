@@ -1,16 +1,13 @@
 import { defineConfig } from 'vitest/config';
-import path from 'path';
+import path from 'node:path';
 
 export default defineConfig({
     // Load env files from an empty directory so tests never read local application secrets.
-    envDir: path.resolve(__dirname, 'tests/fixtures/empty-env'),
+    envDir: path.resolve(import.meta.dirname, 'tests/fixtures/empty-env'),
     // Tests only need JSX compiled with the automatic runtime; Vite's Oxc transform
     // does that without a React plugin (Next.js compiles the app itself).
     oxc: { jsx: { runtime: 'automatic' } },
     test: {
-        // Let callback tests mock OAuth transport inside the installed Auth.js
-        // modules instead of performing provider discovery over the network.
-        server: { deps: { inline: [/node_modules[\\/]@auth[\\/]core/] } },
         environment: 'node',
         globals: true,
         setupFiles: ['./tests/setup.ts'],
@@ -31,8 +28,8 @@ export default defineConfig({
     },
     resolve: {
         alias: {
-            '@': path.resolve(__dirname, './src'),
-            'server-only': path.resolve(__dirname, './tests/stubs/server-only.ts'),
+            '@': path.resolve(import.meta.dirname, './src'),
+            'server-only': path.resolve(import.meta.dirname, './tests/stubs/server-only.ts'),
         },
     },
 });
