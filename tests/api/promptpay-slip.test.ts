@@ -442,9 +442,9 @@ describe('PromptPay slip receiver and transfer time', () => {
     expect(claimPromptPayIntent).not.toHaveBeenCalled();
   });
 
-  it('enforces per-paymentId attempt cap before claiming or calling SlipOK', async () => {
-    vi.mocked(consumeAuthRateLimit).mockImplementation(async ({ namespace }) => (
-      namespace === 'slip-verify-intent'
+  it('enforces per-owner paymentId attempt cap before claiming or calling SlipOK without letting another member exhaust the bucket', async () => {
+    vi.mocked(consumeAuthRateLimit).mockImplementation(async ({ namespace, identifier }) => (
+      namespace === 'slip-verify-intent' && identifier === 'student-1:payment-1'
         ? { success: false, remaining: 0, resetTime: Date.now() + 60_000 }
         : { success: true, remaining: 9, resetTime: Date.now() + 60_000 }
     ));
@@ -456,6 +456,20 @@ describe('PromptPay slip receiver and transfer time', () => {
     expect(response.status).toBe(429);
     expect(claimPromptPayIntent).not.toHaveBeenCalled();
     expect(provider).not.toHaveBeenCalled();
+
+    // Another member probing the same paymentId uses a distinct bucket and cannot consume student-1's quota.
+    vi.mocked(consumeAuthRateLimit).mockClear();
+    vi.mocked(auth).mockResolvedValueOnce({
+      user: { id: 'student-2', name: 'Other', email: 'other@example.test' },
+    } as never);
+    vi.mocked(claimPromptPayIntent).mockRejectedValueOnce(new PromptPayIntentError('PAYMENT_OWNER_MISMATCH'));
+
+    const foreignResponse = await POST(slipRequest('payment-1'));
+    expect(foreignResponse.status).toBe(404);
+    expect(consumeAuthRateLimit).toHaveBeenCalledWith(expect.objectContaining({
+      namespace: 'slip-verify-intent',
+      identifier: 'student-2:payment-1',
+    }));
     provider.mockRestore();
   });
 

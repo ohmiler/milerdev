@@ -26,11 +26,9 @@ type AuthRateLimitDependencies = {
     cleanupExpiredBuckets: () => Promise<void>;
 };
 
-const defaultDependencies: AuthRateLimitDependencies = {
-    secret: process.env.AUTH_SECRET,
-    consumeBucket: consumeRateLimitBucket,
-    cleanupExpiredBuckets: cleanupExpiredRateLimitBuckets,
-};
+function resolveAuthRateLimitSecret(): string | undefined {
+    return process.env.AUTH_SECRET?.trim() || process.env.BETTER_AUTH_SECRET?.trim() || undefined;
+}
 
 function unavailable(): Error {
     return new Error('Auth rate limiter unavailable');
@@ -52,8 +50,14 @@ export function createRateLimitKey(
 
 export async function consumeAuthRateLimit(
     input: AuthRateLimitInput,
-    dependencies: AuthRateLimitDependencies = defaultDependencies
+    dependencies?: Partial<AuthRateLimitDependencies>
 ): Promise<AuthRateLimitResult> {
+    const secret = dependencies && 'secret' in dependencies
+        ? dependencies.secret
+        : resolveAuthRateLimitSecret();
+    const consumeBucket = dependencies?.consumeBucket ?? consumeRateLimitBucket;
+    const cleanupExpiredBuckets = dependencies?.cleanupExpiredBuckets ?? cleanupExpiredRateLimitBuckets;
+
     if (
         !Number.isSafeInteger(input.maxRequests)
         || input.maxRequests <= 0
@@ -67,9 +71,9 @@ export async function consumeAuthRateLimit(
         const keyHash = createRateLimitKey(
             input.namespace,
             input.identifier,
-            dependencies.secret
+            secret
         );
-        const bucket = await dependencies.consumeBucket({
+        const bucket = await consumeBucket({
             keyHash,
             windowMs: input.windowMs,
         });
@@ -83,7 +87,7 @@ export async function consumeAuthRateLimit(
             throw unavailable();
         }
 
-        await dependencies.cleanupExpiredBuckets().catch(() => undefined);
+        await cleanupExpiredBuckets().catch(() => undefined);
 
         return {
             success: bucket.count <= input.maxRequests,
