@@ -1,7 +1,7 @@
 import 'server-only';
 
 import Stripe from 'stripe';
-import { and, asc, eq, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, or } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { getAffectedRows } from '@/lib/db/compat';
 import { activePaymentColumns, type ActivePayment } from '@/lib/db/projections';
@@ -13,7 +13,10 @@ import {
   users,
 } from '@/lib/db/schema';
 import { isDuplicateKeyError } from '@/lib/db/safe-insert';
-import { collectPaymentCourseIds } from '@/lib/commerce/refund-entitlements';
+import {
+  collectPaymentCourseIds,
+  noOtherCompletedEntitlementSql,
+} from '@/lib/commerce/refund-entitlements';
 
 type DatabaseTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -177,36 +180,6 @@ async function lockTargetPaymentAndPeers(
   }
 
   return payment;
-}
-
-function noOtherCompletedEntitlementSql(params: {
-  userId: string;
-  courseId: string;
-  excludingPaymentId: string;
-}) {
-  // Evaluated atomically inside the D1 batch after this payment transitions to `refunded`,
-  // so concurrent dual refunds of overlapping payments serialize cleanly with zero orphan access.
-  return sql`NOT EXISTS (
-    SELECT 1 FROM payments p2
-    WHERE p2.user_id = ${params.userId}
-      AND p2.status = 'completed'
-      AND p2.id != ${params.excludingPaymentId}
-      AND (
-        p2.course_id = ${params.courseId}
-        OR EXISTS (
-          SELECT 1 FROM payment_course_grants pcg
-          WHERE pcg.payment_id = p2.id AND pcg.course_id = ${params.courseId}
-        )
-        OR (
-          p2.bundle_id IS NOT NULL
-          AND NOT EXISTS (SELECT 1 FROM payment_course_grants pcg2 WHERE pcg2.payment_id = p2.id)
-          AND EXISTS (
-            SELECT 1 FROM bundle_courses bc
-            WHERE bc.bundle_id = p2.bundle_id AND bc.course_id = ${params.courseId}
-          )
-        )
-      )
-  )`;
 }
 
 /**

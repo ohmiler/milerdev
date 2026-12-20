@@ -147,34 +147,80 @@ export async function POST(request: Request) {
             );
         }
 
-        // Sort payment IDs to acquire InnoDB row locks in a deterministic order and avoid AB-BA deadlocks.
+        // Sort payment IDs deterministically so audit rows are recorded in stable order.
         const paymentIds = [...new Set(parsedBody.data.paymentIds)].sort();
         const reason = parsedBody.data.reason;
         const auditContext = await getAuditContext();
-        await db.transaction(async (tx) => {
-            for (const paymentId of paymentIds) {
-                const updateResult = await tx
-                    .update(payments)
-                    .set({ status: 'failed' })
-                    .where(and(
-                        eq(payments.id, paymentId),
-                        eq(payments.status, 'verifying'),
-                        eq(payments.method, 'promptpay'),
-                    ));
-                if (getAffectedRows(updateResult) !== 1) {
-                    throw new BulkReconciliationConflict(paymentId);
-                }
+        const idsJson = JSON.stringify(paymentIds);
+        const nowMs = Date.now();
+        const newAuditValue = `status: failed; bulk reconciliation; reason: ${reason}`;
+        const auditRows = paymentIds.map((paymentId) => createAuditLogValues({
+            userId: session.user.id,
+            action: 'update',
+            entityType: 'payment',
+            entityId: paymentId,
+            oldValue: 'status: verifying',
+            newValue: newAuditValue,
+        }, auditContext));
+        const auditPayloadJson = JSON.stringify(
+            auditRows.map((row) => ({ id: row.id, entityId: row.entityId })),
+        );
 
-                await tx.insert(auditLogs).values(createAuditLogValues({
-                    userId: session.user.id,
-                    action: 'update',
-                    entityType: 'payment',
-                    entityId: paymentId,
-                    oldValue: 'status: verifying',
-                    newValue: `status: failed; bulk reconciliation; reason: ${reason}`,
-                }, auditContext));
-            }
-        });
+        // Execute all-or-none status update and audit insertion in a single atomic D1 batch.
+        // Using `json_each` keeps bound parameters constant (~11 params) even for 50 payments.
+        const batchResults = await db.batch([
+            db
+                .update(payments)
+                .set({ status: 'failed' })
+                .where(and(
+                    sql`${payments.id} IN (SELECT value FROM json_each(${idsJson}))`,
+                    eq(payments.status, 'verifying'),
+                    eq(payments.method, 'promptpay'),
+                    sql`(
+                        SELECT COUNT(*) FROM ${payments} p2
+                        WHERE p2.id IN (SELECT value FROM json_each(${idsJson}))
+                          AND p2.status = 'verifying'
+                          AND p2.method = 'promptpay'
+                    ) = ${paymentIds.length}`,
+                )),
+            // Column order matches `auditLogs` in src/lib/db/schema.ts:
+            // id, user_id, action, entity_type, entity_id, old_value, new_value, ip_address, user_agent, created_at.
+            db.insert(auditLogs).select(sql`
+                SELECT
+                    json_extract(j.value, '$.id'),
+                    ${session.user.id},
+                    'update',
+                    'payment',
+                    json_extract(j.value, '$.entityId'),
+                    'status: verifying',
+                    ${newAuditValue},
+                    ${auditContext.ipAddress},
+                    ${auditContext.userAgent},
+                    ${nowMs}
+                FROM json_each(${auditPayloadJson}) j
+                INNER JOIN ${payments} p
+                    ON p.id = json_extract(j.value, '$.entityId')
+                WHERE p.status = 'failed'
+                  AND p.method = 'promptpay'
+                  AND (
+                      SELECT COUNT(*) FROM ${payments} p2
+                      WHERE p2.id IN (SELECT value FROM json_each(${idsJson}))
+                        AND p2.status = 'failed'
+                        AND p2.method = 'promptpay'
+                  ) = ${paymentIds.length}
+                  AND NOT EXISTS (
+                      SELECT 1 FROM ${auditLogs} al
+                      WHERE al.entity_type = 'payment'
+                        AND al.entity_id = p.id
+                        AND al.action = 'update'
+                        AND al.new_value LIKE 'status: failed;%'
+                  )
+            `),
+        ]);
+
+        if (getAffectedRows(batchResults[0]) !== paymentIds.length) {
+            throw new BulkReconciliationConflict();
+        }
 
         return NextResponse.json({ message: `Marked ${paymentIds.length} payments as failed` });
     } catch (error) {

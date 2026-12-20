@@ -5,13 +5,13 @@ import { db } from '@/lib/db';
 import { getAffectedRows } from '@/lib/db/compat';
 import { activePaymentColumns } from '@/lib/db/projections';
 import { auditLogs, payments, enrollments } from '@/lib/db/schema';
-import { eq, and, asc, isNull } from 'drizzle-orm';
+import { eq, and, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { createAuditLogValues, getAuditContext } from '@/lib/auditLog';
 import { fulfillManualPayment } from '@/lib/commerce/payment-fulfillment';
 import {
   collectPaymentCourseIds,
-  hasOtherCompletedEntitlement,
+  noOtherCompletedEntitlementSql,
 } from '@/lib/commerce/refund-entitlements';
 
 interface RouteParams {
@@ -145,56 +145,88 @@ export async function PUT(request: Request, { params }: RouteParams) {
       }
       enrolledCount = result.enrolledCount;
     } else {
-      // Status mutation and any entitlement revocation must commit together.
-      await db.transaction(async (tx) => {
-        if (status === 'refunded' && previousStatus === 'completed' && existingPayment.userId) {
-          // Lock the user's completed payments in deterministic id order before updating status or
-          // checking peer entitlements, so simultaneous refunds of overlapping payments serialize
-          // cleanly instead of deadlocking or leaving an orphaned enrollment.
-          await tx
-            .select({ id: payments.id })
-            .from(payments)
-            .where(and(
-              eq(payments.userId, existingPayment.userId),
-              eq(payments.status, 'completed'),
-            ))
-            .orderBy(asc(payments.id));
-        }
+      // Status mutation, entitlement revocation, and audit logging execute atomically
+      // in a single D1 batch so concurrent refunds/updates cannot partially commit or
+      // delete enrollments backed by another completed payment.
+      const courseIdsToCheck =
+        status === 'refunded' && previousStatus === 'completed' && existingPayment.userId
+          ? [...(await collectPaymentCourseIds(db, existingPayment))]
+          : [];
 
-        const updateResult = await tx
+      const nowMs = Date.now();
+      const auditValues = createAuditLogValues({
+        userId: session.user.id,
+        action: 'update',
+        entityType: 'payment',
+        entityId: id,
+        oldValue: `status: ${previousStatus}`,
+        newValue: `status: ${status}; reason: ${reason}`,
+      }, auditContext);
+
+      const noTransitionAuditYetSql = status === 'refunded'
+        ? sql`NOT EXISTS (
+            SELECT 1 FROM ${auditLogs}
+            WHERE ${auditLogs.entityType} = 'payment'
+              AND ${auditLogs.entityId} = ${id}
+              AND ${auditLogs.action} = 'update'
+              AND ${auditLogs.newValue} LIKE 'status: refunded;%'
+          )`
+        : sql`NOT EXISTS (
+            SELECT 1 FROM ${auditLogs}
+            WHERE ${auditLogs.entityType} = 'payment'
+              AND ${auditLogs.entityId} = ${id}
+              AND ${auditLogs.action} = 'update'
+              AND ${auditLogs.newValue} LIKE 'status: failed;%'
+          )`;
+
+      type BatchStatement = Parameters<typeof db.batch>[0][number];
+      const batchStatements: [BatchStatement, ...BatchStatement[]] = [
+        db
           .update(payments)
           .set({ status })
-          .where(and(eq(payments.id, id), eq(payments.status, previousStatus)));
-        if (getAffectedRows(updateResult) !== 1) throw new PaymentStatusConflict(id);
+          .where(and(eq(payments.id, id), eq(payments.status, previousStatus))),
+        ...(status === 'refunded' && previousStatus === 'completed' && existingPayment.userId
+          ? courseIdsToCheck.map((courseId) =>
+              // Revoke access only if this batch transitioned the payment to `refunded`
+              // and no other completed payment still grants it. A revoked row stays so
+              // another grant path cannot insert a fresh enrollment.
+              db.delete(enrollments).where(and(
+                eq(enrollments.userId, existingPayment.userId!),
+                eq(enrollments.courseId, courseId),
+                isNull(enrollments.revokedAt),
+                sql`EXISTS (SELECT 1 FROM ${payments} WHERE ${payments.id} = ${id} AND ${payments.status} = 'refunded')`,
+                noTransitionAuditYetSql,
+                noOtherCompletedEntitlementSql({
+                  userId: existingPayment.userId!,
+                  courseId,
+                  excludingPaymentId: id,
+                }),
+              )),
+            )
+          : []),
+        // Column order matches `auditLogs` in src/lib/db/schema.ts:
+        // id, user_id, action, entity_type, entity_id, old_value, new_value, ip_address, user_agent, created_at.
+        db.insert(auditLogs).select(sql`
+          SELECT
+            ${auditValues.id},
+            ${auditValues.userId},
+            ${auditValues.action},
+            ${auditValues.entityType},
+            ${auditValues.entityId},
+            ${auditValues.oldValue},
+            ${auditValues.newValue},
+            ${auditValues.ipAddress},
+            ${auditValues.userAgent},
+            ${nowMs}
+          FROM ${payments}
+          WHERE ${payments.id} = ${id}
+            AND ${payments.status} = ${status}
+            AND ${noTransitionAuditYetSql}
+        `),
+      ];
 
-        // Revoke access only when no other completed payment still grants it.
-        if (status === 'refunded' && previousStatus === 'completed' && existingPayment.userId) {
-          const courseIdsToCheck = await collectPaymentCourseIds(tx, existingPayment);
-
-          for (const courseId of courseIdsToCheck) {
-            const hasOtherEntitlement = await hasOtherCompletedEntitlement(tx, {
-              userId: existingPayment.userId,
-              courseId,
-              excludingPaymentId: id,
-            });
-            if (!hasOtherEntitlement) {
-              // A revoked row stays: deleting it would let another grant path insert a fresh one.
-              await tx.delete(enrollments).where(
-                and(eq(enrollments.userId, existingPayment.userId), eq(enrollments.courseId, courseId), isNull(enrollments.revokedAt))
-              );
-            }
-          }
-        }
-
-        await tx.insert(auditLogs).values(createAuditLogValues({
-          userId: session.user.id,
-          action: 'update',
-          entityType: 'payment',
-          entityId: id,
-          oldValue: `status: ${previousStatus}`,
-          newValue: `status: ${status}; reason: ${reason}`,
-        }, auditContext));
-      });
+      const batchResults = await db.batch(batchStatements);
+      if (getAffectedRows(batchResults[0]) !== 1) throw new PaymentStatusConflict(id);
     }
 
     return NextResponse.json({ 

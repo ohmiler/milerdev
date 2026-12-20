@@ -5,12 +5,13 @@ import { normalizeContentList, normalizeSummary } from '@/lib/courses/content';
 import { CourseLifecycleError, courseLifecycleService } from '@/lib/courses/lifecycle';
 import { revalidateCoursePages } from '@/lib/courses/revalidate';
 import { db } from '@/lib/db';
+import { getAffectedRows } from '@/lib/db/compat';
 import { activeCourseColumns } from '@/lib/db/projections';
 import { courses, courseTags, tags, users } from '@/lib/db/schema';
 import { logError } from '@/lib/error-handler';
 import { sanitizeRichContent } from '@/lib/security/sanitize';
 import { adminCourseLifecycleSchema, updateCourseSchema } from '@/lib/validations/admin';
-import { and, asc, eq, inArray, isNull, ne, or } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { createId } from '@paralleldrive/cuid2';
 
 interface RouteParams {
@@ -176,13 +177,15 @@ export async function PUT(request: Request, { params }: RouteParams) {
       ? (typeof description === 'string' && description.trim() ? sanitizeRichContent(description) : null)
       : existingCourse.description;
 
-    // Update course and tag bindings atomically; deduplicate tagIds to avoid duplicate rows.
+    // Update course and tag bindings atomically in a single D1 batch.
+    // Insert each tag in its own statement to avoid D1's 100-bound-parameter ceiling.
     const uniqueTagIds = tagIds !== undefined && Array.isArray(tagIds)
       ? [...new Set(tagIds)]
       : undefined;
 
-    await db.transaction(async (tx) => {
-      await tx
+    type BatchStatement = Parameters<typeof db.batch>[0][number];
+    const batchStatements: [BatchStatement, ...BatchStatement[]] = [
+      db
         .update(courses)
         .set({
           title: title || existingCourse.title,
@@ -202,21 +205,28 @@ export async function PUT(request: Request, { params }: RouteParams) {
           prerequisiteCourseId: prerequisiteChanged ? prerequisiteCourseId : existingCourse.prerequisiteCourseId,
           updatedAt: new Date(),
         })
-        .where(eq(courses.id, id));
+        .where(eq(courses.id, id)),
+      ...(uniqueTagIds !== undefined
+        ? [
+            db.delete(courseTags).where(and(
+              eq(courseTags.courseId, id),
+              sql`EXISTS (SELECT 1 FROM ${courses} WHERE ${courses.id} = ${id})`,
+            )),
+            ...uniqueTagIds.map((tagId: string) =>
+              db.insert(courseTags).values({
+                id: createId(),
+                courseId: id,
+                tagId,
+              }),
+            ),
+          ]
+        : []),
+    ];
 
-      if (uniqueTagIds !== undefined) {
-        await tx.delete(courseTags).where(eq(courseTags.courseId, id));
-        if (uniqueTagIds.length > 0) {
-          await tx.insert(courseTags).values(
-            uniqueTagIds.map((tagId: string) => ({
-              id: createId(),
-              courseId: id,
-              tagId,
-            }))
-          );
-        }
-      }
-    });
+    const batchResults = await db.batch(batchStatements);
+    if (getAffectedRows(batchResults[0]) === 0) {
+      return NextResponse.json({ error: 'ไม่พบคอร์ส' }, { status: 404 });
+    }
 
     await logAudit({ userId: session.user.id, action: 'update', entityType: 'course', entityId: id, newValue: title || existingCourse.title });
     if (instructorChanged) {
