@@ -6,6 +6,7 @@ import { auth } from '@/lib/auth';
 import { authRateLimitUnavailableResponse, consumeAuthRateLimit } from '@/lib/auth/rate-limit';
 import { isDuplicateKeyError } from '@/lib/db/safe-insert';
 import { sendEnrollmentEmail, sendPaymentConfirmation } from '@/lib/notifications/email';
+import { runInBackground } from '@/lib/runtime/background';
 import { logError } from '@/lib/error-handler';
 import { decimalToMinorUnits } from '@/lib/commerce/payment-fulfillment';
 import {
@@ -283,7 +284,7 @@ export async function handlePromptPaySlip(
 
     if (session.user.email && session.user.name && fulfilled.status === 'fulfilled' && fulfilled.emailDetails) {
       const details = fulfilled.emailDetails;
-      Promise.all([
+      runInBackground(Promise.all([
         sendPaymentConfirmation({
           email: session.user.email,
           name: session.user.name,
@@ -300,7 +301,7 @@ export async function handlePromptPaySlip(
       ]).catch((error) => logError(
         error instanceof Error ? error : new Error(String(error)),
         { action: 'commerce.promptpay.email_failed' },
-      ));
+      )));
     }
 
     return NextResponse.json({

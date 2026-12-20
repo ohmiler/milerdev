@@ -8,12 +8,15 @@ import type { SafeAuthReturnPath } from '@/lib/auth/safe-auth-return';
 // EMAIL PROVIDER (Resend for production, nodemailer for local)
 // =====================
 let _resend: Resend | null = null;
+let _resendApiKey: string | null = null;
 let _transporter: Transporter | null = null;
 
 function getResend(): Resend | null {
-    if (!process.env.RESEND_API_KEY) return null;
-    if (!_resend) {
-        _resend = new Resend(process.env.RESEND_API_KEY);
+    const apiKey = process.env.RESEND_API_KEY;
+    if (!apiKey) return null;
+    if (!_resend || _resendApiKey !== apiKey) {
+        _resend = new Resend(apiKey);
+        _resendApiKey = apiKey;
     }
     return _resend;
 }
@@ -35,9 +38,17 @@ async function getTransporter(): Promise<Transporter | null> {
     return _transporter;
 }
 
-const EMAIL_FROM = process.env.SMTP_FROM || 'MilerDev <noreply@milerdev.com>';
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://milerdev.com';
-const LOGO_URL = process.env.SMTP_LOGO_URL || `${APP_URL}/milerdev-logo-transparent.png`;
+function getEmailFrom(): string {
+    return process.env.SMTP_FROM || 'MilerDev <noreply@milerdev.com>';
+}
+
+function getAppUrl(): string {
+    return process.env.NEXT_PUBLIC_APP_URL || 'https://milerdev.com';
+}
+
+function getLogoUrl(): string {
+    return process.env.SMTP_LOGO_URL || `${getAppUrl()}/milerdev-logo-transparent.png`;
+}
 
 // MilerDev Design System v2 tokens (ADR 0024)
 const COLORS = {
@@ -89,6 +100,8 @@ function statusPill(text: string, color: string = COLORS.successInk, bg: string 
 // BASE EMAIL LAYOUT
 // =====================
 function emailLayout(content: string, preheader?: string): string {
+    const appUrl = getAppUrl();
+    const logoUrl = getLogoUrl();
     const preheaderBlock = preheader
         ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:${COLORS.canvas};">${escapeHtml(preheader)}${'&zwnj;&nbsp;'.repeat(24)}</div>`
         : '';
@@ -108,7 +121,7 @@ function emailLayout(content: string, preheader?: string): string {
           <!-- Header -->
           <tr>
             <td style="background:${COLORS.navy};border-top:4px solid ${COLORS.cyan};border-radius:16px 16px 0 0;padding:28px 24px;text-align:center;">
-              <img src="${LOGO_URL}" alt="MilerDev" width="44" height="44" style="display:inline-block;border-radius:12px;background:#ffffff;padding:6px;vertical-align:middle;" />
+              <img src="${logoUrl}" alt="MilerDev" width="44" height="44" style="display:inline-block;border-radius:12px;background:#ffffff;padding:6px;vertical-align:middle;" />
               <div style="color:#ffffff;font-size:20px;font-weight:700;letter-spacing:-0.01em;margin-top:12px;">MilerDev</div>
               <div style="color:#94a3b8;font-size:12px;margin-top:4px;">คอร์สเขียนโปรแกรมออนไลน์ภาษาไทย</div>
             </td>
@@ -124,9 +137,9 @@ function emailLayout(content: string, preheader?: string): string {
             <td style="text-align:center;padding:24px 16px 8px;color:${COLORS.muted};font-size:12px;line-height:1.6;">
               <p style="margin:0 0 6px;">&copy; ${new Date().getFullYear()} MilerDev. All rights reserved.</p>
               <p style="margin:0;">
-                <a href="${APP_URL}" style="color:${COLORS.link};text-decoration:none;font-weight:500;">milerdev.com</a>
+                <a href="${appUrl}" style="color:${COLORS.link};text-decoration:none;font-weight:500;">milerdev.com</a>
                 &nbsp;&middot;&nbsp;
-                <a href="${APP_URL}/contact" style="color:${COLORS.link};text-decoration:none;font-weight:500;">ติดต่อเรา</a>
+                <a href="${appUrl}/contact" style="color:${COLORS.link};text-decoration:none;font-weight:500;">ติดต่อเรา</a>
                 &nbsp;&middot;&nbsp;
                 <a href="mailto:${CONTACT_EMAIL}" style="color:${COLORS.muted};text-decoration:none;">${CONTACT_EMAIL}</a>
               </p>
@@ -176,12 +189,13 @@ async function sendEmail(
     options?: { text?: string; replyTo?: string; priority?: 'high' | 'normal' },
 ): Promise<boolean> {
     const safeSubject = sanitizeEmailSubject(subject);
+    const emailFrom = getEmailFrom();
     try {
-        // Try Resend first (HTTP API — works on Railway)
+        // Try Resend first (HTTP API — works on Cloudflare Workers)
         const resend = getResend();
         if (resend) {
             const result = await resend.emails.send({
-                from: EMAIL_FROM,
+                from: emailFrom,
                 to,
                 subject: safeSubject,
                 html,
@@ -210,7 +224,7 @@ async function sendEmail(
             return false;
         }
         await transporter.sendMail({
-            from: EMAIL_FROM,
+            from: emailFrom,
             to,
             subject: safeSubject,
             html,
@@ -331,8 +345,9 @@ export async function sendEnrollmentEmail({
     courseName,
     courseSlug,
 }: SendEnrollmentEmailParams) {
-    const learnUrl = `${APP_URL}/courses/${encodeURIComponent(courseSlug)}/learn`;
-    const dashboardUrl = `${APP_URL}/dashboard`;
+    const appUrl = getAppUrl();
+    const learnUrl = `${appUrl}/courses/${encodeURIComponent(courseSlug)}/learn`;
+    const dashboardUrl = `${appUrl}/dashboard`;
 
     const html = emailLayout(
         `
@@ -374,7 +389,7 @@ export async function sendEnrollmentEmail({
 export async function sendRegistrationVerificationEmail({ email, token, returnTo }: {
     email: string; token: string; returnTo: SafeAuthReturnPath;
 }) {
-    const url = new URL('/verify-email', APP_URL);
+    const url = new URL('/verify-email', getAppUrl());
     url.searchParams.set('callbackUrl', returnTo);
     // Fragments do not reach HTTP access logs or Referer headers.
     url.hash = `token=${token}`;
@@ -416,7 +431,7 @@ export async function sendPasswordResetEmail({
     resetToken,
     returnTo,
 }: SendPasswordResetEmailParams) {
-    const resetUrl = new URL('/reset-password', APP_URL);
+    const resetUrl = new URL('/reset-password', getAppUrl());
     if (returnTo) {
         resetUrl.searchParams.set('callbackUrl', returnTo);
     }
@@ -466,8 +481,9 @@ export async function sendPaymentConfirmation({
     paymentId,
 }: SendPaymentConfirmationParams) {
     const formattedAmount = formatThbAmount(amount);
-    const receiptUrl = `${APP_URL}/dashboard/payments/${encodeURIComponent(paymentId)}`;
-    const dashboardUrl = `${APP_URL}/dashboard`;
+    const appUrl = getAppUrl();
+    const receiptUrl = `${appUrl}/dashboard/payments/${encodeURIComponent(paymentId)}`;
+    const dashboardUrl = `${appUrl}/dashboard`;
 
     const html = emailLayout(
         `
@@ -519,7 +535,7 @@ export async function sendCertificateEmail({
     courseName,
     certificateCode,
 }: SendCertificateEmailParams) {
-    const certUrl = `${APP_URL}/certificate/${encodeURIComponent(certificateCode)}`;
+    const certUrl = `${getAppUrl()}/certificate/${encodeURIComponent(certificateCode)}`;
 
     const html = emailLayout(
         `

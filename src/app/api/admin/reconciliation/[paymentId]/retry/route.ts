@@ -8,6 +8,7 @@ import { getAffectedRows } from '@/lib/db/compat';
 import { activePaymentColumns, type ActivePayment } from '@/lib/db/projections';
 import { auditLogs, bundleCourses, bundles, courses, payments, users } from '@/lib/db/schema';
 import { sendEnrollmentEmail, sendPaymentConfirmation } from '@/lib/notifications/email';
+import { runInBackground } from '@/lib/runtime/background';
 import { fulfillManualPayment } from '@/lib/commerce/payment-fulfillment';
 import { MAX_RECONCILIATION_RETRIES } from '@/lib/commerce/reconciliation';
 import { logError } from '@/lib/error-handler';
@@ -111,9 +112,9 @@ export async function POST(
     }
 
     if (result.status === 'fulfilled') {
-      sendApprovalMessages(payment).catch((error) => {
+      runInBackground(sendApprovalMessages(payment).catch((error) => {
         logError(error, { action: 'admin.reconciliation.payment_id.retry.email_failed' });
-      });
+      }));
     }
 
     return NextResponse.json({

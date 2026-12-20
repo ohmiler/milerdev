@@ -9,6 +9,7 @@ import { activeCertificateColumns, type ActiveCertificate } from '@/lib/db/proje
 import { certificates, courses, enrollments, users } from '@/lib/db/schema';
 import { isDuplicateKeyError } from '@/lib/db/safe-insert';
 import { sendCertificateEmail } from '@/lib/notifications/email';
+import { runInBackground } from '@/lib/runtime/background';
 import { logError } from '@/lib/error-handler';
 
 export class CertificateNotFoundError extends Error {
@@ -166,7 +167,7 @@ async function issueCertificateWithAuthority(
   if (outcome.kind === 'issued') {
     const { certificate, delivery } = outcome;
     if (delivery.email) {
-      void sendCertificateEmail({
+      runInBackground(sendCertificateEmail({
         email: delivery.email,
         name: delivery.name || 'ผู้เรียน',
         courseName: delivery.courseTitle,
@@ -174,7 +175,7 @@ async function issueCertificateWithAuthority(
       }).catch((error) => logError(
         error instanceof Error ? error : new Error(String(error)),
         { action: 'certificate.email.failed' },
-      ));
+      )));
     }
   }
 

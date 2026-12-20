@@ -7,6 +7,7 @@ import { auth } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { courses, enrollments } from '@/lib/db/schema';
 import { sendEnrollmentEmail } from '@/lib/notifications/email';
+import { runInBackground } from '@/lib/runtime/background';
 import { checkRateLimit, rateLimitResponse, rateLimits } from '@/lib/security/rate-limit';
 import { COURSE_NOT_READY, requireCourseHasLessons } from '@/lib/courses/availability';
 import { fulfillFreeEnrollment } from '@/lib/commerce/free-enrollment-fulfillment';
@@ -149,7 +150,7 @@ export async function handleFreeCourseEnrollment(
     }
 
     if (session.user.email) {
-      sendEnrollmentEmail({
+      runInBackground(sendEnrollmentEmail({
         email: session.user.email,
         name: session.user.name || 'ผู้เรียน',
         courseName: course.title,
@@ -157,7 +158,7 @@ export async function handleFreeCourseEnrollment(
       }).catch((err) => logError(
         err instanceof Error ? err : new Error(String(err)),
         { action: options.emailAction },
-      ));
+      )));
     }
 
     if (options.responseShape === 'wrapped') {
