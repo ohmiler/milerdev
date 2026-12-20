@@ -127,6 +127,47 @@ describe('GET /api/admin/reports/export', () => {
     }));
   });
 
+  it('exports bundle title (and falls back to itemTitle) with formula neutralization in payments CSV', async () => {
+    const createdAt = new Date('2026-02-02T12:00:00.000Z');
+    mocks.selectResults.push([
+      {
+        id: 'pay-bundle-1',
+        amount: '2990.00',
+        status: 'completed',
+        method: 'stripe',
+        createdAt,
+        userName: 'Alice',
+        userEmail: 'alice@example.com',
+        courseTitle: null,
+        bundleTitle: '=SUM(A1) Bundle',
+        itemTitle: 'Snapshot Bundle',
+      },
+      {
+        id: 'pay-deleted-1',
+        amount: '990.00',
+        status: 'completed',
+        method: 'promptpay',
+        createdAt,
+        userName: 'Bob',
+        userEmail: 'bob@example.com',
+        courseTitle: null,
+        bundleTitle: null,
+        itemTitle: 'Archived Course Snapshot',
+      },
+    ]);
+
+    const res = await GET(new Request('http://localhost/api/admin/reports/export?type=payments'));
+    const text = await res.text();
+
+    expect(res.status).toBe(200);
+    expect(text).toContain(
+      `pay-bundle-1,2990.00,completed,stripe,${createdAt.toISOString()},Alice,alice@example.com,'=SUM(A1) Bundle\n`,
+    );
+    expect(text).toContain(
+      `pay-deleted-1,990.00,completed,promptpay,${createdAt.toISOString()},Bob,bob@example.com,Archived Course Snapshot\n`,
+    );
+  });
+
   it('streams multiple batches when a full batch of 250 rows is returned', async () => {
     const createdAt = new Date('2026-02-01T12:00:00.000Z');
     const firstBatch = Array.from({ length: 250 }, (_, index) => ({
