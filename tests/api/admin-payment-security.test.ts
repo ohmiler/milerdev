@@ -122,6 +122,12 @@ vi.mock('@/lib/db', () => ({
             onConflictDoNothing: vi.fn().mockResolvedValue([{ affectedRows: 1 }]),
           });
         }),
+        select: vi.fn().mockImplementation((selectSql: Record<string, unknown>) => {
+          state.transactionInsertValues.push(selectSql);
+          return Object.assign(Promise.resolve([{ affectedRows: 1 }]), {
+            onConflictDoNothing: vi.fn().mockResolvedValue([{ affectedRows: 1 }]),
+          });
+        }),
       }),
       delete: mocks.transactionDelete.mockReturnValue({ where: vi.fn().mockResolvedValue([{ affectedRows: 0 }]) }),
       batch: vi.fn().mockImplementation(async (queries: Promise<unknown>[]) => Promise.all(queries)),

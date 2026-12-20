@@ -75,7 +75,7 @@ export function isStripeEventDuplicateError(error: unknown): boolean {
 }
 
 const PROMPTPAY_TRANS_REF_DUP_RE =
-    /UNIQUE constraint failed:\s*payments\.promptpay_trans_ref\b|\bfor key '(?:[^']*\.)?(?:uq_payments_promptpay_trans_ref|payments\.uq_payments_promptpay_trans_ref|promptpay_trans_ref)'/i;
+    /UNIQUE constraint failed:\s*payments\.promptpay_trans_ref\b|\buq_payments_promptpay_trans_ref\b|\bfor key '(?:[^']*\.)?promptpay_trans_ref'/i;
 
 /**
  * Narrow duplicate-key check for `payments.promptpay_trans_ref` unique-index collisions.

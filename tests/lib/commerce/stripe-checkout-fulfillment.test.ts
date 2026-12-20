@@ -1,18 +1,46 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { dbTransaction, insertedRows, paymentState, isDuplicateKeyError } = vi.hoisted(() => ({
+const { dbTransaction, insertedEntries, paymentState, isStripeEventDuplicateError } = vi.hoisted(() => ({
   dbTransaction: vi.fn(),
-  insertedRows: [] as Array<Record<string, unknown>>,
+  insertedEntries: [] as Array<{ table: unknown; params: unknown[] }>,
   paymentState: { status: 'pending' as 'pending' | 'completed' },
-  isDuplicateKeyError: vi.fn(),
+  isStripeEventDuplicateError: vi.fn(),
 }));
 
 vi.mock('@/lib/db/safe-insert', () => ({
-  isDuplicateKeyError,
+  isDuplicateKeyError: isStripeEventDuplicateError,
+  isStripeEventDuplicateError,
+  isPromptPayTransRefDuplicateError: vi.fn().mockReturnValue(false),
 }));
 vi.mock('@/lib/db', () => ({ db: { transaction: dbTransaction } }));
 
+import { enrollments, paymentCourseGrants } from '@/lib/db/schema';
 import { fulfillStripeCheckoutSession } from '@/lib/commerce/payment-fulfillment';
+
+function collectSqlScalars(node: unknown, out: unknown[] = []): unknown[] {
+  if (node === null || node === undefined) return out;
+  if (typeof node === 'string' || typeof node === 'number' || typeof node === 'boolean') {
+    out.push(node);
+    return out;
+  }
+  if (typeof node !== 'object') return out;
+  if ('value' in node && !Array.isArray((node as { value: unknown }).value)) {
+    const val = (node as { value: unknown }).value;
+    if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') {
+      out.push(val);
+    }
+    return out;
+  }
+  if ('queryChunks' in node && Array.isArray((node as { queryChunks: unknown[] }).queryChunks)) {
+    for (const chunk of (node as { queryChunks: unknown[] }).queryChunks) {
+      if (chunk && typeof chunk === 'object' && 'value' in chunk && Array.isArray((chunk as { value: unknown }).value)) {
+        continue; // StringChunk raw SQL text
+      }
+      collectSqlScalars(chunk, out);
+    }
+  }
+  return out;
+}
 
 const payment = () => ({
   id: 'pay-1',
@@ -58,9 +86,16 @@ function transactionAdapter() {
     update: vi.fn(() => ({
       set: vi.fn(() => ({ where: vi.fn().mockResolvedValue([{ affectedRows: 1 }]) })),
     })),
-    insert: vi.fn(() => ({
+    insert: vi.fn((table: unknown) => ({
       values: vi.fn((row: Record<string, unknown>) => {
-        insertedRows.push(row);
+        insertedEntries.push({ table, params: Object.values(row) });
+        const promise = Promise.resolve([{ affectedRows: 1 }]);
+        return Object.assign(promise, {
+          onConflictDoNothing: vi.fn(() => Promise.resolve([{ affectedRows: 1 }])),
+        });
+      }),
+      select: vi.fn((selectSql: unknown) => {
+        insertedEntries.push({ table, params: collectSqlScalars(selectSql) });
         const promise = Promise.resolve([{ affectedRows: 1 }]);
         return Object.assign(promise, {
           onConflictDoNothing: vi.fn(() => Promise.resolve([{ affectedRows: 1 }])),
@@ -82,9 +117,9 @@ function transactionAdapter() {
 describe('Stripe checkout fulfillment', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    insertedRows.length = 0;
+    insertedEntries.length = 0;
     paymentState.status = 'pending';
-    isDuplicateKeyError.mockReturnValue(false);
+    isStripeEventDuplicateError.mockReturnValue(false);
     dbTransaction.mockImplementation(async (work) => work(transactionAdapter()));
   });
 
@@ -92,8 +127,11 @@ describe('Stripe checkout fulfillment', () => {
     const result = await fulfillStripeCheckoutSession({ session: session as never });
 
     expect(result.status).toBe('fulfilled');
-    expect(insertedRows).toContainEqual(expect.objectContaining({ userId: 'user-1', courseId: 'course-1' }));
-    expect(insertedRows.some((row) => row.eventName)).toBe(false);
+    expect(insertedEntries).toContainEqual(expect.objectContaining({
+      table: enrollments,
+      params: expect.arrayContaining(['user-1', 'course-1']),
+    }));
+    expect(insertedEntries).toHaveLength(1);
   });
 
   it('reports an already-fulfilled success-page render without granting again', async () => {
@@ -102,11 +140,11 @@ describe('Stripe checkout fulfillment', () => {
     const result = await fulfillStripeCheckoutSession({ session: session as never });
 
     expect(result.status).toBe('already_fulfilled');
-    expect(insertedRows.some((row) => row.eventName)).toBe(false);
+    expect(insertedEntries.every((entry) => entry.table === enrollments)).toBe(true);
   });
 
   it('treats a duplicate webhook event as a replay', async () => {
-    isDuplicateKeyError.mockReturnValue(true);
+    isStripeEventDuplicateError.mockReturnValue(true);
     dbTransaction.mockRejectedValue(new Error('duplicate Stripe event'));
 
     const result = await fulfillStripeCheckoutSession({
@@ -115,7 +153,7 @@ describe('Stripe checkout fulfillment', () => {
     });
 
     expect(result).toEqual({ status: 'replayed' });
-    expect(insertedRows).toHaveLength(0);
+    expect(insertedEntries).toHaveLength(0);
   });
 
   it('repairs an already-completed bundle strictly from recorded grants without querying bundle_courses or appending grants', async () => {
@@ -187,12 +225,12 @@ describe('Stripe checkout fulfillment', () => {
         };
       }),
       update: vi.fn(),
-      insert: vi.fn(() => ({
-        values: vi.fn((row: Record<string, unknown> | Array<Record<string, unknown>>) => {
-          if (Array.isArray(row)) {
-            onDuplicateKeyUpdateMock(row);
+      insert: vi.fn((table: unknown) => ({
+        select: vi.fn((selectSql: unknown) => {
+          if (table === paymentCourseGrants) {
+            onDuplicateKeyUpdateMock(selectSql);
           } else {
-            insertedRows.push(row);
+            insertedEntries.push({ table, params: collectSqlScalars(selectSql) });
           }
           return Object.assign(Promise.resolve([{ affectedRows: 1 }]), {
             onConflictDoNothing: vi.fn(() => Promise.resolve([{ affectedRows: 1 }])),
@@ -217,10 +255,15 @@ describe('Stripe checkout fulfillment', () => {
     }
     expect(innerJoinMock).not.toHaveBeenCalled();
     expect(onDuplicateKeyUpdateMock).not.toHaveBeenCalled();
-    expect(insertedRows).toEqual([
-      { userId: 'user-1', courseId: 'course-1' },
-      { userId: 'user-1', courseId: 'course-2' },
-    ]);
+    expect(insertedEntries).toHaveLength(2);
+    expect(insertedEntries).toContainEqual(expect.objectContaining({
+      table: enrollments,
+      params: expect.arrayContaining(['user-1', 'course-1']),
+    }));
+    expect(insertedEntries).toContainEqual(expect.objectContaining({
+      table: enrollments,
+      params: expect.arrayContaining(['user-1', 'course-2']),
+    }));
   });
 
   it('preserves legacy fallback when an already-completed bundle has no recorded grants yet', async () => {
@@ -292,12 +335,12 @@ describe('Stripe checkout fulfillment', () => {
         };
       }),
       update: vi.fn(),
-      insert: vi.fn(() => ({
-        values: vi.fn((row: Record<string, unknown> | Array<Record<string, unknown>>) => {
-          if (Array.isArray(row)) {
-            onDuplicateKeyUpdateMock(row);
+      insert: vi.fn((table: unknown) => ({
+        select: vi.fn((selectSql: unknown) => {
+          if (table === paymentCourseGrants) {
+            onDuplicateKeyUpdateMock(collectSqlScalars(selectSql));
           } else {
-            insertedRows.push(row);
+            insertedEntries.push({ table, params: collectSqlScalars(selectSql) });
           }
           return Object.assign(Promise.resolve([{ affectedRows: 1 }]), {
             onConflictDoNothing: vi.fn(() => Promise.resolve([{ affectedRows: 1 }])),
@@ -313,8 +356,14 @@ describe('Stripe checkout fulfillment', () => {
     const result = await fulfillStripeCheckoutSession({ session: bundleSession as never });
 
     expect(result.status).toBe('already_fulfilled');
-    expect(onDuplicateKeyUpdateMock).toHaveBeenCalledTimes(1);
-    expect(insertedRows).toContainEqual({ userId: 'user-1', courseId: 'course-1' });
-    expect(insertedRows).toContainEqual({ userId: 'user-1', courseId: 'course-2' });
+    expect(onDuplicateKeyUpdateMock).toHaveBeenCalledTimes(2);
+    expect(insertedEntries).toContainEqual(expect.objectContaining({
+      table: enrollments,
+      params: expect.arrayContaining(['user-1', 'course-1']),
+    }));
+    expect(insertedEntries).toContainEqual(expect.objectContaining({
+      table: enrollments,
+      params: expect.arrayContaining(['user-1', 'course-2']),
+    }));
   });
 });

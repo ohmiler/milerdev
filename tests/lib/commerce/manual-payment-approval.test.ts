@@ -1,20 +1,48 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { dbTransaction, insertedRows, updatedSets, paymentState, isDuplicateKeyError, updateError } = vi.hoisted(() => ({
+const { dbTransaction, insertedEntries, updatedSets, paymentState, isPromptPayTransRefDuplicateError, updateError } = vi.hoisted(() => ({
   dbTransaction: vi.fn(),
-  insertedRows: [] as Array<Record<string, unknown>>,
+  insertedEntries: [] as Array<{ table: unknown; params: unknown[] }>,
   updatedSets: [] as Array<Record<string, unknown>>,
   paymentState: { status: 'verifying' as 'verifying' | 'completed' },
-  isDuplicateKeyError: vi.fn().mockReturnValue(false),
+  isPromptPayTransRefDuplicateError: vi.fn().mockReturnValue(false),
   updateError: { current: null as Error | null },
 }));
 
 vi.mock('@/lib/db/safe-insert', () => ({
-  isDuplicateKeyError,
+  isDuplicateKeyError: isPromptPayTransRefDuplicateError,
+  isStripeEventDuplicateError: vi.fn().mockReturnValue(false),
+  isPromptPayTransRefDuplicateError,
 }));
 vi.mock('@/lib/db', () => ({ db: { transaction: dbTransaction } }));
 
+import { auditLogs, enrollments } from '@/lib/db/schema';
 import { fulfillManualPayment } from '@/lib/commerce/payment-fulfillment';
+
+function collectSqlScalars(node: unknown, out: unknown[] = []): unknown[] {
+  if (node === null || node === undefined) return out;
+  if (typeof node === 'string' || typeof node === 'number' || typeof node === 'boolean') {
+    out.push(node);
+    return out;
+  }
+  if (typeof node !== 'object') return out;
+  if ('value' in node && !Array.isArray((node as { value: unknown }).value)) {
+    const val = (node as { value: unknown }).value;
+    if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') {
+      out.push(val);
+    }
+    return out;
+  }
+  if ('queryChunks' in node && Array.isArray((node as { queryChunks: unknown[] }).queryChunks)) {
+    for (const chunk of (node as { queryChunks: unknown[] }).queryChunks) {
+      if (chunk && typeof chunk === 'object' && 'value' in chunk && Array.isArray((chunk as { value: unknown }).value)) {
+        continue;
+      }
+      collectSqlScalars(chunk, out);
+    }
+  }
+  return out;
+}
 
 const payment = () => ({
   id: 'payment-1',
@@ -53,9 +81,16 @@ function transactionAdapter() {
         };
       }),
     })),
-    insert: vi.fn(() => ({
+    insert: vi.fn((table: unknown) => ({
       values: vi.fn((row: Record<string, unknown>) => {
-        insertedRows.push(row);
+        insertedEntries.push({ table, params: Object.values(row) });
+        const promise = Promise.resolve([{ affectedRows: 1 }]);
+        return Object.assign(promise, {
+          onConflictDoNothing: vi.fn(() => Promise.resolve([{ affectedRows: 1 }])),
+        });
+      }),
+      select: vi.fn((selectSql: unknown) => {
+        insertedEntries.push({ table, params: collectSqlScalars(selectSql) });
         const promise = Promise.resolve([{ affectedRows: 1 }]);
         return Object.assign(promise, {
           onConflictDoNothing: vi.fn(() => Promise.resolve([{ affectedRows: 1 }])),
@@ -67,7 +102,7 @@ function transactionAdapter() {
     })),
     batch: vi.fn(async (queries: Promise<unknown>[]) => {
       const results = await Promise.all(queries).catch((err) => {
-        insertedRows.length = 0;
+        insertedEntries.length = 0;
         updatedSets.length = 0;
         throw err;
       });
@@ -79,11 +114,11 @@ function transactionAdapter() {
 describe('audited manual payment approval', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    insertedRows.length = 0;
+    insertedEntries.length = 0;
     updatedSets.length = 0;
     paymentState.status = 'verifying';
     updateError.current = null;
-    isDuplicateKeyError.mockReturnValue(false);
+    isPromptPayTransRefDuplicateError.mockReturnValue(false);
     dbTransaction.mockImplementation(async (work) => work(transactionAdapter()));
   });
 
@@ -96,12 +131,11 @@ describe('audited manual payment approval', () => {
     });
 
     expect(result.status).toBe('fulfilled');
-    expect(insertedRows).toContainEqual(expect.objectContaining({
-      userId: 'admin-1',
-      entityType: 'payment',
-      entityId: 'payment-1',
+    expect(insertedEntries).toContainEqual(expect.objectContaining({
+      table: auditLogs,
+      params: expect.arrayContaining(['admin-1', 'payment', 'payment-1']),
     }));
-    expect(insertedRows).not.toContainEqual(expect.objectContaining({ eventName: expect.anything() }));
+    expect(insertedEntries.every((entry) => entry.table === enrollments || entry.table === auditLogs)).toBe(true);
   });
 
   it('persists trimmed promptpayTransRef when provided', async () => {
@@ -125,7 +159,7 @@ describe('audited manual payment approval', () => {
 
   it('maps duplicate promptpayTransRef errors to DUPLICATE_SLIP_REFERENCE', async () => {
     updateError.current = new Error('ER_DUP_ENTRY: uq_payments_promptpay_trans_ref');
-    isDuplicateKeyError.mockReturnValue(true);
+    isPromptPayTransRefDuplicateError.mockReturnValue(true);
 
     const result = await fulfillManualPayment({
       paymentId: 'payment-1',
@@ -139,7 +173,7 @@ describe('audited manual payment approval', () => {
       code: 'DUPLICATE_SLIP_REFERENCE',
       retryable: false,
     });
-    expect(insertedRows).toHaveLength(0);
+    expect(insertedEntries).toHaveLength(0);
   });
 
   it('rejects empty or overlong promptpayTransRef before starting a transaction', async () => {
@@ -180,7 +214,7 @@ describe('audited manual payment approval', () => {
     });
 
     expect(result.status).toBe('already_fulfilled');
-    expect(insertedRows).toHaveLength(0);
+    expect(insertedEntries).toHaveLength(0);
   });
 
   it('rejects missing audit context before touching payment authority', async () => {
