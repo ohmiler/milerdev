@@ -867,9 +867,15 @@ describe('POST /api/enroll', () => {
     });
 
     it('should return 429 when rate limited', async () => {
-        mockedRateLimit.mockReturnValue({ success: false, remaining: 0, resetTime: Date.now() + 60000 });
+        mockedAuthRateLimit.mockResolvedValueOnce({ success: false, remaining: 0, resetTime: Date.now() + 60000 });
         const res = await callEnroll({ courseId: 'course-1' });
         expect(res.status).toBe(429);
+    });
+
+    it('should fail closed with 503 when durable rate limiting is unavailable', async () => {
+        mockedAuthRateLimit.mockRejectedValueOnce(new Error('Auth rate limiter unavailable'));
+        const res = await callEnroll({ courseId: 'course-1' });
+        expect(res.status).toBe(503);
     });
 
     it('should reject missing courseId', async () => {
@@ -1251,8 +1257,14 @@ describe('POST /api/bundles/enroll', () => {
     });
 
     it('should return 429 when rate limited', async () => {
-        mockedRateLimit.mockReturnValue({ success: false, remaining: 0, resetTime: Date.now() + 60000 });
+        mockedAuthRateLimit.mockResolvedValueOnce({ success: false, remaining: 0, resetTime: Date.now() + 60000 });
         const res = await callBundleEnroll({ bundleId: 'bundle-1' });
         expect(res.status).toBe(429);
+    });
+
+    it('should fail closed with 503 when durable rate limiting is unavailable', async () => {
+        mockedAuthRateLimit.mockRejectedValueOnce(new Error('Auth rate limiter unavailable'));
+        const res = await callBundleEnroll({ bundleId: 'bundle-1' });
+        expect(res.status).toBe(503);
     });
 });

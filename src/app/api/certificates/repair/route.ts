@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { auth } from '@/lib/auth';
+import { authRateLimitUnavailableResponse, consumeAuthRateLimit } from '@/lib/auth/rate-limit';
 import { repairOwnerCertificate } from '@/lib/certificates/credentials';
-import { checkRateLimit, rateLimits, rateLimitResponse } from '@/lib/security/rate-limit';
+import { rateLimits, rateLimitResponse } from '@/lib/security/rate-limit';
 
 const repairSchema = z.object({
   courseSlug: z.string().trim().min(1).max(255),
@@ -15,10 +16,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const rateLimit = checkRateLimit(
-    `certificate-repair:${session.user.id}`,
-    rateLimits.sensitive,
-  );
+  const rateLimit = await consumeAuthRateLimit({
+    namespace: 'certificate-repair',
+    identifier: session.user.id,
+    ...rateLimits.sensitive,
+  }).catch(() => null);
+  if (!rateLimit) return authRateLimitUnavailableResponse();
   if (!rateLimit.success) return rateLimitResponse(rateLimit.resetTime);
 
   let body: unknown;

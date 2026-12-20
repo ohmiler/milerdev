@@ -3,7 +3,7 @@ import { auth } from '@/lib/auth';
 
 const mocks = vi.hoisted(() => ({
     uploadToBunny: vi.fn(),
-    checkRateLimit: vi.fn(),
+    consumeAuthRateLimit: vi.fn(),
     logError: vi.fn(),
 }));
 
@@ -15,11 +15,11 @@ vi.mock('@/lib/bunny/storage', async (importOriginal) => {
     };
 });
 
-vi.mock('@/lib/security/rate-limit', async (importOriginal) => {
-    const actual = await importOriginal<typeof import('@/lib/security/rate-limit')>();
+vi.mock('@/lib/auth/rate-limit', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('@/lib/auth/rate-limit')>();
     return {
         ...actual,
-        checkRateLimit: mocks.checkRateLimit,
+        consumeAuthRateLimit: mocks.consumeAuthRateLimit,
     };
 });
 
@@ -62,7 +62,7 @@ describe('POST /api/upload', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         mockedAuth.mockResolvedValue({ user: { id: 'admin-1', role: 'admin' } });
-        mocks.checkRateLimit.mockReturnValue({ success: true, remaining: 9, resetTime: Date.now() + 60_000 });
+        mocks.consumeAuthRateLimit.mockResolvedValue({ success: true, remaining: 9, resetTime: Date.now() + 60_000 });
         mocks.uploadToBunny.mockResolvedValue({
             url: 'https://cdn.example.com/courses/cuid123.png',
             filePath: 'courses/cuid123.png',
@@ -89,11 +89,20 @@ describe('POST /api/upload', () => {
     });
 
     it('returns 429 when rate limit is exceeded', async () => {
-        mocks.checkRateLimit.mockReturnValue({ success: false, remaining: 0, resetTime: Date.now() + 30_000 });
+        mocks.consumeAuthRateLimit.mockResolvedValue({ success: false, remaining: 0, resetTime: Date.now() + 30_000 });
 
         const res = await POST(makeUploadRequest(new File([VALID_SIGNATURES.png], 'a.png', { type: 'image/png' })));
 
         expect(res.status).toBe(429);
+        expect(mocks.uploadToBunny).not.toHaveBeenCalled();
+    });
+
+    it('fails closed with 503 when durable rate limiter is unavailable', async () => {
+        mocks.consumeAuthRateLimit.mockRejectedValue(new Error('Auth rate limiter unavailable'));
+
+        const res = await POST(makeUploadRequest(new File([VALID_SIGNATURES.png], 'a.png', { type: 'image/png' })));
+
+        expect(res.status).toBe(503);
         expect(mocks.uploadToBunny).not.toHaveBeenCalled();
     });
 
