@@ -7,11 +7,63 @@ function source(path: string): string {
     return readFileSync(resolve(process.cwd(), path), 'utf8').replace(/\r\n/g, '\n');
 }
 
+function stripJsComments(code: string): string {
+    return code
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/(^|[^:\\])\/\/[^\n]*/g, '$1');
+}
+
+/**
+ * Extracts full balanced-parenthesis argument lists for matching `console.<method>(...)` calls,
+ * including multiline calls and nested function calls.
+ */
+function extractConsoleCallArgs(code: string, methods: readonly ('log' | 'warn' | 'error')[]): string[] {
+    const cleaned = stripJsComments(code);
+    const pattern = new RegExp(`\\bconsole\\.(?:${methods.join('|')})\\s*\\(`, 'g');
+    const results: string[] = [];
+
+    for (const match of cleaned.matchAll(pattern)) {
+        const start = (match.index ?? 0) + match[0].length;
+        let depth = 1;
+        let inQuote: "'" | '"' | '`' | null = null;
+        let escaped = false;
+        let end = cleaned.length;
+
+        for (let i = start; i < cleaned.length; i += 1) {
+            const ch = cleaned[i];
+            if (inQuote) {
+                if (escaped) {
+                    escaped = false;
+                } else if (ch === '\\') {
+                    escaped = true;
+                } else if (ch === inQuote) {
+                    inQuote = null;
+                }
+                continue;
+            }
+            if (ch === "'" || ch === '"' || ch === '`') {
+                inQuote = ch;
+            } else if (ch === '(') {
+                depth += 1;
+            } else if (ch === ')') {
+                depth -= 1;
+                if (depth === 0) {
+                    end = i;
+                    break;
+                }
+            }
+        }
+        results.push(cleaned.slice(start, end));
+    }
+    return results;
+}
+
 describe('backend production logging contract', () => {
     it('does not log recipient or subject data from email delivery', () => {
         const email = source('src/lib/notifications/email.ts');
+        const consoleArgs = extractConsoleCallArgs(email, ['log', 'warn', 'error']);
 
-        expect(email).not.toMatch(/console\.(?:log|warn|error)\([^\n]*(?:\bto\b|subject)/);
+        expect(consoleArgs.some((args) => /\bto\b|subject/.test(args))).toBe(false);
         expect(email).toContain("logEvent('email.resend.sent')");
         expect(email).toContain("{ action: 'email.send.failed' }");
     });
@@ -22,13 +74,19 @@ describe('backend production logging contract', () => {
         const bunny = source('src/lib/bunny/storage.ts');
         const authConfig = source('src/lib/auth/index.ts');
 
-        expect(progress).not.toMatch(/console\.log\([^\n]*(?:certificateCode|user\.id)/);
-        expect(webhook).not.toMatch(/console\.(?:log|warn|error)\([^\n]*(?:event\.id|payment\.id|paymentId)/);
+        expect(
+            extractConsoleCallArgs(progress, ['log']).some((args) => /(?:certificateCode|user\.id)/.test(args)),
+        ).toBe(false);
+        expect(
+            extractConsoleCallArgs(webhook, ['log', 'warn', 'error']).some((args) => /(?:event\.id|payment\.id|paymentId)/.test(args)),
+        ).toBe(false);
         expect(bunny).not.toContain('response.text()');
         expect(bunny).not.toContain('errorText');
         expect(authConfig).toContain("import \"server-only\"");
         expect(authConfig).toContain('logError(error');
-        expect(authConfig).not.toMatch(/console\.error\([^\n]*(?:error\.message|error\.stack)/);
+        expect(
+            extractConsoleCallArgs(authConfig, ['error']).some((args) => /(?:error\.message|error\.stack)/.test(args)),
+        ).toBe(false);
     });
 });
 
@@ -55,10 +113,11 @@ describe('server error logging contract', () => {
 
     const files = [...routeFiles, ...libFiles];
 
-    it('never passes a raw error object, message, or stack to console.error in routes or server libs', () => {
-        const offenders = files.filter((file) =>
-            /console\.error\([^)]*\b(?:error|err)(?:\.(?:message|stack))?\b/.test(readFileSync(file, 'utf8')),
-        );
+    it('never passes a raw error object, message, or stack to console.error in routes or server libs (including multiline calls)', () => {
+        const offenders = files.filter((file) => {
+            const callArgs = extractConsoleCallArgs(readFileSync(file, 'utf8'), ['error']);
+            return callArgs.some((args) => /\b(?:error|err)(?:\.(?:message|stack))?\b/.test(args));
+        });
 
         expect(offenders).toEqual([]);
     });
@@ -80,11 +139,14 @@ describe('server error logging contract', () => {
 });
 
 describe('CI test gate contract', () => {
-    it('runs required tests non-interactively and gates merges on every job', () => {
+    it('runs required tests, real-DB integration tests, vinext build, workerd smoke, and gates merges on every job', () => {
         const workflow = source('.github/workflows/ci.yml');
 
         expect(workflow).toMatch(/\n  test:\n[\s\S]*?run: npm run test -- --run/);
+        expect(workflow).toMatch(/\n  required-e2e:\n[\s\S]*?run: npx vitest run --config vitest\.mysql\.config\.ts/);
         expect(workflow).toMatch(/\n  required-e2e:\n[\s\S]*?run: npm run test:e2e:required/);
+        expect(workflow).toMatch(/\n  build:\n[\s\S]*?run: npm run build:vinext/);
+        expect(workflow).toMatch(/\n  build:\n[\s\S]*?run: npm run smoke:vinext/);
         expect(workflow).not.toContain('# test:');
 
         // The gate waits for every job and still runs when one failed, because GitHub reports a

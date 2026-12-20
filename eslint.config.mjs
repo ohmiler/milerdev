@@ -4,6 +4,27 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
+function hasUseClientDirective(sourceText) {
+  let i = 0;
+  const len = sourceText.length;
+  while (i < len) {
+    while (i < len && /\s/.test(sourceText[i])) i += 1;
+    if (sourceText.startsWith("//", i)) {
+      const nl = sourceText.indexOf("\n", i + 2);
+      i = nl === -1 ? len : nl + 1;
+      continue;
+    }
+    if (sourceText.startsWith("/*", i)) {
+      const end = sourceText.indexOf("*/", i + 2);
+      if (end === -1) return false;
+      i = end + 2;
+      continue;
+    }
+    break;
+  }
+  return /^['"]use client['"]\s*;?(?:\s|$|\/)/.test(sourceText.slice(i, i + 24));
+}
+
 function findUseClientAppFiles(rootDir = path.resolve(process.cwd(), "src/app")) {
   const results = [];
   if (!fs.existsSync(rootDir)) return results;
@@ -14,8 +35,8 @@ function findUseClientAppFiles(rootDir = path.resolve(process.cwd(), "src/app"))
       if (entry.isDirectory()) {
         walk(fullPath);
       } else if (entry.isFile() && /\.(ts|tsx)$/.test(entry.name)) {
-        const head = fs.readFileSync(fullPath, "utf8").slice(0, 256);
-        if (/^\s*(?:\/\*[\s\S]*?\*\/\s*|\/\/[^\n]*\n\s*)*['"]use client['"]\s*;?/.test(head)) {
+        const sourceText = fs.readFileSync(fullPath, "utf8");
+        if (hasUseClientDirective(sourceText)) {
           results.push(path.relative(process.cwd(), fullPath).replace(/\\/g, "/"));
         }
       }
@@ -70,6 +91,40 @@ const clientServerBoundaryRules = {
           allowTypeImports: true,
           message: "Client modules must not import server-only Bunny modules.",
         },
+        {
+          group: [
+            "@/lib/commerce/*",
+            "!@/lib/commerce/bundle-decision-facts",
+            "!@/lib/commerce/course-decision-facts",
+            "!@/lib/commerce/payment-presentation",
+            "!@/lib/commerce/payment-records",
+            "!@/lib/commerce/payment-return",
+          ],
+          allowTypeImports: true,
+          message: "Client modules must not import server-only commerce modules.",
+        },
+        {
+          group: [
+            "@/lib/security/*",
+            "!@/lib/security/sanitize",
+          ],
+          allowTypeImports: true,
+          message: "Client modules must not import server-only security modules.",
+        },
+        {
+          group: [
+            "@/lib/users/*",
+            "!@/lib/users/admin-lifecycle-ui",
+            "!@/lib/users/profile-policy",
+          ],
+          allowTypeImports: true,
+          message: "Client modules must not import server-only user lifecycle modules.",
+        },
+        {
+          group: ["@/lib/certificates/*"],
+          allowTypeImports: true,
+          message: "Client modules must not import server-only certificate modules.",
+        },
       ],
     },
   ],
@@ -123,8 +178,9 @@ const eslintConfig = defineConfig([
     // Generated local artifacts
     "output/**",
     ".playwright-cli/**",
-    // Utility scripts
+    // Utility scripts (keep scripts/ci/** linted!)
     "scripts/**",
+    "!scripts/ci/**",
     // Local agent tooling and generated review state
     ".claude/**",
     ".impeccable/**",

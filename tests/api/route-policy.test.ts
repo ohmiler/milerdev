@@ -1,5 +1,18 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { auth } from '@/lib/auth';
+
+const { headersMock } = vi.hoisted(() => ({
+    headersMock: vi.fn<() => Headers | Map<string, string>>(() => new Map()),
+}));
+
+vi.mock('next/headers', () => ({
+    headers: headersMock,
+    cookies: () => ({
+        get: vi.fn(),
+        set: vi.fn(),
+        delete: vi.fn(),
+    }),
+}));
 
 /**
  * Route policy inventory.
@@ -162,6 +175,38 @@ describe('authenticated route handlers deny unauthenticated callers', () => {
         const postRes = await call('../../src/app/api/courses/[slug]/reviews/route.ts', 'POST');
         expect(postRes?.status).toBe(401);
     });
+
+    it('GET enrollments/check/route.ts returns anonymous non-enrolled response and validates courseId for signed-in callers', async () => {
+        mockedAuth.mockResolvedValue(null);
+        const anonymous = await call('../../src/app/api/enrollments/check/route.ts', 'GET');
+        expect(anonymous?.status).toBe(200);
+        await expect(anonymous?.json()).resolves.toEqual({ enrolled: false, authenticated: false });
+
+        mockedAuth.mockResolvedValue({ user: { id: 'member-1', role: 'student' } });
+        const missingCourseId = await call('../../src/app/api/enrollments/check/route.ts', 'GET');
+        expect(missingCourseId?.status).toBe(400);
+    });
+});
+
+describe('signature-verified route handlers reject invalid signatures', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        headersMock.mockReturnValue(new Map());
+    });
+
+    afterEach(() => {
+        vi.unstubAllEnvs();
+    });
+
+    it('POST stripe/webhook/route.ts rejects invalid Stripe signatures with 400', async () => {
+        vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_route_policy_check');
+        vi.stubEnv('STRIPE_WEBHOOK_SECRET', 'whsec_route_policy_check');
+        headersMock.mockReturnValue(new Headers({ 'stripe-signature': 't=1,v1=deadbeef' }));
+
+        const res = await call('../../src/app/api/stripe/webhook/route.ts', 'POST');
+        expect(res?.status).toBe(400);
+        await expect(res?.json()).resolves.toEqual({ error: 'Invalid signature' });
+    });
 });
 
 describe('admin route handlers deny callers without an admin session', () => {
@@ -199,14 +244,74 @@ describe('admin server pages', () => {
     // payload. So every admin page that runs on the server checks the role itself, whether it
     // reads the database directly or through a helper. Client pages load data from the guarded
     // /api/admin routes above.
-    it('call requireAdminPage() themselves', () => {
+    it('import and call requireAdminPage() before any database access and outside try blocks', () => {
+        const hasUseClientDirective = (src: string) => {
+            let i = 0;
+            const len = src.length;
+            while (i < len) {
+                while (i < len && /\s/.test(src[i])) i += 1;
+                if (src.startsWith('//', i)) {
+                    const nl = src.indexOf('\n', i + 2);
+                    i = nl === -1 ? len : nl + 1;
+                    continue;
+                }
+                if (src.startsWith('/*', i)) {
+                    const end = src.indexOf('*/', i + 2);
+                    if (end === -1) return false;
+                    i = end + 2;
+                    continue;
+                }
+                break;
+            }
+            return /^['"]use client['"]\s*;?(?:\s|$|\/)/.test(src.slice(i, i + 24));
+        };
+        const stripComments = (src: string) => src
+            .replace(/\/\*[\s\S]*?\*\//g, '')
+            .replace(/(^|[^:\\])\/\/[^\n]*/g, '$1');
+
         const serverPages = Object.entries(adminPageSources)
-            .filter(([, src]) => !/^\s*['"]use client['"]/.test(src));
+            .filter(([, src]) => !hasUseClientDirective(src));
         expect(serverPages.length).toBeGreaterThan(0);
-        const unguarded = serverPages
-            .filter(([, src]) => !/\bawait requireAdminPage\(\)/.test(src))
-            .map(([k]) => relAdminPage(k))
-            .sort();
-        expect(unguarded).toEqual([]);
+
+        const violations: string[] = [];
+        for (const [key, raw] of serverPages) {
+            const page = relAdminPage(key);
+            const cleaned = stripComments(raw);
+            if (!/import\s*\{[^}]*\brequireAdminPage\b[^}]*\}\s*from\s*['"]@\/lib\/auth\/admin-page['"]/.test(cleaned)) {
+                violations.push(`${page}: missing requireAdminPage import from @/lib/auth/admin-page`);
+                continue;
+            }
+            const defaultExportMatch = /\bexport\s+default\s+async\s+function\b[^{]*\{/.exec(cleaned);
+            if (!defaultExportMatch) {
+                violations.push(`${page}: missing export default async function page component`);
+                continue;
+            }
+            const componentBody = cleaned.slice(defaultExportMatch.index + defaultExportMatch[0].length);
+            const guardMatch = /\bawait\s+requireAdminPage\(\)/.exec(componentBody);
+            if (!guardMatch) {
+                violations.push(`${page}: missing await requireAdminPage() inside default page component`);
+                continue;
+            }
+            const beforeGuard = componentBody.slice(0, guardMatch.index);
+            if (/\bdb\.(?:select|query|insert|update|delete|batch|transaction)\b/.test(beforeGuard)) {
+                violations.push(`${page}: database access occurs before await requireAdminPage()`);
+            }
+            // Verify requireAdminPage() is not nested inside a try { ... } block (redirect() throws).
+            const tryBlocks = [...beforeGuard.matchAll(/\btry\s*\{/g)];
+            for (const tryMatch of tryBlocks) {
+                const afterTry = beforeGuard.slice(tryMatch.index + tryMatch[0].length);
+                let depth = 1;
+                for (const ch of afterTry) {
+                    if (ch === '{') depth += 1;
+                    else if (ch === '}') depth -= 1;
+                    if (depth === 0) break;
+                }
+                if (depth > 0) {
+                    violations.push(`${page}: await requireAdminPage() must not be wrapped inside try { ... }`);
+                    break;
+                }
+            }
+        }
+        expect(violations).toEqual([]);
     });
 });

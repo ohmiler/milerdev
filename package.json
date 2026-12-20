@@ -34,6 +34,7 @@
     "test:e2e:production": "playwright test --config=playwright.production.config.ts",
     "dev:vinext": "vite dev --port 3001",
     "build:vinext": "vite build",
+    "smoke:vinext": "node scripts/ci/smoke-vinext-worker.mjs",
     "start:vinext": "vite preview",
     "deploy:vinext": "vinext-cloudflare deploy"
   },
