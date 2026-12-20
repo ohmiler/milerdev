@@ -1,3 +1,4 @@
+import { createId } from '@paralleldrive/cuid2';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 
 import { db } from '@/lib/db';
@@ -123,6 +124,19 @@ export async function fulfillPromptPayIntent({
       }
     }
 
+    const nowMs = Date.now();
+    const grantGuard = and(
+      eq(payments.id, payment.id),
+      eq(payments.status, 'completed'),
+      eq(payments.promptpayTransRef, normalizedTransRef),
+    )!;
+    // Chunk enrollment cleanup so even large bundles stay well below Cloudflare D1's
+    // 100-bound-parameter-per-statement ceiling.
+    const cleanupChunks: string[][] = [];
+    for (let i = 0; i < courseIdsToGrant.length; i += 50) {
+      cleanupChunks.push(courseIdsToGrant.slice(i, i + 50));
+    }
+
     const batchStatements: BatchStatement[] = [
       tx.update(payments).set({
         status: 'completed',
@@ -133,44 +147,46 @@ export async function fulfillPromptPayIntent({
         tx.insert(enrollments).values({ userId, courseId }).onConflictDoNothing(),
       ),
       ...(payment.bundleId
-        ? [
+        ? courseIdsToGrant.map((courseId) =>
             tx
               .insert(paymentCourseGrants)
-              .values(courseIdsToGrant.map((courseId) => ({ paymentId: payment.id, courseId })))
-              .onConflictDoNothing(),
-          ]
+              .select(
+                sql`SELECT ${createId()}, ${payment.id}, ${courseId}, ${nowMs} FROM ${payments} WHERE ${grantGuard}`,
+              )
+              .onConflictDoNothing({
+                target: [paymentCourseGrants.paymentId, paymentCourseGrants.courseId],
+              }),
+          )
         : []),
-      ...(courseIdsToGrant.length > 0
-        ? [
-            tx.delete(enrollments).where(and(
-              eq(enrollments.userId, userId),
-              inArray(enrollments.courseId, courseIdsToGrant),
-              isNull(enrollments.revokedAt),
-              sql`EXISTS (SELECT 1 FROM payments WHERE id = ${payment.id} AND status != 'completed')`,
-              sql`NOT EXISTS (
-                SELECT 1 FROM payments p2
-                WHERE p2.user_id = ${userId}
-                  AND p2.status = 'completed'
-                  AND p2.id != ${payment.id}
-                  AND (
-                    p2.course_id = enrollments.course_id
-                    OR EXISTS (
-                      SELECT 1 FROM payment_course_grants pcg
-                      WHERE pcg.payment_id = p2.id AND pcg.course_id = enrollments.course_id
-                    )
-                    OR (
-                      p2.bundle_id IS NOT NULL
-                      AND NOT EXISTS (SELECT 1 FROM payment_course_grants pcg2 WHERE pcg2.payment_id = p2.id)
-                      AND EXISTS (
-                        SELECT 1 FROM bundle_courses bc
-                        WHERE bc.bundle_id = p2.bundle_id AND bc.course_id = enrollments.course_id
-                      )
-                    )
+      ...cleanupChunks.map((chunk) =>
+        tx.delete(enrollments).where(and(
+          eq(enrollments.userId, userId),
+          inArray(enrollments.courseId, chunk),
+          isNull(enrollments.revokedAt),
+          sql`EXISTS (SELECT 1 FROM payments WHERE id = ${payment.id} AND status != 'completed')`,
+          sql`NOT EXISTS (
+            SELECT 1 FROM payments p2
+            WHERE p2.user_id = ${userId}
+              AND p2.status = 'completed'
+              AND p2.id != ${payment.id}
+              AND (
+                p2.course_id = enrollments.course_id
+                OR EXISTS (
+                  SELECT 1 FROM payment_course_grants pcg
+                  WHERE pcg.payment_id = p2.id AND pcg.course_id = enrollments.course_id
+                )
+                OR (
+                  p2.bundle_id IS NOT NULL
+                  AND NOT EXISTS (SELECT 1 FROM payment_course_grants pcg2 WHERE pcg2.payment_id = p2.id)
+                  AND EXISTS (
+                    SELECT 1 FROM bundle_courses bc
+                    WHERE bc.bundle_id = p2.bundle_id AND bc.course_id = enrollments.course_id
                   )
-              )`,
-            )),
-          ]
-        : []),
+                )
+              )
+          )`,
+        )),
+      ),
     ];
 
     const batchResults = await tx.batch(batchStatements as [BatchStatement, ...BatchStatement[]]);

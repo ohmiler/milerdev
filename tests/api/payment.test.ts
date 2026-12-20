@@ -125,6 +125,10 @@ vi.mock('@/lib/db', () => ({
                         Promise.resolve([{ affectedRows: 1 }]),
                         { onConflictDoNothing: vi.fn().mockResolvedValue([{ affectedRows: 1 }]) },
                     )),
+                    select: vi.fn().mockImplementation(() => Object.assign(
+                        Promise.resolve([{ affectedRows: 1 }]),
+                        { onConflictDoNothing: vi.fn().mockResolvedValue([{ affectedRows: 1 }]) },
+                    )),
                 }),
                 update: vi.fn().mockReturnValue({
                     set: vi.fn().mockImplementation((data: Record<string, unknown>) => {

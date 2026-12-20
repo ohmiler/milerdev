@@ -1,5 +1,6 @@
 import Stripe from 'stripe';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { createId } from '@paralleldrive/cuid2';
+import { and, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { getAffectedRows } from '@/lib/db/compat';
 import { activePaymentColumns, type ActivePayment } from '@/lib/db/projections';
@@ -13,7 +14,10 @@ import {
   payments,
   stripeEvents,
 } from '@/lib/db/schema';
-import { isDuplicateKeyError } from '@/lib/db/safe-insert';
+import {
+  isPromptPayTransRefDuplicateError,
+  isStripeEventDuplicateError,
+} from '@/lib/db/safe-insert';
 import { grantedCourseIds } from '@/lib/commerce/payment-grants';
 import { createAuditLogValues, type AuditContext } from '@/lib/auditLog';
 
@@ -107,41 +111,61 @@ function readSessionIdentity(
 }
 
 type BatchStatement = Parameters<typeof db.batch>[0][number];
+type TransactionClient = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-function buildUnbackedEnrollmentCleanupStatement(
-  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
-  params: { paymentId: string; userId: string; courseIds: readonly string[] },
+function buildGuardedEnrollmentInsert(
+  tx: TransactionClient,
+  params: { userId: string; courseId: string; nowMs: number; paymentGuard: SQL },
 ): BatchStatement {
-  // Defense against concurrent refund/failure races on D1 (which has no SELECT ... FOR UPDATE):
-  // if the payment is no longer `completed` when this atomic batch runs, immediately remove any
-  // non-revoked enrollment for these courses that is not backed by another completed payment.
-  return tx.delete(enrollments).where(and(
-    eq(enrollments.userId, params.userId),
-    inArray(enrollments.courseId, [...params.courseIds]),
-    isNull(enrollments.revokedAt),
-    sql`EXISTS (SELECT 1 FROM payments WHERE id = ${params.paymentId} AND status != 'completed')`,
-    sql`NOT EXISTS (
-      SELECT 1 FROM payments p2
-      WHERE p2.user_id = ${params.userId}
-        AND p2.status = 'completed'
-        AND p2.id != ${params.paymentId}
-        AND (
-          p2.course_id = enrollments.course_id
-          OR EXISTS (
-            SELECT 1 FROM payment_course_grants pcg
-            WHERE pcg.payment_id = p2.id AND pcg.course_id = enrollments.course_id
-          )
-          OR (
-            p2.bundle_id IS NOT NULL
-            AND NOT EXISTS (SELECT 1 FROM payment_course_grants pcg2 WHERE pcg2.payment_id = p2.id)
-            AND EXISTS (
-              SELECT 1 FROM bundle_courses bc
-              WHERE bc.bundle_id = p2.bundle_id AND bc.course_id = enrollments.course_id
-            )
-          )
-        )
-    )`,
-  ));
+  // Column order matches `enrollments` in src/lib/db/schema.ts:
+  // id, user_id, course_id, enrolled_at, progress_percent, completed_at, revoked_at.
+  return tx
+    .insert(enrollments)
+    .select(
+      sql`SELECT ${createId()}, ${params.userId}, ${params.courseId}, ${params.nowMs}, 0, NULL, NULL FROM ${payments} WHERE ${params.paymentGuard}`,
+    )
+    .onConflictDoNothing({ target: [enrollments.userId, enrollments.courseId] });
+}
+
+function buildGuardedCourseGrantInsert(
+  tx: TransactionClient,
+  params: { paymentId: string; courseId: string; nowMs: number; paymentGuard: SQL },
+): BatchStatement {
+  // Column order matches `paymentCourseGrants` in src/lib/db/schema.ts:
+  // id, payment_id, course_id, created_at.
+  return tx
+    .insert(paymentCourseGrants)
+    .select(
+      sql`SELECT ${createId()}, ${params.paymentId}, ${params.courseId}, ${params.nowMs} FROM ${payments} WHERE ${params.paymentGuard}`,
+    )
+    .onConflictDoNothing({ target: [paymentCourseGrants.paymentId, paymentCourseGrants.courseId] });
+}
+
+function buildGuardedStripeEventInsert(
+  tx: TransactionClient,
+  params: { event: StripeEventIdentity; paymentId: string; nowMs: number; paymentGuard: SQL },
+): BatchStatement {
+  // Column order matches `stripeEvents` in src/lib/db/schema.ts:
+  // id, type, payment_id, processed_at, created_at.
+  return tx
+    .insert(stripeEvents)
+    .select(
+      sql`SELECT ${params.event.id}, ${params.event.type}, ${params.paymentId}, ${params.nowMs}, ${params.nowMs} FROM ${payments} WHERE ${params.paymentGuard}`,
+    );
+}
+
+function buildGuardedAuditLogInsert(
+  tx: TransactionClient,
+  params: { values: ReturnType<typeof createAuditLogValues>; nowMs: number; guard: SQL },
+): BatchStatement {
+  const { values } = params;
+  // Column order matches `auditLogs` in src/lib/db/schema.ts:
+  // id, user_id, action, entity_type, entity_id, old_value, new_value, ip_address, user_agent, created_at.
+  return tx
+    .insert(auditLogs)
+    .select(
+      sql`SELECT ${createId()}, ${values.userId}, ${values.action}, ${values.entityType}, ${values.entityId}, ${values.oldValue}, ${values.newValue}, ${values.ipAddress}, ${values.userAgent}, ${params.nowMs} FROM ${payments} WHERE ${params.guard}`,
+    );
 }
 
 /**
@@ -299,52 +323,90 @@ export async function fulfillStripeCheckoutSession({
         }
       }
 
-      if (!wasCompleted) {
-        const updateResult = await tx
-          .update(payments)
-          .set({ status: 'completed', stripePaymentId: paymentIntentId })
-          .where(and(eq(payments.id, payment.id), eq(payments.status, 'pending')));
-        if (getAffectedRows(updateResult) !== 1) reject('PAYMENT_STATE_RACE', true);
-      }
+      const nowMs = Date.now();
+      const paymentGuard = wasCompleted
+        ? and(
+            eq(payments.id, payment.id),
+            eq(payments.status, 'completed'),
+            or(eq(payments.stripePaymentId, paymentIntentId), isNull(payments.stripePaymentId)),
+          )!
+        : and(
+            eq(payments.id, payment.id),
+            eq(payments.status, 'completed'),
+            eq(payments.stripePaymentId, paymentIntentId),
+          )!;
+
+      const updateIndex = !wasCompleted ? 0 : -1;
+      const eventIndex = event ? (updateIndex >= 0 ? 1 : 0) : -1;
 
       const batchStatements: BatchStatement[] = [
+        ...(!wasCompleted
+          ? [
+              tx
+                .update(payments)
+                .set({ status: 'completed', stripePaymentId: paymentIntentId })
+                .where(and(eq(payments.id, payment.id), eq(payments.status, 'pending'))),
+            ]
+          : []),
         ...(event
           ? [
-              tx.insert(stripeEvents).values({
-                id: event.id,
-                type: event.type,
+              buildGuardedStripeEventInsert(tx, {
+                event,
                 paymentId: identity.paymentId,
-                processedAt: new Date(),
+                nowMs,
+                paymentGuard,
               }),
             ]
           : []),
         ...courseIdsToGrant.map((courseId) =>
-          tx.insert(enrollments).values({ userId: identity.userId, courseId }).onConflictDoNothing(),
+          buildGuardedEnrollmentInsert(tx, {
+            userId: identity.userId,
+            courseId,
+            nowMs,
+            paymentGuard,
+          }),
         ),
         ...(shouldRecordGrants
-          ? [
-              tx
-                .insert(paymentCourseGrants)
-                .values(courseIdsToGrant.map((courseId) => ({ paymentId: payment.id, courseId })))
-                .onConflictDoNothing(),
-            ]
-          : []),
-        ...(courseIdsToGrant.length > 0
-          ? [
-              buildUnbackedEnrollmentCleanupStatement(tx, {
+          ? courseIdsToGrant.map((courseId) =>
+              buildGuardedCourseGrantInsert(tx, {
                 paymentId: payment.id,
-                userId: identity.userId,
-                courseIds: courseIdsToGrant,
+                courseId,
+                nowMs,
+                paymentGuard,
               }),
-            ]
+            )
           : []),
       ];
 
+      let batchResults: unknown[] = [];
       if (batchStatements.length > 0) {
-        await tx.batch(batchStatements as [BatchStatement, ...BatchStatement[]]);
+        batchResults = await tx.batch(batchStatements as [BatchStatement, ...BatchStatement[]]);
       }
       if (event) {
         eventRecorded = true;
+      }
+
+      if (updateIndex >= 0 && getAffectedRows(batchResults[updateIndex]) !== 1) {
+        const [raced] = await tx
+          .select(activePaymentColumns)
+          .from(payments)
+          .where(eq(payments.id, payment.id))
+          .limit(1);
+        if (raced?.status === 'completed') {
+          if (raced.stripePaymentId && raced.stripePaymentId !== paymentIntentId) {
+            reject('PAYMENT_INTENT_MISMATCH');
+          }
+          return {
+            status: 'already_fulfilled',
+            payment: raced,
+            emailDetails,
+          };
+        }
+        reject('PAYMENT_STATE_RACE', true);
+      }
+
+      if (wasCompleted && eventIndex >= 0 && getAffectedRows(batchResults[eventIndex]) === 0) {
+        reject('PAYMENT_STATE_RACE', true);
       }
 
       return {
@@ -356,7 +418,7 @@ export async function fulfillStripeCheckoutSession({
 
     return result;
   } catch (error) {
-    if (event && !eventRecorded && isDuplicateKeyError(error)) {
+    if (event && !eventRecorded && isStripeEventDuplicateError(error)) {
       return { status: 'replayed' };
     }
     if (error instanceof FulfillmentRejection) {
@@ -434,7 +496,7 @@ export async function expireStripeCheckoutSession({
       return { status: 'expired' as const, paymentId: payment.id };
     });
   } catch (error) {
-    if (!eventRecorded && isDuplicateKeyError(error)) {
+    if (!eventRecorded && isStripeEventDuplicateError(error)) {
       return { status: 'replayed' };
     }
     throw error;
@@ -509,51 +571,75 @@ export async function fulfillManualPayment({
         courseIdsToGrant = includedCourses.map((course) => course.courseId);
       }
 
+      const nextRetryCount = (payment.retryCount ?? 0) + 1;
+      const retryAt = new Date();
+      const retryAtMs = retryAt.getTime();
+      const manualPaymentGuard = and(
+        eq(payments.id, payment.id),
+        eq(payments.status, 'completed'),
+        eq(payments.retryCount, nextRetryCount),
+        sql`${payments.lastRetryAt} = ${retryAtMs}`,
+        ...(normalizedTransRef ? [eq(payments.promptpayTransRef, normalizedTransRef)] : []),
+      )!;
+      const manualAuditGuard = and(
+        manualPaymentGuard,
+        sql`NOT EXISTS (
+          SELECT 1 FROM ${auditLogs}
+          WHERE ${auditLogs.entityType} = 'payment'
+            AND ${auditLogs.entityId} = ${payment.id}
+            AND ${auditLogs.action} = 'update'
+            AND ${auditLogs.newValue} LIKE 'status: completed; manual approval;%'
+        )`,
+      )!;
+      const auditValues = createAuditLogValues({
+        userId: actorId,
+        action: 'update',
+        entityType: 'payment',
+        entityId: payment.id,
+        oldValue: `status: ${payment.status}`,
+        newValue: `status: completed; manual approval; reason: ${reason.trim()}`,
+      }, auditContext ?? { ipAddress: null, userAgent: null });
+
       const batchStatements: BatchStatement[] = [
         tx
           .update(payments)
           .set({
             status: 'completed',
-            retryCount: (payment.retryCount ?? 0) + 1,
-            lastRetryAt: new Date(),
+            retryCount: nextRetryCount,
+            lastRetryAt: retryAt,
             ...(normalizedTransRef ? { promptpayTransRef: normalizedTransRef } : {}),
           })
           .where(and(eq(payments.id, payment.id), eq(payments.status, payment.status))),
         ...courseIdsToGrant.map((courseId) =>
-          tx.insert(enrollments).values({ userId: payment.userId!, courseId }).onConflictDoNothing(),
+          buildGuardedEnrollmentInsert(tx, {
+            userId: payment.userId!,
+            courseId,
+            nowMs: retryAtMs,
+            paymentGuard: manualPaymentGuard,
+          }),
         ),
         ...(isBundle
-          ? [
-              tx
-                .insert(paymentCourseGrants)
-                .values(courseIdsToGrant.map((courseId) => ({ paymentId: payment.id, courseId })))
-                .onConflictDoNothing(),
-            ]
-          : []),
-        ...(courseIdsToGrant.length > 0
-          ? [
-              buildUnbackedEnrollmentCleanupStatement(tx, {
+          ? courseIdsToGrant.map((courseId) =>
+              buildGuardedCourseGrantInsert(tx, {
                 paymentId: payment.id,
-                userId: payment.userId,
-                courseIds: courseIdsToGrant,
+                courseId,
+                nowMs: retryAtMs,
+                paymentGuard: manualPaymentGuard,
               }),
-            ]
+            )
           : []),
-        tx.insert(auditLogs).values(createAuditLogValues({
-          userId: actorId,
-          action: 'update',
-          entityType: 'payment',
-          entityId: payment.id,
-          oldValue: `status: ${payment.status}`,
-          newValue: `status: completed; manual approval; reason: ${reason.trim()}`,
-        }, auditContext ?? { ipAddress: null, userAgent: null })),
+        buildGuardedAuditLogInsert(tx, {
+          values: auditValues,
+          nowMs: retryAtMs,
+          guard: manualAuditGuard,
+        }),
       ];
 
       let batchResults: unknown[];
       try {
         batchResults = await tx.batch(batchStatements as [BatchStatement, ...BatchStatement[]]);
       } catch (error) {
-        if (normalizedTransRef && isDuplicateKeyError(error)) {
+        if (normalizedTransRef && isPromptPayTransRefDuplicateError(error)) {
           reject('DUPLICATE_SLIP_REFERENCE');
         }
         throw error;

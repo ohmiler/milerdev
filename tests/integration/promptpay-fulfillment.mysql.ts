@@ -1,8 +1,8 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { randomBytes } from 'node:crypto';
 import { eq, inArray, sql } from 'drizzle-orm';
 import {
-    bundleCourses, bundles, courses, enrollments, payments, users,
+    bundleCourses, bundles, courses, enrollments, paymentCourseGrants, payments, users,
 } from '@/lib/db/schema';
 
 /**
@@ -188,6 +188,93 @@ describe('PromptPay fulfillment on real MySQL', () => {
         await expect(svc.fulfillPromptPayIntent({ paymentId: a.paymentId, userId, promptpayTransRef: `ref-${suffix}-empty` }))
             .rejects.toThrow('BUNDLE_HAS_NO_COURSES');
         expect(await statusOf(a.paymentId)).toBe('verifying');
+    });
+
+    it('writes zero enrollments and zero payment_course_grants when bundle intent fails before the batch runs', async () => {
+        const userId = await seedUser();
+        const bundleId = id('b');
+        const [c1, c2] = [await seedCourse(), await seedCourse()];
+        await db.insert(bundles).values({ id: bundleId, title: 'Bundle Race', slug: `bundle-${bundleId}`, price: '100.00', status: 'published' });
+        created.bundles.push(bundleId);
+        await db.insert(bundleCourses).values([{ bundleId, courseId: c1 }, { bundleId, courseId: c2 }]);
+        const a = await seedIntent({ userId, courseId: null, bundleId, status: 'verifying' });
+
+        const realBatch = db.batch.bind(db);
+        const batchSpy = vi.spyOn(db, 'batch').mockImplementationOnce(async (statements) => {
+            await db.update(payments).set({ status: 'failed' }).where(eq(payments.id, a.paymentId));
+            return realBatch(statements);
+        });
+
+        try {
+            await expect(svc.fulfillPromptPayIntent({
+                paymentId: a.paymentId,
+                userId,
+                promptpayTransRef: `ref-${suffix}-race-failed`,
+            })).rejects.toThrow('PAYMENT_STATE_RACE');
+        } finally {
+            batchSpy.mockRestore();
+        }
+
+        expect(await statusOf(a.paymentId)).toBe('failed');
+        expect(await enrolled(userId)).toHaveLength(0);
+        expect(await db.select().from(paymentCourseGrants).where(eq(paymentCourseGrants.paymentId, a.paymentId))).toHaveLength(0);
+    });
+
+    it('preserves historical payment_course_grants if a bundle payment raced verifying -> completed -> refunded', async () => {
+        const userId = await seedUser();
+        const bundleId = id('b');
+        const [c1, c2] = [await seedCourse(), await seedCourse()];
+        await db.insert(bundles).values({ id: bundleId, title: 'Bundle Refund Race', slug: `bundle-${bundleId}`, price: '100.00', status: 'published' });
+        created.bundles.push(bundleId);
+        await db.insert(bundleCourses).values([{ bundleId, courseId: c1 }, { bundleId, courseId: c2 }]);
+        const a = await seedIntent({ userId, courseId: null, bundleId, status: 'verifying' });
+        await db.insert(paymentCourseGrants).values({ paymentId: a.paymentId, courseId: c1 });
+
+        const realBatch = db.batch.bind(db);
+        const batchSpy = vi.spyOn(db, 'batch').mockImplementationOnce(async (statements) => {
+            await db.update(payments).set({ status: 'refunded' }).where(eq(payments.id, a.paymentId));
+            return realBatch(statements);
+        });
+
+        try {
+            await expect(svc.fulfillPromptPayIntent({
+                paymentId: a.paymentId,
+                userId,
+                promptpayTransRef: `ref-${suffix}-race-refunded`,
+            })).rejects.toThrow('PAYMENT_STATE_RACE');
+        } finally {
+            batchSpy.mockRestore();
+        }
+
+        expect(await enrolled(userId)).toHaveLength(0);
+        const grants = await db.select({ courseId: paymentCourseGrants.courseId })
+            .from(paymentCourseGrants)
+            .where(eq(paymentCourseGrants.paymentId, a.paymentId));
+        expect(grants.map((g) => g.courseId)).toEqual([c1]);
+    });
+
+    it('fulfills a large 30-course bundle without hitting D1 bound-parameter ceilings', async () => {
+        const userId = await seedUser();
+        const bundleId = id('b');
+        const courseIds = await Promise.all(Array.from({ length: 30 }, () => seedCourse()));
+        await db.insert(bundles).values({ id: bundleId, title: 'Large Bundle', slug: `bundle-${bundleId}`, price: '999.00', status: 'published' });
+        created.bundles.push(bundleId);
+        await db.insert(bundleCourses).values(courseIds.map((courseId, orderIndex) => ({
+            bundleId,
+            courseId,
+            orderIndex,
+        })));
+        const a = await seedIntent({ userId, courseId: null, bundleId, status: 'verifying' });
+
+        const result = await svc.fulfillPromptPayIntent({
+            paymentId: a.paymentId,
+            userId,
+            promptpayTransRef: `ref-${suffix}-large-bundle`,
+        });
+
+        expect(result).toMatchObject({ status: 'fulfilled', enrolledCount: 30 });
+        expect(await enrolled(userId)).toHaveLength(30);
+        expect(await db.select().from(paymentCourseGrants).where(eq(paymentCourseGrants.paymentId, a.paymentId))).toHaveLength(30);
     });
 
 });

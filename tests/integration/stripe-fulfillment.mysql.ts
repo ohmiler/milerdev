@@ -1,9 +1,9 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { randomBytes } from 'node:crypto';
 import { eq, inArray, sql } from 'drizzle-orm';
 import type Stripe from 'stripe';
 import {
-    courses, enrollments, payments, stripeEvents, users,
+    courses, enrollments, paymentCourseGrants, payments, stripeEvents, users,
 } from '@/lib/db/schema';
 
 /**
@@ -161,5 +161,66 @@ describe('Stripe fulfillment on real MySQL', () => {
 
         expect(result.status).toBe('fulfilled');
         expect(await enrollmentRows(a.userId)).toHaveLength(1);
+    });
+
+    it('does not misclassify a duplicate stripe_payment_id collision as a replayed event', async () => {
+        const first = await seedAttempt();
+        const second = await seedAttempt();
+        const sharedPaymentIntent = `pi_${suffix}_shared_collision`;
+        const event1 = { id: `evt_${suffix}_pi_1`, type: 'checkout.session.completed' };
+        const event2 = { id: `evt_${suffix}_pi_2`, type: 'checkout.session.completed' };
+        created.events.push(event1.id, event2.id);
+
+        expect((await fulfill({
+            session: sessionFor(first, { payment_intent: sharedPaymentIntent }),
+            event: event1,
+        })).status).toBe('fulfilled');
+
+        await expect(fulfill({
+            session: sessionFor(second, { payment_intent: sharedPaymentIntent }),
+            event: event2,
+        })).rejects.toThrow();
+
+        expect((await paymentRow(second.paymentId)).status).toBe('pending');
+        expect(await enrollmentRows(second.userId)).toHaveLength(0);
+        expect(await db.select().from(stripeEvents).where(eq(stripeEvents.id, event2.id))).toHaveLength(0);
+    });
+
+    it('rolls back payments status when a replayed event.id targets another pending payment', async () => {
+        const first = await seedAttempt();
+        const second = await seedAttempt();
+        const sharedEvent = { id: `evt_${suffix}_cross_replay`, type: 'checkout.session.completed' };
+        created.events.push(sharedEvent.id);
+
+        expect((await fulfill({ session: sessionFor(first), event: sharedEvent })).status).toBe('fulfilled');
+
+        const secondResult = await fulfill({ session: sessionFor(second), event: sharedEvent });
+        expect(secondResult).toEqual({ status: 'replayed' });
+        expect((await paymentRow(second.paymentId)).status).toBe('pending');
+        expect(await enrollmentRows(second.userId)).toHaveLength(0);
+    });
+
+    it('writes zero stripe_events, enrollments, or grants when payment transitions out of pending before the atomic batch runs', async () => {
+        const a = await seedAttempt();
+        const event = { id: `evt_${suffix}_mid_race`, type: 'checkout.session.completed' };
+        created.events.push(event.id);
+
+        const realBatch = db.batch.bind(db);
+        const batchSpy = vi.spyOn(db, 'batch').mockImplementationOnce(async (statements) => {
+            await db.update(payments).set({ status: 'refunded' }).where(eq(payments.id, a.paymentId));
+            return realBatch(statements);
+        });
+
+        try {
+            const result = await fulfill({ session: sessionFor(a), event });
+            expect(result).toEqual({ status: 'rejected', code: 'PAYMENT_STATE_RACE', retryable: true });
+        } finally {
+            batchSpy.mockRestore();
+        }
+
+        expect((await paymentRow(a.paymentId)).status).toBe('refunded');
+        expect(await db.select().from(stripeEvents).where(eq(stripeEvents.id, event.id))).toHaveLength(0);
+        expect(await enrollmentRows(a.userId)).toHaveLength(0);
+        expect(await db.select().from(paymentCourseGrants).where(eq(paymentCourseGrants.paymentId, a.paymentId))).toHaveLength(0);
     });
 });
