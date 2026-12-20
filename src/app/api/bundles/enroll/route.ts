@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { auth } from '@/lib/auth';
+import { authRateLimitUnavailableResponse, consumeAuthRateLimit } from '@/lib/auth/rate-limit';
 import { db } from '@/lib/db';
 import { bundles, bundleCourses, courses, enrollments, lessons } from '@/lib/db/schema';
 import { eq, and, count, inArray } from 'drizzle-orm';
 import { sendEnrollmentEmail } from '@/lib/notifications/email';
 import { runInBackground } from '@/lib/runtime/background';
-import { checkRateLimit, rateLimits, rateLimitResponse } from '@/lib/security/rate-limit';
+import { rateLimits, rateLimitResponse } from '@/lib/security/rate-limit';
 import { requirePublishedBundleCourses, requireReadyBundleCourses } from '@/lib/commerce/bundle-commerce';
 import { fulfillFreeEnrollment } from '@/lib/commerce/free-enrollment-fulfillment';
 import { BUNDLE_ACCESS_WITHDRAWN_MESSAGE } from '@/lib/learning/enrollment-access';
@@ -27,7 +28,14 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        const rateLimit = checkRateLimit(`enroll:${session.user.id}`, rateLimits.sensitive);
+        const rateLimit = await consumeAuthRateLimit({
+            namespace: 'bundles-enroll',
+            identifier: session.user.id,
+            ...rateLimits.sensitive,
+        }).catch(() => null);
+        if (!rateLimit) {
+            return authRateLimitUnavailableResponse();
+        }
         if (!rateLimit.success) {
             return rateLimitResponse(rateLimit.resetTime);
         }

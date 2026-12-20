@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
+import { authRateLimitUnavailableResponse, consumeAuthRateLimit } from '@/lib/auth/rate-limit';
 import { db } from '@/lib/db';
 import { users } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { logError } from '@/lib/error-handler';
 import { getProfileNameError } from '@/lib/users/profile-policy';
-import { checkRateLimit, rateLimits, rateLimitResponse } from '@/lib/security/rate-limit';
+import { rateLimits, rateLimitResponse } from '@/lib/security/rate-limit';
 
 const updateProfileSchema = z.object({
     name: z.string().trim().superRefine((name, context) => {
@@ -23,7 +24,14 @@ export async function PUT(request: Request) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        const rateLimit = checkRateLimit(`profile:${session.user.id}`, rateLimits.api);
+        const rateLimit = await consumeAuthRateLimit({
+            namespace: 'profile',
+            identifier: session.user.id,
+            ...rateLimits.api,
+        }).catch(() => null);
+        if (!rateLimit) {
+            return authRateLimitUnavailableResponse();
+        }
         if (!rateLimit.success) {
             return rateLimitResponse(rateLimit.resetTime);
         }

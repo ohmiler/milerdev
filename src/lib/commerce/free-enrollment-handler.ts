@@ -4,11 +4,12 @@ import { NextResponse } from 'next/server';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { auth } from '@/lib/auth';
+import { authRateLimitUnavailableResponse, consumeAuthRateLimit } from '@/lib/auth/rate-limit';
 import { db } from '@/lib/db';
 import { courses, enrollments } from '@/lib/db/schema';
 import { sendEnrollmentEmail } from '@/lib/notifications/email';
 import { runInBackground } from '@/lib/runtime/background';
-import { checkRateLimit, rateLimitResponse, rateLimits } from '@/lib/security/rate-limit';
+import { rateLimitResponse, rateLimits } from '@/lib/security/rate-limit';
 import { COURSE_NOT_READY, requireCourseHasLessons } from '@/lib/courses/availability';
 import { fulfillFreeEnrollment } from '@/lib/commerce/free-enrollment-fulfillment';
 import { ACCESS_WITHDRAWN_MESSAGE } from '@/lib/learning/enrollment-access';
@@ -62,10 +63,14 @@ export async function handleFreeCourseEnrollment(
       );
     }
 
-    const rateLimit = checkRateLimit(
-      `${options.rateLimitPrefix}:${session.user.id}`,
-      rateLimits.sensitive,
-    );
+    const rateLimit = await consumeAuthRateLimit({
+      namespace: options.rateLimitPrefix,
+      identifier: session.user.id,
+      ...rateLimits.sensitive,
+    }).catch(() => null);
+    if (!rateLimit) {
+      return authRateLimitUnavailableResponse();
+    }
     if (!rateLimit.success) {
       return rateLimitResponse(rateLimit.resetTime);
     }
