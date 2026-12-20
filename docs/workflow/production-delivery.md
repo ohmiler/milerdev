@@ -1,31 +1,31 @@
 # Production delivery standard
 
-วันที่: 2026-10-02, ปรับล่าสุด 2026-11-30. กติกาการ merge และ deploy อยู่ใน [AGENTS.md](../../AGENTS.md) ที่เดียว; ไฟล์นี้บันทึกช่องว่างที่ยังเหลือ และสิ่งที่ต้องทำเมื่อ deploy แล้วผิดปกติ
+วันที่: 2026-10-02, ปรับล่าสุด 2026-12-20. กติกาการ merge และ deploy อยู่ใน [AGENTS.md](../../AGENTS.md) ที่เดียว; ไฟล์นี้บันทึกช่องว่างที่ยังเหลือ และสิ่งที่ต้องทำเมื่อ deploy แล้วผิดปกติ
 
 เทียบ workflow ของ MilerDev กับแนวปฏิบัติที่ใช้กันทั่วไปสำหรับเว็บ production ขนาดทีมเล็ก
 (แนวคิดจาก [DORA](https://dora.dev/capabilities/continuous-delivery/): trunk-based development, ชุด test อัตโนมัติ, deploy ที่ย้อนกลับได้, เฝ้าดูหลัง deploy)
 ไม่ใช่การรับรองมาตรฐานใด ๆ ตารางด้านล่างแยก **มีแล้ว / บางส่วน / ยังไม่มี** และระบุว่าใครต้องลงมือ
 
-หลักฐานมาจากไฟล์ใน repo, ผล audit วันที่ 2026-10-02 และภาพหน้า Settings ของ Railway ที่เจ้าของส่งมา
-ค่าตั้งของ GitHub/Railway ส่วนอื่นยังไม่ได้ตรวจ จึงทำเครื่องหมาย "ยังไม่ยืนยัน"
+หลักฐานมาจากไฟล์ใน repo (`.github/workflows/deploy-cloudflare.yml`, `production-smoke.yml`, `cloudflare.config.ts`) และผล audit ล่าสุด
+ค่าตั้งของ GitHub/Cloudflare ส่วนอื่นที่ไม่ได้อยู่ใน repo จึงทำเครื่องหมาย "ยังไม่ยืนยัน"
 
 ## เทียบทีละหัวข้อ
 
 | หัวข้อ | สถานะ | หลักฐาน / ช่องว่าง | ผู้ลงมือ |
 | --- | --- | --- | --- |
 | Branch สั้น ๆ + PR เล็ก (trunk-based) | มีแล้ว | merge PR ต่อเนื่อง, Conventional Commits | - |
-| CI ก่อน merge | มีแล้ว | lint, `tsc`, admin-text, unit, required E2E บน MySQL จริง, build; ด่าน schema drift | - |
-| Required checks | มีแล้ว | branch protection (2026-10-08) บังคับ Lint/Test/Build และ `CI passed` ไม่บังคับให้ branch ทันกับ `master`; GitHub นับ job ที่ skipped เป็นผ่าน `CI passed` จึงล้มเมื่อ job ใดไม่ `success` | - |
-| คิว merge (merge queue) | ใช้ไม่ได้ตอนนี้ | GitHub merge queue ใช้ได้กับ public repo ที่เป็นของ Organization ([GitHub](https://github.blog/changelog/2023-07-12-pull-request-merge-queue-is-now-generally-available/)) แต่ `ohmiler/milerdev` อยู่ใต้บัญชีส่วนตัว ทางแทน: ไม่บังคับให้ทันกับ `master`, merge ทันทีที่ CI ผ่าน, CI บน `master` หลัง merge และด่าน deploy ตรวจ CI ของ `master` (AGENTS.md หัวข้อ Merging) | พิจารณาย้าย repo ไป Organization เมื่อ PR มากขึ้นหรือ `master` แดงบ่อย |
-| ตาข่าย test ของจุดเสี่ยง | มีแล้ว (ต่อเนื่อง) | MySQL จริง 19 suites (Stripe, PromptPay, ใบรับรอง, ลบ/ถอน enrollment, โครงสร้างบทเรียน, admin grants), unit/component >310 suites, `route-policy.test.ts` ตรวจสิทธิ์ทุก API route + admin server pages, และ Required E2E ครอบคลุม checkout/reconciliation/ใบรับรอง/a11y | agent + เจ้าของ |
-| Migration ปลอดภัย | บางส่วน | รันเป็น pre-deploy (`npm run db:migrate`), health check `/api/health`; กติกา expand/contract อยู่ใน AGENTS.md; ลบ `db:push` ออกจาก scripts แล้ว (2026-10-04) | - |
-| รอ CI ผ่านก่อน deploy | มีแล้ว | Railway deploy จาก branch `production` ซึ่ง agent ขยับท้ายรอบงานที่มีการ merge หลังตรวจแล้วว่า CI ของ commit ล่าสุดบน `master` ผ่าน (ADR 0013, ADR 0017) | - |
-| ติดตั้งแบบ lockfile เป๊ะบน production | มีแล้ว | ตัวแปร `RAILPACK_INSTALL_CMD=npm ci` ที่ service บน Railway (2026-11-30); build log ของ deploy รอบนั้นรัน `npm ci` | - |
-| ล็อกเวอร์ชัน runtime | มีแล้ว | `.nvmrc` + `engines.node` = 22; Railway ใช้ 22.23.2 | ตรวจ deploy ถัดไปว่ายังเป็น 22 |
-| Smoke test หลัง deploy | มีแล้ว | `Production Smoke` ทำงานหลัง deployment สำเร็จ และมีตารางเวลาทุก 30 นาที (2026-11-29) แต่ GitHub รันตารางจริงห่างกันราว 9 ชั่วโมงในวันแรก จึงเป็นตัวเสริม ไม่ใช่ uptime monitor | - |
-| ย้อนกลับ (rollback) | บางส่วน | revert PR ได้; schema/data ย้อนไม่ได้; ขั้นตอนอยู่ในหัวข้อ "เมื่อ deploy แล้วผิดปกติ" ด้านล่าง ยังไม่เคยซ้อม | ซ้อม rollback หนึ่งครั้ง |
-| Staging / preview | ยังไม่มี | ทดสอบกับของจริงได้แค่หลัง deploy | พิจารณา Railway PR environment |
-| Log และ alert | บางส่วน | log redacted และมี label แยก route; dashboard ของ Railway ไม่มี monitor (อ่านผ่าน connector 2026-11-29; monitor ของ Railway ใช้ได้เฉพาะแผน Pro และวัดแค่ทรัพยากร) ยังไม่มี uptime monitor ภายนอก | เจ้าของสมัคร uptime monitor ภายนอกที่ยิง `/api/health` |
+| CI ก่อน merge | มีแล้ว | lint, `tsc`, admin-text, unit, required E2E บน SQLite/D1 จริง, Next.js build + `vinext` Workers build; ด่าน `drizzle-d1/` schema drift | - |
+| Required checks | มีแล้ว | branch protection (2026-10-08) บังคับ Lint/Test/Build และ `CI passed`; GitHub นับ job ที่ skipped เป็นผ่าน `CI passed` จึงล้มเมื่อ job ใดไม่ `success` | - |
+| คิว merge (merge queue) | ใช้ไม่ได้ตอนนี้ | GitHub merge queue ใช้ได้กับ public repo ที่เป็นของ Organization ([GitHub](https://github.blog/changelog/2023-07-12-pull-request-merge-queue-is-now-generally-available/)) แต่ `ohmiler/milerdev` อยู่ใต้บัญชีส่วนตัว ทางแทน: merge ทีละ PR เมื่อ CI ผ่าน, CI บน `master` หลัง merge และด่าน deploy ตรวจ CI ของ `master` (AGENTS.md หัวข้อ Merging) | พิจารณาย้าย repo ไป Organization เมื่อ PR มากขึ้นหรือ `master` แดงบ่อย |
+| ตาข่าย test ของจุดเสี่ยง | มีแล้ว (ต่อเนื่อง) | SQLite/D1 จริง >20 suites (Stripe, PromptPay, ใบรับรอง, ลบ/ถอน enrollment, โครงสร้างบทเรียน, admin grants, D1 batch atomicity), unit/component >320 suites, `route-policy.test.ts` ตรวจสิทธิ์ทุก API route + admin server pages, และ Required E2E ครอบคลุม checkout/reconciliation/ใบรับรอง/a11y | agent + เจ้าของ |
+| Migration ปลอดภัย | บางส่วน | `deploy-cloudflare.yml` บังคับ branch `refs/heads/production` + `environment: production`, รัน `npm run build:vinext` **ก่อน** `npx cf d1 migrations apply ... --dir drizzle-d1` แล้วค่อย `npm run deploy:vinext`; health check `/api/health`; กติกา expand/contract อยู่ใน AGENTS.md | - |
+| รอ CI ผ่านก่อน deploy | มีแล้ว | GitHub Actions `Deploy Production` deploy ไป Cloudflare Workers จาก branch `production` ซึ่ง agent ขยับท้ายรอบงานที่มีการ merge หลังตรวจแล้วว่า CI ของ commit ล่าสุดบน `master` ผ่าน (ADR 0013, ADR 0017, ADR 0026) | - |
+| ติดตั้งแบบ lockfile เป๊ะบน production | มีแล้ว | `.github/workflows/deploy-cloudflare.yml` และ `ci.yml` ติดตั้ง dependency ด้วย `npm ci` | - |
+| ล็อกเวอร์ชัน runtime | มีแล้ว | `.nvmrc` + `engines.node` = 22 (ใช้ร่วมกันใน CI, `Deploy Production` และ `Production Smoke`) | - |
+| Smoke test หลัง deploy | มีแล้ว | `Production Smoke` ทำงานผ่าน `workflow_run` หลัง `Deploy Production` สำเร็จ และมีตารางเวลาทุก 30 นาที แต่ GitHub ไม่รับประกันความตรงเวลาของ cron จึงเป็นตัวเสริม ไม่ใช่ uptime monitor | - |
+| ย้อนกลับ (rollback) | บางส่วน | rollback Worker version ใน Cloudflare Dashboard หรือ revert PR ได้; schema/data D1 ย้อนไม่ได้; ขั้นตอนอยู่ในหัวข้อ "เมื่อ deploy แล้วผิดปกติ" ด้านล่าง ยังไม่เคยซ้อม | ซ้อม rollback หนึ่งครั้ง |
+| Staging / preview | ยังไม่มี | `previewUrls: false` ใน `cloudflare.config.ts`; ทดสอบบน `workerd` จริงได้หลัง deploy | พิจารณา Cloudflare Workers preview/staging หรือ `workerd` smoke ใน CI |
+| Log และ alert | บางส่วน | log redacted และมี label แยก route + เปิด `observability: { enabled: true }` ใน `cloudflare.config.ts`; ยังไม่มี uptime monitor ภายนอก | เจ้าของสมัคร uptime monitor ภายนอกที่ยิง `/api/health` |
 | Backup และการกู้คืน | บางส่วน | เคยซ้อมกู้คืนในเครื่อง; ยังไม่ยืนยันตารางสำรองและการทดสอบกู้คืนเป็นระยะ | เจ้าของยืนยัน |
 | Dependency และช่องโหว่ | บางส่วน | `.github/dependabot.yml` เปิด PR อัปเดต npm และ GitHub Actions เดือนละครั้ง และข้าม Stripe รุ่น minor กับ patch (#304, 2026-11-30); secret scanning และ push protection เปิดแล้ว ส่วน Dependabot alerts และ security updates ยังปิด (อ่านจาก GitHub API 2026-11-16) | เจ้าของเปิด Dependabot alerts และ security updates ใน Settings |
 | ป้องกัน branch ที่ deploy | ยังไม่มี | `master` มี branch protection แต่ `production` ไม่มี จึง force-push หรือลบได้ (อ่านจาก GitHub API 2026-11-16) | เจ้าของเปิด protection ของ `production`: ห้าม force-push และห้ามลบ |
@@ -36,14 +36,14 @@
 
 ขั้นตอนก่อนและระหว่าง deploy อยู่ใน AGENTS.md หัวข้อ Deploying ส่วนนี้คือสิ่งที่ AGENTS.md ไม่ได้ลงรายละเอียด
 
-หลัง deploy: ดู Railway ว่า deploy สำเร็จ (migration, health check), ดูผล `Production Smoke`, ดู log หา label `*_failed` ที่ผิดปกติ ภายในไม่กี่นาทีแรก
+หลัง deploy: ดู workflow `Deploy Production` (build, D1 migration, deploy), ดูผล `Production Smoke`, และดู Cloudflare Workers observability logs หา label `*_failed` ที่ผิดปกติ ภายในไม่กี่นาทีแรก
 
-ถ้าผิดปกติ: เจ้าของ rollback deployment ใน Railway (ย้อนแค่โค้ด migration ยังอยู่) หรือ revert ใน `master` ผ่าน PR ใหม่แล้ว deploy อีกครั้ง ถ้ามี migration แล้ว **ห้ามคาดว่าย้อนได้** ใช้ migration ถัดไปแก้ไปข้างหน้า ถ้าเกี่ยวกับเงินหรือสิทธิ์เรียน แจ้งผู้ได้รับผลกระทบและตรวจ `payments`/`enrollments` เทียบกัน
+ถ้าผิดปกติ: เจ้าของ rollback Worker version ใน Cloudflare Dashboard (ย้อนแค่โค้ด D1 migration ยังอยู่) หรือ revert ใน `master` ผ่าน PR ใหม่แล้ว deploy อีกครั้ง ถ้ามี migration แล้ว **ห้ามคาดว่าย้อนได้** ใช้ migration ถัดไปแก้ไปข้างหน้า ถ้าเกี่ยวกับเงินหรือสิทธิ์เรียน แจ้งผู้ได้รับผลกระทบและตรวจ `payments`/`enrollments` เทียบกัน
 
 ## ลำดับที่แนะนำให้เจ้าของลงมือ
 
 1. สมัคร uptime monitor ภายนอกที่ยิง `/api/health`
-2. ยืนยันตาราง backup ของ volume ฐานข้อมูล และซ้อมกู้คืนหนึ่งครั้ง
+2. ยืนยันตาราง backup ของ Cloudflare D1 database และซ้อมกู้คืนหนึ่งครั้ง
 3. เปิด Dependabot alerts และ security updates ใน GitHub Settings (secret scanning เปิดแล้ว)
 4. เปิด branch protection ของ `production`: ห้าม force-push และห้ามลบ
 5. ตัดสินใจ: จะมี staging หรือไม่
@@ -53,3 +53,5 @@
 ทำแล้ว 2026-11-17: repo อนุญาตเฉพาะ squash merge (ปิด merge commit และ rebase merge) และปิด auto-merge ให้ตรงกับ AGENTS.md
 
 ทำแล้ว 2026-11-29 ถึง 2026-11-30: CI ทดสอบบน MySQL 9 (#300), `Production Smoke` มีตารางเวลา (#299), Railway ติดตั้งด้วย `npm ci`
+
+ทำแล้ว 2026-12-20: ย้ายไป Cloudflare Workers (`vinext`) + D1 (`drizzle-d1/`), สลับ `build:vinext` ก่อน D1 migration พร้อม `environment: production` และ branch guard ใน `deploy-cloudflare.yml`, และลบ trigger Railway เก่าออกจาก `production-smoke.yml`

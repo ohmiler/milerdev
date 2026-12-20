@@ -24,14 +24,8 @@ import * as schema from '../src/lib/db/schema';
 import { applyMaskedInput, hasNonAsciiCharacters, initialMaskedInput } from './local-admin/masked-input';
 import { generateLocalPassword, parseLocalAdminArgs } from './local-admin/plan';
 import { writeLocalAdmin } from './local-admin/write';
-import {
-  assertLocalDatabase,
-  chooseLocalDatabaseUrl,
-  describeDatabase,
-  readDevServerDatabaseUrl,
-} from './local-database-target';
 
-if (!process.env.DATABASE_URL) dotenv.config({ path: '.env.local', quiet: true });
+if (!process.env.SQLITE_DB_PATH) dotenv.config({ path: '.env.local', quiet: true });
 
 /** Asks for a password, echoing "*" per character so the length is visible but not the text. */
 function promptMasked(question: string): Promise<string> {

@@ -16,7 +16,6 @@ import {
 const VALID_PROD_ENV = {
   NODE_ENV: 'production',
   AUTH_SECRET: 'super-secret-value-never-to-be-printed',
-  DATABASE_URL: 'mysql://user:pass@db.internal:3306/milerdev',
   NEXTAUTH_URL: 'https://milerdev.com',
   NEXT_PUBLIC_APP_URL: 'https://milerdev.com',
   STRIPE_SECRET_KEY: 'sk_live_secret_123',
@@ -42,9 +41,11 @@ describe('production startup env validation', () => {
     expect(mocks.logEvent).not.toHaveBeenCalled();
   });
 
-  it('accepts AUTH_URL as an alternative to NEXTAUTH_URL without warning', () => {
+  it('accepts AUTH_URL as an alternative to NEXTAUTH_URL and BETTER_AUTH_SECRET as an alternative to AUTH_SECRET', () => {
     const env = {
       ...VALID_PROD_ENV,
+      AUTH_SECRET: undefined,
+      BETTER_AUTH_SECRET: 'better-auth-secret-value',
       NEXTAUTH_URL: undefined,
       AUTH_URL: 'https://milerdev.com',
     };
@@ -100,16 +101,14 @@ describe('production startup env validation', () => {
       assertProductionStartupEnv({
         NODE_ENV: 'production',
         AUTH_SECRET: 'valid-secret',
-        DATABASE_URL: 'mysql://user:pass@db.internal:3306/milerdev',
         AUTH_URL: 'https://milerdev.com',
         NEXTAUTH_URL: 'http://localhost:3000',
       }),
     ).toThrow(/NEXTAUTH_URL \(must be a valid https:\/\/ URL\)/);
   });
 
-  it('fails fast when AUTH_SECRET or DATABASE_URL is missing/invalid or explicitly configured URLs are not https:// without leaking values', () => {
+  it('fails fast when AUTH_SECRET is missing or explicitly configured URLs are not https:// without leaking values', () => {
     const secretMarker = 'LEAK_CHECK_SECRET_VALUE_98765';
-    const invalidDbMarker = 'postgres://user:dbsecret@host/db';
     const invalidAuthUrlMarker = 'http://milerdev.com/secret-auth-marker';
     const invalidAppUrlMarker = 'not-a-url-marker';
 
@@ -118,7 +117,6 @@ describe('production startup env validation', () => {
       assertProductionStartupEnv({
         NODE_ENV: 'production',
         AUTH_SECRET: '',
-        DATABASE_URL: invalidDbMarker,
         AUTH_URL: invalidAuthUrlMarker,
         NEXTAUTH_URL: 'http://milerdev.com/nextauth-marker',
         NEXT_PUBLIC_APP_URL: invalidAppUrlMarker,
@@ -129,12 +127,11 @@ describe('production startup env validation', () => {
 
     expect(caught).toBeInstanceOf(Error);
     expect(caught!.message).toContain('AUTH_SECRET (missing)');
-    expect(caught!.message).toContain('DATABASE_URL (must be a valid mysql:// URL)');
+    expect(caught!.message).not.toContain('DATABASE_URL');
     expect(caught!.message).toContain('AUTH_URL (must be a valid https:// URL)');
     expect(caught!.message).toContain('NEXTAUTH_URL (must be a valid https:// URL)');
     expect(caught!.message).toContain('NEXT_PUBLIC_APP_URL (must be a valid https:// URL)');
     expect(caught!.message).not.toContain(secretMarker);
-    expect(caught!.message).not.toContain('dbsecret');
     expect(caught!.message).not.toContain(invalidAuthUrlMarker);
     expect(caught!.message).not.toContain('nextauth-marker');
     expect(caught!.message).not.toContain(invalidAppUrlMarker);
@@ -145,7 +142,6 @@ describe('production startup env validation', () => {
       assertProductionStartupEnv({
         NODE_ENV: 'production',
         AUTH_SECRET: 'valid-production-secret',
-        DATABASE_URL: 'mysql://user:pass@db.internal:3306/milerdev',
       }),
     ).not.toThrow();
 
@@ -162,5 +158,39 @@ describe('production startup env validation', () => {
     expect(mocks.logEvent).toHaveBeenCalledWith('runtime.env.turnstile_secret_missing', 'warn');
     expect(mocks.logEvent).toHaveBeenCalledWith('runtime.env.turnstile_hostnames_missing', 'warn');
     expect(mocks.logEvent).toHaveBeenCalledTimes(12);
+  });
+
+  it('skips assertProductionStartupEnv in instrumentation register() on Cloudflare-Workers', async () => {
+    const prevRuntime = process.env.NEXT_RUNTIME;
+    const prevNodeEnv = process.env.NODE_ENV;
+    const prevAuthSecret = process.env.AUTH_SECRET;
+    const prevBetterAuthSecret = process.env.BETTER_AUTH_SECRET;
+    const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+
+    try {
+      process.env.NEXT_RUNTIME = 'nodejs';
+      (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
+      delete process.env.AUTH_SECRET;
+      delete process.env.BETTER_AUTH_SECRET;
+      Object.defineProperty(globalThis, 'navigator', {
+        configurable: true,
+        value: { userAgent: 'Cloudflare-Workers' },
+      });
+
+      const { register } = await import('@/instrumentation');
+      await expect(register()).resolves.toBeUndefined();
+      expect(mocks.logEvent).not.toHaveBeenCalled();
+    } finally {
+      if (prevRuntime === undefined) delete process.env.NEXT_RUNTIME;
+      else process.env.NEXT_RUNTIME = prevRuntime;
+      if (prevNodeEnv === undefined) delete (process.env as Record<string, string | undefined>).NODE_ENV;
+      else (process.env as Record<string, string | undefined>).NODE_ENV = prevNodeEnv;
+      if (prevAuthSecret === undefined) delete process.env.AUTH_SECRET;
+      else process.env.AUTH_SECRET = prevAuthSecret;
+      if (prevBetterAuthSecret === undefined) delete process.env.BETTER_AUTH_SECRET;
+      else process.env.BETTER_AUTH_SECRET = prevBetterAuthSecret;
+      if (originalNavigator) Object.defineProperty(globalThis, 'navigator', originalNavigator);
+      else delete (globalThis as { navigator?: unknown }).navigator;
+    }
   });
 });
