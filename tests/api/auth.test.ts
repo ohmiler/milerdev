@@ -636,6 +636,38 @@ describe('POST /api/auth/change-password', () => {
         expect(mockedBcrypt.hashNewPassword).not.toHaveBeenCalled();
     });
 
+    it('should reject NFC-equivalent Unicode current and new passwords without calling verifyPassword', async () => {
+        mockedAuth.mockResolvedValue({
+            user: { id: 'user-1', role: 'student' },
+            expires: new Date(Date.now() + 86400000).toISOString(),
+        } as never);
+        mockDbState.selectResult = [{ id: 'user-1', passwordHash: '$pbkdf2-sha256$i=100000$salt$hash', deactivatedAt: null }];
+
+        const res = await callChangePassword({
+            currentPassword: 'e\u0301'.repeat(12),
+            newPassword: 'é'.repeat(12),
+        });
+        expect(res.status).toBe(400);
+        expect(mockedBcrypt.verifyPassword).not.toHaveBeenCalled();
+        expect(mockedBcrypt.hashNewPassword).not.toHaveBeenCalled();
+    });
+
+    it('should skip redundant second verifyPassword call for non-bcrypt hashes (PBKDF2 / Argon2id)', async () => {
+        mockedAuth.mockResolvedValue({
+            user: { id: 'user-1', role: 'student' },
+            expires: new Date(Date.now() + 86400000).toISOString(),
+        } as never);
+        mockDbState.selectResult = [{ id: 'user-1', passwordHash: '$argon2id$v=19$m=65536,t=3,p=4$salt$hash', deactivatedAt: null }];
+        mockedBcrypt.verifyPassword.mockResolvedValueOnce(true as never);
+
+        const res = await callChangePassword({
+            currentPassword: 'Old passphrase 1234!',
+            newPassword: 'Brand new passphrase 5678!',
+        });
+        expect(res.status).toBe(200);
+        expect(mockedBcrypt.verifyPassword).toHaveBeenCalledTimes(1);
+    });
+
     it('should reject if new password matches existing password hash even when raw strings differ', async () => {
         mockedAuth.mockResolvedValue({
             user: { id: 'user-1', role: 'student' },

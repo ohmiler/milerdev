@@ -82,6 +82,8 @@ export async function POST(request: Request) {
 
         // Hash new password and clear reset token
         const passwordHash = await hashNewPassword(newPassword);
+        const now = new Date();
+        const nowMs = now.getTime();
 
         const [updateResult] = await db.batch([
             db
@@ -91,17 +93,27 @@ export async function POST(request: Request) {
                     resetToken: null,
                     resetExpires: null,
                     sessionVersion: sql`${users.sessionVersion} + 1`,
-                    updatedAt: new Date(),
+                    updatedAt: now,
                 })
                 .where(and(
                     eq(users.id, user.id),
                     eq(users.resetToken, tokenHash),
-                    gt(users.resetExpires, new Date()),
+                    gt(users.resetExpires, now),
                     isNull(users.deactivatedAt)
                 )),
             db
                 .delete(authSessions)
-                .where(eq(authSessions.userId, user.id)),
+                .where(and(
+                    eq(authSessions.userId, user.id),
+                    sql`EXISTS (
+                        SELECT 1 FROM ${users}
+                        WHERE ${users.id} = ${user.id}
+                          AND ${users.passwordHash} = ${passwordHash}
+                          AND ${users.resetToken} IS NULL
+                          AND ${users.deactivatedAt} IS NULL
+                          AND ${users.updatedAt} = ${nowMs}
+                    )`,
+                )),
         ]);
 
         if (getAffectedRows(updateResult) !== 1) {
