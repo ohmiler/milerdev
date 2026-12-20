@@ -189,7 +189,23 @@ describe('Admin course page content', () => {
     expect(writtenDescription).not.toContain('javascript:');
 
     expect((await put({ price: -1 })).status).toBe(400);
+    expect((await put({ price: '' })).status).toBe(400);
+    expect((await put({ price: '   ' })).status).toBe(400);
+    expect((await put({ price: '199.999' })).status).toBe(400);
+    expect((await put({ price: '1e3' })).status).toBe(400);
     expect((await put({ promoPrice: '-99' })).status).toBe(400);
+    expect((await put({ promoPrice: '99.999' })).status).toBe(400);
+  });
+
+  it('normalizes valid decimal prices to two decimal places and clears blank promoPrice to null', async () => {
+    mocks.dbLimit.mockResolvedValueOnce([existingCourse]);
+    const res = await put({ price: '1990.5', promoPrice: '' });
+
+    expect(res.status).toBe(200);
+    expect(mocks.dbSet).toHaveBeenLastCalledWith(expect.objectContaining({
+      price: '1990.50',
+      promoPrice: null,
+    }));
   });
 
   it('deduplicates tagIds inside the course update transaction', async () => {

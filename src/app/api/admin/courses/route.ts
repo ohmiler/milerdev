@@ -69,7 +69,7 @@ export async function POST(request: Request) {
       title,
       slug: finalSlug,
       description: safeDescription,
-      price: String(price ?? 0),
+      price: price ?? '0.00',
       status: status || 'draft',
       thumbnailUrl: thumbnailUrl || null,
       instructorId: session.user.id,
