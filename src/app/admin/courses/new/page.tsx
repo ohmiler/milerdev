@@ -150,7 +150,7 @@ export default function NewCoursePage() {
             <div className="grid gap-5 sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="course-price">ราคา (บาท)</FieldLabel>
-                <Input id="course-price" type="number" min="0" value={formData.price} onChange={(event) => setFormData((previous) => ({ ...previous, price: event.target.value }))} placeholder="0" />
+                <Input id="course-price" type="number" min="0" step="0.01" required value={formData.price} onChange={(event) => setFormData((previous) => ({ ...previous, price: event.target.value }))} placeholder="0" />
                 <FieldDescription>ใช้ 0 สำหรับคอร์สฟรี</FieldDescription>
               </Field>
               <Field>
