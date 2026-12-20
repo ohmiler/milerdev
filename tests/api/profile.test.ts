@@ -4,12 +4,16 @@ const mocks = vi.hoisted(() => ({ auth: vi.fn(), set: vi.fn(), where: vi.fn(), u
 vi.mock('@/lib/auth', () => ({ auth: mocks.auth }));
 vi.mock('@/lib/db', () => ({ db: { update: mocks.update, select: mocks.select } }));
 vi.mock('@/lib/error-handler', () => ({ logError: mocks.logError }));
-vi.mock('@/lib/security/rate-limit', () => ({ checkRateLimit: mocks.rate, rateLimits: { api: {} }, rateLimitResponse: () => new Response(null, { status: 429 }) }));
+vi.mock('@/lib/auth/rate-limit', () => ({
+  consumeAuthRateLimit: mocks.rate,
+  authRateLimitUnavailableResponse: () => new Response(null, { status: 503 }),
+}));
+vi.mock('@/lib/security/rate-limit', () => ({ rateLimits: { api: { maxRequests: 30, windowMs: 60_000 } }, rateLimitResponse: () => new Response(null, { status: 429 }) }));
 import { GET, PUT } from '@/app/api/profile/route';
 const request = (body: unknown) => new Request('http://localhost/api/profile', { method: 'PUT', body: JSON.stringify(body) });
 beforeEach(() => {
   vi.clearAllMocks(); mocks.auth.mockResolvedValue({ user: { id: 'owner' } });
-  mocks.rate.mockReturnValue({ success: true });
+  mocks.rate.mockResolvedValue({ success: true, remaining: 29, resetTime: Date.now() + 60_000 });
   mocks.update.mockReturnValue({ set: mocks.set }); mocks.set.mockReturnValue({ where: mocks.where }); mocks.where.mockResolvedValue(undefined);
   mocks.select.mockReturnValue({ from: () => ({ where: () => ({ limit: mocks.limit }) }) });
   mocks.limit.mockResolvedValue([{ id: 'owner', name: 'Name' }]);
@@ -36,8 +40,13 @@ describe('profile ownership and validation', () => {
     const query = new MySqlDialect().sqlToQuery(mocks.where.mock.calls[0][0]);
     expect(query.params).toEqual(['owner']); expect(query.sql).toContain('`users`.`id`');
   });
-  it('honors rate limits before writing', async () => {
-    mocks.rate.mockReturnValue({ success: false }); expect((await PUT(request({ name: 'Name' }))).status).toBe(429);
+  it('honors durable rate limits and fails closed with 503 before writing', async () => {
+    mocks.rate.mockResolvedValueOnce({ success: false, remaining: 0, resetTime: Date.now() + 60_000 });
+    expect((await PUT(request({ name: 'Name' }))).status).toBe(429);
+    expect(mocks.update).not.toHaveBeenCalled();
+
+    mocks.rate.mockRejectedValueOnce(new Error('Auth rate limiter unavailable'));
+    expect((await PUT(request({ name: 'Name' }))).status).toBe(503);
     expect(mocks.update).not.toHaveBeenCalled();
   });
   it('does not select secret fields and prevents caching private responses', async () => {

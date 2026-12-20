@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/helpers";
+import { authRateLimitUnavailableResponse, consumeAuthRateLimit } from "@/lib/auth/rate-limit";
 import { isAllowedUploadFolder, uploadToBunny } from "@/lib/bunny/storage";
 import { matchesImageSignature } from "@/lib/media/image-signature";
-import { checkRateLimit, rateLimitResponse } from '@/lib/security/rate-limit';
+import { rateLimitResponse } from '@/lib/security/rate-limit';
 import { logError } from '@/lib/error-handler';
 
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
@@ -16,7 +17,14 @@ export async function POST(request: Request) {
         if (authResult instanceof NextResponse) return authResult;
         const { session } = authResult;
 
-        const rateLimit = checkRateLimit(`upload:${session.user.id}`, UPLOAD_RATE_LIMIT);
+        const rateLimit = await consumeAuthRateLimit({
+            namespace: 'upload',
+            identifier: session.user.id,
+            ...UPLOAD_RATE_LIMIT,
+        }).catch(() => null);
+        if (!rateLimit) {
+            return authRateLimitUnavailableResponse();
+        }
         if (!rateLimit.success) {
             return rateLimitResponse(rateLimit.resetTime);
         }
