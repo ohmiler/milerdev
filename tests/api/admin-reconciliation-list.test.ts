@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SQLiteSyncDialect } from 'drizzle-orm/sqlite-core';
+import type { SQL } from 'drizzle-orm';
+
 const mocks = vi.hoisted(() => ({
   auth: vi.fn(),
-  like: vi.fn(),
+  whereArgs: [] as unknown[],
   limit: vi.fn(),
   offset: vi.fn(),
   orderBy: vi.fn(),
@@ -10,21 +13,12 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/auth', () => ({ auth: mocks.auth }));
-vi.mock('drizzle-orm', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('drizzle-orm')>();
-  return {
-    ...actual,
-    like: (...args: Parameters<typeof actual.like>) => {
-      mocks.like(args[1]);
-      return actual.like(...args);
-    },
-  };
-});
 vi.mock('@/lib/db', () => {
-  // Each select() resolves to the next queued result and records limit/offset/orderBy.
+  // Each select() resolves to the next queued result and records where/limit/offset/orderBy.
   const select = () => {
     const chain: Record<string, unknown> = {};
-    for (const method of ['from', 'leftJoin', 'where']) chain[method] = () => chain;
+    for (const method of ['from', 'leftJoin']) chain[method] = () => chain;
+    chain.where = (arg: unknown) => { mocks.whereArgs.push(arg); return chain; };
     chain.orderBy = (...args: unknown[]) => { mocks.orderBy(...args); return chain; };
     chain.limit = (value: number) => { mocks.limit(value); return chain; };
     chain.offset = (value: number) => { mocks.offset(value); return chain; };
@@ -50,6 +44,7 @@ describe('GET /api/admin/reconciliation', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.selectResults.length = 0;
+    mocks.whereArgs.length = 0;
     mocks.auth.mockResolvedValue(admin);
   });
 
@@ -120,14 +115,16 @@ describe('GET /api/admin/reconciliation', () => {
     expect(body.filter).toEqual({ status: 'failed', days: 'all', q: null });
   });
 
-  it('searches by id prefix or email and escapes LIKE wildcards in the term', async () => {
+  it('searches by id prefix or email and escapes LIKE wildcards with explicit SQLite ESCAPE', async () => {
     queue([], 0);
 
     const response = await get(`?q=${encodeURIComponent('100%_a\\b')}`);
 
     expect(response.status).toBe(200);
-    expect(mocks.like).toHaveBeenCalledWith('100\\%\\_a\\\\b%');
-    expect(mocks.like).toHaveBeenCalledWith('%100\\%\\_a\\\\b%');
+    const compiled = new SQLiteSyncDialect().sqlToQuery(mocks.whereArgs[0] as SQL);
+    expect(compiled.sql).toContain("LIKE ? ESCAPE '\\'");
+    expect(compiled.params).toContain('100\\%\\_a\\\\b%');
+    expect(compiled.params).toContain('%100\\%\\_a\\\\b%');
     expect((await response.json()).filter.q).toBe('100%_a\\b');
   });
 
@@ -137,7 +134,8 @@ describe('GET /api/admin/reconciliation', () => {
     const response = await get('?q=%20%20');
 
     expect(response.status).toBe(200);
-    expect(mocks.like).not.toHaveBeenCalled();
+    const compiled = new SQLiteSyncDialect().sqlToQuery(mocks.whereArgs[0] as SQL);
+    expect(compiled.sql).not.toContain('LIKE');
     expect((await response.json()).filter.q).toBeNull();
   });
 });

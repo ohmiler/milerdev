@@ -3,8 +3,9 @@ import { z } from 'zod';
 import { logError } from '@/lib/error-handler';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
+import { likeContainsSql } from '@/lib/db/compat';
 import { reviews, users, courses } from '@/lib/db/schema';
-import { desc, eq, sql, and, like, or, gte, lte } from 'drizzle-orm';
+import { desc, eq, sql, and, or, gte, lte } from 'drizzle-orm';
 
 const positiveIntParam = (fallback: number, label: string, max?: number) =>
   z
@@ -125,11 +126,11 @@ export async function GET(request: Request) {
     if (search) {
       conditions.push(
         or(
-          like(reviews.displayName, `%${search}%`),
-          like(reviews.comment, `%${search}%`),
-          like(users.name, `%${search}%`),
-          like(users.email, `%${search}%`),
-          like(courses.title, `%${search}%`)
+          likeContainsSql(reviews.displayName, search),
+          likeContainsSql(reviews.comment, search),
+          likeContainsSql(users.name, search),
+          likeContainsSql(users.email, search),
+          likeContainsSql(courses.title, search),
         )!
       );
     }

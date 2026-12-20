@@ -14,6 +14,26 @@ export function monthBucketSql(column: AnyColumn): SQL<string> {
 }
 
 /**
+ * Escape `%`, `_`, and `\` for SQLite/D1 `LIKE ... ESCAPE '\'` predicates.
+ * SQLite has no default escape character, so callers must pair this with `ESCAPE '\'`.
+ */
+export function escapeSqlLike(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&');
+}
+
+/** Substring match (`%query%`) with explicit SQLite `ESCAPE '\'`. */
+export function likeContainsSql(column: AnyColumn, rawQuery: string): SQL {
+  const pattern = `%${escapeSqlLike(rawQuery)}%`;
+  return sql`${column} LIKE ${pattern} ESCAPE '\\'`;
+}
+
+/** Prefix match (`query%`) with explicit SQLite `ESCAPE '\'`. */
+export function likePrefixSql(column: AnyColumn, rawQuery: string): SQL {
+  const pattern = `${escapeSqlLike(rawQuery)}%`;
+  return sql`${column} LIKE ${pattern} ESCAPE '\\'`;
+}
+
+/**
  * Extract the number of affected rows from a Drizzle UPDATE/DELETE result.
  *
  * Supported driver shapes:

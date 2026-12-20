@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server';
 import { logError } from '@/lib/error-handler';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
+import { likeContainsSql } from '@/lib/db/compat';
 import { auditLogs, users } from '@/lib/db/schema';
-import { desc, eq, sql, and, gte, lte, like, or } from 'drizzle-orm';
+import { desc, eq, sql, and, gte, lte, or } from 'drizzle-orm';
 
 // GET /api/admin/audit-logs - Get audit logs
 export async function GET(request: Request) {
@@ -35,9 +36,9 @@ export async function GET(request: Request) {
     if (search) {
       conditions.push(
         or(
-          like(users.name, `%${search}%`),
-          like(users.email, `%${search}%`),
-          like(auditLogs.entityId, `%${search}%`)
+          likeContainsSql(users.name, search),
+          likeContainsSql(users.email, search),
+          likeContainsSql(auditLogs.entityId, search),
         )!
       );
     }

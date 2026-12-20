@@ -3,8 +3,9 @@ import { z } from 'zod';
 import { logError } from '@/lib/error-handler';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
+import { likeContainsSql } from '@/lib/db/compat';
 import { enrollments, users, courses } from '@/lib/db/schema';
-import { desc, eq, sql, and, like, or } from 'drizzle-orm';
+import { desc, eq, sql, and, or } from 'drizzle-orm';
 import { logAudit } from '@/lib/auditLog';
 import { grantCourseAccessByAdmin } from '@/lib/learning/enrollment-access';
 
@@ -34,9 +35,9 @@ export async function GET(request: Request) {
     if (search) {
       conditions.push(
         or(
-          like(users.name, `%${search}%`),
-          like(users.email, `%${search}%`),
-          like(courses.title, `%${search}%`)
+          likeContainsSql(users.name, search),
+          likeContainsSql(users.email, search),
+          likeContainsSql(courses.title, search),
         )!
       );
     }
