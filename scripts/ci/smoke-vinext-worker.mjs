@@ -7,24 +7,12 @@ const BASE_URL = `http://${HOST}:${PORT}`;
 const D1_DATABASE_ID = '3f932444-6b5e-4fe4-b7a0-a0a36c96327b';
 const STARTUP_TIMEOUT_MS = 45_000;
 
-function resolveBin(name) {
-  const ext = process.platform === 'win32' ? '.cmd' : '';
-  return path.resolve(process.cwd(), 'node_modules', '.bin', `${name}${ext}`);
-}
+const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
+const CF_BIN_SCRIPT = path.join(REPO_ROOT, 'node_modules', 'cf', 'bin', 'cf');
+const VITE_BIN_SCRIPT = path.join(REPO_ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
 
-function resolveSpawn(command, args) {
-  if (process.platform === 'win32') {
-    return {
-      bin: process.env.ComSpec || 'cmd.exe',
-      args: ['/d', '/c', command, ...args],
-    };
-  }
-  return { bin: command, args };
-}
-
-function runCommand(command, args, label) {
-  const target = resolveSpawn(command, args);
-  const result = spawnSync(target.bin, target.args, {
+function runNodeScript(scriptPath, args, label) {
+  const result = spawnSync(process.execPath, [scriptPath, ...args], {
     stdio: ['ignore', 'inherit', 'inherit'],
     env: process.env,
   });
@@ -134,26 +122,26 @@ async function runAssertions() {
 
 async function main() {
   console.log('Applying drizzle-d1 migrations to local Cloudflare Miniflare D1 state...');
-  runCommand(
-    resolveBin('cf'),
+  runNodeScript(
+    CF_BIN_SCRIPT,
     ['d1', 'migrations', 'apply', D1_DATABASE_ID, '--dir', 'drizzle-d1', '--local'],
     'cf d1 migrations apply --local',
   );
 
   const logs = [];
-  const preview = resolveSpawn(
-    resolveBin('vite'),
-    ['preview', '--host', HOST, '--port', String(PORT), '--strictPort'],
-  );
-  const child = spawn(preview.bin, preview.args, {
-    stdio: ['ignore', 'pipe', 'pipe'],
-    env: {
-      ...process.env,
-      AUTH_SECRET: process.env.AUTH_SECRET || 'ci-workerd-smoke-secret-placeholder',
-      NEXTAUTH_URL: BASE_URL,
-      NEXT_PUBLIC_APP_URL: BASE_URL,
+  const child = spawn(
+    process.execPath,
+    [VITE_BIN_SCRIPT, 'preview', '--host', HOST, '--port', String(PORT), '--strictPort'],
+    {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: {
+        ...process.env,
+        AUTH_SECRET: process.env.AUTH_SECRET || 'ci-workerd-smoke-secret-placeholder',
+        NEXTAUTH_URL: BASE_URL,
+        NEXT_PUBLIC_APP_URL: BASE_URL,
+      },
     },
-  });
+  );
 
   child.stdout?.on('data', (chunk) => logs.push(chunk.toString()));
   child.stderr?.on('data', (chunk) => logs.push(chunk.toString()));

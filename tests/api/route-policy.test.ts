@@ -245,13 +245,32 @@ describe('admin server pages', () => {
     // reads the database directly or through a helper. Client pages load data from the guarded
     // /api/admin routes above.
     it('import and call requireAdminPage() before any database access and outside try blocks', () => {
-        const useClientRe = /^\s*(?:\/\*[\s\S]*?\*\/\s*|\/\/[^\n]*\n\s*)*['"]use client['"]\s*;?/;
+        const hasUseClientDirective = (src: string) => {
+            let i = 0;
+            const len = src.length;
+            while (i < len) {
+                while (i < len && /\s/.test(src[i])) i += 1;
+                if (src.startsWith('//', i)) {
+                    const nl = src.indexOf('\n', i + 2);
+                    i = nl === -1 ? len : nl + 1;
+                    continue;
+                }
+                if (src.startsWith('/*', i)) {
+                    const end = src.indexOf('*/', i + 2);
+                    if (end === -1) return false;
+                    i = end + 2;
+                    continue;
+                }
+                break;
+            }
+            return /^['"]use client['"]\s*;?(?:\s|$|\/)/.test(src.slice(i, i + 24));
+        };
         const stripComments = (src: string) => src
             .replace(/\/\*[\s\S]*?\*\//g, '')
             .replace(/(^|[^:\\])\/\/[^\n]*/g, '$1');
 
         const serverPages = Object.entries(adminPageSources)
-            .filter(([, src]) => !useClientRe.test(src));
+            .filter(([, src]) => !hasUseClientDirective(src));
         expect(serverPages.length).toBeGreaterThan(0);
 
         const violations: string[] = [];
