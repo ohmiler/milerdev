@@ -166,9 +166,11 @@ export async function handlePromptPaySlip(
       );
     }
 
+    // Scope the pre-claim bucket by authenticated member + paymentId so another
+    // member cannot exhaust the legitimate buyer's verification quota before ownership is checked.
     const intentRateLimit = await consumeAuthRateLimit({
       namespace: 'slip-verify-intent',
-      identifier: paymentId,
+      identifier: `${session.user.id}:${paymentId}`,
       ...SLIP_VERIFY_INTENT_LIMIT,
     }).catch(() => null);
     if (!intentRateLimit) return authRateLimitUnavailableResponse();

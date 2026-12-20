@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   getClientThrottleKey: vi.fn(),
   rateLimitResponse: vi.fn(),
   getCourseReviewStats: vi.fn(),
+  revalidateCoursePages: vi.fn(),
   logError: vi.fn(),
   selectResults: [] as unknown[][],
   whereArgs: [] as unknown[],
@@ -17,6 +18,9 @@ vi.mock('@/lib/auth', () => ({ auth: mocks.auth }));
 vi.mock('@/lib/error-handler', () => ({ logError: mocks.logError }));
 vi.mock('@/lib/courses/review-stats', () => ({
   getCourseReviewStats: mocks.getCourseReviewStats,
+}));
+vi.mock('@/lib/courses/revalidate', () => ({
+  revalidateCoursePages: mocks.revalidateCoursePages,
 }));
 vi.mock('@/lib/security/rate-limit', () => ({
   checkRateLimit: mocks.checkRateLimit,
@@ -221,6 +225,29 @@ describe('POST /api/courses/[slug]/reviews', () => {
       displayName: 'Nida',
     });
     expect(body.review.comment).toBe('Great course!');
+    expect(mocks.revalidateCoursePages).toHaveBeenCalledWith('nextjs-course');
+  });
+
+  it('decodes HTML entities to plain text while stripping tags and keeping line breaks', async () => {
+    mocks.selectResults.push(
+      [{ id: 'course-1' }],
+      [{ id: 'enroll-1' }],
+      [],
+      [{ name: 'Nida' }],
+    );
+
+    const res = await post({
+      rating: 5,
+      comment: 'HTML & CSS: 1 < 2 && 3 > 1\n\n<script>alert(1)</script><b>เข้าใจง่าย</b>',
+    });
+    const body = await res.json();
+
+    expect(res.status).toBe(201);
+    expect(body.review.comment).toBe('HTML & CSS: 1 < 2 && 3 > 1\n\nเข้าใจง่าย');
+    expect(mocks.insertedValues[0]).toMatchObject({
+      comment: 'HTML & CSS: 1 < 2 && 3 > 1\n\nเข้าใจง่าย',
+    });
+    expect(mocks.revalidateCoursePages).toHaveBeenCalledWith('nextjs-course');
   });
 
   it('stores null comment when comment is omitted or whitespace-only', async () => {
@@ -274,5 +301,6 @@ describe('POST /api/courses/[slug]/reviews', () => {
     expect(res.status).toBe(409);
     expect(body).toEqual({ error: 'คุณรีวิวคอร์สนี้แล้ว' });
     expect(mocks.logError).not.toHaveBeenCalled();
+    expect(mocks.revalidateCoursePages).not.toHaveBeenCalled();
   });
 });

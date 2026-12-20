@@ -78,7 +78,8 @@ function buildCourseLead(summary: string | null, description: string | null): st
   return `${(result || plain.slice(0, 220)).trimEnd()}…`;
 }
 
-export const revalidate = 3600;
+// Revalidated on demand via revalidateCoursePages on admin course/lesson/review edits.
+export const revalidate = 21600;
 
 // Enable on-demand ISR for course pages without querying MySQL during CI/container builds.
 export async function generateStaticParams() {

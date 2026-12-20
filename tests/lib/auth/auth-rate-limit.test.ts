@@ -130,4 +130,51 @@ describe('distributed auth rate limiter', () => {
 
         expect(result.success).toBe(true);
     });
+
+    it('reads AUTH_SECRET and BETTER_AUTH_SECRET lazily at call time and fails closed when neither is set', async () => {
+        const prevAuthSecret = process.env.AUTH_SECRET;
+        const prevBetterAuthSecret = process.env.BETTER_AUTH_SECRET;
+        const consumeBucket = vi.fn().mockResolvedValue({
+            count: 1,
+            resetTime: 1_800_000_000_000,
+        });
+        const cleanupExpiredBuckets = vi.fn().mockResolvedValue(undefined);
+
+        try {
+            delete process.env.AUTH_SECRET;
+            delete process.env.BETTER_AUTH_SECRET;
+
+            await expect(consumeAuthRateLimit(
+                { namespace: 'login', identifier: '203.0.113.14', maxRequests: 5, windowMs: 60_000 },
+                { consumeBucket, cleanupExpiredBuckets },
+            )).rejects.toThrow('Auth rate limiter unavailable');
+
+            process.env.BETTER_AUTH_SECRET = 'better-auth-runtime-secret';
+            const fallbackResult = await consumeAuthRateLimit(
+                { namespace: 'login', identifier: '203.0.113.14', maxRequests: 5, windowMs: 60_000 },
+                { consumeBucket, cleanupExpiredBuckets },
+            );
+            expect(fallbackResult.success).toBe(true);
+            expect(consumeBucket).toHaveBeenLastCalledWith({
+                keyHash: createRateLimitKey('login', '203.0.113.14', 'better-auth-runtime-secret'),
+                windowMs: 60_000,
+            });
+
+            process.env.AUTH_SECRET = 'primary-auth-runtime-secret';
+            const primaryResult = await consumeAuthRateLimit(
+                { namespace: 'login', identifier: '203.0.113.14', maxRequests: 5, windowMs: 60_000 },
+                { consumeBucket, cleanupExpiredBuckets },
+            );
+            expect(primaryResult.success).toBe(true);
+            expect(consumeBucket).toHaveBeenLastCalledWith({
+                keyHash: createRateLimitKey('login', '203.0.113.14', 'primary-auth-runtime-secret'),
+                windowMs: 60_000,
+            });
+        } finally {
+            if (prevAuthSecret === undefined) delete process.env.AUTH_SECRET;
+            else process.env.AUTH_SECRET = prevAuthSecret;
+            if (prevBetterAuthSecret === undefined) delete process.env.BETTER_AUTH_SECRET;
+            else process.env.BETTER_AUTH_SECRET = prevBetterAuthSecret;
+        }
+    });
 });

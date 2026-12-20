@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { courses, users, lessons, courseTags, tags } from "@/lib/db/schema";
-import { eq, desc, asc, and, count, gt, sql } from "drizzle-orm";
+import { eq, desc, asc, and, count, sql } from "drizzle-orm";
+import { effectiveCoursePriceSql, escapeSqlLike } from "@/lib/courses/catalog-sql";
 import { checkRateLimit, getClientThrottleKey, rateLimits, rateLimitResponse } from "@/lib/security/rate-limit";
 import { logError } from '@/lib/error-handler';
 
@@ -22,18 +23,21 @@ export async function GET(request: Request) {
         const sort = searchParams.get("sort") || "newest";
         const offset = (page - 1) * limit;
 
+        const now = new Date();
+        const effectivePrice = effectiveCoursePriceSql(now);
+
         // Build conditions
         const conditions = [eq(courses.status, "published")];
         
         if (search) {
-            const escapedSearch = search.replace(/[\\%_]/g, "\\$&");
+            const escapedSearch = escapeSqlLike(search);
             conditions.push(sql`${courses.title} LIKE ${`%${escapedSearch}%`} ESCAPE '\\'`);
         }
 
         if (priceFilter === "free") {
-            conditions.push(eq(courses.price, "0"));
+            conditions.push(sql`${effectivePrice} = 0`);
         } else if (priceFilter === "paid") {
-            conditions.push(gt(courses.price, "0"));
+            conditions.push(sql`${effectivePrice} > 0`);
         }
 
         if (tagSlug && tagSlug !== "all") {
@@ -53,10 +57,10 @@ export async function GET(request: Request) {
                 orderBy = asc(courses.createdAt);
                 break;
             case "price-low":
-                orderBy = asc(courses.price);
+                orderBy = asc(effectivePrice);
                 break;
             case "price-high":
-                orderBy = desc(courses.price);
+                orderBy = desc(effectivePrice);
                 break;
             default:
                 orderBy = desc(courses.createdAt);
@@ -132,7 +136,6 @@ export async function GET(request: Request) {
         }
 
         // Format response
-        const now = new Date();
         const formattedCourses = coursesWithDetails.map((row) => {
             // Check if promotion is currently active
             const hasPromo = row.promoPrice !== null && row.promoPrice !== undefined;
