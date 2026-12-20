@@ -162,7 +162,7 @@ export default function LessonList({
     return (
       <li key={lesson.id}>
         {isLocked ? (
-          <Button type="button" variant="ghost" className={itemClassName} onClick={() => onLockedClick?.(lesson.id)} aria-label={`บทที่ ${originalIndex + 1} ${lesson.title}, ต้องสมัครเรียนก่อน`}>
+          <Button type="button" variant="ghost" className={itemClassName} onClick={() => onLockedClick?.(lesson.id)} aria-label={`บทที่ ${originalIndex + 1} ${lesson.title}, ต้องลงทะเบียนเรียนก่อน`}>
             {content}
           </Button>
         ) : (

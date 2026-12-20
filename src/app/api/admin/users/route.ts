@@ -3,8 +3,9 @@ import { z } from 'zod';
 import { logError } from '@/lib/error-handler';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
+import { likeContainsSql } from '@/lib/db/compat';
 import { enrollments, users } from '@/lib/db/schema';
-import { desc, sql, eq, like, and, or, gte, lte, isNull, isNotNull } from 'drizzle-orm';
+import { desc, sql, eq, and, or, gte, lte, isNull, isNotNull } from 'drizzle-orm';
 import { adminUserLifecycleFilterSchema } from '@/lib/validations/admin';
 
 const adminUsersQuerySchema = z.object({
@@ -66,8 +67,8 @@ export async function GET(request: Request) {
     if (search) {
       conditions.push(
         or(
-          like(users.name, `%${search}%`),
-          like(users.email, `%${search}%`)
+          likeContainsSql(users.name, search),
+          likeContainsSql(users.email, search),
         )
       );
     }

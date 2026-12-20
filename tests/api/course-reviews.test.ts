@@ -126,6 +126,23 @@ describe('GET /api/courses/[slug]/reviews', () => {
     expect(listParams.some((v) => typeof v === 'number' && Number.isNaN(v))).toBe(false);
   });
 
+  it('falls back to glossary learner label ผู้เรียน when displayName and userName are null', async () => {
+    mocks.selectResults.push(
+      [{ id: 'course-1' }],
+      [{ id: 'rev-anon', rating: 5, comment: 'Great', displayName: null, isVerified: true, createdAt: '2026-01-01', userName: null }],
+      [{ count: 1 }],
+    );
+
+    const res = await GET(
+      new Request('http://localhost/api/courses/nextjs-course/reviews'),
+      routeParams,
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.reviews[0].displayName).toBe('ผู้เรียน');
+  });
+
   it.each(['abc', '0', '6', '-1', '3.5', '3abc'])(
     'ignores invalid rating query param %j instead of passing NaN or out-of-range values to MySQL',
     async (badRating) => {

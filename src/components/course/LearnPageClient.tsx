@@ -705,7 +705,7 @@ export default function LearnPageClient({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>ไว้ก่อน</AlertDialogCancel>
-            <Button asChild><Link href={`/courses/${course.slug}#course-action`}>ดูราคาและสมัครเรียน</Link></Button>
+            <Button asChild><Link href={`/courses/${course.slug}#course-action`}>ดูราคาและวิธีเข้าเรียน</Link></Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

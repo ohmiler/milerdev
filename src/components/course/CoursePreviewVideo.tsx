@@ -109,7 +109,7 @@ export default function CoursePreviewVideo({ previewVideoUrl, courseSlug }: Cour
         <div className="flex items-start justify-between gap-4 p-4 sm:p-5">
           <DialogHeader className="min-w-0 gap-2 pr-0">
             <DialogTitle>วิดีโอตัวอย่างคอร์ส</DialogTitle>
-            <DialogDescription className="text-pretty">ดูเนื้อหาและรูปแบบการสอนก่อนตัดสินใจสมัครเรียน</DialogDescription>
+            <DialogDescription className="text-pretty">ดูเนื้อหาและรูปแบบการสอนก่อนตัดสินใจลงทะเบียนเรียน</DialogDescription>
           </DialogHeader>
           <DialogClose asChild>
             <Button ref={closeButtonRef} type="button" variant="ghost" size="icon" className="shrink-0" aria-label="ปิดตัวอย่าง">

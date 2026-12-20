@@ -130,7 +130,7 @@ function getVerifiedReview(
 }
 
 function unavailableAction(): CourseAcquisitionActionDescriptor {
-  return { kind: 'unavailable', label: 'ยังไม่เปิดรับสมัคร', href: null };
+  return { kind: 'unavailable', label: 'ยังไม่เปิดให้ลงทะเบียนเรียน', href: null };
 }
 
 export function deriveCourseDecisionFacts(

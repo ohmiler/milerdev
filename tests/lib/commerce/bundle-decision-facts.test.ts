@@ -141,7 +141,7 @@ describe('ProductDecisionFacts for Bundle', () => {
     });
     expect(facts.actions.acquisition).toEqual({
       kind: 'unavailable',
-      label: 'ยังไม่เปิดรับสมัคร',
+      label: 'ยังไม่เปิดให้ลงทะเบียนเรียน',
       href: null,
     });
   });

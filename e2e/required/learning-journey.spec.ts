@@ -67,7 +67,7 @@ test('learning keeps failed completion recoverable and mobile locked navigation 
   await sheet.getByRole('searchbox').fill('คําสั่ง');
   await expect(sheet.getByRole('status')).toContainText('3 บท');
   await sheet.getByRole('button', { name: 'ล้างคำค้น' }).click();
-  await sheet.getByRole('button', { name: /บทที่ 2.*ต้องสมัครเรียนก่อน/ }).click();
+  await sheet.getByRole('button', { name: /บทที่ 2.*ต้องลงทะเบียนเรียนก่อน/ }).click();
   await expect(guestPage.getByRole('alertdialog')).toBeVisible();
   await guestPage.getByRole('button', { name: 'ไว้ก่อน' }).click();
   await expect(trigger).toBeFocused();

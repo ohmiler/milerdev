@@ -4,8 +4,8 @@ import { logAudit } from '@/lib/auditLog';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
 import { monthBucketSql } from '@/lib/db/compat';
-import { payments, enrollments, users, courses } from '@/lib/db/schema';
-import { desc, eq, sql, gte } from 'drizzle-orm';
+import { payments, enrollments, users, courses, bundles } from '@/lib/db/schema';
+import { desc, eq, sql, gte, isNull } from 'drizzle-orm';
 import { csvCell } from '@/lib/security/csv';
 
 const EXPORT_MAX_PERIOD_MONTHS = 24;
@@ -88,15 +88,18 @@ export async function GET(request: Request) {
                 userName: users.name,
                 userEmail: users.email,
                 courseTitle: courses.title,
+                bundleTitle: bundles.title,
+                itemTitle: payments.itemTitle,
               })
               .from(payments)
               .leftJoin(users, eq(payments.userId, users.id))
               .leftJoin(courses, eq(payments.courseId, courses.id))
+              .leftJoin(bundles, eq(payments.bundleId, bundles.id))
               .where(gte(payments.createdAt, startDate))
               .orderBy(desc(payments.createdAt))
               .limit(limit)
               .offset(offset),
-          (row) => `${csvCell(row.id)},${csvCell(row.amount)},${csvCell(row.status)},${csvCell(row.method)},${csvCell(row.createdAt?.toISOString())},${csvCell(row.userName)},${csvCell(row.userEmail)},${csvCell(row.courseTitle)}\n`,
+          (row) => `${csvCell(row.id)},${csvCell(row.amount)},${csvCell(row.status)},${csvCell(row.method)},${csvCell(row.createdAt?.toISOString())},${csvCell(row.userName)},${csvCell(row.userEmail)},${csvCell(row.courseTitle ?? row.bundleTitle ?? row.itemTitle)}\n`,
           'admin.reports.export.stream_failed',
         );
         filename = `payments-report-${new Date().toISOString().split('T')[0]}.csv`;
@@ -175,6 +178,7 @@ export async function GET(request: Request) {
               enrollmentCount: sql<number>`COUNT(*)`,
             })
             .from(enrollments)
+            .where(isNull(enrollments.revokedAt))
             .groupBy(enrollments.courseId),
           db
             .select({

@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
-import { and, asc, eq, gte, like, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { createAuditLogValues, getAuditContext } from '@/lib/auditLog';
 import { db } from '@/lib/db';
-import { getAffectedRows } from '@/lib/db/compat';
+import { getAffectedRows, likeContainsSql, likePrefixSql } from '@/lib/db/compat';
 import { auditLogs, payments, users, courses, bundles } from '@/lib/db/schema';
 import { logError } from '@/lib/error-handler';
 
@@ -27,10 +27,6 @@ const reconciliationQuerySchema = z.object({
 
 class BulkReconciliationConflict extends Error {}
 
-function escapeLike(value: string): string {
-    return value.replace(/[\\%_]/g, '\\$&');
-}
-
 // GET /api/admin/reconciliation - List payments needing reconciliation
 export async function GET(request: Request) {
     try {
@@ -50,8 +46,8 @@ export async function GET(request: Request) {
             : gte(payments.createdAt, new Date(Date.now() - days * 24 * 60 * 60 * 1000));
         const searchCondition = query
             ? or(
-                like(payments.id, `${escapeLike(query)}%`),
-                like(users.email, `%${escapeLike(query)}%`),
+                likePrefixSql(payments.id, query),
+                likeContainsSql(users.email, query),
             )
             : undefined;
         const listWhere = and(

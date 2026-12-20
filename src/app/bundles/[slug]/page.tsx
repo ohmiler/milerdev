@@ -183,7 +183,7 @@ export default async function BundleDetailPage({ params, searchParams }: Props) 
             <aside
               id="bundle-action"
               className="scroll-mt-24 lg:sticky lg:top-24 lg:self-start"
-              aria-label={isComplete ? 'สถานะสิทธิ์เรียนชุดคอร์ส' : 'สรุปและสมัครชุดคอร์ส'}
+              aria-label={isComplete ? 'สถานะสิทธิ์เรียนชุดคอร์ส' : 'สรุปและการลงทะเบียนชุดคอร์ส'}
             >
               <Card className="border-border/80 shadow-[var(--academy-shadow-card)]">
                 <CardHeader className="border-b border-border/60 pb-4">

@@ -107,7 +107,7 @@ test('mobile guest returns to the exact Bundle after registration', async ({ pag
     level: 3,
     name: E2E_FIXTURES.courses.free.title,
   })).toBeVisible();
-  await expect(page.getByRole('complementary', { name: 'สรุปและสมัครชุดคอร์ส' })
+  await expect(page.getByRole('complementary', { name: 'สรุปและการลงทะเบียนชุดคอร์ส' })
     .getByText('ซื้อแยกวันนี้', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.getByRole('button', { name: /ซื้อชุดคอร์ส/ }).first().click();

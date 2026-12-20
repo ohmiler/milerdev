@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server';
 import { logError } from '@/lib/error-handler';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { db } from '@/lib/db';
+import { likeContainsSql, likePrefixSql } from '@/lib/db/compat';
 import { payments, users, courses, bundles } from '@/lib/db/schema';
-import { desc, eq, sql, and, like, or } from 'drizzle-orm';
+import { desc, eq, sql, and, or } from 'drizzle-orm';
 
 const ALLOWED_PAYMENT_STATUSES = new Set([
   'pending',
@@ -18,10 +19,6 @@ const ALLOWED_PAYMENT_METHODS = new Set([
   'promptpay',
   'bank_transfer',
 ] as const);
-
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, '\\$&');
-}
 
 // GET /api/admin/payments - Get all payments with filters
 export async function GET(request: Request) {
@@ -60,15 +57,14 @@ export async function GET(request: Request) {
     }
 
     // Search filter applied after join
-    const escapedSearch = search ? escapeLike(search) : '';
-    const searchConditions = escapedSearch
+    const searchConditions = search
       ? or(
-          like(payments.id, `${escapedSearch}%`),
-          like(payments.itemTitle, `%${escapedSearch}%`),
-          like(users.name, `%${escapedSearch}%`),
-          like(users.email, `%${escapedSearch}%`),
-          like(courses.title, `%${escapedSearch}%`),
-          like(bundles.title, `%${escapedSearch}%`),
+          likePrefixSql(payments.id, search),
+          likeContainsSql(payments.itemTitle, search),
+          likeContainsSql(users.name, search),
+          likeContainsSql(users.email, search),
+          likeContainsSql(courses.title, search),
+          likeContainsSql(bundles.title, search),
         )
       : undefined;
 

@@ -494,7 +494,7 @@ export default async function CourseDetailPage({ params }: Props) {
                       />
                     )}
                   </div>
-                  <aside aria-label="ตัวอย่างและการสมัครเรียน" className="max-lg:space-y-3 lg:shrink-0">
+                  <aside aria-label="ตัวอย่างและการลงทะเบียนเรียน" className="max-lg:space-y-3 lg:shrink-0">
                     <CardContent id="course-action" className="scroll-mt-28 rounded-2xl bg-card p-6 max-lg:border lg:rounded-none">
                       <CourseDetailClient
                         courseId={course.id}

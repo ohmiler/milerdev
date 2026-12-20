@@ -99,7 +99,7 @@ describe('end of a lesson', () => {
     const lockedNext = screen.getByRole('button', { name: /Justify Content/ });
     expect(lockedNext.getAttribute('data-variant')).toBe('secondary');
     fireEvent.click(lockedNext);
-    expect(screen.getByRole('link', { name: 'ดูราคาและสมัครเรียน' }).getAttribute('href')).toBe('/courses/html-css#course-action');
+    expect(screen.getByRole('link', { name: 'ดูราคาและวิธีเข้าเรียน' }).getAttribute('href')).toBe('/courses/html-css#course-action');
   });
 
   it('offers both certificate access and a review link once every lesson in the course is completed', () => {

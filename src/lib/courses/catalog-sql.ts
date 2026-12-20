@@ -24,6 +24,4 @@ export function effectiveCoursePriceSql(now: Date): SQL<number> {
 }
 
 /** Escape `%`, `_`, and `\` for SQLite `LIKE ... ESCAPE '\'`. */
-export function escapeSqlLike(value: string): string {
-  return value.replace(/[\\%_]/g, '\\$&');
-}
+export { escapeSqlLike } from '@/lib/db/compat';
