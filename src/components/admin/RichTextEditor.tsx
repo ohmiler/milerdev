@@ -33,7 +33,7 @@ import {
   Undo2,
   Unlink,
 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Field, FieldError } from '@/components/ui/field';
@@ -326,6 +326,7 @@ function EditorToolbar({
 }
 
 export default function RichTextEditor({ content, onChange, labelledBy }: RichTextEditorProps) {
+  const keyboardHintId = useId();
   const [linkDialogOpen, setLinkDialogOpen] = useState(false);
   const [linkUrl, setLinkUrl] = useState('');
   const [linkError, setLinkError] = useState('');
@@ -334,6 +335,7 @@ export default function RichTextEditor({ content, onChange, labelledBy }: RichTe
     immediatelyRender: false,
     extensions: [
       StarterKit.configure({
+        heading: { levels: [2, 3] },
         codeBlock: false,
         link: false,
       }),
@@ -358,6 +360,7 @@ export default function RichTextEditor({ content, onChange, labelledBy }: RichTe
       attributes: {
         class: 'min-h-[200px] p-4 text-[0.95rem] leading-7 text-foreground outline-none',
         'aria-labelledby': labelledBy,
+        'aria-describedby': keyboardHintId,
         'aria-multiline': 'true',
       },
       handleKeyDown(view, event) {
@@ -501,6 +504,13 @@ export default function RichTextEditor({ content, onChange, labelledBy }: RichTe
 
       {/* Editor */}
       <EditorContent editor={editor} />
+
+      <p
+        id={keyboardHintId}
+        className="border-t border-border bg-muted px-4 py-2 text-xs text-muted-foreground"
+      >
+        ในบล็อกโค้ด: กด Tab เพื่อย่อหน้า, Shift+Tab เพื่อลดย่อหน้า และกด Esc หรือปุ่ม &ldquo;ออก&rdquo; เพื่อออกจากบล็อกโค้ด
+      </p>
 
       <Dialog
         open={linkDialogOpen}

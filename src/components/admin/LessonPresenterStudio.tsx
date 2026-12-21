@@ -10,6 +10,7 @@ import {
   ClipboardCopy,
   Code2,
   GitBranch,
+  Keyboard,
   Link2,
   Monitor,
   Moon,
@@ -26,9 +27,11 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { AdminErrorState, AdminLoadingState } from '@/components/admin/ui/AdminOperations';
+import SkipToMainContent from '@/components/layout/SkipToMainContent';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { showToast } from '@/components/ui/Toast';
+import { MAIN_CONTENT_ID } from '@/lib/navigation-model';
 import {
   openTeachingSyncChannel,
   resolveSyncedSlideIndex,
@@ -91,6 +94,7 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
   const [fontScale, setFontScale] = useState<number>(1);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [timerRunning, setTimerRunning] = useState(false);
+  const [shortcutsEnabled, setShortcutsEnabled] = useState(true);
   const [markerNote, setMarkerNote] = useState('');
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
@@ -290,21 +294,47 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
+      if (event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+
+      const target = event.target instanceof HTMLElement ? event.target : null;
       if (
         target &&
-        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
       ) {
         return;
       }
 
-      if (event.key === 'ArrowRight' || event.key === 'ArrowDown' || event.key === 'j' || event.key === 'J') {
+      const isInteractiveControl = Boolean(
+        target?.closest('button, a, summary, [role="button"], [role="link"], [role="checkbox"], [role="switch"]'),
+      );
+
+      if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
         event.preventDefault();
         goStep(1);
-      } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp' || event.key === 'k' || event.key === 'K') {
+        return;
+      }
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
         event.preventDefault();
         goStep(-1);
-      } else if (event.key === ' ') {
+        return;
+      }
+
+      if (!shortcutsEnabled) {
+        return;
+      }
+
+      if (event.key === 'j' || event.key === 'J') {
+        event.preventDefault();
+        goStep(1);
+      } else if (event.key === 'k' || event.key === 'K') {
+        event.preventDefault();
+        goStep(-1);
+      } else if (event.key === ' ' && !isInteractiveControl) {
         event.preventDefault();
         setTimerRunning((prev) => !prev);
       } else if (event.key === 'r' || event.key === 'R') {
@@ -316,7 +346,7 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
       } else if (event.key === 'h' || event.key === 'H') {
         event.preventDefault();
         addMarker('highlight');
-      } else if ((event.key === 'c' || event.key === 'C') && !event.metaKey && !event.ctrlKey) {
+      } else if (event.key === 'c' || event.key === 'C') {
         if (activeSlide?.kind === 'step') {
           const textToCopy = activeSlide.command?.trim() || activeSlide.codeSnippet?.trim();
           if (textToCopy) {
@@ -329,19 +359,27 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeSlide, addMarker, copyText, goStep]);
+  }, [activeSlide, addMarker, copyText, goStep, shortcutsEnabled]);
 
   if (loading) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-background p-6">
+      <main
+        id={MAIN_CONTENT_ID}
+        tabIndex={-1}
+        className="fixed inset-0 z-50 flex items-center justify-center bg-background p-6 focus:outline-none"
+      >
         <AdminLoadingState title="กำลังเปิดจอช่วยสอน" />
-      </div>
+      </main>
     );
   }
 
   if (error || !lesson) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-background p-6">
+      <main
+        id={MAIN_CONTENT_ID}
+        tabIndex={-1}
+        className="fixed inset-0 z-50 flex items-center justify-center bg-background p-6 focus:outline-none"
+      >
         <AdminErrorState
           description={loadError || 'ไม่พบบทเรียน'}
           action={
@@ -355,7 +393,7 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
             </div>
           }
         />
-      </div>
+      </main>
     );
   }
 
@@ -370,12 +408,13 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
   return (
     <div
       className={cn(
-        'fixed inset-0 z-50 flex flex-col overflow-hidden bg-background text-foreground',
+        'fixed inset-0 z-50 flex flex-col overflow-y-auto bg-background text-foreground md:overflow-hidden',
         darkTheme && 'dark',
       )}
     >
+      <SkipToMainContent />
       {/* Top Studio Bar */}
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-4 py-3 text-card-foreground sm:px-6">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-4 py-3 text-card-foreground sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <Button asChild variant="outline" size="sm">
             <Link href={`/admin/lessons/${lessonId}/edit`}>
@@ -482,6 +521,17 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
             >
               {darkTheme ? <Sun className="size-4" aria-hidden /> : <Moon className="size-4" aria-hidden />}
             </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={shortcutsEnabled ? 'outline' : 'secondary'}
+              aria-pressed={shortcutsEnabled}
+              onClick={() => setShortcutsEnabled((prev) => !prev)}
+              aria-label={shortcutsEnabled ? 'ปิดคีย์ลัดแป้นพิมพ์ตัวอักษรเดียว' : 'เปิดคีย์ลัดแป้นพิมพ์ตัวอักษรเดียว'}
+            >
+              <Keyboard className="size-4" aria-hidden />
+              {shortcutsEnabled ? 'คีย์ลัด: เปิด' : 'คีย์ลัด: ปิด'}
+            </Button>
           </div>
 
           {navigation?.prevLesson || navigation?.nextLesson ? (
@@ -557,9 +607,12 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
       </header>
 
       {/* Main Split Workspace */}
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+      <div className="flex flex-1 flex-col md:min-h-0 lg:flex-row">
         {/* Left Rail: Outline & Pre-record Checklist */}
-        <aside className="hidden w-80 shrink-0 flex-col justify-between overflow-y-auto border-r border-border bg-card p-4 text-card-foreground lg:flex">
+        <aside
+          aria-label="ลำดับการสอนและเช็กลิสต์"
+          className="hidden w-80 shrink-0 flex-col justify-between overflow-y-auto border-r border-border bg-card p-4 text-card-foreground lg:flex"
+        >
           <div className="grid gap-2">
             <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               ลำดับการสอน (กด J / K เลื่อน)
@@ -625,7 +678,11 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
         </aside>
 
         {/* Center Active Script Focus */}
-        <main className="flex min-h-0 min-w-0 flex-1 flex-col justify-between overflow-y-auto bg-background p-5 text-foreground sm:p-8">
+        <main
+          id={MAIN_CONTENT_ID}
+          tabIndex={-1}
+          className="flex min-w-0 flex-1 flex-col justify-between bg-background p-5 text-foreground focus:outline-none sm:p-8 md:min-h-0 md:overflow-y-auto"
+        >
           {!activeSlide ? (
             <div className="m-auto max-w-md text-center">
               <p className="text-lg font-semibold text-foreground">ยังไม่มีสคริปต์สำหรับบทเรียนนี้</p>
@@ -724,7 +781,7 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
                           Copy (C)
                         </Button>
                       </div>
-                      <pre className="overflow-x-auto p-4 font-mono text-[0.9em]">{activeSlide.command.trim()}</pre>
+                      <pre tabIndex={0} className="overflow-x-auto p-4 font-mono text-[0.9em]">{activeSlide.command.trim()}</pre>
                     </div>
                   ) : null}
 
@@ -744,7 +801,7 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
                           Copy (C)
                         </Button>
                       </div>
-                      <pre className="overflow-x-auto p-4 font-mono text-[0.85em] leading-relaxed">
+                      <pre tabIndex={0} className="overflow-x-auto p-4 font-mono text-[0.85em] leading-relaxed">
                         {activeSlide.codeSnippet.trim()}
                       </pre>
                     </div>
@@ -779,7 +836,7 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
       </div>
 
       {/* Bottom Recording Markers Bar */}
-      <footer className="border-t border-border bg-card px-4 py-3 text-card-foreground sm:px-6">
+      <footer className="shrink-0 border-t border-border bg-card px-4 py-3 text-card-foreground sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-semibold text-muted-foreground">จดจุดตัดต่อ:</span>
@@ -804,6 +861,7 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
                   }
                 }}
                 placeholder="จดโน้ตสั้นๆ + Enter"
+                aria-label="โน้ตจุดตัดต่อ"
                 className="h-8 w-44 text-xs"
               />
             </div>
