@@ -7,7 +7,7 @@ import Navbar from '@/components/layout/Navbar';
 import PublicPageHeader from '@/components/layout/PublicPageHeader';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { CONTACT_EMAIL, CONTACT_RESPONSE_TIME, FACEBOOK_PAGE_URL } from '@/lib/content/contact';
+import { CONTACT_EMAIL, CONTACT_RESPONSE_TIME, CONTACT_TOPICS, FACEBOOK_PAGE_URL, type ContactTopic } from '@/lib/content/contact';
 import { getSitePromotion } from '@/lib/courses/site-promotion';
 import { readNavbarSession } from '@/lib/navbar-session';
 import { getPublicTurnstileSiteKey } from '@/lib/security/turnstile';
@@ -15,8 +15,32 @@ import { getPublicTurnstileSiteKey } from '@/lib/security/turnstile';
 // The running promotion is read on each request so deploys never cache a build-time fallback.
 export const dynamic = 'force-dynamic';
 
-export default async function ContactPage() {
-  const [promotion, initialSession] = await Promise.all([getSitePromotion(), readNavbarSession()]);
+const PAYMENT_REF_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
+
+function readSingleParam(value: string | string[] | undefined): string {
+  return (Array.isArray(value) ? value[0] : value)?.trim() ?? '';
+}
+
+function resolveContactTopic(raw: string): ContactTopic | undefined {
+  return CONTACT_TOPICS.find((topic) => topic === raw);
+}
+
+function resolvePaymentReference(raw: string): string | undefined {
+  return PAYMENT_REF_PATTERN.test(raw) ? raw : undefined;
+}
+
+export default async function ContactPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ subject?: string | string[]; ref?: string | string[] }>;
+} = {}) {
+  const [promotion, initialSession, resolvedSearchParams] = await Promise.all([
+    getSitePromotion(),
+    readNavbarSession(),
+    searchParams ?? Promise.resolve<{ subject?: string | string[]; ref?: string | string[] }>({}),
+  ]);
+  const initialSubject = resolveContactTopic(readSingleParam(resolvedSearchParams.subject));
+  const initialReference = resolvePaymentReference(readSingleParam(resolvedSearchParams.ref));
   return (
     <>
       <Navbar promotion={promotion} initialSession={initialSession} />
@@ -36,7 +60,11 @@ export default async function ContactPage() {
                 <Button asChild variant={'link'} className={'h-auto w-fit justify-start px-0 py-0'}>
                   <Link href={'/faq'}>ลองดูคำถามที่พบบ่อยก่อน</Link>
                 </Button>
-                <ContactForm turnstileSiteKey={getPublicTurnstileSiteKey()} />
+                <ContactForm
+                  turnstileSiteKey={getPublicTurnstileSiteKey()}
+                  initialSubject={initialSubject}
+                  initialReference={initialReference}
+                />
               </CardContent>
             </Card>
 
