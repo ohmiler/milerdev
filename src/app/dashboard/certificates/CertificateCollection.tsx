@@ -264,7 +264,9 @@ export default function CertificateCollection({
                 </Button>
               ) : (
                 <>
-                  <Button asChild><Link href={`/certificate/${certificate.code}`}>ตรวจสอบใบรับรอง</Link></Button>
+                  <Button asChild variant={certificate.kind === 'revoked' ? 'outline' : 'secondary'}>
+                    <Link href={`/certificate/${certificate.code}`}>ตรวจสอบใบรับรอง</Link>
+                  </Button>
                   {certificate.kind === 'active' && (
                     <Button
                       variant="outline"

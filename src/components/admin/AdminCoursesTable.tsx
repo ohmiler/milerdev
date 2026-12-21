@@ -199,7 +199,7 @@ function CourseActions({
   ].filter((link) => link.href !== primaryAction.href);
   return (
     <div className="flex items-center justify-end gap-2">
-      <Button asChild size="sm">
+      <Button asChild size="sm" variant="outline">
         <Link href={primaryAction.href}>{primaryAction.label}</Link>
       </Button>
       {/* Not modal: the status confirmation dialog opens from this menu and must get the page back afterwards. */}
@@ -380,7 +380,8 @@ export default function AdminCoursesTable({ courses }: AdminCoursesTableProps) {
                 key={tab.value}
                 type="button"
                 size="sm"
-                variant={statusFilter === tab.value ? 'default' : 'outline'}
+                variant={statusFilter === tab.value ? 'secondary' : 'outline'}
+                className={statusFilter === tab.value ? 'border-link/30 font-semibold' : undefined}
                 aria-pressed={statusFilter === tab.value}
                 onClick={() => {
                   setStatusFilter(tab.value);
