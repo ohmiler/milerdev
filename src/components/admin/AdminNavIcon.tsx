@@ -21,5 +21,5 @@ const icons: Record<string, LucideIcon> = {
 
 export default function AdminNavIcon({ name, size = 18 }: { name: string; size?: number }) {
   const Icon = icons[name] || LayoutDashboard;
-  return <Icon aria-hidden="true" size={size} strokeWidth={1.9} />;
+  return <Icon aria-hidden="true" size={size} strokeWidth={2} />;
 }

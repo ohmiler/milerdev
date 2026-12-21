@@ -1,6 +1,7 @@
 import Image from 'next/image';
 
 import { PARTNER_LOGOS } from '@/lib/content/founder';
+import { cn } from '@/lib/utils';
 
 /** The organisations MilerDev has worked with, docked under the hero (ADR 0021): two rows of four. */
 export default function HomePartners() {
@@ -23,7 +24,15 @@ export default function HomePartners() {
                 width={logo.width}
                 height={logo.height}
                 sizes="(min-width: 640px) 180px, 140px"
-                className="h-auto max-h-10 w-auto max-w-[10.5rem] object-contain opacity-70 grayscale transition-[filter,opacity] duration-200 hover:opacity-100 hover:grayscale-0 motion-reduce:transition-none sm:max-h-11 sm:max-w-[11.5rem]"
+                className={cn(
+                  'h-auto w-auto object-contain grayscale transition-[filter,opacity] duration-200 hover:opacity-100 hover:grayscale-0 motion-reduce:transition-none',
+                  logo.orientation === 'crest'
+                    ? 'max-h-11 max-w-[7.5rem] sm:max-h-12 sm:max-w-[8rem]'
+                    : 'max-h-8 max-w-[10rem] sm:max-h-9 sm:max-w-[11rem]',
+                  'boostContrast' in logo && logo.boostContrast
+                    ? 'opacity-85 contrast-125 brightness-75 hover:brightness-100 hover:contrast-100'
+                    : 'opacity-75',
+                )}
               />
             </li>
           ))}

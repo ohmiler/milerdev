@@ -64,14 +64,14 @@ export const HOME_INSTRUCTOR_PHOTOS = [
   },
 ] as const;
 
-// The organisations' own logos, trimmed of outer margin so each wordmark fills its tile cleanly.
+// The organisations' own logos, trimmed of outer margin with exact intrinsic dimensions for crisp rendering.
 export const PARTNER_LOGOS = [
-  { src: '/partners/01.png', alt: 'สมาคมโปรแกรมเมอร์ไทย', width: 300, height: 76 },
-  { src: '/partners/03.png', alt: 'FutureSkill', width: 300, height: 47 },
-  { src: '/partners/07.png', alt: 'SkillLane', width: 300, height: 107 },
-  { src: '/partners/02.png', alt: 'GetLinks', width: 296, height: 168 },
-  { src: '/partners/04.png', alt: 'E Plus', width: 239, height: 216 },
-  { src: '/partners/05.png', alt: 'มหาวิทยาลัยขอนแก่น', width: 168, height: 300 },
-  { src: '/partners/06.png', alt: 'มหาวิทยาลัยเทคโนโลยีพระจอมเกล้าพระนครเหนือ', width: 300, height: 300 },
-  { src: '/partners/08.png', alt: 'มหาวิทยาลัยเทคโนโลยีราชมงคลรัตนโกสินทร์', width: 163, height: 300 },
+  { src: '/partners/01.png', alt: 'สมาคมโปรแกรมเมอร์ไทย', width: 240, height: 61, orientation: 'wide' },
+  { src: '/partners/03.png', alt: 'FutureSkill', width: 240, height: 38, orientation: 'wide' },
+  { src: '/partners/07.png', alt: 'SkillLane', width: 240, height: 86, orientation: 'wide' },
+  { src: '/partners/02.png', alt: 'GetLinks', width: 240, height: 136, orientation: 'wide', boostContrast: true },
+  { src: '/partners/04.png', alt: 'E Plus', width: 239, height: 216, orientation: 'crest' },
+  { src: '/partners/05.png', alt: 'มหาวิทยาลัยขอนแก่น', width: 134, height: 240, orientation: 'crest' },
+  { src: '/partners/06.png', alt: 'มหาวิทยาลัยเทคโนโลยีพระจอมเกล้าพระนครเหนือ', width: 240, height: 240, orientation: 'crest' },
+  { src: '/partners/08.png', alt: 'มหาวิทยาลัยเทคโนโลยีราชมงคลรัตนโกสินทร์', width: 130, height: 240, orientation: 'crest' },
 ] as const;
