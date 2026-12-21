@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const routerPush = vi.fn();
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: routerPush }),
+}));
 
 import {
   CourseCatalogActiveFilters,
@@ -55,9 +61,10 @@ describe('course catalog topics', () => {
 });
 
 describe('course catalog search', () => {
+  beforeEach(() => routerPush.mockReset());
   afterEach(cleanup);
 
-  it('submits the term as a GET form that keeps the other facets and starts at page one', () => {
+  it('submits the term as a GET form that keeps the other facets, starts at page one, and uses SPA navigation', () => {
     const { container } = render(
       <CourseCatalogSearch query={query({ search: 'React', tag: 'react', preview: 'free', sort: 'oldest', page: 2 })} />,
     );
@@ -67,6 +74,9 @@ describe('course catalog search', () => {
     expect((screen.getByLabelText('ค้นหาคอร์ส') as HTMLInputElement).value).toBe('React');
     expect([...container.querySelectorAll('input[type=hidden]')].map((input) => `${input.getAttribute('name')}=${input.getAttribute('value')}`))
       .toEqual(['tag=react', 'preview=free', 'sort=oldest']);
+
+    fireEvent.submit(form);
+    expect(routerPush).toHaveBeenCalledWith('/courses?search=React&tag=react&preview=free&sort=oldest');
   });
 });
 

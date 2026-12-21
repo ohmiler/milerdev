@@ -36,8 +36,9 @@ describe('W1.4 PasswordPolicyFeedback', () => {
     );
 
     const card = container.querySelector('#pw-policy');
-    expect(card?.getAttribute('aria-live')).toBe('polite');
-    expect(screen.getByText('8/15 ตัวอักษร')).toBeTruthy();
+    expect(card?.getAttribute('aria-live')).toBeNull();
+    const counter = screen.getByText('8/15 ตัวอักษร');
+    expect(counter.getAttribute('aria-live')).toBe('polite');
     expect(screen.queryByRole('progressbar')).toBeNull();
 
     const list = card?.querySelector('ul');

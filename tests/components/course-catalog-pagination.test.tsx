@@ -23,10 +23,10 @@ describe('CourseCatalogPagination', () => {
     expect(
       screen.getByRole('navigation', { name: 'หน้ารายการคอร์ส' }).getAttribute('data-slot'),
     ).toBe('pagination');
-    expect(screen.getByRole('link', { name: '6' }).getAttribute('aria-current')).toBe('page');
-    expect(screen.getByRole('link', { name: '7' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: 'หน้า 6' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('link', { name: 'หน้า 7' }).getAttribute('href')).toBe(
       '/courses?search=React&price=paid&tag=frontend&sort=price-low&page=7',
     );
-    expect(screen.getAllByText('More pages')).toHaveLength(2);
+    expect(screen.getAllByText('หน้าเพิ่มเติม')).toHaveLength(2);
   });
 });

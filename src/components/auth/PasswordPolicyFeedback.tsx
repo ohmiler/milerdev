@@ -94,6 +94,8 @@ export default function PasswordPolicyFeedback({
           <div className="flex flex-wrap items-center justify-between gap-2 text-caption">
             <span className="text-muted-foreground">ความยาวรหัสผ่าน</span>
             <span
+              aria-live="polite"
+              aria-atomic="true"
               className={
                 isTooLong
                   ? 'font-mono font-semibold text-destructive'

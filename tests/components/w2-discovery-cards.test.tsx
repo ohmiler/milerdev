@@ -168,7 +168,7 @@ describe('W2.3a catalog discovery filters and search ergonomics', () => {
     const group = screen.getByRole('group', { name: 'ตัวกรองราคาและบทเรียนทดลอง' });
     const freePill = within(group).getByRole('link', { name: 'ฟรี' });
     const paidPill = within(group).getByRole('link', { name: 'มีค่าใช้จ่าย' });
-    const previewPill = within(group).getByRole('link', { name: 'มีบทเรียนทดลอง' });
+    const previewPill = within(group).getByRole('link', { name: 'มีบทเรียนทดลองฟรี' });
 
     expect(freePill.getAttribute('href')).toBe('/courses?price=free&tag=react&sort=price-low');
     expect(paidPill.getAttribute('href')).toBe('/courses?price=paid&tag=react&sort=price-low');
@@ -188,7 +188,7 @@ describe('W2.3a catalog discovery filters and search ergonomics', () => {
     );
 
     const activeFree = screen.getByRole('link', { name: 'ฟรี' });
-    const activePreview = screen.getByRole('link', { name: 'มีบทเรียนทดลอง' });
+    const activePreview = screen.getByRole('link', { name: 'มีบทเรียนทดลองฟรี' });
     expect(activeFree.getAttribute('aria-current')).toBe('true');
     expect(activeFree.getAttribute('href')).toBe('/courses?search=hooks&tag=react&preview=free');
     expect(activePreview.getAttribute('aria-current')).toBe('true');

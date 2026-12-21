@@ -13,7 +13,7 @@ describe('sale share buttons', () => {
     render(<ShareButtons url="https://milerdev.com/sale" text="โปรธันวาคม" />);
 
     for (const [name, origin] of [['Facebook', 'https://www.facebook.com'], ['LINE', 'https://social-plugins.line.me'], ['X', 'https://twitter.com']]) {
-      const link = screen.getByRole('link', { name });
+      const link = screen.getByRole('link', { name: `${name} (เปิดในแท็บใหม่)` });
       expect(link.getAttribute('href')?.startsWith(origin)).toBe(true);
       expect(link.getAttribute('target')).toBe('_blank');
       expect(link.getAttribute('rel')).toBe('noopener noreferrer');

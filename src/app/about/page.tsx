@@ -112,8 +112,8 @@ export default async function AboutPage() {
                 ))}
               </dl>
               <p className={'flex flex-wrap gap-3'}>
-                <a href={FOUNDER.youtube} target={'_blank'} rel={'noopener noreferrer'} className={founderLinkClass}><YouTubeIcon />ช่อง YouTube</a>
-                <a href={FOUNDER.facebook} target={'_blank'} rel={'noopener noreferrer'} className={founderLinkClass}><FacebookIcon />เพจ Facebook</a>
+                <a href={FOUNDER.youtube} target={'_blank'} rel={'noopener noreferrer'} className={founderLinkClass}><YouTubeIcon />ช่อง YouTube{' '}<span className="sr-only">(เปิดในแท็บใหม่)</span></a>
+                <a href={FOUNDER.facebook} target={'_blank'} rel={'noopener noreferrer'} className={founderLinkClass}><FacebookIcon />เพจ Facebook{' '}<span className="sr-only">(เปิดในแท็บใหม่)</span></a>
               </p>
             </div>
           </div>

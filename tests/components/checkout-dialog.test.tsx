@@ -204,7 +204,7 @@ describe.each(['course', 'bundle'] as const)('%s order review and payment', (typ
     expect(
       await screen.findByText(
         type === 'bundle'
-          ? 'ชุดคอร์สนี้ยังไม่พร้อมเปิดรับสมัคร กรุณากลับมาตรวจสอบอีกครั้งภายหลัง'
+          ? 'ชุดคอร์สนี้ยังไม่พร้อมเปิดให้ลงทะเบียนเรียน กรุณากลับมาตรวจสอบอีกครั้งภายหลัง'
           : 'กรุณาเข้าสู่ระบบก่อนดำเนินการ',
       ),
     ).toBeTruthy();

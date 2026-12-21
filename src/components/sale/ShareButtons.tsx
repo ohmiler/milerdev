@@ -47,17 +47,17 @@ export default function ShareButtons({ url, text }: { url: string; text: string 
         ) : null}
         <li>
           <Button asChild variant="outline" size="lg">
-            <a href={links.facebook} target="_blank" rel="noopener noreferrer"><FacebookIcon />Facebook<span className="sr-only"> (เปิดในแท็บใหม่)</span></a>
+            <a href={links.facebook} target="_blank" rel="noopener noreferrer"><FacebookIcon />Facebook{' '}<span className="sr-only">(เปิดในแท็บใหม่)</span></a>
           </Button>
         </li>
         <li>
           <Button asChild variant="outline" size="lg">
-            <a href={links.line} target="_blank" rel="noopener noreferrer"><LineIcon />LINE<span className="sr-only"> (เปิดในแท็บใหม่)</span></a>
+            <a href={links.line} target="_blank" rel="noopener noreferrer"><LineIcon />LINE{' '}<span className="sr-only">(เปิดในแท็บใหม่)</span></a>
           </Button>
         </li>
         <li>
           <Button asChild variant="outline" size="lg">
-            <a href={links.x} target="_blank" rel="noopener noreferrer"><XIcon />X<span className="sr-only"> (เปิดในแท็บใหม่)</span></a>
+            <a href={links.x} target="_blank" rel="noopener noreferrer"><XIcon />X{' '}<span className="sr-only">(เปิดในแท็บใหม่)</span></a>
           </Button>
         </li>
         <li>

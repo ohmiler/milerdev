@@ -400,6 +400,7 @@ function formatCoursesList(
 
 interface DefaultCatalogSnapshot {
   publishedCount: number;
+  allPublishedCourses: Array<{ title: string; slug: string }>;
   topics: CatalogTopic[];
   pathLabels: Record<string, string>;
   courseList: CourseListItem[];
@@ -432,6 +433,7 @@ const getCachedDefaultCatalog = unstable_cache(
     const tagsByCourse = buildTagsByCourse(publishedTags);
     return {
       publishedCount: publishedMeta.length,
+      allPublishedCourses: publishedMeta.map((course) => ({ title: course.title, slug: course.slug })),
       topics: buildCatalogTopics(publishedTags),
       pathLabels: Object.fromEntries(buildPathLabels(publishedMeta)),
       courseList: formatCoursesList(coursesResult.courseRows, tagsByCourse, freeLessonRows, now),
@@ -455,6 +457,7 @@ export default async function CoursesPage({ searchParams }: Props) {
   let normalized: ReturnType<typeof normalizeCourseCatalogQuery>;
   let allTags: Tag[] = [];
   let publishedCount: number;
+  let allPublishedCourses: Array<{ title: string; slug: string }> = [];
   let total: number;
   let catalogTopicsList: CatalogTopic[];
   let pathLabels: Map<string, string>;
@@ -472,6 +475,7 @@ export default async function CoursesPage({ searchParams }: Props) {
     if (catalogHref === '/courses') {
       const snapshot = await getCachedDefaultCatalog();
       publishedCount = snapshot.publishedCount;
+      allPublishedCourses = snapshot.allPublishedCourses;
       total = snapshot.publishedCount;
       catalogTopicsList = snapshot.topics;
       pathLabels = new Map(Object.entries(snapshot.pathLabels));
@@ -600,8 +604,11 @@ export default async function CoursesPage({ searchParams }: Props) {
     'ดูบทเรียนทดลองฟรีได้ก่อนตัดสินใจ',
   ].filter(Boolean).join(' ');
 
-  const catalogJsonLd = !filtering && pagination.page === 1 && courseList.length > 0
-    ? buildCourseCatalogJsonLd(courseList.map((course) => ({ title: course.title, slug: course.slug })))
+  const catalogJsonLdCourses = allPublishedCourses.length > 0
+    ? allPublishedCourses
+    : courseList.map((course) => ({ title: course.title, slug: course.slug }));
+  const catalogJsonLd = !filtering && pagination.page === 1 && catalogJsonLdCourses.length > 0
+    ? buildCourseCatalogJsonLd(catalogJsonLdCourses)
     : null;
 
   return (
