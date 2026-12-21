@@ -38,34 +38,34 @@ export default function SalePack({
           description={`${decisionFacts.courses.map((course) => course.title).join(' · ')} เข้าเรียนได้ทุกคอร์สทันทีหลังชำระเงิน`}
           className="mb-10"
         />
-        <div className="grid overflow-hidden rounded-2xl bg-navy text-background shadow-[var(--academy-shadow-card)] [background-image:radial-gradient(ellipse_at_top_left,color-mix(in_srgb,var(--color-accent)_16%,transparent),transparent_55%)] lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
+        <div className="grid overflow-hidden rounded-2xl bg-navy text-navy-foreground shadow-[var(--academy-shadow-card)] [background-image:radial-gradient(ellipse_at_top_left,color-mix(in_srgb,var(--color-accent)_16%,transparent),transparent_55%)] lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
           <div className="flex flex-col gap-5 p-6 sm:p-10">
             <Badge className="h-auto bg-background/10 px-3.5 py-1 text-sm text-link-inverse">
               {offer.courseCount} คอร์ส · {offer.lessonCount} บทเรียน{duration ? ` · ${duration}` : ''}
             </Badge>
             <h3 className="text-h3 font-semibold text-balance sm:text-3xl">{offer.title}</h3>
-            <ol className="border-t border-background/15">
+            <ol className="border-t border-navy-border">
               {decisionFacts.courses.map((course) => {
                 const cover = resolveCoverImage(thumbnails.get(course.id) ?? null);
                 const courseDuration = formatCourseDuration(course.evidence.knownDurationSeconds);
                 return (
-                  <li key={course.id} className="border-b border-background/15">
+                  <li key={course.id} className="border-b border-navy-border">
                     <Link
                       href={`/courses/${course.slug}`}
                       className="group -mx-2 flex items-center gap-3.5 rounded-xl px-2 py-3.5 transition-colors hover:bg-background/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link-inverse focus-visible:ring-offset-2 focus-visible:ring-offset-navy sm:gap-4"
                     >
-                      <span className="relative block aspect-video w-16 shrink-0 overflow-hidden rounded-lg bg-navy-raised ring-1 ring-white/10 sm:w-20" aria-hidden="true">
+                      <span className="relative block aspect-video w-16 shrink-0 overflow-hidden rounded-lg bg-navy-raised ring-1 ring-navy-border sm:w-20" aria-hidden="true">
                         {cover ? <CourseCoverImage cover={cover} alt="" width={160} height={90} sizes="5rem" className="size-full object-cover transition-transform duration-200 group-hover:scale-[1.03] motion-reduce:transform-none" /> : <CourseArtwork title={course.title} slug={course.slug} compact />}
                       </span>
                       <span className="min-w-0 flex-1">
                         <strong className="block font-heading font-semibold transition-colors group-hover:text-link-inverse">{course.title}</strong>
-                        <span className="text-sm text-background/70">{course.lessonCount} บทเรียน{courseDuration ? ` · ${courseDuration}` : ''}</span>
+                        <span className="text-sm text-navy-muted-foreground">{course.lessonCount} บทเรียน{courseDuration ? ` · ${courseDuration}` : ''}</span>
                       </span>
-                      <span className="shrink-0 text-right text-sm text-background/70 tabular-nums">
+                      <span className="shrink-0 text-right text-sm text-navy-muted-foreground tabular-nums">
                         {course.price.hasActiveDiscount ? <s className="block">{course.price.regularFormatted}</s> : null}
                         {course.price.effectiveFormatted}
                       </span>
-                      <ArrowRight className="size-4 shrink-0 text-background/60 transition-transform group-hover:translate-x-1 group-hover:text-link-inverse motion-reduce:transform-none" aria-hidden="true" />
+                      <ArrowRight className="size-4 shrink-0 text-navy-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-link-inverse motion-reduce:transform-none" aria-hidden="true" />
                     </Link>
                   </li>
                 );
@@ -75,12 +75,12 @@ export default function SalePack({
           <div id="sale-pack-action" className="flex flex-col justify-center gap-4.5 bg-navy-raised p-6 sm:p-10">
             <ul aria-label="เทียบราคา" className="grid gap-2.5 tabular-nums">
               {offer.savingsRegularFormatted ? (
-                <li className="flex justify-between gap-3 text-background/80"><span>ราคาปกติ {offer.courseCount} คอร์ส</span><s>{offer.separateRegularFormatted}</s></li>
+                <li className="flex justify-between gap-3 text-navy-muted-foreground"><span>ราคาปกติ {offer.courseCount} คอร์ส</span><s>{offer.separateRegularFormatted}</s></li>
               ) : null}
               {offer.separateCurrentFormatted !== offer.separateRegularFormatted ? (
-                <li className="flex justify-between gap-3 text-background/80"><span>ซื้อแยกช่วงโปร</span><s>{offer.separateCurrentFormatted}</s></li>
+                <li className="flex justify-between gap-3 text-navy-muted-foreground"><span>ซื้อแยกช่วงโปร</span><s>{offer.separateCurrentFormatted}</s></li>
               ) : null}
-              <li className="flex items-baseline justify-between gap-3 border-t border-background/15 pt-3">
+              <li className="flex items-baseline justify-between gap-3 border-t border-navy-border pt-3">
                 <span>ราคาแพ็ก</span>
                 <strong className="font-heading text-5xl leading-none font-bold">{offer.priceFormatted}</strong>
               </li>
@@ -90,7 +90,7 @@ export default function SalePack({
                 ถูกกว่าซื้อแยกช่วงโปรอีก {offer.savingsTodayFormatted}
               </p>
             ) : null}
-            <ul className="grid gap-2 text-sm text-background/85">
+            <ul className="grid gap-2 text-sm text-navy-muted-foreground">
               {['ชำระครั้งเดียว เรียนได้ตลอดชีพ', 'ใบรับรองเมื่อเรียนครบแต่ละคอร์ส', 'ดูบทเรียนทดลองของทุกคอร์สได้ฟรีก่อนซื้อ'].map((item) => (
                 <li key={item} className="flex items-start gap-2.5"><Check className="mt-0.5 size-4 shrink-0 text-link-inverse" aria-hidden="true" />{item}</li>
               ))}
@@ -103,7 +103,7 @@ export default function SalePack({
                 size="lg"
               />
             </div>
-            <p className="text-center text-sm text-background/70 text-balance">จ่ายด้วยบัตรหรือ PromptPay · ได้เรียนทันทีหลังชำระสำเร็จ</p>
+            <p className="text-center text-sm text-navy-muted-foreground text-balance">จ่ายด้วยบัตรหรือ PromptPay · ได้เรียนทันทีหลังชำระสำเร็จ</p>
           </div>
         </div>
       </div>

@@ -1,6 +1,9 @@
+// @vitest-environment jsdom
+
 import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import DialogShell from '@/components/ui/DialogShell';
 import Modal from '@/components/ui/Modal';
@@ -21,6 +24,8 @@ const motionPrimitiveSources = [
 ].map((path) => readFileSync(path, 'utf8'));
 
 describe('shared feedback primitives', () => {
+  afterEach(cleanup);
+
   it('keeps visual skeletons out of the accessibility tree and respects reduced motion', () => {
     const html = renderToStaticMarkup(<Skeleton />);
 
@@ -111,8 +116,8 @@ describe('shared feedback primitives', () => {
     expect(pending).toContain('กำลังบันทึก…');
   });
 
-  it('renders a named informational dialog with an explicit recovery control', () => {
-    const html = renderToStaticMarkup(
+  it('renders a named informational dialog with semantic tone styling and an explicit recovery control', () => {
+    render(
       <Modal
         isOpen
         onClose={vi.fn()}
@@ -124,17 +129,16 @@ describe('shared feedback primitives', () => {
       </Modal>,
     );
 
-    expect(html).toContain(`role=${quote}dialog${quote}`);
-    expect(html).toContain(`aria-modal=${quote}true${quote}`);
-    expect(html).toContain('aria-labelledby=');
-    expect(html).toContain('aria-describedby=');
-    expect(html).toContain(`data-tone=${quote}warning${quote}`);
-    expect(html).toMatch(new RegExp(`<button[^>]*type=${quote}button${quote}`));
-    expect(html).toContain('Acknowledge');
+    const dialog = screen.getByRole('dialog', { name: 'Notice' });
+    expect(dialog.getAttribute('aria-labelledby')).toBeTruthy();
+    expect(dialog.getAttribute('aria-describedby')).toBeTruthy();
+    expect(dialog.getAttribute('data-tone')).toBe('warning');
+    expect(dialog.innerHTML).toContain('bg-warning-muted text-warning');
+    expect(screen.getByRole('button', { name: 'Acknowledge' }).getAttribute('type')).toBe('button');
   });
 
   it('renders confirmations as destructive alert dialogs with two task controls', () => {
-    const html = renderToStaticMarkup(
+    render(
       <ConfirmDialog
         isOpen
         title={'Delete item'}
@@ -147,24 +151,23 @@ describe('shared feedback primitives', () => {
       />,
     );
 
-    expect(html).toContain(`role=${quote}alertdialog${quote}`);
-    expect(html).toContain(`aria-modal=${quote}true${quote}`);
-    expect(html).toContain(`data-tone=${quote}error${quote}`);
-    expect(html).toContain(`data-variant=${quote}destructive${quote}`);
-    expect(html.match(new RegExp(`<button[^>]*type=${quote}button`, 'g'))).toHaveLength(2);
-    expect(html).toContain('Cancel');
-    expect(html).toContain('Delete item');
-    expect(html).toContain('disabled');
+    const dialog = screen.getByRole('alertdialog', { name: 'Delete item' });
+    expect(dialog.getAttribute('data-tone')).toBe('error');
+    expect(dialog.getAttribute('data-variant')).toBe('destructive');
+    const cancelBtn = screen.getByRole('button', { name: 'Cancel' });
+    const confirmBtn = screen.getByRole('button', { name: 'Delete item' }) as HTMLButtonElement;
+    expect(cancelBtn).toBeTruthy();
+    expect(confirmBtn.getAttribute('data-variant')).toBe('destructive');
+    expect(confirmBtn.disabled).toBe(true);
   });
 
   it('renders no dialog surface while closed', () => {
-    expect(renderToStaticMarkup(
-      <Modal isOpen={false} onClose={vi.fn()}>Hidden</Modal>,
-    )).toBe('');
+    render(<Modal isOpen={false} onClose={vi.fn()}>Hidden</Modal>);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('keeps rich payment tasks named while separating description from interactive body content', () => {
-    const html = renderToStaticMarkup(
+    render(
       <DialogShell
         isOpen
         onClose={vi.fn()}
@@ -177,16 +180,17 @@ describe('shared feedback primitives', () => {
       </DialogShell>,
     );
 
-    expect(html).toContain(`role=${quote}dialog${quote}`);
-    expect(html).toContain(`data-size=${quote}wide${quote}`);
-    expect(html).toContain('aria-describedby=');
-    expect(html).toContain('Amount due 2,490 THB');
-    expect(html).toContain('PromptPay');
-    expect(html).toContain('Cancel');
+    const dialog = screen.getByRole('dialog', { name: 'Payment method' });
+    expect(dialog.getAttribute('data-size')).toBe('wide');
+    expect(dialog.getAttribute('aria-describedby')).toBeTruthy();
+    expect(dialog.className).toContain('overflow-y-auto');
+    expect(screen.getByText('Amount due 2,490 THB')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'PromptPay' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
   });
 
-  it('keeps media previews named inside the shared modal contract', () => {
-    const html = renderToStaticMarkup(
+  it('keeps media previews named inside the shared modal contract and preserves overflow-hidden', () => {
+    render(
       <DialogShell
         isOpen
         onClose={vi.fn()}
@@ -200,11 +204,13 @@ describe('shared feedback primitives', () => {
       </DialogShell>,
     );
 
-    expect(html).toContain('role="dialog"');
-    expect(html).toContain('data-variant="media"');
-    expect(html).toContain('data-size="media"');
-    expect(html).toContain('Preview player');
-    expect(html).toContain('Close preview');
+    const dialog = screen.getByRole('dialog', { name: 'Course preview' });
+    expect(dialog.getAttribute('data-variant')).toBe('media');
+    expect(dialog.getAttribute('data-size')).toBe('media');
+    expect(dialog.className).toContain('overflow-hidden');
+    expect(dialog.className).not.toMatch(/(?:^|\s)overflow-y-auto(?:\s|$)/);
+    expect(screen.getByTitle('Preview player')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Close preview' })).toBeTruthy();
   });
 
   it('keeps the toast timing contract and extends error visibility', () => {

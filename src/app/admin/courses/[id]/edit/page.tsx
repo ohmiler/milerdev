@@ -501,7 +501,7 @@ export default function EditCoursePage() {
               <div id="course-status-actions" className="scroll-mt-24 border-t pt-4">
                 <div className="mb-3 text-sm font-semibold">เปลี่ยนสถานะคอร์ส</div>
                 {isDirty && formData.status === 'draft' ? (
-                  <Alert className="mb-3 border-[var(--color-warning)]/35 bg-[var(--color-warning-soft)] text-[var(--color-warning-strong)]">
+                  <Alert className="mb-3 border-warning/35 bg-warning-muted text-warning">
                     <AlertTitle>ยังไม่ได้บันทึกการแก้ไข</AlertTitle>
                     <AlertDescription className="text-current">
                       บันทึกการเปลี่ยนแปลงก่อนเผยแพร่ เพื่อให้หน้าขายแสดงข้อมูลล่าสุด

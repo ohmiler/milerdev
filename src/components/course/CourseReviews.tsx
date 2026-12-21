@@ -76,7 +76,7 @@ function StarRating({ rating, interactive = false, onChange, labelledBy }: {
         {stars.map(star => (
           <ToggleGroupItem key={star} value={String(star)} size="sm" aria-label={`${star} ดาว`}>
             <Star
-              className={cn(star <= rating ? 'text-[var(--color-warning-strong)]' : 'text-muted-foreground')}
+              className={cn(star <= rating ? 'text-warning' : 'text-muted-foreground')}
               fill={star <= rating ? 'currentColor' : 'none'}
               aria-hidden="true"
             />
@@ -91,7 +91,7 @@ function StarRating({ rating, interactive = false, onChange, labelledBy }: {
       {stars.map(star => (
         <Star
           key={star}
-          className={cn('size-4', star <= rating ? 'text-[var(--color-warning-strong)]' : 'text-muted-foreground/50')}
+          className={cn('size-4', star <= rating ? 'text-warning' : 'text-muted-foreground/50')}
           fill={star <= rating ? 'currentColor' : 'none'}
           aria-hidden="true"
         />
@@ -242,7 +242,7 @@ export default function CourseReviews({ courseSlug, isEnrolled, initialStats = n
                 aria-pressed={filterRating === star}
               >
                 <span className="text-right">{star}</span>
-                <Star data-icon="inline-start" className="text-[var(--color-warning-strong)]" fill="currentColor" aria-hidden="true" />
+                <Star data-icon="inline-start" className="text-warning" fill="currentColor" aria-hidden="true" />
                 <ReviewBar count={stats.distribution[star] || 0} total={stats.totalReviews} />
                 <span className="text-right text-muted-foreground">{stats.distribution[star] || 0}</span>
               </Button>
@@ -348,7 +348,7 @@ export default function CourseReviews({ courseSlug, isEnrolled, initialStats = n
       )}
 
       {submitSuccess && (
-        <Alert className="mb-5" role="status">
+        <Alert variant="success" className="mb-5" role="status">
           <AlertTitle>ส่งรีวิวแล้ว</AlertTitle>
           <AlertDescription>ขอบคุณสำหรับรีวิวของคุณ!</AlertDescription>
         </Alert>

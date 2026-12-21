@@ -119,7 +119,7 @@ export default async function AboutPage() {
           </div>
         </section>
 
-        <section className={'bg-navy py-14 text-background sm:py-20'} aria-labelledby={'about-proof-title'}>
+        <section className={'bg-navy py-14 text-navy-foreground sm:py-20'} aria-labelledby={'about-proof-title'}>
           <div className={'container'}>
             <SectionHeader
               id={'about-proof-title'}
@@ -130,7 +130,7 @@ export default async function AboutPage() {
             />
             <div className={'grid gap-5 md:grid-cols-3'}>
               {STUDIO_PHOTOS.map((photo) => (
-                <figure key={photo.src} className={'overflow-hidden rounded-2xl border border-white/10 bg-white/5'}>
+                <figure key={photo.src} className={'overflow-hidden rounded-2xl border border-navy-border bg-white/5'}>
                   <Image
                     className={'aspect-[4/3] w-full object-cover'}
                     src={photo.src}
@@ -139,7 +139,7 @@ export default async function AboutPage() {
                     height={768}
                     sizes={'(max-width: 767px) 100vw, 33vw'}
                   />
-                  <figcaption className={'px-4 py-3 text-caption leading-5 text-background/75'}>{photo.caption}</figcaption>
+                  <figcaption className={'px-4 py-3 text-caption leading-5 text-navy-muted-foreground'}>{photo.caption}</figcaption>
                 </figure>
               ))}
             </div>

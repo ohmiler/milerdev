@@ -31,7 +31,7 @@ function ReviewCard({ review }: { review: HomeReview }) {
               {review.courseTitle}
             </Link>
           </span>
-          <span role="img" aria-label={`${review.rating} จาก 5 ดาว`} className="flex shrink-0 gap-0.5 text-[var(--color-warning-strong)]">
+          <span role="img" aria-label={`${review.rating} จาก 5 ดาว`} className="flex shrink-0 gap-0.5 text-warning">
             {Array.from({ length: 5 }, (_, star) => (
               <Star key={star} className={star < review.rating ? 'size-4 fill-current' : 'size-4'} aria-hidden="true" />
             ))}

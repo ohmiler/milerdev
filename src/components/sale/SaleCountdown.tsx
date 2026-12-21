@@ -25,7 +25,7 @@ export default function SaleCountdown({ endsAt, tone = 'default' }: { endsAt: st
 
   return (
     <div className="flex flex-wrap items-center gap-3.5">
-      <span className={tone === 'inverse' ? 'font-heading font-semibold text-background/80' : 'font-heading font-semibold text-muted-foreground'}>โปรจบใน</span>
+      <span className={tone === 'inverse' ? 'font-heading font-semibold text-navy-muted-foreground' : 'font-heading font-semibold text-muted-foreground'}>โปรจบใน</span>
       {/* Read once as a sentence; the ticking digits are not announced. */}
       <p className="sr-only">
         {left ? `เหลือเวลา ${left.days} วัน ${left.hours} ชั่วโมง ${left.minutes} นาที` : 'กำลังนับเวลาที่เหลือ'}
@@ -36,12 +36,12 @@ export default function SaleCountdown({ endsAt, tone = 'default' }: { endsAt: st
             key={key}
             className={tone === 'inverse'
               ? 'flex min-w-0 flex-1 flex-col items-center rounded-2xl bg-background/10 px-3 pt-2 pb-1.5 leading-none sm:min-w-19 sm:flex-none'
-              : 'flex min-w-0 flex-1 flex-col items-center rounded-2xl bg-navy px-3 pt-2 pb-1.5 leading-none text-background sm:min-w-19 sm:flex-none'}
+              : 'flex min-w-0 flex-1 flex-col items-center rounded-2xl bg-navy px-3 pt-2 pb-1.5 leading-none text-navy-foreground sm:min-w-19 sm:flex-none'}
           >
             <span className="font-heading text-2xl font-bold tabular-nums sm:text-3xl">
               {left ? String(left[key]).padStart(2, '0') : '--'}
             </span>
-            <span className={tone === 'inverse' ? 'mt-1 text-caption text-background/70' : 'mt-1 text-caption text-background/75'}>{label}</span>
+            <span className="mt-1 text-caption text-navy-muted-foreground">{label}</span>
           </li>
         ))}
       </ul>

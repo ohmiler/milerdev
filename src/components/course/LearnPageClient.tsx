@@ -624,7 +624,7 @@ export default function LearnPageClient({
                   className={cn(
                     'flex size-10 shrink-0 items-center justify-center rounded-full',
                     isCurrentCompleted
-                      ? 'bg-[var(--color-success-soft)] text-[var(--color-success-strong)]'
+                      ? 'bg-success-muted text-success'
                       : 'bg-secondary text-link',
                   )}
                   aria-hidden="true"
@@ -713,7 +713,7 @@ export default function LearnPageClient({
       <Sheet open={mobileCurriculumOpen} onOpenChange={setMobileCurriculumOpen}>
         <SheetContent
           side="left"
-          className="!w-[min(92vw,25rem)] p-0 sm:!max-w-[25rem]"
+          className="w-[min(92vw,25rem)]! p-0 sm:max-w-[25rem]!"
           onCloseAutoFocus={(event) => {
             if (!mobileCurriculumTriggerRef.current) return;
             event.preventDefault();

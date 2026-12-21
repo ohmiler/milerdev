@@ -71,7 +71,7 @@ export default function SaleHero({
                     return (
                       <Star
                         key={star}
-                        className={cn('size-4', filled ? 'fill-current text-[var(--color-warning-strong)]' : 'text-muted-foreground/50')}
+                        className={cn('size-4', filled ? 'fill-current text-warning' : 'text-muted-foreground/50')}
                         fill={filled ? 'currentColor' : 'none'}
                       />
                     );
@@ -86,7 +86,7 @@ export default function SaleHero({
         </div>
 
         {shownCovers.length > 0 ? (
-          <div className="relative rounded-2xl bg-navy p-4 text-background shadow-[var(--academy-shadow-card)] [background-image:radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--color-accent)_18%,transparent),transparent_58%)] sm:p-6">
+          <div className="relative rounded-2xl bg-navy p-4 text-navy-foreground shadow-[var(--academy-shadow-card)] [background-image:radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--color-accent)_18%,transparent),transparent_58%)] sm:p-6">
             {bundle?.savingsRegularFormatted ? (
               <p className="absolute -top-4 right-6 rounded-full bg-discount px-4.5 py-2 font-heading font-bold text-discount-foreground shadow-lg">
                 ประหยัด {bundle.savingsRegularFormatted}
@@ -103,8 +103,8 @@ export default function SaleHero({
                   <li
                     key={course.slug}
                     className={leadBento
-                      ? 'relative col-span-2 aspect-[21/9] overflow-hidden rounded-xl bg-navy-raised ring-1 ring-white/10'
-                      : 'relative aspect-video overflow-hidden rounded-xl bg-navy-raised ring-1 ring-white/10'}
+                      ? 'relative col-span-2 aspect-[21/9] overflow-hidden rounded-xl bg-navy-raised ring-1 ring-navy-border'
+                      : 'relative aspect-video overflow-hidden rounded-xl bg-navy-raised ring-1 ring-navy-border'}
                   >
                     {cover ? (
                       <CourseCoverImage cover={cover} alt={`ปกคอร์ส ${course.title}`} width={480} height={270} sizes="(min-width: 1024px) 15rem, 45vw" loading="eager" className="size-full object-cover" />
@@ -116,13 +116,13 @@ export default function SaleHero({
             {bundle ? (
               <div className="mt-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
                 <div>
-                  <p className="text-sm text-background/75">{bundle.title} · {bundle.courseCount} คอร์ส</p>
+                  <p className="text-sm text-navy-muted-foreground">{bundle.title} · {bundle.courseCount} คอร์ส</p>
                   <p className="font-heading text-4xl leading-none font-bold tabular-nums sm:text-5xl">{bundle.priceFormatted}</p>
                 </div>
-                {bundle.savingsRegularFormatted ? <p className="text-background/70 tabular-nums">ราคาปกติ <s>{bundle.separateRegularFormatted}</s></p> : null}
+                {bundle.savingsRegularFormatted ? <p className="text-navy-muted-foreground tabular-nums">ราคาปกติ <s>{bundle.separateRegularFormatted}</s></p> : null}
               </div>
             ) : (
-              <p className="mt-5 text-background/80"><Link href="/courses" className="font-semibold text-link-inverse underline-offset-4 hover:underline">ดูคอร์สทั้งหมด</Link></p>
+              <p className="mt-5 text-navy-muted-foreground"><Link href="/courses" className="font-semibold text-link-inverse underline-offset-4 hover:underline">ดูคอร์สทั้งหมด</Link></p>
             )}
           </div>
         ) : null}

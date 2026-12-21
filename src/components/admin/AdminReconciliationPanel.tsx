@@ -341,7 +341,7 @@ export default function AdminReconciliationPanel({
         ) : null}
 
         {message ? (
-          <Alert variant={message.type === 'error' ? 'destructive' : 'default'} className="mb-5">
+          <Alert variant={message.type === 'error' ? 'destructive' : 'success'} role={message.type === 'error' ? 'alert' : 'status'} className="mb-5">
             {message.type === 'error' ? <XCircle aria-hidden /> : <CheckCircle2 aria-hidden />}
             <AlertTitle>{message.type === 'error' ? 'ดำเนินการไม่สำเร็จ' : 'ดำเนินการสำเร็จ'}</AlertTitle>
             <AlertDescription>{message.text}</AlertDescription>

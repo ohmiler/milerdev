@@ -346,7 +346,7 @@ export default function AdminReportsPage() {
                   {data.revenueByCourse.map((course) => (
                     <TableRow key={course.courseId}>
                       <TableCell className="font-medium">{course.courseTitle || 'ไม่ระบุ'}</TableCell>
-                      <TableCell className="text-right font-semibold tabular-nums text-[var(--color-success-strong)]">
+                      <TableCell className="text-right font-semibold tabular-nums text-success">
                         {formatCurrency(course.revenue)}
                       </TableCell>
                       <TableCell className="text-right tabular-nums text-muted-foreground">
@@ -373,7 +373,7 @@ export default function AdminReportsPage() {
                   {data.revenueByBundle.map((bundle) => (
                     <TableRow key={bundle.bundleId}>
                       <TableCell className="font-medium">{bundle.bundleTitle || 'ไม่ระบุ'}</TableCell>
-                      <TableCell className="text-right font-semibold tabular-nums text-[var(--color-success-strong)]">
+                      <TableCell className="text-right font-semibold tabular-nums text-success">
                         {formatCurrency(bundle.revenue)}
                       </TableCell>
                       <TableCell className="text-right tabular-nums text-muted-foreground">

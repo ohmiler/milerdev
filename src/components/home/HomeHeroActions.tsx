@@ -65,7 +65,7 @@ export default function HomeHeroActions({
               <dd className="flex items-center gap-1.5 font-heading text-xl leading-tight font-bold tabular-nums sm:text-3xl">
                 {stat.value}
                 {stat.rated ? (
-                  <Star className="size-4 fill-current text-[var(--color-warning-strong)] sm:size-5" aria-hidden="true" />
+                  <Star className="size-4 fill-current text-warning sm:size-5" aria-hidden="true" />
                 ) : null}
               </dd>
             </div>

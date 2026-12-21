@@ -101,7 +101,7 @@ export default function CourseCard({
               <span className="inline-flex items-center gap-1.5"><BookOpen className="size-3.5" aria-hidden="true" />{lessonCount} บทเรียน</span>
               {durationText ? <span className="inline-flex items-center gap-1.5"><Clock3 className="size-3.5" aria-hidden="true" />{durationText}</span> : null}
               {instructorName ? <span className="basis-full">สอนโดย {instructorName}</span> : null}
-              {evidence.verifiedReview ? <span className="inline-flex items-center gap-1.5 tabular-nums"><Star className="size-3.5 fill-current text-[var(--color-warning-strong)]" aria-hidden="true" />{evidence.verifiedReview.average.toFixed(1)} · {evidence.verifiedReview.count} รีวิว</span> : null}
+              {evidence.verifiedReview ? <span className="inline-flex items-center gap-1.5 tabular-nums"><Star className="size-3.5 fill-current text-warning" aria-hidden="true" />{evidence.verifiedReview.average.toFixed(1)} · {evidence.verifiedReview.count} รีวิว</span> : null}
             </div>
             {hasFreePreview && freeLessonHref ? (
               <Link

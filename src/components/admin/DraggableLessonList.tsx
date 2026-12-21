@@ -336,7 +336,7 @@ function SortableItem({
                 {hasContent ? 'มีเนื้อหา' : 'ไม่มีเนื้อหา'}
               </span>
               {lesson.isFreePreview ? (
-                <span className="inline-flex items-center font-medium text-[var(--color-warning-strong)]">
+                <span className="inline-flex items-center font-medium text-warning">
                   บทเรียนทดลอง
                 </span>
               ) : null}

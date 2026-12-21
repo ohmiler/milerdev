@@ -177,7 +177,7 @@ export default function CourseLessonList({ lessons, courseSlug, isEnrolled = fal
                   <span
                     className={cn(
                       'grid size-10 shrink-0 place-items-center rounded-xl font-heading text-sm font-semibold tabular-nums',
-                      chapter.isWorkshop ? 'bg-navy text-background' : 'bg-secondary text-secondary-foreground',
+                      chapter.isWorkshop ? 'bg-navy text-navy-foreground' : 'bg-secondary text-secondary-foreground',
                     )}
                     aria-hidden="true"
                   >

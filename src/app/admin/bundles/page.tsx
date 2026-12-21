@@ -411,7 +411,7 @@ export default function AdminBundlesPage() {
                   />
                   <FieldDescription
                     className={cn(
-                      discountPercent > 0 && 'text-[var(--color-success-strong)]',
+                      discountPercent > 0 && 'text-success',
                       discountPercent < 0 && 'text-destructive',
                     )}
                   >

@@ -65,7 +65,7 @@ function RatingStars({ rating }: { rating: number }) {
         <Star
           key={score}
           aria-hidden
-          className={score <= rating ? 'size-3.5 fill-current text-[var(--color-warning-strong)]' : 'size-3.5 text-border'}
+          className={score <= rating ? 'size-3.5 fill-current text-warning' : 'size-3.5 text-border'}
         />
       ))}
     </span>

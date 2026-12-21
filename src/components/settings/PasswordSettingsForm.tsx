@@ -177,7 +177,7 @@ export default function PasswordSettingsForm({
         </AccordionTrigger>
         <AccordionContent>
           {success ? (
-            <Alert role="status">
+            <Alert variant="success" role="status">
               <CircleCheck aria-hidden="true" />
               <AlertTitle>เปลี่ยนรหัสผ่านสำเร็จ</AlertTitle>
               <AlertDescription>เซสชันเดิมถูกยกเลิก กรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่

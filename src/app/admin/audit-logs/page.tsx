@@ -240,7 +240,7 @@ export default function AdminAuditLogsPage() {
                         {log.oldValue ? (
                           <div>
                             <p className="mb-2 text-xs font-medium text-muted-foreground">ค่าเดิม</p>
-                            <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-lg border border-destructive/15 bg-[var(--color-error-soft)] p-3 text-xs leading-5 text-[var(--color-error-strong)]">
+                            <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-lg border border-destructive/15 bg-destructive-muted p-3 text-xs leading-5 text-destructive">
                               {log.oldValue}
                             </pre>
                           </div>
@@ -248,7 +248,7 @@ export default function AdminAuditLogsPage() {
                         {log.newValue ? (
                           <div>
                             <p className="mb-2 text-xs font-medium text-muted-foreground">ค่าใหม่</p>
-                            <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-lg border border-[var(--color-success)]/20 bg-[var(--color-success-soft)] p-3 text-xs leading-5 text-[var(--color-success-strong)]">
+                            <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-lg border border-success/20 bg-success-muted p-3 text-xs leading-5 text-success">
                               {log.newValue}
                             </pre>
                           </div>

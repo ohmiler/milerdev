@@ -386,7 +386,7 @@ describe('W2.3a Visual Restraint Rule #1, HomeReviews, CourseFit, hero tags, and
     );
     const indexBadge = within(rowContainer).getByText('01');
     expect(indexBadge.className).toContain('bg-navy/85');
-    expect(indexBadge.className).toContain('text-background');
+    expect(indexBadge.className).toContain('text-navy-foreground');
     expect(indexBadge.className).not.toContain('bg-slate-950');
   });
 
