@@ -86,6 +86,7 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
   const [slipPreview, setSlipPreview] = useState<string | null>(null);
   const [slipError, setSlipError] = useState<string | null>(null);
   const [dragActive, setDragActive] = useState(false);
+  const [showResumeQr, setShowResumeQr] = useState(false);
   const busyRef = useRef(false);
   const reviewRequest = useRef(0);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -130,7 +131,14 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
       if (signal.aborted) return;
       const secondsLeft = remainingSecondsUntil(p.attempt.expiresAt);
       setRemainingSeconds(secondsLeft);
-      setIntent({ paymentId: p.attempt.id, amount: Number(p.quote.amountDue), itemTitle: p.target.title || 'รายการเดิม', expiresAt: p.attempt.expiresAt });
+      setIntent({
+        paymentId: p.attempt.id,
+        amount: Number(p.quote.amountDue),
+        itemTitle: p.target.title || 'รายการเดิม',
+        expiresAt: p.attempt.expiresAt,
+        promptpayQr: typeof data.promptpayQr === 'string' ? data.promptpayQr : null,
+      });
+      setShowResumeQr(false);
       setExpired(secondsLeft <= 0);
       setPresentation(p);
       setUncertain(!data.canSubmitSlip);
@@ -188,6 +196,7 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
     setSlipFile(null);
     setSlipPreview(null);
     setDragActive(false);
+    setShowResumeQr(false);
     setResumeChecked(false);
     onClose();
   };
@@ -378,9 +387,10 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
   const isExpired = expired;
   const showRecoveryActions = verifying || isUncertain || isExpired || hasSubmittedSlip;
   const canChangeMethod = Boolean(intent) && !resumePaymentId && !verifying && !isUncertain && !slipFile && !isExpired && !hasSubmittedSlip && !busy;
-  const bankName = process.env.NEXT_PUBLIC_BANK_NAME || 'กสิกรไทย (KBank)';
-  const bankAccount = process.env.NEXT_PUBLIC_BANK_ACCOUNT || 'xxx-x-xxxxx-x';
-  const bankAccountName = process.env.NEXT_PUBLIC_BANK_ACCOUNT_NAME || 'MilerDev';
+  const bankName = process.env.NEXT_PUBLIC_BANK_NAME?.trim() || 'กสิกรไทย (KBank)';
+  const rawBankAccount = process.env.NEXT_PUBLIC_BANK_ACCOUNT?.trim() || '';
+  const bankAccount = rawBankAccount && !/^x+(?:-x+)*$/i.test(rawBankAccount) ? rawBankAccount : null;
+  const bankAccountName = process.env.NEXT_PUBLIC_BANK_ACCOUNT_NAME?.trim() || 'MilerDev';
 
   const copyValue = async (field: CopyField, value: string) => {
     try {
@@ -528,11 +538,34 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
               ) : null}
               {!isExpired && !isUncertain ? (
                 <>
-                  {resumePaymentId ? null : intent.promptpayQr ? <figure className="flex flex-col items-center gap-2">
+                  {resumePaymentId ? (
+                    intent.promptpayQr ? (
+                      <div className="flex flex-col gap-3">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="self-start"
+                          aria-expanded={showResumeQr}
+                          onClick={() => setShowResumeQr((visible) => !visible)}
+                        >
+                          <QrCode data-icon="inline-start" aria-hidden="true" />
+                          {showResumeQr ? 'ซ่อน QR พร้อมเพย์ของรายการนี้' : 'ยังไม่ได้โอนเงิน? ดู QR พร้อมเพย์ของรายการเดิมนี้'}
+                        </Button>
+                        {showResumeQr ? (
+                          <figure className="flex flex-col items-center gap-2 rounded-xl border bg-background p-3">
+                            <Image src={intent.promptpayQr} alt={`QR พร้อมเพย์ ยอด ${formatOrderAmount(intent.amount)}`} width={240} height={240} unoptimized className="aspect-square h-auto w-full max-w-60 rounded-md bg-white p-2 shadow-sm ring-1 ring-border" />
+                            <figcaption className="text-center text-sm text-muted-foreground">หากโอนเงินแล้วให้ข้ามไปแนบสลิปด้านล่าง อย่าโอนซ้ำ</figcaption>
+                            <Button asChild variant="outline" size="sm"><a href={intent.promptpayQr} download={`milerdev-promptpay-${intent.paymentId.slice(0, 8)}.png`}>บันทึกรูป QR</a></Button>
+                          </figure>
+                        ) : null}
+                      </div>
+                    ) : null
+                  ) : intent.promptpayQr ? <figure className="flex flex-col items-center gap-2">
                     <Image src={intent.promptpayQr} alt={`QR พร้อมเพย์ ยอด ${formatOrderAmount(intent.amount)}`} width={240} height={240} unoptimized className="aspect-square h-auto w-full max-w-60 rounded-md bg-white p-2 shadow-sm ring-1 ring-border" />
                     <figcaption className="text-center text-sm text-muted-foreground">สแกนด้วยแอปธนาคาร ยอดเงินใส่ไว้ให้แล้ว ถ้าจ่ายด้วยมือถือเครื่องนี้ ให้บันทึกรูปแล้วเปิดจากแอปธนาคาร</figcaption>
                     <Button asChild variant="outline" size="sm"><a href={intent.promptpayQr} download={`milerdev-promptpay-${intent.paymentId.slice(0, 8)}.png`}>บันทึกรูป QR</a></Button>
-                  </figure> : <dl className="grid gap-2.5 rounded-xl border bg-background p-3 text-sm tabular-nums [&>div]:flex [&>div]:flex-wrap [&>div]:items-center [&>div]:justify-between [&>div]:gap-2 [&_dd]:break-words">
+                  </figure> : bankAccount ? <dl className="grid gap-2.5 rounded-xl border bg-background p-3 text-sm tabular-nums [&>div]:flex [&>div]:flex-wrap [&>div]:items-center [&>div]:justify-between [&>div]:gap-2 [&_dd]:break-words">
                     <div><dt className="text-muted-foreground">ธนาคาร</dt><dd>{bankName}</dd></div>
                     <div>
                       <dt className="text-muted-foreground">เลขบัญชี</dt>
@@ -552,7 +585,14 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
                       </dd>
                     </div>
                     <div><dt className="text-muted-foreground">ชื่อบัญชี</dt><dd>{bankAccountName}</dd></div>
-                  </dl>}
+                  </dl> : (
+                    <Alert variant="destructive">
+                      <AlertTitle>ยังไม่พร้อมแสดงรายละเอียดโอนพร้อมเพย์</AlertTitle>
+                      <AlertDescription>
+                        ระบบยังไม่พบ QR พร้อมเพย์หรือเลขบัญชีรับโอน กรุณาเปลี่ยนไปชำระด้วยบัตรเครดิต / เดบิต หรือติดต่อทีมพร้อมเลขอ้างอิงด้านบน
+                      </AlertDescription>
+                    </Alert>
+                  )}
                   <p className="text-sm text-muted-foreground">แนบเฉพาะสลิปของรายการนี้ สลิปมีข้อมูลส่วนบุคคลและจะส่งให้ผู้ให้บริการตรวจสอบการโอนเงิน กรุณาอย่าส่งเอกสารอื่นหรือข้อมูลที่ไม่เกี่ยวข้อง</p>
                   <Field data-invalid={Boolean(slipError) || undefined}>
                     <FieldLabel htmlFor={slipId}>แนบสลิปการโอนเงิน</FieldLabel>
@@ -574,7 +614,7 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
                         {slipFile ? `เปลี่ยนรูปสลิป (${slipFile.name})` : 'แตะเพื่อเลือกรูปสลิป หรือลากไฟล์มาวาง'}
                       </span>
                       <span id={`${slipId}-hint`} className="text-caption text-muted-foreground">
-                        {intent.promptpayQr && !resumePaymentId ? 'ใช้สลิปที่แอปธนาคารออกให้หลังโอน ไม่ใช่รูป QR ด้านบน' : 'ใช้สลิปที่แอปธนาคารออกให้หลังโอน'} · JPG, PNG, WEBP ไม่เกิน 5MB
+                        {intent.promptpayQr && (!resumePaymentId || showResumeQr) ? 'ใช้สลิปที่แอปธนาคารออกให้หลังโอน ไม่ใช่รูป QR ด้านบน' : 'ใช้สลิปที่แอปธนาคารออกให้หลังโอน'} · JPG, PNG, WEBP ไม่เกิน 5MB
                       </span>
                       <input
                         ref={fileRef}

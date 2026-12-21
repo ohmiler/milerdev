@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createAuthClient } from 'better-auth/react';
 import type { AppSession } from '@/lib/auth/types';
 
@@ -25,19 +25,29 @@ function notifySessionListeners() {
     }
 }
 
-async function fetchCurrentSession(): Promise<AppSession | null> {
+type SessionFetchResult =
+    | { ok: true; session: AppSession | null }
+    | { ok: false };
+
+async function fetchCurrentSessionResult(): Promise<SessionFetchResult> {
     try {
         const response = await fetch('/api/auth/session', {
             method: 'GET',
             credentials: 'same-origin',
             cache: 'no-store',
         });
-        if (!response.ok) return null;
+        if (response.status === 401) return { ok: true, session: null };
+        if (!response.ok) return { ok: false };
         const data = (await response.json()) as AppSession | null;
-        return data?.user?.id ? data : null;
+        return { ok: true, session: data?.user?.id ? data : null };
     } catch {
-        return null;
+        return { ok: false };
     }
+}
+
+async function fetchCurrentSession(): Promise<AppSession | null> {
+    const result = await fetchCurrentSessionResult();
+    return result.ok ? result.session : null;
 }
 
 export function SessionProvider({
@@ -55,21 +65,35 @@ export function SessionProvider({
                 ? 'authenticated'
                 : 'unauthenticated'
     );
+    const dataRef = useRef<AppSession | null>(data);
+    useEffect(() => {
+        dataRef.current = data;
+    }, [data]);
+
+    const applySessionResult = useCallback((result: SessionFetchResult): AppSession | null => {
+        if (!result.ok) {
+            // Preserve the last confirmed session across transient 5xx/offline blips
+            // (for example, returning from a mobile banking app on window.focus).
+            setStatus((current) => (current === 'loading' ? 'unauthenticated' : current));
+            return dataRef.current;
+        }
+        dataRef.current = result.session;
+        setData(result.session);
+        setStatus(result.session?.user?.id ? 'authenticated' : 'unauthenticated');
+        return result.session;
+    }, []);
 
     const refresh = useCallback(async () => {
-        const next = await fetchCurrentSession();
-        setData(next);
-        setStatus(next?.user?.id ? 'authenticated' : 'unauthenticated');
-        return next;
-    }, []);
+        const result = await fetchCurrentSessionResult();
+        return applySessionResult(result);
+    }, [applySessionResult]);
 
     useEffect(() => {
         let active = true;
         const sync = () => {
-            void fetchCurrentSession().then((next) => {
+            void fetchCurrentSessionResult().then((result) => {
                 if (!active) return;
-                setData(next);
-                setStatus(next?.user?.id ? 'authenticated' : 'unauthenticated');
+                applySessionResult(result);
             });
         };
 
@@ -83,7 +107,7 @@ export function SessionProvider({
             sessionListeners.delete(sync);
             window.removeEventListener('focus', sync);
         };
-    }, [initialSession]);
+    }, [initialSession, applySessionResult]);
 
     return (
         <SessionContext.Provider value={{ data, status, update: refresh }}>
@@ -119,10 +143,14 @@ export async function signIn(
 ): Promise<SignInResult | undefined> {
     if (provider === 'google') {
         const callbackURL = options?.callbackUrl || '/dashboard';
+        const errorCallbackURL =
+            callbackURL && callbackURL !== '/dashboard' && callbackURL.startsWith('/') && !callbackURL.startsWith('//')
+                ? `/login?callbackUrl=${encodeURIComponent(callbackURL)}`
+                : '/login';
         const result = await authClient.signIn.social({
             provider: 'google',
             callbackURL,
-            errorCallbackURL: `/login?error=OAuthAccountNotLinked`,
+            errorCallbackURL,
         });
         if (result?.error) {
             return {

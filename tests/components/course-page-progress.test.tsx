@@ -14,7 +14,7 @@ import { deriveCourseDecisionFacts } from '@/lib/commerce/course-decision-facts'
 const decisionFacts = deriveCourseDecisionFacts({ slug: 'html-css', regularPrice: 990, lessonCount: 12 }, { now: new Date('2026-09-01T05:00:00Z') });
 
 function answer(body: unknown) {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ json: () => Promise.resolve(body) }));
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve(body) }));
 }
 
 function coursePage() {

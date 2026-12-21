@@ -6,6 +6,9 @@ vi.mock('@/lib/auth/rate-limit', () => ({
   authRateLimitUnavailableResponse: () => new Response(JSON.stringify({ error: 'Service temporarily unavailable.' }), { status: 503 }),
 }));
 vi.mock('@/lib/error-handler', () => ({ logError: vi.fn() }));
+vi.mock('@/lib/commerce/promptpay-presentation', () => ({
+  loadPromptPayPresentation: vi.fn(),
+}));
 vi.mock('@/lib/security/rate-limit', () => ({
   checkRateLimit: vi.fn(() => ({ success: true, resetTime: Date.now() + 60_000 })),
   rateLimits: { sensitive: { maxRequests: 10, windowMs: 60_000 } },
@@ -47,6 +50,7 @@ vi.mock('@/lib/db', () => ({
 }));
 
 import { auth } from '@/lib/auth';
+import { loadPromptPayPresentation } from '@/lib/commerce/promptpay-presentation';
 import { buildPromptPayPayload } from '@/lib/commerce/promptpay-qr';
 import { logError } from '@/lib/error-handler';
 import { assertPromptPayIntentClaim, PROMPTPAY_INTENT_TTL_MS, type PromptPayIntentRecord } from '@/lib/commerce/promptpay-intent';
@@ -237,5 +241,33 @@ describe('PromptPay intent creation boundary', () => {
 
     expect(response.status).toBe(400);
     expect(inserted).toHaveLength(0);
+  });
+
+  it('includes deterministic promptpayQr on GET only when the attempt can still submit a slip', async () => {
+    vi.stubEnv('PROMPTPAY_ID', '0812345678');
+    vi.mocked(loadPromptPayPresentation)
+      .mockResolvedValueOnce({
+        canSubmitSlip: true,
+        presentation: {
+          quote: { amountDue: '990.00', amountFormatted: '฿990.00', currency: 'THB' },
+        },
+      } as never)
+      .mockResolvedValueOnce({
+        canSubmitSlip: false,
+        presentation: {
+          quote: { amountDue: '990.00', amountFormatted: '฿990.00', currency: 'THB' },
+        },
+      } as never);
+
+    const { GET } = await import('@/app/api/promptpay/intents/route');
+    const claimableResponse = await GET(new Request('http://localhost/api/promptpay/intents?paymentId=pay-1'));
+    expect(claimableResponse.status).toBe(200);
+    const claimableBody = await claimableResponse.json();
+    expect(claimableBody.promptpayQr).toMatch(/^data:image\/png;base64,/);
+
+    const lockedResponse = await GET(new Request('http://localhost/api/promptpay/intents?paymentId=pay-1'));
+    expect(lockedResponse.status).toBe(200);
+    const lockedBody = await lockedResponse.json();
+    expect(lockedBody.promptpayQr).toBeNull();
   });
 });

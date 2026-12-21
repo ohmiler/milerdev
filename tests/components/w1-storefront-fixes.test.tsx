@@ -304,7 +304,7 @@ describe('W1.2 storefront visual and layout fixes', () => {
         'fetch',
         vi.fn().mockImplementation(
           () => new Promise((resolve) => {
-            resolveCheck = (body) => resolve({ json: () => Promise.resolve(body) });
+            resolveCheck = (body) => resolve({ ok: true, json: () => Promise.resolve(body) });
           }),
         ),
       );
@@ -342,6 +342,7 @@ describe('W1.2 storefront visual and layout fixes', () => {
       vi.stubGlobal(
         'fetch',
         vi.fn().mockResolvedValue({
+          ok: true,
           json: () => Promise.resolve({ enrolled: false, authenticated: true, learning: null }),
         }),
       );

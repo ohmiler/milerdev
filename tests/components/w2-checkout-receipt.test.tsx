@@ -69,6 +69,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   window.history.replaceState({}, '', '/');
 });
 
@@ -229,6 +230,7 @@ describe('W2.1 CheckoutDialog ergonomics, countdown, copy, and guarded method sw
         ),
     );
     const user = userEvent.setup();
+    vi.stubEnv('NEXT_PUBLIC_BANK_ACCOUNT', '123-4-56789-0');
     const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
     render(
       <CheckoutDialog
@@ -251,7 +253,7 @@ describe('W2.1 CheckoutDialog ergonomics, countdown, copy, and guarded method sw
     expect(writeText).toHaveBeenLastCalledWith('pay-copy-99');
 
     await user.click(screen.getByRole('button', { name: 'คัดลอกเลขบัญชี' }));
-    expect(writeText).toHaveBeenLastCalledWith(process.env.NEXT_PUBLIC_BANK_ACCOUNT || 'xxx-x-xxxxx-x');
+    expect(writeText).toHaveBeenLastCalledWith('123-4-56789-0');
   });
 
   it('renders a live MM:SS countdown that ticks down and expires at zero', async () => {
