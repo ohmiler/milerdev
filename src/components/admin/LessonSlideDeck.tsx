@@ -298,7 +298,7 @@ export default function LessonSlideDeck({ lessonId }: LessonSlideDeckProps) {
     );
   }
 
-  const progressPercent = slides.length > 1 ? Math.round((safeIndex / (slides.length - 1)) * 100) : 100;
+  const progressPercent = slides.length > 0 ? Math.round(((safeIndex + 1) / slides.length) * 100) : 100;
 
   return (
     <div

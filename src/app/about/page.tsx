@@ -87,13 +87,14 @@ export default async function AboutPage() {
           <div className={'container grid gap-8 lg:grid-cols-[.8fr_1.2fr] lg:items-center lg:gap-16'}>
             <figure className={'m-0'}>
               <Image
-                className={'aspect-[4/5] w-full max-w-md rounded-3xl object-cover object-[50%_28%] shadow-[var(--academy-shadow-card)]'}
+                className={'aspect-[4/5] w-full max-w-md rounded-3xl object-cover object-[50%_14%] shadow-[var(--academy-shadow-card)]'}
                 src={FOUNDER.photo}
                 alt={`${FOUNDER.name} ${FOUNDER.role}`}
                 width={1024}
                 height={768}
                 sizes={'(max-width: 1023px) 100vw, 40vw'}
                 preload
+                fetchPriority={'high'}
               />
             </figure>
             <div className={'flex flex-col gap-6'}>
@@ -222,15 +223,16 @@ export default async function AboutPage() {
 
         <section className={'pb-14 sm:pb-20'} aria-labelledby={'about-cta-title'}>
           <div className={'container'}>
-            <div className={'grid gap-6 rounded-3xl border bg-card p-6 shadow-[var(--academy-shadow-card)] sm:p-10 md:grid-cols-[1fr_auto] md:items-end'}>
+            <div className={'grid gap-6 rounded-3xl bg-navy p-6 text-navy-foreground shadow-[var(--academy-shadow-card)] [background-image:radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--color-accent)_18%,transparent),transparent_58%)] sm:p-10 md:grid-cols-[1fr_auto] md:items-end'}>
               <SectionHeader
                 id={'about-cta-title'}
+                tone={'inverse'}
                 title={'เลือกทักษะที่อยากพัฒนา แล้วเริ่มสร้างโปรเจกต์แรก'}
                 description={'ดูรายละเอียด ผลลัพธ์ และเนื้อหาของแต่ละคอร์สก่อนตัดสินใจเรียน'}
               />
               <div className={'flex flex-wrap gap-3'}>
-                <Button asChild><Link href={'/courses'}>ดูคอร์สทั้งหมด <ArrowRight data-icon={'inline-end'} aria-hidden={'true'} /></Link></Button>
-                <Button variant={'outline'} asChild><Link href={'/contact'}>ติดต่อ MilerDev</Link></Button>
+                <Button asChild variant={'hero'}><Link href={'/courses'}>ดูคอร์สทั้งหมด <ArrowRight data-icon={'inline-end'} aria-hidden={'true'} /></Link></Button>
+                <Button variant={'inverseOutline'} asChild><Link href={'/contact'}>ติดต่อ MilerDev</Link></Button>
               </div>
             </div>
           </div>

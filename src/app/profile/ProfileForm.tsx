@@ -82,6 +82,7 @@ export default function ProfileForm({ user }: { user: User }) {
             ref={nameInput}
             id="profile-name"
             name="name"
+            className="max-w-md"
             disabled={isSubmitting}
             maxLength={PROFILE_NAME_MAX_LENGTH}
             aria-invalid={Boolean(validationError) || undefined}

@@ -18,7 +18,6 @@ import {
   AdminPendingLabel,
   AdminSection,
   AdminStatusBadge,
-  type AdminTone,
 } from '@/components/admin/ui/AdminOperations';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -39,6 +38,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { showToast } from '@/components/ui/Toast';
+import {
+  ADMIN_PAYMENT_STATUS_MAP,
+  getAdminPaymentStatusPresentation,
+} from '@/lib/admin/payment-status';
 import { loadErrorMessage, useLoad } from '@/lib/hooks/use-load';
 import { toSafeHttpsUrl } from '@/lib/url';
 
@@ -81,11 +84,11 @@ type PaymentTab = 'all' | 'reconciliation';
 type StatusIntent = { payment: Payment; newStatus: Payment['status'] } | null;
 
 const statusText: Record<Payment['status'], string> = {
-  pending: 'รอดำเนินการ',
-  completed: 'สำเร็จ',
-  failed: 'ล้มเหลว',
-  refunded: 'คืนเงิน',
-  verifying: 'กำลังตรวจสอบ',
+  pending: ADMIN_PAYMENT_STATUS_MAP.pending.label,
+  completed: ADMIN_PAYMENT_STATUS_MAP.completed.label,
+  failed: ADMIN_PAYMENT_STATUS_MAP.failed.label,
+  refunded: ADMIN_PAYMENT_STATUS_MAP.refunded.label,
+  verifying: ADMIN_PAYMENT_STATUS_MAP.verifying.label,
 };
 
 // The manual transitions an admin may start from each row; the server still enforces its own rules.
@@ -260,7 +263,7 @@ export default function AdminPaymentsPage() {
     minute: '2-digit',
   });
   const formatCurrency = (amount: string | number) => new Intl.NumberFormat('th-TH', { style: 'currency', currency: 'THB' }).format(parseFloat(String(amount)));
-  const statusTone = (status: Payment['status']): AdminTone => status === 'completed' ? 'success' : status === 'failed' ? 'danger' : status === 'pending' || status === 'verifying' ? 'warning' : 'info';
+  const statusTone = (status: Payment['status']) => getAdminPaymentStatusPresentation(status).tone;
 
   return (
     <div className="mx-auto grid w-full max-w-7xl gap-6">

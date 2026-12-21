@@ -33,7 +33,7 @@ export default function HomeBundleOffer({
     <Card
       role="group"
       aria-labelledby="home-bundle-title"
-      className="grid gap-0 border-0 bg-navy py-0 text-navy-foreground shadow-[var(--academy-shadow-card)] [background-image:radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--color-accent)_16%,transparent),transparent_58%)] md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]"
+      className="grid gap-0 border-0 bg-navy py-0 text-navy-foreground shadow-[var(--academy-shadow-card)] [background-image:radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--color-accent)_16%,transparent),transparent_58%)] lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]"
     >
       <div className="flex flex-col items-start gap-4 p-7 sm:p-10">
         <div className="flex flex-wrap items-center gap-2">
@@ -68,7 +68,7 @@ export default function HomeBundleOffer({
 
       <div
         className={cn(
-          'grid content-center gap-3 border-t border-navy-border bg-navy-raised/80 p-5 sm:p-7 md:border-t-0 md:border-l',
+          'grid content-center gap-3 border-t border-navy-border bg-navy-raised/80 p-5 sm:p-7 lg:border-t-0 lg:border-l',
           shownCourses.length === 1 ? 'grid-cols-1' : 'grid-cols-2',
         )}
         aria-hidden="true"

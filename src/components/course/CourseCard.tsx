@@ -72,7 +72,7 @@ export default function CourseCard({
                   width={640}
                   height={360}
                   sizes="(min-width: 1280px) 33vw, (min-width: 768px) 50vw, 100vw"
-                  priority={eager}
+                  preload={eager}
                   loading={eager ? 'eager' : undefined}
                   fetchPriority={eager ? 'high' : undefined}
                   className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transform-none"
@@ -97,7 +97,7 @@ export default function CourseCard({
               </Link>
             </h3>
             {outcomes?.length ? <ul className="mt-4 flex flex-col gap-2 text-sm leading-6 text-muted-foreground">{outcomes.map((outcome) => <li key={outcome} className="flex gap-2"><span className="text-link" aria-hidden="true">✓</span>{outcome}</li>)}</ul> : description ? <p className="mt-3 line-clamp-3 text-sm leading-6 text-muted-foreground">{getExcerpt(description, 120)}</p> : null}
-            <div className="mt-auto flex flex-wrap gap-x-4 gap-y-2 pt-5 text-caption text-muted-foreground">
+            <div className="flex flex-wrap gap-x-4 gap-y-2 pt-5 text-caption text-muted-foreground">
               <span className="inline-flex items-center gap-1.5"><BookOpen className="size-3.5" aria-hidden="true" />{lessonCount} บทเรียน</span>
               {durationText ? <span className="inline-flex items-center gap-1.5"><Clock3 className="size-3.5" aria-hidden="true" />{durationText}</span> : null}
               {instructorName ? <span className="basis-full">สอนโดย {instructorName}</span> : null}
@@ -116,7 +116,7 @@ export default function CourseCard({
             ) : null}
           </CardContent>
 
-          <CardFooter className="mt-5 flex-wrap justify-between gap-x-4 gap-y-3 border-t px-5 py-5 sm:px-6">
+          <CardFooter className="mt-auto flex-wrap justify-between gap-x-4 gap-y-3 border-t px-5 py-5 sm:px-6">
             {decisionFacts.readiness === 'preparing' ? (
               <strong className="text-sm text-muted-foreground">ยังไม่เปิดลงทะเบียน</strong>
             ) : (

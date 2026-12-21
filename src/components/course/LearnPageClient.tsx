@@ -714,6 +714,12 @@ export default function LearnPageClient({
         <SheetContent
           side="left"
           className="w-[min(92vw,25rem)]! p-0 sm:max-w-[25rem]!"
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            const sheet = event.currentTarget as HTMLElement | null;
+            const target = sheet?.querySelector<HTMLElement>('[aria-current="page"], [data-slot="sheet-close"]');
+            target?.focus();
+          }}
           onCloseAutoFocus={(event) => {
             if (!mobileCurriculumTriggerRef.current) return;
             event.preventDefault();

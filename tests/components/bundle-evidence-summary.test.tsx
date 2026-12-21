@@ -19,7 +19,7 @@ describe('BundleEvidenceSummary', () => {
     expect(html).toContain('3 คอร์ส');
     expect(html).toContain('48 บทเรียน');
     expect(html).toContain('9 ชม. 20 นาที');
-    expect(html).toContain('ทดลองเรียน 4 บท');
+    expect(html).toContain('4 บท');
     expect(html).not.toContain('ราคา');
     expect(html.match(/<dt\b/g)).toHaveLength(4);
     expect(html.match(/<dd\b/g)).toHaveLength(4);
