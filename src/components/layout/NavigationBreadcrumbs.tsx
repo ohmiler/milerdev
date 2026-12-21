@@ -34,7 +34,7 @@ export default function NavigationBreadcrumbs({
               <BreadcrumbItem className={cn(isCurrent ? 'min-w-0' : 'shrink-0 whitespace-nowrap')}>
                 {item.href && !isCurrent ? (
                   <BreadcrumbLink asChild>
-                    <Link href={item.href}>{item.label}</Link>
+                    <Link className="inline-flex min-h-7 items-center" href={item.href}>{item.label}</Link>
                   </BreadcrumbLink>
                 ) : (
                   <BreadcrumbPage className="truncate">{item.label}</BreadcrumbPage>

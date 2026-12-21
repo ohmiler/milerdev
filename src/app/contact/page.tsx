@@ -57,7 +57,7 @@ export default async function ContactPage({
             <Card className="shadow-[var(--academy-shadow-card)]">
               <CardHeader><CardTitle className="text-2xl sm:text-3xl"><h2 id="contact-form-title">ส่งข้อความถึงทีม</h2></CardTitle><p className="text-sm leading-6 text-muted-foreground">ทีมจะใช้ข้อมูลนี้เพื่อตอบกลับคำถามของคุณเท่านั้น</p></CardHeader>
               <CardContent className={'flex flex-col gap-5'}>
-                <Button asChild variant={'link'} className={'h-auto w-fit justify-start px-0 py-0'}>
+                <Button asChild variant={'link'} className={'h-auto min-h-8 w-fit justify-start px-0 py-1'}>
                   <Link href={'/faq'}>ลองดูคำถามที่พบบ่อยก่อน</Link>
                 </Button>
                 <ContactForm

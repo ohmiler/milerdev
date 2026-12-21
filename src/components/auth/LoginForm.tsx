@@ -202,7 +202,7 @@ export default function LoginForm({
             invalid={Boolean(passwordError)}
             error={passwordError ? { id: 'login-password-error', message: passwordError } : undefined}
             trailing={(
-              <Link className="text-caption font-semibold text-link underline underline-offset-4" href={forgotPasswordHref}>
+              <Link className="inline-flex min-h-7 items-center text-caption font-semibold text-link underline underline-offset-4" href={forgotPasswordHref}>
                 ลืมรหัสผ่าน?
               </Link>
             )}

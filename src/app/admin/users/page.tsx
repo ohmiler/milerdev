@@ -429,7 +429,7 @@ export default function AdminUsersPage() {
             <Table className={adminStackedTableClass}>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-10"><Checkbox checked={selectedUsers.length === users.length && users.length > 0} onCheckedChange={toggleSelectAll} aria-label="เลือกผู้ใช้ทั้งหมดในหน้านี้" /></TableHead>
+                  <TableHead className="w-10"><label htmlFor="select-all-users" className="inline-flex size-8 cursor-pointer items-center justify-center"><Checkbox id="select-all-users" checked={selectedUsers.length === users.length && users.length > 0} onCheckedChange={toggleSelectAll} aria-label="เลือกผู้ใช้ทั้งหมดในหน้านี้" /></label></TableHead>
                   <TableHead>ผู้ใช้</TableHead>
                   <TableHead>บทบาท</TableHead>
                   <TableHead>สถานะ</TableHead>
@@ -441,7 +441,7 @@ export default function AdminUsersPage() {
               <TableBody>
                 {users.map((user) => (
                   <TableRow key={user.id} className={user.lifecycleStatus === 'inactive' ? 'opacity-65' : selectedUsers.includes(user.id) ? 'bg-muted/50' : undefined}>
-                    <TableCell className="max-md:absolute max-md:top-4 max-md:right-4"><Checkbox checked={selectedUsers.includes(user.id)} onCheckedChange={() => toggleSelectUser(user.id)} aria-label={`เลือก ${user.name || user.email}`} /></TableCell>
+                    <TableCell className="max-md:absolute max-md:top-3 max-md:right-3"><label htmlFor={`select-user-${user.id}`} className="inline-flex size-8 cursor-pointer items-center justify-center"><Checkbox id={`select-user-${user.id}`} checked={selectedUsers.includes(user.id)} onCheckedChange={() => toggleSelectUser(user.id)} aria-label={`เลือก ${user.name || user.email}`} /></label></TableCell>
                     <TableCell className="max-md:col-span-2">
                       {/* Keep the name clear of the card's corner checkbox; the stacked card zeroes cell padding. */}
                       <div className="flex items-center gap-3 max-md:pr-10">

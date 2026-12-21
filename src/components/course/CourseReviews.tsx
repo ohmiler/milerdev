@@ -231,7 +231,7 @@ export default function CourseReviews({ courseSlug, isEnrolled, initialStats = n
                   rating: filterRating === star ? null : star,
                   page: 1,
                 })}
-                className="grid h-auto grid-cols-[1rem_1rem_minmax(0,1fr)_2rem] justify-normal gap-2 px-1 tabular-nums transition-opacity data-[muted=true]:opacity-45 aria-pressed:bg-secondary/60"
+                className="grid h-auto min-h-8 grid-cols-[1rem_1rem_minmax(0,1fr)_2rem] items-center justify-normal gap-2 px-1 py-1 tabular-nums transition-opacity data-[muted=true]:opacity-45 aria-pressed:bg-secondary/60"
                 data-muted={Boolean(filterRating && filterRating !== star)}
                 aria-pressed={filterRating === star}
               >
