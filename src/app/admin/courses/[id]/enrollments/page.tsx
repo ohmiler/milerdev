@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { requireAdminPage } from '@/lib/auth/admin-page';
 import { db } from '@/lib/db';
 import { courses, enrollments, users, lessonProgress, lessons } from '@/lib/db/schema';
@@ -9,6 +10,10 @@ import {
 } from '@/components/admin/CourseEnrollmentsView';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'ผู้เรียนในคอร์ส',
+};
 
 interface PageProps {
   params: Promise<{ id: string }>;

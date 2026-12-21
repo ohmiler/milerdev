@@ -7,6 +7,7 @@ import {
   Eye,
   EyeOff,
   GitBranch,
+  Keyboard,
   Maximize2,
   Minimize2,
   Moon,
@@ -19,7 +20,9 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { AdminErrorState, AdminLoadingState } from '@/components/admin/ui/AdminOperations';
+import SkipToMainContent from '@/components/layout/SkipToMainContent';
 import { Button } from '@/components/ui/button';
+import { MAIN_CONTENT_ID } from '@/lib/navigation-model';
 import {
   openTeachingSyncChannel,
   resolveSyncedSlideIndex,
@@ -69,6 +72,7 @@ export default function LessonSlideDeck({ lessonId }: LessonSlideDeckProps) {
   const [showCodeOnSlide, setShowCodeOnSlide] = useState(false);
   const [hideHud, setHideHud] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [shortcutsEnabled, setShortcutsEnabled] = useState(true);
   const syncChannelRef = useRef<ReturnType<typeof openTeachingSyncChannel> | null>(null);
 
   const guideUrl = `/api/admin/lessons/${lessonId}/teaching-guide`;
@@ -185,21 +189,51 @@ export default function LessonSlideDeck({ lessonId }: LessonSlideDeckProps) {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      const isInteractiveControl = Boolean(
+        target?.closest('button, a, summary, [role="button"], [role="link"], [role="checkbox"], [role="switch"]'),
+      );
+
       if (
         event.key === 'ArrowRight' ||
         event.key === 'ArrowDown' ||
-        event.key === 'PageDown' ||
-        event.key === ' '
+        event.key === 'PageDown'
       ) {
         event.preventDefault();
         goSlide(1);
-      } else if (
+        return;
+      }
+      if (
         event.key === 'ArrowLeft' ||
         event.key === 'ArrowUp' ||
         event.key === 'PageUp'
       ) {
         event.preventDefault();
         goSlide(-1);
+        return;
+      }
+
+      if (!shortcutsEnabled) {
+        return;
+      }
+
+      if (event.key === ' ' && !isInteractiveControl) {
+        event.preventDefault();
+        goSlide(1);
       } else if (event.key === 'h' || event.key === 'H') {
         event.preventDefault();
         setHideHud((prev) => !prev);
@@ -226,19 +260,27 @@ export default function LessonSlideDeck({ lessonId }: LessonSlideDeckProps) {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [goSlide, lessonId, toggleFullscreen]);
+  }, [goSlide, lessonId, shortcutsEnabled, toggleFullscreen]);
 
   if (loading) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-background p-6">
+      <main
+        id={MAIN_CONTENT_ID}
+        tabIndex={-1}
+        className="fixed inset-0 z-50 flex items-center justify-center bg-background p-6 focus:outline-none"
+      >
         <AdminLoadingState title="กำลังเตรียมสไลด์บทเรียน" />
-      </div>
+      </main>
     );
   }
 
   if (error || !lesson || !currentSlide) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-background p-6">
+      <main
+        id={MAIN_CONTENT_ID}
+        tabIndex={-1}
+        className="fixed inset-0 z-50 flex items-center justify-center bg-background p-6 focus:outline-none"
+      >
         <AdminErrorState
           description={loadError || 'ไม่พบบทเรียน'}
           action={
@@ -252,7 +294,7 @@ export default function LessonSlideDeck({ lessonId }: LessonSlideDeckProps) {
             </div>
           }
         />
-      </div>
+      </main>
     );
   }
 
@@ -265,6 +307,7 @@ export default function LessonSlideDeck({ lessonId }: LessonSlideDeckProps) {
         darkTheme && 'dark',
       )}
     >
+      <SkipToMainContent />
       {/* Top Progress Hairline */}
       <div className="h-1 w-full bg-border">
         <div
@@ -274,7 +317,11 @@ export default function LessonSlideDeck({ lessonId }: LessonSlideDeckProps) {
       </div>
 
       {/* Clean Broadcast Slide Stage */}
-      <main className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-8 py-10 sm:px-16 sm:py-12">
+      <main
+        id={MAIN_CONTENT_ID}
+        tabIndex={-1}
+        className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-8 py-10 focus:outline-none sm:px-16 sm:py-12"
+      >
         <div className="mx-auto grid w-full max-w-5xl gap-8">
           {currentSlide.kind === 'cover' ? (
             <div className="grid gap-8">
@@ -306,9 +353,9 @@ export default function LessonSlideDeck({ lessonId }: LessonSlideDeckProps) {
                   <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-lg font-bold text-primary-foreground">
                     {String(currentSlide.stepNumber).padStart(2, '0')}
                   </span>
-                  <span className="truncate text-sm font-medium text-muted-foreground">
+                  <h1 className="truncate text-sm font-medium text-muted-foreground">
                     {lesson.title}
-                  </span>
+                  </h1>
                 </div>
                 <span className="shrink-0 text-sm font-semibold text-link">MilerDev</span>
               </div>
@@ -336,7 +383,7 @@ export default function LessonSlideDeck({ lessonId }: LessonSlideDeckProps) {
                     <Terminal className="size-4" aria-hidden />
                     Terminal
                   </div>
-                  <pre className="overflow-x-auto p-5 font-mono text-base leading-relaxed sm:text-lg">
+                  <pre tabIndex={0} className="overflow-x-auto p-5 font-mono text-base leading-relaxed sm:text-lg">
                     {currentSlide.command}
                   </pre>
                 </div>
@@ -349,7 +396,7 @@ export default function LessonSlideDeck({ lessonId }: LessonSlideDeckProps) {
                       ? 'AI Prompt'
                       : currentSlide.codeLanguage || 'Code'}
                   </div>
-                  <pre className="max-h-72 overflow-auto whitespace-pre-wrap p-5 font-mono text-sm leading-relaxed sm:text-base">
+                  <pre tabIndex={0} className="max-h-72 overflow-auto whitespace-pre-wrap p-5 font-mono text-sm leading-relaxed sm:text-base">
                     {currentSlide.codeSnippet}
                   </pre>
                 </div>
@@ -374,7 +421,7 @@ export default function LessonSlideDeck({ lessonId }: LessonSlideDeckProps) {
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
               variant="outline"
@@ -418,6 +465,17 @@ export default function LessonSlideDeck({ lessonId }: LessonSlideDeckProps) {
             >
               <Code2 className="size-3.5" aria-hidden />
               {showCodeOnSlide ? 'ซ่อน Prompt (P)' : 'โชว์ Prompt (P)'}
+            </Button>
+            <Button
+              type="button"
+              variant={shortcutsEnabled ? 'outline' : 'secondary'}
+              size="sm"
+              aria-pressed={shortcutsEnabled}
+              onClick={() => setShortcutsEnabled((prev) => !prev)}
+              aria-label={shortcutsEnabled ? 'ปิดคีย์ลัดแป้นพิมพ์ตัวอักษรเดียว' : 'เปิดคีย์ลัดแป้นพิมพ์ตัวอักษรเดียว'}
+            >
+              <Keyboard className="size-3.5" aria-hidden />
+              {shortcutsEnabled ? 'คีย์ลัด: เปิด' : 'คีย์ลัด: ปิด'}
             </Button>
             <Button
               type="button"

@@ -560,25 +560,31 @@ export default function LearnPageClient({
             )}
 
             {renderedContent && (
-              <Card className="mt-6 border-border/80 shadow-[var(--shadow-sm)]" aria-labelledby="lesson-content-title">
-                <CardHeader className="border-b border-border/60 pb-4">
-                  <CardTitle id="lesson-content-title" className="text-lg font-semibold">เนื้อหาบทเรียน</CardTitle>
-                </CardHeader>
-                <CardContent className="pt-5">
-                  <span className="sr-only" role="status" aria-live="polite">{codeCopyAnnouncement}</span>
-                  <div ref={lessonContentRef} className="lesson-content" dangerouslySetInnerHTML={{ __html: renderedContent }} />
-                </CardContent>
-              </Card>
+              <section className="mt-6" aria-labelledby="lesson-content-title">
+                <Card className="border-border/80 shadow-[var(--shadow-sm)]">
+                  <CardHeader className="border-b border-border/60 pb-4">
+                    <CardTitle className="text-lg font-semibold">
+                      <h2 id="lesson-content-title">เนื้อหาบทเรียน</h2>
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="pt-5">
+                    <span className="sr-only" role="status" aria-live="polite">{codeCopyAnnouncement}</span>
+                    <div ref={lessonContentRef} className="lesson-content" dangerouslySetInnerHTML={{ __html: renderedContent }} />
+                  </CardContent>
+                </Card>
+              </section>
             )}
 
             {!currentLesson.videoUrl && !hasContent && (
-              <Empty className="mt-6 border" aria-label="ไม่มีเนื้อหาบทเรียน">
-                <EmptyHeader>
-                  <EmptyMedia variant="icon"><FileText aria-hidden="true" /></EmptyMedia>
-                  <EmptyTitle>บทเรียนนี้ยังไม่มีเนื้อหา</EmptyTitle>
-                  <EmptyDescription>คุณยังสามารถเลือกบทก่อนหน้าหรือบทถัดไปได้</EmptyDescription>
-                </EmptyHeader>
-              </Empty>
+              <section className="mt-6" aria-label="ไม่มีเนื้อหาบทเรียน">
+                <Empty className="border">
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon"><FileText aria-hidden="true" /></EmptyMedia>
+                    <EmptyTitle>บทเรียนนี้ยังไม่มีเนื้อหา</EmptyTitle>
+                    <EmptyDescription>คุณยังสามารถเลือกบทก่อนหน้าหรือบทถัดไปได้</EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              </section>
             )}
 
             {/* Completion sits after the content, where the learner finishes reading or watching. */}
