@@ -170,8 +170,11 @@ describe('Admin operations UI', () => {
     }
 
     const layoutSource = source('src/app/admin/layout.tsx');
-    expect(layoutSource).toContain('data-admin-route-surface');
-    expect(layoutSource).toContain('data-admin-visual-system="operations-v2"');
+    expect(layoutSource).toContain('<AdminShell');
+
+    const shellSource = source('src/components/admin/AdminShell.tsx');
+    expect(shellSource).toContain('data-admin-route-surface');
+    expect(shellSource).toContain('data-admin-visual-system="operations-v2"');
 
     const themeSource = source('src/app/admin/admin-theme.css');
     expect(themeSource).not.toMatch(/#[0-9a-f]{3,8}/i);
