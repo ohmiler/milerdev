@@ -392,19 +392,21 @@ function SortableItem({
             <Video data-icon="inline-start" aria-hidden />
             {lesson.videoUrl ? 'แก้วิดีโอ' : 'เพิ่มวิดีโอ'}
           </Button>
-          <Button asChild type="button" variant="outline" size="sm">
+          <Button asChild variant="outline" size="sm">
             <Link href={`/admin/lessons/${lesson.id}/slides`} target="_blank" rel="noopener noreferrer">
               <Monitor data-icon="inline-start" aria-hidden />
               สไลด์
+              <span className="sr-only"> (เปิดในแท็บใหม่)</span>
             </Link>
           </Button>
-          <Button asChild type="button" variant="outline" size="sm">
+          <Button asChild variant="outline" size="sm">
             <Link href={`/admin/lessons/${lesson.id}/present`} target="_blank" rel="noopener noreferrer">
               <Presentation data-icon="inline-start" aria-hidden />
               จอสอน
+              <span className="sr-only"> (เปิดในแท็บใหม่)</span>
             </Link>
           </Button>
-          <Button asChild type="button" variant="outline" size="sm">
+          <Button asChild variant="outline" size="sm">
             <Link href={`/admin/lessons/${lesson.id}/edit`}>
               <Pencil data-icon="inline-start" aria-hidden />
               แก้ไข
@@ -803,6 +805,17 @@ export default function DraggableLessonList({
           id={`lesson-sort-${courseId}`}
           sensors={sensors}
           collisionDetection={closestCenter}
+          accessibility={{
+            announcements: {
+              onDragStart: () => 'เริ่มลากเพื่อจัดลำดับบทเรียน ใช้ปุ่มลูกศรเพื่อย้ายตำแหน่ง',
+              onDragOver: () => 'ย้ายไปยังตำแหน่งใหม่แล้ว',
+              onDragEnd: () => 'วางบทเรียนในตำแหน่งใหม่เรียบร้อยแล้ว',
+              onDragCancel: () => 'ยกเลิกการจัดลำดับบทเรียนแล้ว',
+            },
+            screenReaderInstructions: {
+              draggable: 'กด Space หรือ Enter เพื่อเริ่มจัดลำดับบทเรียน ใช้ลูกศรขึ้นลงเพื่อย้าย และกด Space หรือ Enter เพื่อวาง',
+            },
+          }}
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
           onDragCancel={handleDragCancel}

@@ -45,7 +45,7 @@ export default function CourseCatalogPagination({
               <PaginationLink
                 href={buildCourseCatalogHref(query, { page: item })}
                 isActive={item === query.page}
-                aria-label={String(item)}
+                aria-label={`หน้า ${item}`}
               >
                 {item}
               </PaginationLink>

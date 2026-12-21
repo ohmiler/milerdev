@@ -36,8 +36,8 @@ export default function BundleEvidenceSummary({ evidence }: BundleEvidenceSummar
       {items.map(({ icon: Icon, label, value }) => (
         <div key={label} className={'flex min-w-0 flex-col gap-0.5 bg-card px-4 py-4 sm:px-5'}>
           <Icon className={'mb-1.5 size-[1.125rem] text-link'} aria-hidden="true" />
-          <dd className={'break-words font-heading text-xl font-semibold tabular-nums'}>{value}</dd>
-          <dt className={'text-sm text-muted-foreground'}>{label}</dt>
+          <dt className={'order-2 text-sm text-muted-foreground'}>{label}</dt>
+          <dd className={'order-1 break-words font-heading text-xl font-semibold tabular-nums'}>{value}</dd>
         </div>
       ))}
     </dl>

@@ -55,7 +55,7 @@ export default function LearnerAccountShell({
 
           <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
             {/* A scrollable row of tabs on phones, a side card on wide screens. */}
-            <aside className="h-fit min-w-0 lg:sticky lg:top-24 lg:rounded-xl lg:border lg:border-border/80 lg:bg-card lg:p-3 lg:shadow-[var(--shadow-sm)]" aria-label="เมนูบัญชีสมาชิก">
+            <aside className="h-fit min-w-0 lg:sticky lg:top-24 lg:rounded-xl lg:border lg:border-border/80 lg:bg-card lg:p-3 lg:shadow-[var(--shadow-sm)]">
               <p className="hidden px-3 pt-1 pb-2 text-sm font-medium text-muted-foreground lg:block">เมนูบัญชี</p>
               <AccountTabs
                 wrapperClassName="-mx-4 sm:-mx-6 lg:mx-0"

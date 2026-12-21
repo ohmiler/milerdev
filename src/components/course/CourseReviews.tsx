@@ -103,7 +103,7 @@ function StarRating({ rating, interactive = false, onChange, labelledBy }: {
 
 function ReviewBar({ count, total }: { count: number; total: number }) {
   const pct = total > 0 ? (count / total) * 100 : 0;
-  return <Progress value={pct} aria-label={`${count} จาก ${total} รีวิว`} />;
+  return <Progress value={pct} aria-hidden="true" />;
 }
 
 export default function CourseReviews({ courseSlug, isEnrolled, initialStats = null }: CourseReviewsProps) {
@@ -303,8 +303,11 @@ export default function CourseReviews({ courseSlug, isEnrolled, initialStats = n
             <CardContent>
               <FieldGroup>
                 <Field data-invalid={Boolean(submitError && formRating === 0) || undefined}>
-                  <FieldLabel id={ratingLabelId}>คะแนน *</FieldLabel>
+                  <FieldLabel asChild id={ratingLabelId}><span>คะแนน *</span></FieldLabel>
                   <StarRating rating={formRating} interactive onChange={setFormRating} labelledBy={ratingLabelId} />
+                  {formRating === 0 ? (
+                    <p className="text-caption text-muted-foreground">กรุณาเลือกคะแนน 1–5 ดาวก่อนส่งรีวิว</p>
+                  ) : null}
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="course-review-comment">ความคิดเห็น</FieldLabel>

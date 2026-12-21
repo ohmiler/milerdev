@@ -82,7 +82,7 @@ export default function PasswordPolicyFeedback({
   const progressPercent = Math.min(100, Math.round((length / PASSWORD_MIN_LENGTH) * 100));
 
   return (
-    <Card id={id} aria-live="polite">
+    <Card id={id}>
       <CardHeader>
         <CardTitle>ข้อกำหนดรหัสผ่านใหม่</CardTitle>
         <CardDescription>

@@ -500,6 +500,7 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
               type="button"
               size="sm"
               variant="outline"
+              aria-label="ลดขนาดตัวอักษร"
               onClick={() => setFontScale((prev) => Math.max(0.85, Number((prev - 0.15).toFixed(2))))}
             >
               A-
@@ -508,6 +509,7 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
               type="button"
               size="sm"
               variant="outline"
+              aria-label="เพิ่มขนาดตัวอักษร"
               onClick={() => setFontScale((prev) => Math.min(1.6, Number((prev + 0.15).toFixed(2))))}
             >
               A+

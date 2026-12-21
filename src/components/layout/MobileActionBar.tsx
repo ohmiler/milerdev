@@ -24,6 +24,8 @@ type MobileActionBarProps = {
   hiddenFrom: keyof typeof HIDDEN_FROM;
   /** Another element whose own actions make the bar redundant while it is on screen, such as Home's hero buttons. */
   quietWhileVisibleId?: string;
+  /** Accessible name for the shortcut region. */
+  ariaLabel?: string;
 };
 
 /**
@@ -39,6 +41,7 @@ export default function MobileActionBar({
   href,
   hiddenFrom,
   quietWhileVisibleId,
+  ariaLabel = 'ทางลัดไปส่วนสมัครเรียน',
 }: MobileActionBarProps) {
   const [actionsInView, setActionsInView] = useState<boolean | null>(null);
 
@@ -70,7 +73,7 @@ export default function MobileActionBar({
     <>
       <div aria-hidden="true" className={cn('h-24 bg-muted', hideClass)} />
       <section
-        aria-label="ทางลัดไปส่วนสมัครเรียน"
+        aria-label={ariaLabel}
         aria-hidden={!visible}
         inert={!visible}
         className={cn(
