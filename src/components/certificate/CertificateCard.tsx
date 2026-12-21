@@ -40,10 +40,16 @@ async function localAssetToDataUrl(path: string): Promise<string> {
   }
 }
 
-export default function CertificateCard({ cert }: { cert: CertificateData }) {
+export default function CertificateCard({
+  cert,
+  verificationUrl: providedVerificationUrl,
+}: {
+  cert: CertificateData;
+  verificationUrl?: string;
+}) {
   const downloadBusy = useRef(false);
   const logoDataUrlRef = useRef<string | null>(null);
-  const verificationUrl = absoluteUrl(`/certificate/${cert.certificateCode}`);
+  const verificationUrl = providedVerificationUrl ?? absoluteUrl(`/certificate/${cert.certificateCode}`);
   const cardRef = useRef<HTMLDivElement>(null);
   const [downloading, setDownloading] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);

@@ -164,6 +164,24 @@ describe('W1.4 CertificateCard export, logo CLS prevention, and print actions', 
     expect(document.body.contains(capturedNode)).toBe(false);
   });
 
+  it('uses server-provided verificationUrl verbatim for display and sharing to prevent hydration mismatches', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+
+    render(
+      <CertificateCard
+        cert={sampleCert}
+        verificationUrl="http://127.0.0.1:3100/certificate/CERT-2026-W14"
+      />,
+    );
+
+    const link = screen.getByRole('link', { name: 'http://127.0.0.1:3100/certificate/CERT-2026-W14' });
+    expect(link.getAttribute('href')).toBe('http://127.0.0.1:3100/certificate/CERT-2026-W14');
+
+    fireEvent.click(screen.getByRole('button', { name: 'แชร์ลิงก์ตรวจสอบ' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('http://127.0.0.1:3100/certificate/CERT-2026-W14'));
+  });
+
   it('provides a Thai print button calling window.print and hides controls when printing', () => {
     const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
 

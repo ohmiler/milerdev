@@ -27,7 +27,8 @@ test('public certificate distinguishes revoked and missing proof and exports a v
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe(`certificate-${E2E_FIXTURES.certificates.revoked.code}.png`);
   expect(await download.failure()).toBeNull();
-  await page.goto('/certificate/CERT-NOT-FOUND');
+  const notFoundResponse = await page.goto('/certificate/CERT-NOT-FOUND');
+  expect(notFoundResponse?.status()).toBe(404);
   await expect(page.getByRole('heading', { name: 'ไม่พบหน้าที่คุณต้องการ' })).toBeVisible();
   expect(network.blockedRequests).toEqual([]);
 });
