@@ -64,7 +64,7 @@ export default function PublicNavigationBar({
                 data-surface="public"
             >
                 <nav
-                    className="mx-auto flex h-18 w-full max-w-7xl items-center gap-6 px-4 sm:px-6 lg:px-8"
+                    className="mx-auto flex min-h-18 w-full max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 sm:px-6 lg:px-8"
                     aria-label="เมนูหลัก"
                 >
                     <Link
@@ -88,7 +88,7 @@ export default function PublicNavigationBar({
                         </span>
                     </Link>
 
-                    <div className="hidden flex-1 items-center justify-center gap-1 lg:flex">
+                    <div className="hidden flex-1 flex-wrap items-center justify-center gap-1 lg:flex">
                         {NAV_LINKS.map((destination) => {
                             const state = getNavigationState(pathname, destination);
                             return (

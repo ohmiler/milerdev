@@ -49,11 +49,11 @@ export default function LearnerAccountShell({
           {/* Compact on phones so the page's own content starts within the first screen. */}
           <header className="mb-5 border-b border-border/80 pb-5 sm:mb-10 sm:pb-8">
             <NavigationBreadcrumbs className="mb-5 hidden sm:block" items={breadcrumbs} />
-            <h1 className="text-h1 font-semibold">{title}</h1>
+            <h1 className="text-h1 font-semibold wrap-anywhere">{title}</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground sm:mt-3 sm:text-base sm:leading-7">{description}</p>
           </header>
 
-          <div className="grid gap-6 sm:gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
             {/* A scrollable row of tabs on phones, a side card on wide screens. */}
             <aside className="h-fit min-w-0 lg:sticky lg:top-24 lg:rounded-xl lg:border lg:border-border/80 lg:bg-card lg:p-3 lg:shadow-[var(--shadow-sm)]" aria-label="เมนูบัญชีสมาชิก">
               <p className="hidden px-3 pt-1 pb-2 text-sm font-medium text-muted-foreground lg:block">เมนูบัญชี</p>

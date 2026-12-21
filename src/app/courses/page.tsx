@@ -37,7 +37,7 @@ import {
   type CourseCatalogSort,
 } from '@/lib/courses/catalog-query';
 import { effectiveCoursePriceSql, escapeSqlLike } from '@/lib/courses/catalog-sql';
-import { buildCourseCatalogJsonLd, serializeJsonLd } from '@/lib/content/seo';
+import { buildCourseCatalogJsonLd, DEFAULT_OG_IMAGE, serializeJsonLd } from '@/lib/content/seo';
 import { formatPromotionEnd, type SitePromotion } from '@/lib/courses/promotion-display';
 import { displayTopicName } from '@/lib/courses/topic-name';
 import { pickHomeBundle } from '@/lib/home/bundle-offer';
@@ -86,13 +86,31 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const preview = getSingleParam(resolved.preview) || 'all';
   const hasFacets = !!search || price !== 'all' || tag !== 'all' || preview !== 'all' || sort !== 'recommended' || page > 1;
 
+  const title = search ? `ผลการค้นหา "${search}"` : 'คอร์สเขียนโปรแกรมออนไลน์ภาษาไทย';
+  const description = search
+    ? `ค้นหาคอร์สเขียนโปรแกรมออนไลน์ภาษาไทยสำหรับ "${search}" พร้อมบทเรียนทดลองฟรีและโปรเจกต์จริงบน MilerDev`
+    : 'รวมคอร์สเขียนโปรแกรมออนไลน์ภาษาไทยสำหรับมือใหม่ถึงทำงานจริง HTML, CSS, JavaScript, React และสาย Web Development พร้อมบทเรียนทดลองฟรี';
+
   return {
-    title: search ? `ผลการค้นหา "${search}"` : 'คอร์สเขียนโปรแกรมออนไลน์ภาษาไทย',
-    description: search
-      ? `ค้นหาคอร์สเขียนโปรแกรมออนไลน์ภาษาไทยสำหรับ "${search}" พร้อมบทเรียนทดลองฟรีและโปรเจกต์จริงบน MilerDev`
-      : 'รวมคอร์สเขียนโปรแกรมออนไลน์ภาษาไทยสำหรับมือใหม่ถึงทำงานจริง HTML, CSS, JavaScript, React และสาย Web Development พร้อมบทเรียนทดลองฟรี',
+    title,
+    description,
     alternates: { canonical: '/courses' },
     robots: hasFacets ? { index: false, follow: true } : { index: true, follow: true },
+    openGraph: {
+      type: 'website',
+      locale: 'th_TH',
+      url: '/courses',
+      siteName: 'MilerDev',
+      title,
+      description,
+      images: [DEFAULT_OG_IMAGE],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      images: [DEFAULT_OG_IMAGE.url],
+    },
   };
 }
 

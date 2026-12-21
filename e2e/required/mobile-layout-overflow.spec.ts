@@ -169,5 +169,17 @@ test('key public and storefront routes have no horizontal or clipped descendant 
     }
   }
 
+  for (const viewport of [
+    { width: 768, height: 1024 },
+    { width: 1024, height: 768 },
+  ] as const) {
+    await page.setViewportSize(viewport);
+    const longCoursePath = `/courses/${E2E_FIXTURES.courses.longThai.slug}`;
+    const response = await page.goto(longCoursePath);
+    expect(response?.status(), `Expected HTTP 200 for ${longCoursePath}`).toBe(200);
+    await expect(page.getByRole('heading', { level: 1, name: E2E_FIXTURES.courses.longThai.title })).toBeVisible();
+    await expectNoHorizontalOverflow(page, `course detail ${longCoursePath}`, viewport.width);
+  }
+
   expect(network.blockedRequests).toEqual([]);
 });

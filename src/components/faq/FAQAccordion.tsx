@@ -24,13 +24,13 @@ export function FAQAnswer({ item }: { item: FAQItem }) {
 
 export default function FAQAccordion({ categoryIndex, items }: FAQAccordionProps) {
   return (
-    <Accordion type={'multiple'} className={'rounded-2xl border bg-card px-5 shadow-sm sm:px-6'}>
+    <Accordion type={'multiple'} className={'rounded-2xl border bg-card shadow-sm'}>
       {items.map((item, itemIndex) => (
         <AccordionItem key={item.q} value={`faq-${categoryIndex}-${itemIndex}`}>
-          <AccordionTrigger className={'py-5 text-left text-base leading-7 font-semibold hover:no-underline'}>
+          <AccordionTrigger className={'p-5 text-left text-base leading-7 font-semibold hover:no-underline sm:px-6'}>
             {item.q}
           </AccordionTrigger>
-          <AccordionContent className={'pb-5 text-sm leading-7 text-muted-foreground sm:text-base'}>
+          <AccordionContent className={'px-5 pb-5 text-sm leading-7 text-muted-foreground sm:px-6 sm:text-base'}>
             <FAQAnswer item={item} />
           </AccordionContent>
         </AccordionItem>
