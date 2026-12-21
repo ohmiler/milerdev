@@ -1,4 +1,5 @@
 import MainContent from '@/components/layout/MainContent';
+import SkipToMainContent from '@/components/layout/SkipToMainContent';
 import Image from 'next/image';
 import Link from 'next/link';
 import { BookOpen, CircleCheck } from 'lucide-react';
@@ -27,20 +28,9 @@ export default function EmptyCourseWorkspace({
   paymentSuccess,
 }: EmptyCourseWorkspaceProps) {
   return (
-    <MainContent className="min-h-screen bg-background text-foreground">
-      {paymentSuccess ? (
-        <div className="mx-auto max-w-7xl px-4 pt-4">
-          <Alert>
-            <CircleCheck aria-hidden="true" />
-            <AlertTitle>สิทธิ์เข้าเรียนพร้อมแล้ว</AlertTitle>
-            <AlertDescription>
-              ระบบบันทึกคอร์ส {courseTitle} ไว้ในบัญชีของคุณเรียบร้อย
-            </AlertDescription>
-          </Alert>
-        </div>
-      ) : null}
-
-      <header className="border-b">
+    <>
+      <SkipToMainContent />
+      <header className="border-b bg-background text-foreground">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
           <Link
             className="flex items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
@@ -62,7 +52,20 @@ export default function EmptyCourseWorkspace({
         </div>
       </header>
 
-      <div className="mx-auto grid max-w-7xl gap-6 px-4 py-8 sm:px-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:px-8">
+      <MainContent className="min-h-screen bg-background text-foreground">
+        {paymentSuccess ? (
+          <div className="mx-auto max-w-7xl px-4 pt-4">
+            <Alert>
+              <CircleCheck aria-hidden="true" />
+              <AlertTitle>สิทธิ์เข้าเรียนพร้อมแล้ว</AlertTitle>
+              <AlertDescription>
+                ระบบบันทึกคอร์ส {courseTitle} ไว้ในบัญชีของคุณเรียบร้อย
+              </AlertDescription>
+            </Alert>
+          </div>
+        ) : null}
+
+        <div className="mx-auto grid max-w-7xl gap-6 px-4 py-8 sm:px-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:px-8">
         <Card className="h-fit">
           <CardHeader>
             <CardTitle>ลำดับการเรียน</CardTitle>
@@ -107,7 +110,8 @@ export default function EmptyCourseWorkspace({
             </EmptyContent>
           </Empty>
         </section>
-      </div>
-    </MainContent>
+        </div>
+      </MainContent>
+    </>
   );
 }

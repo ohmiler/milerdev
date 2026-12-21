@@ -26,11 +26,13 @@ import UserNavigationMenus from './UserNavigationMenus';
 
 interface PublicNavigationBarProps {
     initialSession?: Session | null;
+    includeSkipLink?: boolean;
     onRequestLogout: (returnFocus: HTMLElement | null) => void;
 }
 
 export default function PublicNavigationBar({
     initialSession,
+    includeSkipLink = true,
     onRequestLogout,
 }: PublicNavigationBarProps) {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -58,7 +60,7 @@ export default function PublicNavigationBar({
 
     return (
         <>
-            <SkipToMainContent />
+            {includeSkipLink ? <SkipToMainContent /> : null}
             <header
                 className="sticky top-0 z-40 border-b border-border/70 bg-background/80 text-foreground shadow-sm backdrop-blur-md supports-[backdrop-filter]:bg-background/80"
                 data-surface="public"

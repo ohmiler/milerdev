@@ -362,7 +362,6 @@ export default async function CourseDetailPage({ params }: Props) {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(courseJsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbJsonLd) }} />
-      <a className="sr-only z-[60] rounded-lg bg-background px-4 py-2 font-semibold text-foreground shadow-lg outline-none focus:not-sr-only focus:fixed focus:left-4 focus:top-16 focus:ring-2 focus:ring-ring focus:ring-offset-2" href="#course-overview">ข้ามไปดูรายละเอียดคอร์ส</a>
       <Navbar promotion={promotion} />
 
       <CourseDetailProvider>

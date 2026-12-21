@@ -7,7 +7,7 @@ import { Progress } from '@/components/ui/progress';
 import { resolveCoverImage } from '@/lib/courses/cover-image';
 import type { ContinueLearning } from '@/lib/learning/dashboard';
 
-/** Above the Home hero for a signed-in learner: the lesson to pick up next, one tap away. */
+/** Below the Home hero for a signed-in learner: the lesson to pick up next without shifting the hero. */
 export default function ContinueLearningBar({ learning }: { learning: ContinueLearning }) {
   const cover = resolveCoverImage(learning.course.thumbnailUrl);
   const { completedLessons, totalLessons, percent } = learning.progress;
