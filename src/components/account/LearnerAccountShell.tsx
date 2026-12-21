@@ -59,7 +59,7 @@ export default function LearnerAccountShell({
               <p className="hidden px-3 pt-1 pb-2 text-sm font-medium text-muted-foreground lg:block">เมนูบัญชี</p>
               <AccountTabs
                 wrapperClassName="-mx-4 sm:-mx-6 lg:mx-0"
-                className="no-scrollbar flex gap-2 overflow-x-auto px-4 pb-1 sm:px-6 lg:flex-col lg:gap-1 lg:overflow-visible lg:px-0 lg:pb-0"
+                className="no-scrollbar flex gap-2 overflow-x-auto pl-4 pr-12 pb-1 sm:px-6 lg:flex-col lg:gap-1 lg:overflow-visible lg:px-0 lg:pb-0"
               >
                 {ACCOUNT_MENU_LINKS.map((item) => {
                   const isCurrent = item.key === current;

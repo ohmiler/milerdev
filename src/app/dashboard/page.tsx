@@ -112,8 +112,12 @@ export default async function DashboardPage() {
               </h2>
               <Card className="mt-4 overflow-hidden border-border/80 py-0 shadow-[var(--academy-shadow-card)] sm:mt-5">
                 <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-                  {/* On phones the course and its next step come first; the cover follows as a short strip. */}
-                  <div className="relative order-last h-36 bg-navy sm:h-auto sm:min-h-64 lg:order-first">
+                  {/* Real cover photos lead at the top; fallback title-repeating artwork stays desktop-only so phones stay focused on the CTA. */}
+                  <div
+                    className={primaryCover
+                      ? 'relative order-first h-40 bg-navy sm:h-56 lg:h-auto lg:min-h-64'
+                      : 'relative hidden bg-navy lg:order-first lg:block lg:min-h-64'}
+                  >
                     {primaryCover ? (
                       <CourseCoverImage
                         className="object-cover"

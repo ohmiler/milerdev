@@ -258,8 +258,8 @@ export default async function HomePage() {
           className="border-b bg-background text-foreground [background-image:radial-gradient(ellipse_at_80%_0%,color-mix(in_srgb,var(--color-accent-soft)_70%,transparent),transparent_55%)]"
           aria-labelledby="home-hero-title"
         >
-          <div className="container grid items-center gap-5 py-4 sm:gap-8 sm:py-10 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-16 lg:py-14 xl:grid-cols-[minmax(0,1fr)_30rem] xl:gap-22">
-            <div className="relative aspect-[11/6] overflow-hidden rounded-2xl bg-muted shadow-[var(--academy-shadow-card)] ring-1 ring-border/70 sm:aspect-[2/1] lg:order-last lg:aspect-[24/29] lg:rounded-3xl">
+          <div className="container grid items-center gap-5 py-4 max-[360px]:gap-3.5 max-[360px]:py-3 sm:gap-8 sm:py-10 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-16 lg:py-14 xl:grid-cols-[minmax(0,1fr)_30rem] xl:gap-22">
+            <div className="relative aspect-[11/6] overflow-hidden rounded-2xl bg-muted shadow-[var(--academy-shadow-card)] ring-1 ring-border/70 max-[360px]:aspect-[2/1] sm:aspect-[2/1] lg:order-last lg:aspect-[24/29] lg:rounded-3xl">
               <Image
                 src={HOME_HERO_PHOTO.src}
                 alt={HOME_HERO_PHOTO.alt}
@@ -271,15 +271,18 @@ export default async function HomePage() {
                 className="object-cover object-[50%_22%] lg:object-[50%_40%]"
               />
             </div>
-            <div className="flex min-w-0 flex-col items-start gap-4 lg:gap-6">
+            <div className="flex min-w-0 flex-col items-start gap-3.5 sm:gap-4 lg:gap-6">
               <p className="flex items-center gap-2.5 text-sm font-medium text-muted-foreground">
                 <span className="text-destructive"><YouTubeIcon /></span>
                 จารย์โอม · ช่อง YouTube MilerDev
               </p>
               {/* Each line is a phrase that never breaks mid-way: Thai has no spaces between words to wrap on.
-                  On the narrowest phones the first line may wrap before "& AI", never before "AI" alone. */}
+                  On the narrowest phones the first line keeps "เรียนเขียนโค้ด" intact and only wraps before "& AI". */}
               <h1 id="home-hero-title" className="text-hero font-bold">
-                <span className="block lg:whitespace-nowrap">เรียนเขียนโค้ด &amp;&nbsp;AI</span>{' '}
+                <span className="block lg:whitespace-nowrap">
+                  <span className="whitespace-nowrap">เรียนเขียนโค้ด</span>{' '}
+                  <span className="whitespace-nowrap">&amp;&nbsp;AI</span>
+                </span>{' '}
                 <span className="block text-link">กับจารย์โอม</span>
               </h1>
               <p className="max-w-xl text-lead text-pretty text-muted-foreground">
