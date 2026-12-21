@@ -12,7 +12,6 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Pagination, PaginationContent, PaginationItem } from '@/components/ui/pagination';
-import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
@@ -102,8 +101,15 @@ function StarRating({ rating, interactive = false, onChange, labelledBy }: {
 }
 
 function ReviewBar({ count, total }: { count: number; total: number }) {
-  const pct = total > 0 ? (count / total) * 100 : 0;
-  return <Progress value={pct} aria-hidden="true" />;
+  const pct = total > 0 ? Math.min(100, Math.max(0, (count / total) * 100)) : 0;
+  return (
+    <span aria-hidden="true" className="relative block h-2 w-full overflow-hidden rounded-full bg-muted">
+      <span
+        className="block h-full rounded-full bg-primary transition-[width] duration-200 motion-reduce:transition-none"
+        style={{ width: `${pct}%` }}
+      />
+    </span>
+  );
 }
 
 export default function CourseReviews({ courseSlug, isEnrolled, initialStats = null }: CourseReviewsProps) {
