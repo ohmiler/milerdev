@@ -38,6 +38,7 @@ import { Progress } from '@/components/ui/progress';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { showToast } from '@/components/ui/Toast';
+import { formatTHBExact, formatThaiShortDate } from '@/lib/format';
 import { loadErrorMessage, useLoad } from '@/lib/hooks/use-load';
 import {
   applyAuthoritativeLifecycleState,
@@ -345,11 +346,9 @@ export default function AdminUserDetailPage() {
     else void executeLifecycleAction(action);
   };
 
-  const formatDate = (dateString: string | null) => dateString
-    ? new Date(dateString).toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' })
-    : '-';
+  const formatDate = (dateString: string | null) => formatThaiShortDate(dateString);
   const roleText = (role: UserInfo['role']) => role === 'admin' ? 'ผู้ดูแลระบบ' : role === 'instructor' ? 'ผู้สอน' : 'ผู้เรียน';
-  const formatPrice = (price: string | null) => parseFloat(price || '0') === 0 ? 'ฟรี' : new Intl.NumberFormat('th-TH', { style: 'currency', currency: 'THB' }).format(parseFloat(price || '0'));
+  const formatPrice = (price: string | null) => parseFloat(price || '0') === 0 ? 'ฟรี' : formatTHBExact(price);
 
   const activeEnrollments = enrollments.filter((enrollment) => !enrollment.revokedAt);
   const revokedEnrollmentsCount = enrollments.length - activeEnrollments.length;
@@ -357,7 +356,7 @@ export default function AdminUserDetailPage() {
   const certifiedCourseIds = new Set((learnerCertificates ?? []).filter((certificate) => !certificate.revokedAt).map((certificate) => certificate.courseId));
   // A finished course without an active certificate is worth a look; it is otherwise flagged nowhere.
   const missingCertificate = (enrollment: Enrollment) => Boolean(learnerCertificates && !enrollment.revokedAt && enrollment.completedAt && enrollment.courseId && !certifiedCourseIds.has(enrollment.courseId));
-  const formatAmount = (amount: string) => new Intl.NumberFormat('th-TH', { style: 'currency', currency: 'THB' }).format(Number(amount));
+  const formatAmount = (amount: string) => formatTHBExact(amount);
   const inProgressCount = activeEnrollments.filter((enrollment) => !enrollment.completedAt && (enrollment.progressPercent ?? 0) > 0).length;
   const filteredAvailable = availableCourses.filter((course) => course.title.toLowerCase().includes(searchAvailable.toLowerCase()));
 

@@ -4,20 +4,13 @@ import {
   ArrowDown,
   ArrowUp,
   FileText,
-  Film,
   GripVertical,
   Info,
-  Monitor,
-  MoreHorizontal,
   Pencil,
-  Presentation,
-  Save,
   Search,
   Trash2,
-  Video,
   X,
 } from 'lucide-react';
-import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import {
   DndContext,
@@ -34,10 +27,8 @@ import {
   SortableContext,
   arrayMove,
   sortableKeyboardCoordinates,
-  useSortable,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
 
 import {
   AdminEmptyState,
@@ -47,59 +38,49 @@ import {
 import { Button } from '@/components/ui/button';
 import {
   Card,
-  CardAction,
-  CardContent,
-  CardDescription,
   CardHeader,
-  CardTitle,
 } from '@/components/ui/card';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Field, FieldLabel } from '@/components/ui/field';
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
 } from '@/components/ui/input-group';
-import { Input } from '@/components/ui/input';
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Progress } from '@/components/ui/progress';
 import { showToast } from '@/components/ui/Toast';
 import {
   moveLessonToSection,
   moveSection,
-  readCourseStructure,
   type CourseStructure,
 } from '@/lib/courses/course-structure';
+
+import SortableLessonItem from './SortableLessonItem';
 import {
-  LESSON_PRODUCTION_STATUS_META,
-  type LessonProductionStatus,
-} from '@/lib/courses/teaching-guide';
-import { parseDurationInput } from '@/lib/format';
-import { cn } from '@/lib/utils';
+  applyCourseStructure,
+  filterLessons,
+  getLessonHealth,
+  moveLessonWithinBlock,
+  readOutlineStructure,
+  type CourseOutline,
+  type Lesson,
+  type LessonFilter,
+  type LessonSection,
+} from './draggable-lesson-helpers';
 
-export interface Lesson {
-  id: string;
-  title: string;
-  content: string | null;
-  videoUrl: string | null;
-  videoDuration: number | null;
-  orderIndex: number | null;
-  isFreePreview: boolean | null;
-  sectionId?: string | null;
-  productionStatus?: LessonProductionStatus | null;
-}
-
-export interface LessonSection {
-  id: string;
-  title: string;
-}
-
-export type CourseOutline = { lessons: Lesson[]; sections: LessonSection[] };
+export {
+  applyCourseStructure,
+  filterLessons,
+  formatLessonDuration,
+  getLessonHealth,
+  moveLessonWithinBlock,
+  parseLessonDuration,
+  readOutlineStructure,
+  reorderLessonIds,
+  type CourseOutline,
+  type Lesson,
+  type LessonFilter,
+  type LessonSection,
+} from './draggable-lesson-helpers';
 
 interface DraggableLessonListProps {
   lessons: Lesson[];
@@ -110,399 +91,6 @@ interface DraggableLessonListProps {
   onRenameSection?: (section: LessonSection) => void;
   onDeleteSection?: (section: LessonSection) => void;
   onLessonUpdate?: (lessonId: string, data: Partial<Lesson>) => void;
-}
-
-export type LessonFilter = 'all' | 'needs-work' | 'no-video' | 'ready';
-
-interface SortableItemProps {
-  lesson: Lesson;
-  index: number;
-  sections: LessonSection[];
-  canMoveUp: boolean;
-  canMoveDown: boolean;
-  onMoveLesson: (lessonId: string, direction: -1 | 1) => void;
-  onMoveToSection: (lessonId: string, sectionId: string | null) => void;
-  onDelete: (lessonId: string) => void;
-  editingVideoId: string | null;
-  onEditVideo: (lessonId: string | null) => void;
-  onSaveVideo: (lessonId: string, videoUrl: string, videoDuration: number) => void;
-  savingVideoId: string | null;
-  disabledDrag?: boolean;
-  disabledMove?: boolean;
-}
-
-export function formatLessonDuration(totalSeconds: number | null) {
-  const safeSeconds = totalSeconds || 0;
-  const minutes = Math.floor(safeSeconds / 60);
-  const seconds = safeSeconds % 60;
-  return `${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
-}
-
-export function parseLessonDuration(value: string) {
-  return parseDurationInput(value);
-}
-
-export function getLessonHealth(lesson: Lesson) {
-  const hasContent = Boolean(lesson.content?.trim());
-  const hasVideo = Boolean(lesson.videoUrl);
-
-  if (hasVideo && hasContent) {
-    return { label: 'พร้อมใช้งาน', tone: 'success' as const };
-  }
-  if (!hasVideo && !hasContent) {
-    return { label: 'ขาดวิดีโอและเนื้อหา', tone: 'danger' as const };
-  }
-  return {
-    label: hasVideo ? 'ขาดเนื้อหา' : 'ขาดวิดีโอ',
-    tone: 'warning' as const,
-  };
-}
-
-export function filterLessons(lessons: Lesson[], search: string, filter: LessonFilter) {
-  const normalizedSearch = search.trim().toLocaleLowerCase('th');
-  return lessons.filter((lesson) => {
-    const health = getLessonHealth(lesson);
-    if (normalizedSearch && !lesson.title.toLocaleLowerCase('th').includes(normalizedSearch)) {
-      return false;
-    }
-    if (filter === 'needs-work' && health.tone === 'success') return false;
-    if (filter === 'no-video' && lesson.videoUrl) return false;
-    if (filter === 'ready' && health.tone !== 'success') return false;
-    return true;
-  });
-}
-
-export function reorderLessonIds(lessons: Lesson[], activeId: string, overId: string) {
-  const oldIndex = lessons.findIndex((lesson) => lesson.id === activeId);
-  const newIndex = lessons.findIndex((lesson) => lesson.id === overId);
-  if (oldIndex < 0 || newIndex < 0 || oldIndex === newIndex) {
-    return lessons.map((lesson) => lesson.id);
-  }
-  return arrayMove(lessons, oldIndex, newIndex).map((lesson) => lesson.id);
-}
-
-/** Moves a lesson one slot up or down within its current section or unsectioned block. */
-export function moveLessonWithinBlock(
-  structure: CourseStructure,
-  lessonId: string,
-  direction: -1 | 1,
-): CourseStructure {
-  const shiftInList = (ids: string[]) => {
-    const index = ids.indexOf(lessonId);
-    const target = index + direction;
-    if (index < 0 || target < 0 || target >= ids.length) return null;
-    return arrayMove(ids, index, target);
-  };
-
-  const shiftedUnsectioned = shiftInList(structure.unsectionedLessonIds);
-  if (shiftedUnsectioned) {
-    return { ...structure, unsectionedLessonIds: shiftedUnsectioned };
-  }
-
-  let changed = false;
-  const sections = structure.sections.map((block) => {
-    const shifted = shiftInList(block.lessonIds);
-    if (!shifted) return block;
-    changed = true;
-    return { ...block, lessonIds: shifted };
-  });
-
-  return changed ? { ...structure, sections } : structure;
-}
-
-export function readOutlineStructure({ lessons, sections }: CourseOutline): CourseStructure {
-  return readCourseStructure({
-    sections,
-    lessons: lessons.map((lesson) => ({ id: lesson.id, sectionId: lesson.sectionId ?? null })),
-  });
-}
-
-/** Reorders the outline to match a structure, the same way the server will. */
-export function applyCourseStructure(outline: CourseOutline, structure: CourseStructure): CourseOutline {
-  const lessonsById = new Map(outline.lessons.map((lesson) => [lesson.id, lesson]));
-  const sectionsById = new Map(outline.sections.map((section) => [section.id, section]));
-  const blocks = [
-    { sectionId: null, lessonIds: structure.unsectionedLessonIds },
-    ...structure.sections.map((section) => ({ sectionId: section.id, lessonIds: section.lessonIds })),
-  ];
-  return {
-    sections: structure.sections.flatMap((section) => sectionsById.get(section.id) ?? []),
-    lessons: blocks.flatMap((block) => block.lessonIds.flatMap((id) => {
-      const lesson = lessonsById.get(id);
-      return lesson ? [{ ...lesson, sectionId: block.sectionId }] : [];
-    })),
-  };
-}
-
-function SortableItem({
-  lesson,
-  index,
-  sections,
-  canMoveUp,
-  canMoveDown,
-  onMoveLesson,
-  onMoveToSection,
-  onDelete,
-  editingVideoId,
-  onEditVideo,
-  onSaveVideo,
-  savingVideoId,
-  disabledDrag,
-  disabledMove,
-}: SortableItemProps) {
-  const [videoUrl, setVideoUrl] = useState(lesson.videoUrl || '');
-  const [videoDuration, setVideoDuration] = useState(formatLessonDuration(lesson.videoDuration));
-  const isEditing = editingVideoId === lesson.id;
-  const isSaving = savingVideoId === lesson.id;
-  const health = getLessonHealth(lesson);
-  const hasContent = Boolean(lesson.content?.trim());
-  const hasVideo = Boolean(lesson.videoUrl);
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: lesson.id, disabled: disabledDrag });
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    opacity: isDragging ? 0.4 : 1,
-  };
-
-  const toggleVideoEditor = () => {
-    if (isEditing) {
-      onEditVideo(null);
-      return;
-    }
-    setVideoUrl(lesson.videoUrl || '');
-    setVideoDuration(formatLessonDuration(lesson.videoDuration));
-    onEditVideo(lesson.id);
-  };
-
-  return (
-    <Card
-      ref={setNodeRef}
-      style={style}
-      size="sm"
-      className={cn(
-        'overflow-visible rounded-xl shadow-none transition-opacity',
-        isEditing && 'ring-primary/30',
-        isDragging && 'border-dashed border-primary/50',
-      )}
-    >
-      {/* On narrow screens the actions wrap below the title instead of squeezing it. */}
-      <CardHeader className="max-sm:grid-cols-1!">
-        <div className="flex min-w-0 items-start gap-3">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="size-9 touch-none cursor-grab active:cursor-grabbing disabled:cursor-not-allowed"
-            aria-label={`ย้ายลำดับบทเรียน ${lesson.title}`}
-            disabled={disabledDrag}
-            {...attributes}
-            {...listeners}
-          >
-            <GripVertical aria-hidden />
-          </Button>
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-xs font-semibold tabular-nums text-muted-foreground">
-            {String(index + 1).padStart(2, '0')}
-          </span>
-          <div className="min-w-0">
-            <CardTitle className="flex flex-wrap items-center gap-2">
-              <Link
-                href={`/admin/lessons/${lesson.id}/edit`}
-                className="truncate hover:text-link hover:underline"
-              >
-                {lesson.title}
-              </Link>
-              <AdminStatusBadge tone={health.tone}>{health.label}</AdminStatusBadge>
-              {lesson.productionStatus ? (
-                <AdminStatusBadge tone={LESSON_PRODUCTION_STATUS_META[lesson.productionStatus].tone}>
-                  {LESSON_PRODUCTION_STATUS_META[lesson.productionStatus].label}
-                </AdminStatusBadge>
-              ) : null}
-            </CardTitle>
-            <CardDescription className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption">
-              <span className="tabular-nums">{formatLessonDuration(lesson.videoDuration)}</span>
-              <span className={cn('inline-flex items-center gap-1', hasVideo ? 'text-foreground' : 'text-muted-foreground')}>
-                <Film className="size-3.5" aria-hidden />
-                {hasVideo ? 'มีวิดีโอ' : 'ไม่มีวิดีโอ'}
-              </span>
-              <span className={cn('inline-flex items-center gap-1', hasContent ? 'text-foreground' : 'text-muted-foreground')}>
-                <FileText className="size-3.5" aria-hidden />
-                {hasContent ? 'มีเนื้อหา' : 'ไม่มีเนื้อหา'}
-              </span>
-              {lesson.isFreePreview ? (
-                <span className="inline-flex items-center font-medium text-warning">
-                  บทเรียนทดลอง
-                </span>
-              ) : null}
-            </CardDescription>
-            {sections.length > 0 ? (
-              <NativeSelect
-                size="sm"
-                className="mt-3 max-w-full"
-                aria-label={`หมวดของบทเรียน ${lesson.title}`}
-                value={lesson.sectionId ?? ''}
-                disabled={disabledMove}
-                onChange={(event) => onMoveToSection(lesson.id, event.target.value || null)}
-              >
-                <NativeSelectOption value="">ไม่อยู่ในหมวด</NativeSelectOption>
-                {sections.map((section) => (
-                  <NativeSelectOption key={section.id} value={section.id}>{section.title}</NativeSelectOption>
-                ))}
-              </NativeSelect>
-            ) : null}
-          </div>
-        </div>
-        <CardAction className="flex flex-wrap items-center justify-end gap-1.5 max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-auto max-sm:justify-self-start max-sm:justify-start">
-          <div className="inline-flex items-center gap-0.5" role="group" aria-label={`จัดลำดับบทเรียน ${lesson.title}`}>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="size-9"
-              aria-label={`เลื่อนบทเรียน ${lesson.title} ขึ้น`}
-              disabled={disabledDrag || disabledMove || !canMoveUp}
-              onClick={() => onMoveLesson(lesson.id, -1)}
-            >
-              <ArrowUp aria-hidden />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="size-9"
-              aria-label={`เลื่อนบทเรียน ${lesson.title} ลง`}
-              disabled={disabledDrag || disabledMove || !canMoveDown}
-              onClick={() => onMoveLesson(lesson.id, 1)}
-            >
-              <ArrowDown aria-hidden />
-            </Button>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={toggleVideoEditor}
-          >
-            <Video data-icon="inline-start" aria-hidden />
-            {lesson.videoUrl ? 'แก้วิดีโอ' : 'เพิ่มวิดีโอ'}
-          </Button>
-          <Button asChild variant="outline" size="sm">
-            <Link href={`/admin/lessons/${lesson.id}/slides`} target="_blank" rel="noopener noreferrer">
-              <Monitor data-icon="inline-start" aria-hidden />
-              สไลด์
-              <span className="sr-only"> (เปิดในแท็บใหม่)</span>
-            </Link>
-          </Button>
-          <Button asChild variant="outline" size="sm">
-            <Link href={`/admin/lessons/${lesson.id}/present`} target="_blank" rel="noopener noreferrer">
-              <Presentation data-icon="inline-start" aria-hidden />
-              จอสอน
-              <span className="sr-only"> (เปิดในแท็บใหม่)</span>
-            </Link>
-          </Button>
-          <Button asChild variant="outline" size="sm">
-            <Link href={`/admin/lessons/${lesson.id}/edit`}>
-              <Pencil data-icon="inline-start" aria-hidden />
-              แก้ไข
-            </Link>
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="size-9"
-                aria-label={`ตัวเลือกเพิ่มเติมของบทเรียน ${lesson.title}`}
-              >
-                <MoreHorizontal aria-hidden />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                variant="destructive"
-                onSelect={() => onDelete(lesson.id)}
-              >
-                <Trash2 aria-hidden />
-                ลบบทเรียน
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </CardAction>
-      </CardHeader>
-
-      {isEditing ? (
-        <CardContent className="border-t border-border pt-(--card-spacing)">
-          <FieldGroup>
-            <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_180px]">
-              <Field>
-                <FieldLabel htmlFor={`lesson-video-${lesson.id}`}>แหล่งวิดีโอ</FieldLabel>
-                <Input
-                  id={`lesson-video-${lesson.id}`}
-                  type="text"
-                  value={videoUrl}
-                  onChange={(event) => setVideoUrl(event.target.value)}
-                  placeholder="Bunny Video GUID หรือ Embed URL"
-                  autoFocus
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor={`lesson-duration-${lesson.id}`}>ความยาว (นาที)</FieldLabel>
-                <Input
-                  id={`lesson-duration-${lesson.id}`}
-                  type="text"
-                  value={videoDuration}
-                  onChange={(event) => {
-                    if (/^[0-9:.]*$/.test(event.target.value)) {
-                      setVideoDuration(event.target.value);
-                    }
-                  }}
-                  placeholder="10:30 หรือ 1:05:30"
-                />
-              </Field>
-            </div>
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => onSaveVideo(
-                  lesson.id,
-                  videoUrl,
-                  parseLessonDuration(videoDuration),
-                )}
-                disabled={isSaving}
-              >
-                {isSaving ? (
-                  <AdminPendingLabel>กำลังบันทึก</AdminPendingLabel>
-                ) : (
-                  <>
-                    <Save data-icon="inline-start" aria-hidden />
-                    บันทึกวิดีโอ
-                  </>
-                )}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => onEditVideo(null)}
-                disabled={isSaving}
-              >
-                <X data-icon="inline-start" aria-hidden />
-                ยกเลิก
-              </Button>
-            </div>
-          </FieldGroup>
-        </CardContent>
-      ) : null}
-    </Card>
-  );
 }
 
 export default function DraggableLessonList({
@@ -672,7 +260,7 @@ export default function DraggableLessonList({
     index: number,
     options: { disabledDrag?: boolean; canMoveUp: boolean; canMoveDown: boolean },
   ) => (
-    <SortableItem
+    <SortableLessonItem
       key={lesson.id}
       lesson={lesson}
       index={index}

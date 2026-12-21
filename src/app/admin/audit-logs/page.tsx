@@ -15,7 +15,8 @@ import {
 } from '@/components/admin/ui/AdminOperations';
 import { Button } from '@/components/ui/button';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
-import { NativeSelect } from '@/components/ui/native-select';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { formatThaiShortDateTime } from '@/lib/format';
 import { loadErrorMessage, useLoad } from '@/lib/hooks/use-load';
 import { cn } from '@/lib/utils';
 
@@ -107,14 +108,7 @@ export default function AdminAuditLogsPage() {
   const loadError = loadErrorMessage(error, 'ไม่สามารถโหลดบันทึกกิจกรรมระบบได้');
 
   const formatDate = (dateString: string) =>
-    new Date(dateString).toLocaleString('th-TH', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    });
+    formatThaiShortDateTime(dateString, '-', { includeSeconds: true });
 
   return (
     <div className="flex flex-col gap-6">
@@ -170,11 +164,11 @@ export default function AdminAuditLogsPage() {
             }}
             aria-label="กรองประเภทข้อมูล"
           >
-            <option value="all">ทุกประเภท</option>
+            <NativeSelectOption value="all">ทุกประเภท</NativeSelectOption>
             {filters?.entityTypes.map((type) => (
-              <option key={type} value={type}>
+              <NativeSelectOption key={type} value={type}>
                 {getEntityTypeText(type)}
-              </option>
+              </NativeSelectOption>
             ))}
           </NativeSelect>
           <NativeSelect
@@ -185,11 +179,11 @@ export default function AdminAuditLogsPage() {
             }}
             aria-label="กรองการกระทำ"
           >
-            <option value="all">ทุกการกระทำ</option>
+            <NativeSelectOption value="all">ทุกการกระทำ</NativeSelectOption>
             {filters?.actions.map((action) => (
-              <option key={action} value={action}>
+              <NativeSelectOption key={action} value={action}>
                 {getActionPresentation(action).label}
-              </option>
+              </NativeSelectOption>
             ))}
           </NativeSelect>
         </div>

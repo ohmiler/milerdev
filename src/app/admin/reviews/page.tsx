@@ -17,9 +17,10 @@ import {
 } from '@/components/admin/ui/AdminOperations';
 import { Button } from '@/components/ui/button';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
-import { NativeSelect } from '@/components/ui/native-select';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { showToast } from '@/components/ui/Toast';
+import { formatThaiShortDate } from '@/lib/format';
 import { loadErrorMessage, useLoad } from '@/lib/hooks/use-load';
 
 interface Review {
@@ -161,12 +162,7 @@ export default function AdminReviewsPage() {
     }
   };
 
-  const formatDate = (date: string) =>
-    new Date(date).toLocaleDateString('th-TH', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    });
+  const formatDate = (date: string) => formatThaiShortDate(date);
 
   const deleteTarget = reviews.find((review) => review.id === deleteConfirm);
 
@@ -240,11 +236,11 @@ export default function AdminReviewsPage() {
             }}
             aria-label="กรองตามคอร์ส"
           >
-            <option value="all">ทุกคอร์ส</option>
+            <NativeSelectOption value="all">ทุกคอร์ส</NativeSelectOption>
             {courses.map((course) => (
-              <option key={course.id} value={course.id}>
+              <NativeSelectOption key={course.id} value={course.id}>
                 {course.title}
-              </option>
+              </NativeSelectOption>
             ))}
           </NativeSelect>
           <NativeSelect
@@ -255,11 +251,11 @@ export default function AdminReviewsPage() {
             }}
             aria-label="กรองตามคะแนน"
           >
-            <option value="all">ทุกคะแนน</option>
+            <NativeSelectOption value="all">ทุกคะแนน</NativeSelectOption>
             {[5, 4, 3, 2, 1].map((rating) => (
-              <option key={rating} value={rating}>
+              <NativeSelectOption key={rating} value={rating}>
                 {rating} ดาว
-              </option>
+              </NativeSelectOption>
             ))}
           </NativeSelect>
         </div>

@@ -29,7 +29,7 @@ import {
 } from '@/components/ui/dialog';
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { NativeSelect } from '@/components/ui/native-select';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
 import { showToast } from '@/components/ui/Toast';
 import { loadErrorMessage, useLoad } from '@/lib/hooks/use-load';
@@ -425,9 +425,9 @@ export default function AdminBundlesPage() {
                     value={form.status}
                     onChange={(event) => setForm((current) => ({ ...current, status: event.target.value }))}
                   >
-                    <option value="draft">แบบร่าง</option>
-                    <option value="published">เผยแพร่</option>
-                    <option value="archived">เก็บเข้าคลัง</option>
+                    <NativeSelectOption value="draft">แบบร่าง</NativeSelectOption>
+                    <NativeSelectOption value="published">เผยแพร่</NativeSelectOption>
+                    <NativeSelectOption value="archived">เก็บเข้าคลัง</NativeSelectOption>
                   </NativeSelect>
                 </Field>
               </div>

@@ -42,6 +42,7 @@ import {
   ADMIN_PAYMENT_STATUS_MAP,
   getAdminPaymentStatusPresentation,
 } from '@/lib/admin/payment-status';
+import { formatTHBExact, formatThaiShortDateTime } from '@/lib/format';
 import { loadErrorMessage, useLoad } from '@/lib/hooks/use-load';
 import { toSafeHttpsUrl } from '@/lib/url';
 
@@ -255,14 +256,8 @@ export default function AdminPaymentsPage() {
     }
   };
 
-  const formatDate = (dateString: string) => new Date(dateString).toLocaleDateString('th-TH', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-  const formatCurrency = (amount: string | number) => new Intl.NumberFormat('th-TH', { style: 'currency', currency: 'THB' }).format(parseFloat(String(amount)));
+  const formatDate = (dateString: string) => formatThaiShortDateTime(dateString);
+  const formatCurrency = (amount: string | number) => formatTHBExact(amount);
   const statusTone = (status: Payment['status']) => getAdminPaymentStatusPresentation(status).tone;
 
   return (

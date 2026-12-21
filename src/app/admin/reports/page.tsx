@@ -28,6 +28,7 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { showToast } from '@/components/ui/Toast';
+import { formatTHBExact } from '@/lib/format';
 import { loadErrorMessage, useLoad } from '@/lib/hooks/use-load';
 
 interface Overview {
@@ -102,10 +103,7 @@ const methodLabels: Record<string, string> = {
 };
 
 function formatCurrency(amount: number | string) {
-  return new Intl.NumberFormat('th-TH', {
-    style: 'currency',
-    currency: 'THB',
-  }).format(parseFloat(String(amount)));
+  return formatTHBExact(amount);
 }
 
 function formatNumber(value: number) {

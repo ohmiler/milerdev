@@ -4,32 +4,20 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   ClipboardCopy,
-  Code2,
-  GitBranch,
-  Keyboard,
-  Link2,
   Monitor,
-  Moon,
-  Pause,
-  Play,
-  RotateCcw,
-  Save,
-  Sun,
   Terminal,
-  Trash2,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import LessonPresenterHeader, { type PresenterNavigationMeta } from '@/components/admin/LessonPresenterHeader';
+import LessonPresenterMarkersBar from '@/components/admin/LessonPresenterMarkersBar';
 import { AdminErrorState, AdminLoadingState } from '@/components/admin/ui/AdminOperations';
 import SkipToMainContent from '@/components/layout/SkipToMainContent';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
 import { showToast } from '@/components/ui/Toast';
 import { MAIN_CONTENT_ID } from '@/lib/navigation-model';
 import {
@@ -40,7 +28,6 @@ import {
   createEmptyTeachingGuide,
   formatMarkersExportText,
   formatMarkerTimestamp,
-  LESSON_PRODUCTION_STATUS_META,
   RECORDING_MARKER_META,
   type RecordingMarker,
   type TeachingGuidePayload,
@@ -58,12 +45,7 @@ interface PresenterLessonMeta {
   courseId: string;
 }
 
-interface LessonNavigationMeta {
-  position: number | null;
-  total: number;
-  prevLesson: { id: string; title: string } | null;
-  nextLesson: { id: string; title: string } | null;
-}
+type LessonNavigationMeta = PresenterNavigationMeta;
 
 type SlideItem =
   | { kind: 'hook'; id: 'hook'; title: string; body: string }
@@ -414,200 +396,49 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
     >
       <SkipToMainContent />
       {/* Top Studio Bar */}
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-4 py-3 text-card-foreground sm:px-6">
-        <div className="flex min-w-0 items-center gap-3">
-          <Button asChild variant="outline" size="sm">
-            <Link href={`/admin/lessons/${lessonId}/edit`}>
-              <ArrowLeft className="size-4" aria-hidden />
-              ออก
-            </Link>
-          </Button>
-          <div className="min-w-0">
-            <h1 className="truncate text-base font-semibold text-foreground sm:text-lg">{lesson.title}</h1>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              {navigation?.position ? (
-                <span>
-                  บทที่ {navigation.position} / {navigation.total}
-                </span>
-              ) : null}
-              <span>สถานะ: {LESSON_PRODUCTION_STATUS_META[guide.productionStatus].label}</span>
-              {slidePeerConnected ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-success-muted px-2 py-0.5 font-medium text-success">
-                  <Link2 className="size-3" aria-hidden />
-                  ซิงก์สไลด์ 2 จอแล้ว
-                </span>
-              ) : null}
-              {guide.gitBranch ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  onClick={() => void copyText(`git checkout ${guide.gitBranch}`, 'คัดลอกคำสั่ง git checkout แล้ว')}
-                  className="h-6 font-mono text-xs"
-                >
-                  <GitBranch className="size-3" aria-hidden />
-                  {guide.gitBranch}
-                  <ClipboardCopy className="size-3" aria-hidden />
-                </Button>
-              ) : null}
-            </div>
-          </div>
-        </div>
-
-        {/* Timer & Studio Controls */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div
-            className={cn(
-              'flex items-center gap-2 rounded-lg border px-3 py-1.5 font-mono text-base font-semibold',
-              timerState === 'over'
-                ? 'border-destructive/60 bg-destructive/15 text-destructive'
-                : timerState === 'near'
-                  ? 'border-warning/50 bg-warning-muted text-warning'
-                  : 'border-border bg-muted text-foreground',
-            )}
-          >
-            <span>{formatMarkerTimestamp(elapsedSeconds)}</span>
-            {guide.targetDurationMinutes ? (
-              <span className="text-xs font-normal text-muted-foreground">
-                / {guide.targetDurationMinutes}:00
-              </span>
-            ) : null}
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="ghost"
-              onClick={() => setTimerRunning((prev) => !prev)}
-              aria-label={timerRunning ? 'หยุดจับเวลา' : 'เริ่มจับเวลา'}
-            >
-              {timerRunning ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
-            </Button>
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="ghost"
-              onClick={() => {
-                setTimerRunning(false);
-                setElapsedSeconds(0);
-              }}
-              aria-label="รีเซ็ตเวลา"
-            >
-              <RotateCcw className="size-4" aria-hidden />
-            </Button>
-          </div>
-
-          <div className="flex items-center gap-1">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              aria-label="ลดขนาดตัวอักษร"
-              onClick={() => setFontScale((prev) => Math.max(0.85, Number((prev - 0.15).toFixed(2))))}
-            >
-              A-
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              aria-label="เพิ่มขนาดตัวอักษร"
-              onClick={() => setFontScale((prev) => Math.min(1.6, Number((prev + 0.15).toFixed(2))))}
-            >
-              A+
-            </Button>
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="outline"
-              onClick={() => setDarkTheme((prev) => !prev)}
-              aria-label="สลับโหมดสีหน้าจอ"
-            >
-              {darkTheme ? <Sun className="size-4" aria-hidden /> : <Moon className="size-4" aria-hidden />}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={shortcutsEnabled ? 'outline' : 'secondary'}
-              aria-pressed={shortcutsEnabled}
-              onClick={() => setShortcutsEnabled((prev) => !prev)}
-              aria-label={shortcutsEnabled ? 'ปิดคีย์ลัดแป้นพิมพ์ตัวอักษรเดียว' : 'เปิดคีย์ลัดแป้นพิมพ์ตัวอักษรเดียว'}
-            >
-              <Keyboard className="size-4" aria-hidden />
-              {shortcutsEnabled ? 'คีย์ลัด: เปิด' : 'คีย์ลัด: ปิด'}
-            </Button>
-          </div>
-
-          {navigation?.prevLesson || navigation?.nextLesson ? (
-            <div className="flex items-center gap-1">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={!navigation.prevLesson}
-                onClick={() => navigation.prevLesson && navigateToLesson(navigation.prevLesson.id)}
-                title={navigation.prevLesson?.title}
-              >
-                <ChevronLeft className="size-4" aria-hidden />
-                บทก่อน
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={!navigation.nextLesson}
-                onClick={() => navigation.nextLesson && navigateToLesson(navigation.nextLesson.id)}
-                title={navigation.nextLesson?.title}
-              >
-                บทถัดไป
-                <ChevronRight className="size-4" aria-hidden />
-              </Button>
-            </div>
-          ) : null}
-
-          <Button
-            type="button"
-            size="sm"
-            variant={showCodeOnSlide ? 'default' : 'outline'}
-            onClick={() => {
-              setShowCodeOnSlide((prev) => {
-                const next = !prev;
-                syncChannelRef.current?.post({
-                  type: 'toggle-code',
-                  lessonId,
-                  visible: next,
-                  sender: 'presenter',
-                });
-                return next;
-              });
-            }}
-          >
-            <Code2 className="size-4" aria-hidden />
-            {showCodeOnSlide ? 'ซ่อน Prompt บนสไลด์' : 'โชว์ Prompt บนสไลด์'}
-          </Button>
-
-          <Button asChild size="sm" variant="outline">
-            <Link href={`/admin/lessons/${lessonId}/slides`} target="_blank" rel="noopener noreferrer">
-              <Monitor className="size-4" aria-hidden />
-              เปิดสไลด์ฉายจอ
-            </Link>
-          </Button>
-
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            disabled={saving}
-            onClick={() =>
-              void persistGuide(
-                { ...guide, productionStatus: 'recorded' },
-                'อัปเดตสถานะเป็น "อัดแล้ว" และบันทึกจุดตัดต่อเรียบร้อย',
-              )
-            }
-          >
-            <CheckCircle2 className="size-4" aria-hidden />
-            จบ: ตั้งเป็นอัดแล้ว
-          </Button>
-        </div>
-      </header>
+      <LessonPresenterHeader
+        lessonId={lessonId}
+        lessonTitle={lesson.title}
+        guide={guide}
+        navigation={navigation}
+        slidePeerConnected={slidePeerConnected}
+        elapsedSeconds={elapsedSeconds}
+        timerRunning={timerRunning}
+        timerState={timerState}
+        darkTheme={darkTheme}
+        shortcutsEnabled={shortcutsEnabled}
+        showCodeOnSlide={showCodeOnSlide}
+        saving={saving}
+        onCopyGitBranch={(branch) => void copyText(`git checkout ${branch}`, 'คัดลอกคำสั่ง git checkout แล้ว')}
+        onToggleTimer={() => setTimerRunning((prev) => !prev)}
+        onResetTimer={() => {
+          setTimerRunning(false);
+          setElapsedSeconds(0);
+        }}
+        onDecreaseFont={() => setFontScale((prev) => Math.max(0.85, Number((prev - 0.15).toFixed(2))))}
+        onIncreaseFont={() => setFontScale((prev) => Math.min(1.6, Number((prev + 0.15).toFixed(2))))}
+        onToggleTheme={() => setDarkTheme((prev) => !prev)}
+        onToggleShortcuts={() => setShortcutsEnabled((prev) => !prev)}
+        onNavigateLesson={navigateToLesson}
+        onToggleCodeOnSlide={() => {
+          setShowCodeOnSlide((prev) => {
+            const next = !prev;
+            syncChannelRef.current?.post({
+              type: 'toggle-code',
+              lessonId,
+              visible: next,
+              sender: 'presenter',
+            });
+            return next;
+          });
+        }}
+        onMarkRecorded={() =>
+          void persistGuide(
+            { ...guide, productionStatus: 'recorded' },
+            'อัปเดตสถานะเป็น "อัดแล้ว" และบันทึกจุดตัดต่อเรียบร้อย',
+          )
+        }
+      />
 
       {/* Main Split Workspace */}
       <div className="flex flex-1 flex-col md:min-h-0 lg:flex-row">
@@ -664,11 +495,10 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
                       checked && 'line-through opacity-60',
                     )}
                   >
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={checked}
-                      onChange={(event) =>
-                        setCheckedChecklist((prev) => ({ ...prev, [index]: event.target.checked }))
+                      onCheckedChange={(value) =>
+                        setCheckedChecklist((prev) => ({ ...prev, [index]: value === true }))
                       }
                       className="mt-0.5"
                     />
@@ -839,99 +669,26 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
       </div>
 
       {/* Bottom Recording Markers Bar */}
-      <footer className="shrink-0 border-t border-border bg-card px-4 py-3 text-card-foreground sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold text-muted-foreground">จดจุดตัดต่อ:</span>
-            <Button type="button" size="sm" variant="outline" onClick={() => addMarker('retake')}>
-              [R] พูดผิด / เอาใหม่
-            </Button>
-            <Button type="button" size="sm" variant="outline" onClick={() => addMarker('cut')}>
-              [X] ตัดออก
-            </Button>
-            <Button type="button" size="sm" variant="outline" onClick={() => addMarker('highlight')}>
-              [H] ไฮไลต์
-            </Button>
-            <div className="flex items-center gap-1.5">
-              <Input
-                value={markerNote}
-                onChange={(event) => setMarkerNote(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' && markerNote.trim()) {
-                    event.preventDefault();
-                    addMarker('note', markerNote);
-                    setMarkerNote('');
-                  }
-                }}
-                placeholder="จดโน้ตสั้นๆ + Enter"
-                aria-label="โน้ตจุดตัดต่อ"
-                className="h-8 w-44 text-xs"
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {guide.recordingMarkers.length > 0 ? (
-              <>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    void copyText(
-                      formatMarkersExportText(lesson.title, guide.recordingMarkers),
-                      'คัดลอกรายการจุดตัดต่อแล้ว',
-                    )
-                  }
-                >
-                  <ClipboardCopy className="size-3.5" aria-hidden />
-                  Copy ({guide.recordingMarkers.length})
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  disabled={saving}
-                  onClick={() => void persistGuide(guide, 'บันทึกจุดตัดต่อลงฐานข้อมูลแล้ว')}
-                >
-                  <Save className="size-3.5" aria-hidden />
-                  บันทึกจุดตัดต่อ
-                </Button>
-              </>
-            ) : null}
-          </div>
-        </div>
-
-        {guide.recordingMarkers.length > 0 ? (
-          <div className="mt-2 flex flex-wrap gap-2">
-            {guide.recordingMarkers.slice(-6).map((marker) => (
-              <span
-                key={marker.id}
-                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs text-foreground"
-              >
-                <span className="font-mono font-semibold">{formatMarkerTimestamp(marker.timeSeconds)}</span>
-                <span>{RECORDING_MARKER_META[marker.kind].label}</span>
-                {marker.note ? <span className="text-muted-foreground">({marker.note})</span> : null}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={() =>
-                    setGuide((prev) => ({
-                      ...prev,
-                      recordingMarkers: prev.recordingMarkers.filter((item) => item.id !== marker.id),
-                    }))
-                  }
-                  aria-label="ลบจุดตัดต่อ"
-                  className="size-7 text-foreground/75 hover:text-destructive"
-                >
-                  <Trash2 className="size-3" aria-hidden />
-                </Button>
-              </span>
-            ))}
-          </div>
-        ) : null}
-      </footer>
+      <LessonPresenterMarkersBar
+        markers={guide.recordingMarkers}
+        markerNote={markerNote}
+        saving={saving}
+        onMarkerNoteChange={setMarkerNote}
+        onAddMarker={addMarker}
+        onCopyMarkers={() =>
+          void copyText(
+            formatMarkersExportText(lesson.title, guide.recordingMarkers),
+            'คัดลอกรายการจุดตัดต่อแล้ว',
+          )
+        }
+        onSaveMarkers={() => void persistGuide(guide, 'บันทึกจุดตัดต่อลงฐานข้อมูลแล้ว')}
+        onRemoveMarker={(markerId) =>
+          setGuide((prev) => ({
+            ...prev,
+            recordingMarkers: prev.recordingMarkers.filter((item) => item.id !== markerId),
+          }))
+        }
+      />
     </div>
   );
 }
