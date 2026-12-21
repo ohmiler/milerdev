@@ -72,7 +72,7 @@ export default async function HostingerPage() {
                 src={HOSTINGER_PHOTOS.hero.src}
                 alt={HOSTINGER_PHOTOS.hero.alt}
                 fill
-                loading="eager"
+                preload
                 fetchPriority="high"
                 sizes="(min-width: 1280px) 32rem, (min-width: 1024px) 28rem, 100vw"
                 className="object-cover object-[70%_30%]"
@@ -123,7 +123,7 @@ export default async function HostingerPage() {
                       </span>
                       <div className="flex flex-col gap-1">
                         <h3 className="font-heading text-h3 font-semibold">{product.name}</h3>
-                        <p className="text-sm font-semibold text-link">เหมาะกับ: {product.fit}</p>
+                        <p className="text-sm font-semibold text-hue-violet-fg">เหมาะกับ: {product.fit}</p>
                       </div>
                       <p className="leading-7 text-muted-foreground">{product.description}</p>
                     </Card>

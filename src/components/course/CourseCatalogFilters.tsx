@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Banknote, PlayCircle, Search, X } from 'lucide-react';
+import { Banknote, Gift, PlayCircle, Search, X } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -80,7 +80,7 @@ export function CourseCatalogQuickFilters({ query }: { query: CourseCatalogQuery
       label: PRICE_LABELS.free,
       active: query.price === 'free',
       href: buildCourseCatalogHref(query, { price: query.price === 'free' ? 'all' : 'free', page: 1 }),
-      icon: <Banknote className="size-4 shrink-0" aria-hidden="true" />,
+      icon: <Gift className="size-4 shrink-0" aria-hidden="true" />,
     },
     {
       key: 'price-paid',
@@ -148,7 +148,9 @@ export function CourseCatalogActiveFilters({
           key: 'price',
           href: buildCourseCatalogHref(query, { price: 'all', page: 1 }),
           label: `ลบตัวกรองราคา ${PRICE_LABELS[query.price]}`,
-          icon: <Banknote data-icon="inline-start" aria-hidden="true" />,
+          icon: query.price === 'free'
+            ? <Gift data-icon="inline-start" aria-hidden="true" />
+            : <Banknote data-icon="inline-start" aria-hidden="true" />,
           text: PRICE_LABELS[query.price],
         }
       : null,

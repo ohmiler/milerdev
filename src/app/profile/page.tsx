@@ -76,7 +76,7 @@ export default async function ProfilePage() {
             <CardHeader>
               {/* CardHeader is a grid, so the photo and the name share a row of their own. */}
               <div className="flex items-center gap-4">
-                <Avatar size="lg">
+                <Avatar size="lg" variant="brand">
                   {account.avatarUrl && <AvatarImage src={account.avatarUrl} alt={account.name || 'รูปโปรไฟล์สมาชิก'} />}
                   <AvatarFallback aria-hidden>{account.name?.charAt(0).toUpperCase() || 'U'}</AvatarFallback>
                 </Avatar>

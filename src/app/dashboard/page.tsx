@@ -249,7 +249,7 @@ export default async function DashboardPage() {
                               )}
                             </div>
                           </div>
-                          <div className="flex flex-wrap gap-2">
+                          <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
                             {item.enrollment === 'completed' ? (
                               <Button asChild variant="outline" size="sm" className="min-h-10">
                                 <Link href={reviewHref(item.course.slug)}>ทบทวนบทเรียน</Link>

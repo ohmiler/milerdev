@@ -168,7 +168,7 @@ export default function CertificateCollection({
           </div>
           <Skeleton className="h-4 w-48" />
         </div>
-        <div className="grid gap-3">
+        <div className="grid gap-4 md:grid-cols-2">
           {Array.from({ length: 2 }).map((_, index) => (
             <Card key={index} size="sm">
               <CardHeader className="gap-2">
@@ -231,7 +231,7 @@ export default function CertificateCollection({
       </div>
 
       {recoveryMessage && <Alert variant="success" role="status"><AlertDescription>{recoveryMessage}</AlertDescription></Alert>}
-      <div className="grid gap-3">
+      <div className="grid gap-4 md:grid-cols-2">
         {collection.items.map((certificate, index) => (
           <Card size="sm" className="border-border/80 transition-[border-color,box-shadow] duration-200 hover:border-link/40 hover:shadow-[var(--shadow-sm)]" key={certificate.kind === 'missing' ? certificate.courseSlug : certificate.code}>
             <CardHeader>

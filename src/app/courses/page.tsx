@@ -584,7 +584,14 @@ export default async function CoursesPage({ searchParams }: Props) {
     tag: tagFilter,
     preview: previewFilter,
   } = normalized.query;
-  const filtering = Boolean(search || priceFilter !== 'all' || tagFilter !== 'all' || previewFilter !== 'all');
+  const activeFacetCount = [
+    Boolean(search),
+    priceFilter !== 'all',
+    tagFilter !== 'all',
+    previewFilter !== 'all',
+  ].filter(Boolean).length;
+  const filtering = activeFacetCount > 0;
+  const showResetAllFilters = activeFacetCount >= 2 || tagFilter !== 'all';
   // A valid topic with no published course yet still gets a chip, so the active filter stays visible.
   const activeTag = tagFilter === 'all' || catalogTopics.topics.some((topic) => topic.slug === tagFilter)
     ? null
@@ -653,7 +660,7 @@ export default async function CoursesPage({ searchParams }: Props) {
             <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <h2 id="courses-list-title" className="text-lead font-semibold" aria-live="polite">{listLabel}</h2>
-                {filtering ? (
+                {showResetAllFilters ? (
                   <Link href="/courses" className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
                     ล้างตัวกรอง
                   </Link>

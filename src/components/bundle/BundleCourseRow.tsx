@@ -97,13 +97,17 @@ export default function BundleCourseRow({
           </CardContent>
 
           <CardFooter className={'mt-5 flex-wrap justify-between gap-3 border-t py-5 text-sm'}>
-            <span className={'flex flex-wrap items-baseline gap-2 tabular-nums'}>
-              <span>ราคาปัจจุบัน</span>
-              <strong>{course.price.effectiveFormatted}</strong>
-              {course.price.hasActiveDiscount ? (
-                <s className={'text-muted-foreground'}>{course.price.regularFormatted}</s>
-              ) : null}
-            </span>
+            {course.price.effective === 0 ? (
+              <strong className={'text-base text-link'}>ฟรี</strong>
+            ) : (
+              <span className={'flex flex-wrap items-baseline gap-2 tabular-nums'}>
+                <span>ราคาปัจจุบัน</span>
+                <strong>{course.price.effectiveFormatted}</strong>
+                {course.price.hasActiveDiscount ? (
+                  <s className={'text-muted-foreground'}>{course.price.regularFormatted}</s>
+                ) : null}
+              </span>
+            )}
             <strong className={'inline-flex items-center gap-1 text-link'}>
               ดูรายละเอียด
               <ArrowRight className={'size-4 transition-transform group-hover:translate-x-1 motion-reduce:transform-none'} aria-hidden="true" />

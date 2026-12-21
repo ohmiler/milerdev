@@ -123,7 +123,21 @@ export default function CourseArtwork({
       )}
 
       {bare ? (
-        <span className={cn('relative block h-1 w-8 rounded-full', theme.accent)} />
+        <div className="relative flex size-full flex-col justify-between">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="flex items-center gap-1">
+              <span className="size-1.5 rounded-full bg-white/35" />
+              <span className="size-1.5 rounded-full bg-white/25" />
+              <span className="size-1.5 rounded-full bg-white/15" />
+            </span>
+            <span className={cn('h-1.5 w-4 rounded-full opacity-90', theme.accent)} />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="h-1 w-3/4 rounded-full bg-white/25" />
+            <span className="h-1 w-1/2 rounded-full bg-white/15" />
+            <span className={cn('mt-0.5 block h-1 w-8 rounded-full', theme.accent)} />
+          </div>
+        </div>
       ) : (
         <div className="relative min-w-0">
           {compact ? null : (

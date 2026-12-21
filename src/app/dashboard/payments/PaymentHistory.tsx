@@ -5,7 +5,6 @@ import { CircleAlert, CreditCard } from 'lucide-react';
 import Link from 'next/link';
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -206,8 +205,7 @@ export default function PaymentHistory({
       <section className="flex flex-col gap-4" aria-labelledby="payment-records-title">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <Badge variant="outline">ประวัติการชำระเงิน</Badge>
-            <h2 id="payment-records-title" className="mt-1.5 font-heading text-xl font-semibold">รายการล่าสุด</h2>
+            <h2 id="payment-records-title" className="font-heading text-xl font-semibold">รายการล่าสุด</h2>
           </div>
           <p className="text-sm text-muted-foreground tabular-nums">
             {activeFilter === 'all'

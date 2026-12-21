@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react';
 
 import CourseArtwork from '@/components/course/CourseArtwork';
 import CourseCoverImage from '@/components/course/CourseCoverImage';
+import { CoursePurchaseUpsellGate } from '@/components/course/CourseDetailClient';
 import HomeBundleOffer from '@/components/home/HomeBundleOffer';
 import SectionHeader from '@/components/layout/SectionHeader';
 import { Badge } from '@/components/ui/badge';
@@ -92,13 +93,15 @@ export default function CoursePathSection({
           </ol>
         ) : null}
         {bundle ? (
-          <div className={path ? 'mt-10' : undefined}>
-            <HomeBundleOffer
-              bundle={bundle}
-              covers={covers}
-              coversEveryCourse={bundle.decisionFacts.evidence.courseCount >= publishedCount}
-            />
-          </div>
+          <CoursePurchaseUpsellGate>
+            <div className={path ? 'mt-10' : undefined}>
+              <HomeBundleOffer
+                bundle={bundle}
+                covers={covers}
+                coversEveryCourse={bundle.decisionFacts.evidence.courseCount >= publishedCount}
+              />
+            </div>
+          </CoursePurchaseUpsellGate>
         ) : null}
       </div>
     </section>

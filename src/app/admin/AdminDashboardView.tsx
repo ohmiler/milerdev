@@ -10,6 +10,7 @@ import {
   type AdminTone,
 } from '@/components/admin/ui/AdminOperations';
 import { Button } from '@/components/ui/button';
+import { getAdminPaymentStatusPresentation } from '@/lib/admin/payment-status';
 import { formatThaiDateTime, formatTHB } from '@/lib/format';
 
 export type AdminDashboardData = {
@@ -74,13 +75,8 @@ function formatDateTime(value: Date | string | null) {
   return formatThaiDateTime(value);
 }
 
-function paymentStatus(status: string): { label: string; tone: AdminTone } {
-  if (status === 'completed') return { label: 'สำเร็จ', tone: 'success' };
-  if (status === 'verifying') return { label: 'กำลังตรวจ', tone: 'warning' };
-  if (status === 'pending') return { label: 'รอดำเนินการ', tone: 'warning' };
-  if (status === 'failed') return { label: 'ไม่สำเร็จ', tone: 'danger' };
-  if (status === 'refunded') return { label: 'คืนเงินแล้ว', tone: 'neutral' };
-  return { label: status, tone: 'neutral' };
+function paymentStatus(status: string) {
+  return getAdminPaymentStatusPresentation(status);
 }
 
 export default function AdminDashboardView({ data }: { data: AdminDashboardData }) {
@@ -273,7 +269,7 @@ export default function AdminDashboardView({ data }: { data: AdminDashboardData 
               <Link
                 key={item.key}
                 href={item.href}
-                className="group -mx-2 grid gap-2 rounded-lg px-2 py-3 transition-colors first:pt-2 last:pb-2 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:items-center"
+                className="group -mx-2 grid gap-2 rounded-lg px-2 py-3 transition-colors first:pt-2 last:pb-2 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 sm:grid-cols-[7.25rem_minmax(0,1fr)_auto_auto] sm:items-center"
               >
                 <AdminStatusBadge tone={item.tone}>{item.kind}</AdminStatusBadge>
                 <div className="min-w-0">

@@ -53,7 +53,7 @@ export default function HomeReviews({ reviews, summary }: { reviews: HomeReview[
   const scrollerRef = useRef<HTMLDivElement>(null);
   const loops = reviews.length > 1;
   const cards = reviews.map((review) => (
-    <li key={review.id} className={cn('flex w-[min(85vw,24rem)] shrink-0', paused && 'snap-start')}>
+    <li key={review.id} className={cn('flex w-[min(calc(100vw-2rem),22rem)] shrink-0 sm:w-[24rem]', paused && 'snap-start')}>
       <ReviewCard review={review} />
     </li>
   ));

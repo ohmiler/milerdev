@@ -264,11 +264,10 @@ export default async function HomePage() {
                 src={HOME_HERO_PHOTO.src}
                 alt={HOME_HERO_PHOTO.alt}
                 fill
-                priority
-                loading="eager"
+                preload
                 fetchPriority="high"
                 sizes="(min-width: 1280px) 30rem, (min-width: 1024px) 26rem, 100vw"
-                className="object-cover object-[50%_22%] lg:object-[50%_40%]"
+                className="object-cover object-[50%_14%] lg:object-[50%_24%]"
               />
             </div>
             <div className="flex min-w-0 flex-col items-start gap-3.5 sm:gap-4 lg:gap-6">
