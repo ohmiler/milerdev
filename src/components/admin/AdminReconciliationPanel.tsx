@@ -293,7 +293,7 @@ export default function AdminReconciliationPanel({
               <Button variant="destructive" size="sm" onClick={() => openAction({ type: 'bulk' })}>ทำเครื่องหมายว่าล้มเหลว</Button>
             ) : null}
             <Button variant="outline" size="sm" disabled={loading} onClick={() => void reload()}>
-              <RefreshCw data-icon="inline-start" className={loading ? 'animate-spin' : undefined} aria-hidden />
+              <RefreshCw data-icon="inline-start" className={loading ? 'animate-spin motion-reduce:animate-none' : undefined} aria-hidden />
               รีเฟรช
             </Button>
           </div>

@@ -65,7 +65,15 @@ export default function HomeReviews({ reviews, summary }: { reviews: HomeReview[
       const firstCard = scroller.querySelector('li');
       const cardWidth = firstCard ? firstCard.getBoundingClientRect().width : 0;
       const step = cardWidth > 0 ? cardWidth + 20 : DEFAULT_SCROLL_STEP;
-      scroller.scrollBy({ left: direction * step, behavior: 'smooth' });
+      const prefersReducedMotion = typeof window.matchMedia === 'function'
+        && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const behavior: ScrollBehavior = prefersReducedMotion ? 'auto' : 'smooth';
+      const maxScroll = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+      if (direction < 0 && scroller.scrollLeft <= 4 && maxScroll > 0) {
+        scroller.scrollTo({ left: maxScroll, behavior });
+        return;
+      }
+      scroller.scrollBy({ left: direction * step, behavior });
     };
 
     if (!paused) {
@@ -134,7 +142,7 @@ export default function HomeReviews({ reviews, summary }: { reviews: HomeReview[
         className={cn(
           'group mt-10',
           paused
-            ? 'overflow-x-auto scroll-smooth px-4 pb-2 [mask-image:none] sm:px-6 lg:px-8'
+            ? 'overflow-x-auto scroll-smooth motion-reduce:scroll-auto px-4 pb-2 [mask-image:none] sm:px-6 lg:px-8'
             : 'overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_2.5rem,black_calc(100%-2.5rem),transparent)] sm:[mask-image:linear-gradient(to_right,transparent,black_6rem,black_calc(100%-6rem),transparent)] lg:[mask-image:linear-gradient(to_right,transparent,black_9rem,black_calc(100%-9rem),transparent)] motion-reduce:overflow-x-auto motion-reduce:px-4 motion-reduce:pb-2 motion-reduce:[mask-image:none] sm:motion-reduce:px-6 lg:motion-reduce:px-8',
         )}
       >

@@ -1,12 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 
 import PromotionCountdown from '@/components/promotion/PromotionCountdown';
 import { Badge } from '@/components/ui/badge';
 import { formatPromotionEnd, type SitePromotion } from '@/lib/courses/promotion-display';
+import { useCountdownNow } from '@/lib/hooks/use-countdown-now';
 
 /**
  * The strip above the navigation while a promotion runs, leading to the sale page (ADR 0023). The page decides
@@ -14,16 +14,9 @@ import { formatPromotionEnd, type SitePromotion } from '@/lib/courses/promotion-
  * never keeps an ended offer up.
  */
 export default function PromotionBar({ promotion }: { promotion: SitePromotion }) {
-  const [ended, setEnded] = useState(false);
   const { endsAt } = promotion;
-
-  useEffect(() => {
-    if (!endsAt) return;
-    const check = () => setEnded(Date.parse(endsAt) <= Date.now());
-    check();
-    const timer = window.setInterval(check, 60 * 1000);
-    return () => window.clearInterval(timer);
-  }, [endsAt]);
+  const now = useCountdownNow(endsAt);
+  const ended = Boolean(endsAt && now !== null && Date.parse(endsAt) <= now);
 
   if (ended) return null;
 
