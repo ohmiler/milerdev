@@ -30,6 +30,7 @@ interface DialogShellProps {
   icon?: ReactNode;
   size?: 'default' | 'wide' | 'media';
   stickyFooter?: boolean;
+  bodySurface?: 'muted' | 'plain';
 }
 
 export default function DialogShell({
@@ -48,6 +49,7 @@ export default function DialogShell({
   icon,
   size = 'default',
   stickyFooter = true,
+  bodySurface = 'muted',
 }: DialogShellProps) {
   const titleId = useId();
   const descriptionId = useId();
@@ -101,7 +103,17 @@ export default function DialogShell({
             <div id={descriptionId} className="text-pretty leading-6">{description}</div>
           </DialogDescription>
         </DialogHeader>
-        {body ? <div className="min-w-0 rounded-xl border bg-muted p-4">{body}</div> : null}
+        {body ? (
+          <div
+            className={
+              bodySurface === 'plain'
+                ? 'min-w-0'
+                : 'min-w-0 rounded-xl border bg-muted p-4'
+            }
+          >
+            {body}
+          </div>
+        ) : null}
         {children ? (
           <DialogFooter
             className={cn(

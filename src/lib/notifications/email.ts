@@ -21,10 +21,24 @@ function getResend(): Resend | null {
     return _resend;
 }
 
+async function loadNodemailer(): Promise<typeof import('nodemailer') | null> {
+    // Production Cloudflare Workers send via Resend HTTP API; nodemailer requires Node TCP sockets.
+    if (typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers') {
+        return null;
+    }
+    if (process.env.NODE_ENV === 'test') {
+        return import('nodemailer');
+    }
+    const moduleName = ['node', 'mailer'].join('');
+    return (await import(/* webpackIgnore: true */ /* @vite-ignore */ moduleName)) as typeof import('nodemailer');
+}
+
 async function getTransporter(): Promise<Transporter | null> {
     if (!process.env.SMTP_USER || !process.env.SMTP_PASS) return null;
     if (!_transporter) {
-        const { default: nodemailer } = await import('nodemailer');
+        const mod = await loadNodemailer();
+        if (!mod) return null;
+        const nodemailer = mod.default;
         _transporter = nodemailer.createTransport({
             host: process.env.SMTP_HOST || 'smtp.gmail.com',
             port: parseInt(process.env.SMTP_PORT || '587'),

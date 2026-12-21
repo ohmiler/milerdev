@@ -1,11 +1,12 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from '@/lib/auth-client';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CircleAlert, CircleCheck } from 'lucide-react';
-import CheckoutDialog, { CHECKOUT_CONTRACT } from '@/components/checkout/CheckoutDialog';
+import { CHECKOUT_CONTRACT } from '@/components/checkout/checkout-contract';
 import { rememberBuyIntent, takeBuyIntent } from '@/components/checkout/buy-intent';
 import Modal from '@/components/ui/Modal';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -13,6 +14,10 @@ import { Button } from '@/components/ui/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Spinner } from '@/components/ui/spinner';
 import type { BundleDecisionFacts } from '@/lib/commerce/bundle-decision-facts';
+
+const CheckoutDialog = dynamic(() => import('@/components/checkout/CheckoutDialog'), {
+  ssr: false,
+});
 
 interface BundleEnrollButtonProps {
   bundleId: string;
@@ -37,6 +42,11 @@ export default function BundleEnrollButton({ bundleId, bundleSlug, decisionFacts
   const [loading, setLoading] = useState(false);
   const [enrolled, setEnrolled] = useState(false);
   const [open, setOpen] = useState(false);
+  const [hasOpenedCheckout, setHasOpenedCheckout] = useState(false);
+  const openCheckout = useCallback(() => {
+    setHasOpenedCheckout(true);
+    setOpen(true);
+  }, []);
   const [error, setError] = useState<string | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const sessionUserId = session?.user.id;
@@ -56,10 +66,10 @@ export default function BundleEnrollButton({ bundleId, bundleSlug, decisionFacts
   useEffect(() => {
     if (!sessionUserId) return;
     const frame = window.requestAnimationFrame(() => {
-      if (takeBuyIntent({ type: 'bundle', id: bundleId }) && canBuy) setOpen(true);
+      if (takeBuyIntent({ type: 'bundle', id: bundleId }) && canBuy) openCheckout();
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [sessionUserId, bundleId, canBuy]);
+  }, [sessionUserId, bundleId, canBuy, openCheckout]);
 
   const handleEnroll = async () => {
     if (checkingSession) return;
@@ -69,7 +79,7 @@ export default function BundleEnrollButton({ bundleId, bundleSlug, decisionFacts
       return;
     }
     if (!decisionFacts.price.isFree) {
-      setOpen(true);
+      openCheckout();
       return;
     }
     setLoading(true);
@@ -95,7 +105,9 @@ export default function BundleEnrollButton({ bundleId, bundleSlug, decisionFacts
     <>
       {disclosure}
       <Button ref={triggerRef} type="button" size={size} onClick={handleEnroll} disabled={checkingSession || loading} className="w-full tabular-nums" aria-busy={checkingSession || loading}>{checkingSession ? <><Spinner data-icon="inline-start" aria-hidden="true" />กำลังตรวจสอบ…</> : loading ? <><Spinner data-icon="inline-start" aria-hidden="true" />กำลังดำเนินการ…</> : decisionFacts.actions.acquisition.label}</Button>
-      <CheckoutDialog key={`${checkoutUserId ?? 'guest'}:${bundleId}`} open={open} onClose={() => setOpen(false)} target={{ type: 'bundle', id: bundleId }} returnFocusRef={triggerRef} onEnrolled={() => { setEnrolled(true); router.refresh(); }} />
+      {open || hasOpenedCheckout ? (
+        <CheckoutDialog key={`${checkoutUserId ?? 'guest'}:${bundleId}`} open={open} onClose={() => setOpen(false)} target={{ type: 'bundle', id: bundleId }} returnFocusRef={triggerRef} onEnrolled={() => { setEnrolled(true); router.refresh(); }} />
+      ) : null}
       <Modal isOpen={Boolean(error)} onClose={() => setError(null)} returnFocusRef={triggerRef} type="error" title="เกิดข้อผิดพลาด">{error}</Modal>
     </>
   );

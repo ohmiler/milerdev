@@ -25,9 +25,9 @@ export default function PaymentRecordDetails({ record, onRefresh, showDetailsLin
       <dl className="grid gap-4 text-sm sm:grid-cols-2 [&_dt]:text-sm [&_dt]:text-muted-foreground [&_dd]:mt-1 [&_dd]:break-words">
         <div><dt>ยอดรายการ (THB)</dt><dd className="tabular-nums"><strong className="text-base font-semibold">{p.quote?.amountFormatted ?? 'ยังยืนยันยอดไม่ได้'}</strong></dd></div>
         <div><dt>วิธีชำระเงิน</dt><dd>{p.attempt ? methodLabels[p.attempt.method] : 'ยังยืนยันวิธีชำระไม่ได้'}</dd></div>
-        <div className="min-w-0 sm:col-span-2"><dt>เลขอ้างอิง</dt><dd className="font-mono text-caption text-muted-foreground [overflow-wrap:anywhere]">{referenceId || 'ยังยืนยันเลขอ้างอิงไม่ได้'}</dd></div>
+        <div className="min-w-0"><dt>เลขอ้างอิง</dt><dd className="font-mono text-caption text-muted-foreground [overflow-wrap:anywhere]">{referenceId || 'ยังยืนยันเลขอ้างอิงไม่ได้'}</dd></div>
         <div><dt>สถานะสิทธิ์เรียน</dt><dd>{p.payment.state === 'unconfirmed' ? 'ตรวจสอบสิทธิ์ได้ในการเรียนของฉัน' : accessLabels[p.access.state]}</dd></div>
-        {p.access.state === 'partial' ? <div><dt>คอร์สที่พร้อมเรียน</dt><dd className="tabular-nums">{p.access.enrolledCount} / {p.access.totalCount}</dd></div> : null}
+        {p.access.state === 'partial' ? <div className="sm:col-span-2"><dt>คอร์สที่พร้อมเรียน</dt><dd className="tabular-nums">{p.access.enrolledCount} / {p.access.totalCount}</dd></div> : null}
       </dl>
     </CardContent>
     <CardFooter className="flex flex-wrap gap-3 print:hidden">

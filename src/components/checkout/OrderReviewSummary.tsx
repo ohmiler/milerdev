@@ -8,7 +8,7 @@ export function formatOrderAmount(amount: string | number) {
 
 export default function OrderReviewSummary({ review }: { review: OrderReview }) {
   return (
-    <Card size="sm">
+    <Card size="sm" className="border-border/70 bg-muted shadow-none">
       <CardHeader>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0 flex-1">

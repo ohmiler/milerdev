@@ -920,7 +920,7 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
                     }))
                   }
                   aria-label="ลบจุดตัดต่อ"
-                  className="size-5 opacity-60 hover:opacity-100"
+                  className="size-7 text-muted-foreground hover:text-foreground"
                 >
                   <Trash2 className="size-3" aria-hidden />
                 </Button>

@@ -53,12 +53,12 @@ export default function AccountTabs({
       <div
         aria-hidden="true"
         data-account-tabs-fade="left"
-        className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-muted to-transparent opacity-0 transition-opacity duration-150 group-data-[scroll-left=true]/account-tabs:opacity-100 lg:hidden"
+        className="pointer-events-none absolute inset-y-0 left-0 w-12 bg-gradient-to-r from-muted via-muted/85 to-transparent opacity-0 transition-opacity duration-150 group-data-[scroll-left=true]/account-tabs:opacity-100 lg:hidden"
       />
       <div
         aria-hidden="true"
         data-account-tabs-fade="right"
-        className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-muted to-transparent opacity-0 transition-opacity duration-150 group-data-[scroll-right=true]/account-tabs:opacity-100 lg:hidden"
+        className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-muted via-muted/85 to-transparent opacity-0 transition-opacity duration-150 group-data-[scroll-right=true]/account-tabs:opacity-100 lg:hidden"
       />
     </div>
   );

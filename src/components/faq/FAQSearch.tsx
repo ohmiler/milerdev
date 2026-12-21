@@ -58,7 +58,7 @@ export default function FAQSearch({ categories, nav, children, footer }: FAQSear
         {!matches && categories.length > 0 ? (
           <nav
             aria-label="ข้ามไปยังหมวดคำถาม"
-            className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 py-0.5 lg:hidden"
+            className="no-scrollbar -mx-1 flex flex-wrap gap-2 overflow-x-auto px-1 py-0.5 lg:hidden"
           >
             {categories.map((category, index) => (
               <a
