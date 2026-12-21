@@ -188,6 +188,10 @@ function unconfirmedPresentation(
   };
 }
 
+function paymentSupportHref(attemptId: string): string {
+  return `/contact?subject=${encodeURIComponent('การชำระเงิน')}&ref=${encodeURIComponent(attemptId)}`;
+}
+
 function promptPayExpiry(attempt: ServerPaymentAttempt) {
   if (attempt.method !== 'promptpay' || !attempt.createdAt) return null;
   const createdAt = attempt.createdAt.getTime();
@@ -230,7 +234,7 @@ function describePayment(
         recovery: {
           kind: 'contact',
           label: 'ติดต่อพร้อมเลขอ้างอิง',
-          href: 'mailto:milerdev.official@gmail.com',
+          href: paymentSupportHref(attempt.id),
         },
       };
     }
@@ -248,7 +252,7 @@ function describePayment(
         recovery: {
           kind: 'contact',
           label: 'ติดต่อพร้อมเลขอ้างอิง',
-          href: 'mailto:milerdev.official@gmail.com',
+          href: paymentSupportHref(attempt.id),
         },
       };
     }

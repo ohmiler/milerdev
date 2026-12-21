@@ -232,7 +232,17 @@ export async function GET(request: Request) {
   try {
     const result = await loadPromptPayPresentation(session.user.id, parsed.data);
     if (!result) return NextResponse.json({ error: 'ไม่พบรายการ' }, { status: 404 });
-    return NextResponse.json(result, { headers: { 'Cache-Control': 'private, no-store' } });
+    let promptpayQr: string | null = null;
+    if (result.canSubmitSlip && result.presentation.quote?.amountDue) {
+      const amountDue = Number(result.presentation.quote.amountDue);
+      if (Number.isFinite(amountDue) && amountDue > 0) {
+        promptpayQr = await createPromptPayQr(amountDue).catch((error: unknown) => {
+          logError(error, { action: 'promptpay.intents.resume_qr_failed' });
+          return null;
+        });
+      }
+    }
+    return NextResponse.json({ ...result, promptpayQr }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch {
     return NextResponse.json({ error: 'ยังตรวจสอบสถานะไม่ได้' }, { status: 503 });
   }

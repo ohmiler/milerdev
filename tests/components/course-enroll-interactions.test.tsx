@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({ push: vi.fn(), member: true }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock('@/lib/auth-client', () => ({ useSession: () => ({ data: mocks.member ? { user: { id: 'member-1' } } : null, status: mocks.member ? 'authenticated' : 'unauthenticated' }) }));
 vi.mock('@/components/analytics/analytics-client', () => ({ trackClientAnalyticsEvent: vi.fn() }));
-const response = (body: unknown, ok = true) => ({ ok, json: async () => body }) as Response;
+const response = (body: unknown, ok = true, status = ok ? 200 : 500) => ({ ok, status, json: async () => body }) as Response;
 beforeEach(() => { vi.clearAllMocks(); mocks.member = true; window.localStorage.clear(); });
 const courseReview = { review: {
   target: { type: 'course', id: 'course-1', title: 'คอร์สจาก server', href: '/courses/typescript' },
@@ -84,4 +84,50 @@ it('opens the shared authoritative order review for a paid Course', async () => 
   expect(await screen.findByText('คอร์สจาก server')).toBeTruthy();
   expect(screen.getAllByText('฿990.25')).toHaveLength(1);
   expect(fetchMock).toHaveBeenLastCalledWith('/api/checkout/review', expect.objectContaining({ body: JSON.stringify({ courseId: 'course-1' }) }));
+});
+
+it('shows a retry state instead of a purchase CTA when /api/enrollments/check fails, and recovers on retry', async () => {
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(response({ error: 'Database error' }, false, 500))
+    .mockResolvedValueOnce(response({ enrolled: true }));
+  vi.stubGlobal('fetch', fetchMock);
+  const user = userEvent.setup();
+  const changed = vi.fn();
+
+  render(<EnrollButton courseId="course-1" courseSlug="typescript" price={2490} onEnrollmentChange={changed} />);
+
+  expect(await screen.findByText('ยังตรวจสอบสิทธิ์เรียนไม่ได้')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /ซื้อคอร์สนี้/ })).toBeNull();
+
+  await user.click(screen.getByRole('button', { name: 'ตรวจสอบสิทธิ์อีกครั้ง' }));
+  expect(await screen.findByRole('button', { name: 'เข้าเรียน' })).toBeTruthy();
+  expect(changed).toHaveBeenLastCalledWith(true, null);
+});
+
+it('keeps an open CheckoutDialog mounted if the session briefly flickers to null', async () => {
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(response({ enrolled: false }))
+    .mockResolvedValueOnce(response(courseReview))
+    .mockResolvedValueOnce(response({
+      paymentId: 'attempt-keep-1',
+      amount: 990.25,
+      itemTitle: 'คอร์สจาก server',
+      expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+      promptpayQr: null,
+    }, true, 201));
+  vi.stubGlobal('fetch', fetchMock);
+  const user = userEvent.setup();
+
+  const view = render(<EnrollButton courseId="course-1" courseSlug="typescript" price={2490} />);
+  await user.click(await screen.findByRole('button', { name: /ซื้อคอร์สนี้/ }));
+  await user.click(await screen.findByRole('button', { name: /PromptPay/ }));
+  expect(await screen.findByText('attempt-keep-1')).toBeTruthy();
+
+  // Simulate a transient session drop while the dialog stays open.
+  mocks.member = false;
+  view.rerender(<EnrollButton courseId="course-1" courseSlug="typescript" price={2490} />);
+  expect(screen.getByText('attempt-keep-1')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Stripe/ })).toBeNull();
 });

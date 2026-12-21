@@ -12,13 +12,30 @@ import type { SafeAuthReturnPath } from '@/lib/auth/safe-auth-return';
 import { GoogleIcon } from './AuthIcons';
 import { AuthDivider, AuthError, AuthField, AuthFootnote, AuthNotice, PasswordInput } from './AuthFormLayout';
 
+const ACCOUNT_NOT_LINKED_MESSAGE =
+  'ยังไม่สามารถเชื่อม Google กับบัญชีเดิมได้ หากมีบัญชีด้วยอีเมลนี้ ให้ตั้งรหัสผ่านใหม่ผ่านอีเมล แล้วเข้าสู่ระบบด้วยรหัสผ่านใหม่';
+
 export const AUTH_ERROR_MESSAGES: Record<string, string> = {
-  OAuthAccountNotLinked: 'ยังไม่สามารถเชื่อม Google กับบัญชีเดิมได้ หากมีบัญชีด้วยอีเมลนี้ ให้ตั้งรหัสผ่านใหม่ผ่านอีเมล แล้วเข้าสู่ระบบด้วยรหัสผ่านใหม่',
+  OAuthAccountNotLinked: ACCOUNT_NOT_LINKED_MESSAGE,
+  account_not_linked: ACCOUNT_NOT_LINKED_MESSAGE,
+  unable_to_link_account: ACCOUNT_NOT_LINKED_MESSAGE,
+  access_denied: 'ยกเลิกการเข้าสู่ระบบด้วย Google แล้ว คุณสามารถลองใหม่หรือเข้าสู่ระบบด้วยอีเมลได้',
   AccessDenied: 'ไม่สามารถเข้าสู่ระบบได้ กรุณาลองใหม่อีกครั้ง',
+  state_mismatch: 'เซสชันการเข้าสู่ระบบหมดอายุ กรุณากดเข้าสู่ระบบด้วย Google อีกครั้ง',
+  please_restart_the_process: 'เซสชันการเข้าสู่ระบบหมดอายุ กรุณากดเข้าสู่ระบบด้วย Google อีกครั้ง',
+  email_not_verified: 'บัญชี Google นี้ยังไม่ได้ยืนยันอีเมล กรุณายืนยันอีเมลก่อนเข้าสู่ระบบ',
   Configuration: 'ระบบเข้าสู่ระบบ Google ยังตั้งค่าไม่สมบูรณ์ กรุณาลองใหม่อีกครั้งภายหลัง',
   Verification: 'ลิงก์เข้าสู่ระบบไม่ถูกต้องหรือหมดอายุแล้ว',
   unauthorized: 'กรุณาเข้าสู่ระบบก่อนเข้าใช้งานหน้านี้',
 };
+
+function isAccountNotLinkedError(code: string | null): boolean {
+  return (
+    code === 'OAuthAccountNotLinked'
+    || code === 'account_not_linked'
+    || code === 'unable_to_link_account'
+  );
+}
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -125,7 +142,7 @@ export default function LoginForm({
       {error && (
         <AuthError>
           {error}
-          {searchParams.get('error') === 'OAuthAccountNotLinked' && (
+          {isAccountNotLinkedError(errorCode) && (
             <div className="mt-3 space-y-2">
               <Link href={forgotPasswordHref} className="font-semibold text-link underline underline-offset-4">
                 ตั้งรหัสผ่านใหม่ผ่านอีเมล

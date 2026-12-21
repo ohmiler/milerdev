@@ -30,13 +30,23 @@ export const BUNDLE_PAYMENT_CONTRACT = {
 
 export default function BundleEnrollButton({ bundleId, bundleSlug, decisionFacts, size = 'default' }: BundleEnrollButtonProps) {
   const router = useRouter();
-  const session = useSession()?.data;
+  const sessionResult = useSession();
+  const session = sessionResult?.data;
+  const sessionStatus = sessionResult?.status ?? (session ? 'authenticated' : 'unauthenticated');
+  const checkingSession = sessionStatus === 'loading';
   const [loading, setLoading] = useState(false);
   const [enrolled, setEnrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const sessionUserId = session?.user.id;
+  const [checkoutUserId, setCheckoutUserId] = useState<string | undefined>(sessionUserId);
+  // Keep an open CheckoutDialog mounted across transient session flickers; reset when a different user signs in.
+  if (sessionUserId && sessionUserId !== checkoutUserId) {
+    setCheckoutUserId(sessionUserId);
+  } else if (!open && !sessionUserId && checkoutUserId !== undefined) {
+    setCheckoutUserId(undefined);
+  }
   const canBuy = !decisionFacts.price.isFree
     && decisionFacts.ownership.status !== 'complete'
     && decisionFacts.actions.acquisition.kind !== 'unavailable';
@@ -52,6 +62,7 @@ export default function BundleEnrollButton({ bundleId, bundleSlug, decisionFacts
   }, [sessionUserId, bundleId, canBuy]);
 
   const handleEnroll = async () => {
+    if (checkingSession) return;
     if (!session) {
       if (!decisionFacts.price.isFree) rememberBuyIntent({ type: 'bundle', id: bundleId });
       router.push(`/login?callbackUrl=/bundles/${bundleSlug}`);
@@ -83,8 +94,8 @@ export default function BundleEnrollButton({ bundleId, bundleSlug, decisionFacts
   return (
     <>
       {disclosure}
-      <Button ref={triggerRef} type="button" size={size} onClick={handleEnroll} disabled={loading} className="w-full tabular-nums" aria-busy={loading}>{loading ? <><Spinner data-icon="inline-start" aria-hidden="true" />กำลังดำเนินการ…</> : decisionFacts.actions.acquisition.label}</Button>
-      <CheckoutDialog key={`${session?.user.id}:${bundleId}`} open={open} onClose={() => setOpen(false)} target={{ type: 'bundle', id: bundleId }} returnFocusRef={triggerRef} onEnrolled={() => { setEnrolled(true); router.refresh(); }} />
+      <Button ref={triggerRef} type="button" size={size} onClick={handleEnroll} disabled={checkingSession || loading} className="w-full tabular-nums" aria-busy={checkingSession || loading}>{checkingSession ? <><Spinner data-icon="inline-start" aria-hidden="true" />กำลังตรวจสอบ…</> : loading ? <><Spinner data-icon="inline-start" aria-hidden="true" />กำลังดำเนินการ…</> : decisionFacts.actions.acquisition.label}</Button>
+      <CheckoutDialog key={`${checkoutUserId ?? 'guest'}:${bundleId}`} open={open} onClose={() => setOpen(false)} target={{ type: 'bundle', id: bundleId }} returnFocusRef={triggerRef} onEnrolled={() => { setEnrolled(true); router.refresh(); }} />
       <Modal isOpen={Boolean(error)} onClose={() => setError(null)} returnFocusRef={triggerRef} type="error" title="เกิดข้อผิดพลาด">{error}</Modal>
     </>
   );

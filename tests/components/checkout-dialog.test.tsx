@@ -38,7 +38,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:test'), revokeObjectURL: vi.fn() }));
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe.each(['course', 'bundle'] as const)('%s order review and payment', (type) => {
   const body = type === 'course' ? { courseId: 'product-1' } : { bundleId: 'product-1' };
@@ -90,12 +90,24 @@ describe.each(['course', 'bundle'] as const)('%s order review and payment', (typ
   });
 
   it('falls back to the bank account when no PromptPay QR is configured', async () => {
+    vi.stubEnv('NEXT_PUBLIC_BANK_ACCOUNT', '123-4-56789-0');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response({ review: review(type) })).mockResolvedValueOnce(response({ ...intent, promptpayQr: null }, 201)));
     const user = userEvent.setup(); mount(type);
     await user.click(await screen.findByRole('button', { name: /PromptPay/ }));
     expect(await screen.findByText('เลขบัญชี')).toBeTruthy();
+    expect(screen.getByText('123-4-56789-0')).toBeTruthy();
     expect(screen.queryByRole('img', { name: /QR พร้อมเพย์/ })).toBeNull();
     expect(screen.queryByText(/ไม่ใช่รูป QR/)).toBeNull();
+  });
+
+  it('never renders a placeholder xxx bank account or copy button when neither QR nor bank account is configured', async () => {
+    vi.stubEnv('NEXT_PUBLIC_BANK_ACCOUNT', '');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response({ review: review(type) })).mockResolvedValueOnce(response({ ...intent, promptpayQr: null }, 201)));
+    const user = userEvent.setup(); mount(type);
+    await user.click(await screen.findByRole('button', { name: /PromptPay/ }));
+    expect(await screen.findByText('ยังไม่พร้อมแสดงรายละเอียดโอนพร้อมเพย์')).toBeTruthy();
+    expect(screen.queryByText('xxx-x-xxxxx-x')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'คัดลอกเลขบัญชี' })).toBeNull();
   });
 
   it('retains the exact attempt on close/reopen and retries a rejected slip without another payment', async () => {
@@ -282,6 +294,19 @@ describe.each(['course', 'bundle'] as const)('%s history resumption', (type) => 
     expect(fetchMock.mock.calls[0][0]).toBe('/api/promptpay/intents?paymentId=attempt-1');
     expect((fetchMock.mock.calls[1][1].body as FormData).get('paymentId')).toBe('attempt-1');
     expect(fetchMock.mock.calls.some(([url]) => url === '/api/checkout/review' || url === '/api/promptpay/intents')).toBe(false);
+  });
+  it('allows revealing the exact PromptPay QR on opt-in when resuming an unpaid attempt without showing bank prompt or Stripe', async () => {
+    const qr = 'data:image/png;base64,UVI=';
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response({ ...status(true), promptpayQr: qr })));
+    const user = userEvent.setup();
+    mountResume();
+    const toggle = await screen.findByRole('button', { name: 'ยังไม่ได้โอนเงิน? ดู QR พร้อมเพย์ของรายการเดิมนี้' });
+    expect(screen.queryByRole('img', { name: /QR พร้อมเพย์/ })).toBeNull();
+    expect(screen.queryByText('เลขบัญชี')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Stripe/ })).toBeNull();
+    await user.click(toggle);
+    expect((await screen.findByRole('img', { name: /QR พร้อมเพย์/ })).getAttribute('src')).toBe(qr);
+    expect(screen.getByText(/หากโอนเงินแล้วให้ข้ามไปแนบสลิปด้านล่าง อย่าโอนซ้ำ/)).toBeTruthy();
   });
   it.each(['verifying', 'completed'] as const)('does not expose slip upload if fresh status is %s', async (state) => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(status(false, state)))); mountResume();

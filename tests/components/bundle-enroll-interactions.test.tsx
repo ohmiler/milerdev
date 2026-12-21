@@ -6,13 +6,13 @@ import BundleEnrollButton from '@/components/bundle/BundleEnrollButton';
 import { deriveBundleDecisionFacts } from '@/lib/commerce/bundle-decision-facts';
 import { rememberBuyIntent, takeBuyIntent } from '@/components/checkout/buy-intent';
 
-const mocks = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), member: true }));
+const mocks = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), member: true, status: undefined as 'loading' | 'authenticated' | 'unauthenticated' | undefined }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }) }));
-vi.mock('@/lib/auth-client', () => ({ useSession: () => ({ data: mocks.member ? { user: { id: 'member-1' } } : null }) }));
+vi.mock('@/lib/auth-client', () => ({ useSession: () => ({ data: mocks.member ? { user: { id: 'member-1' } } : null, status: mocks.status }) }));
 vi.mock('@/components/analytics/analytics-client', () => ({ trackClientAnalyticsEvent: vi.fn() }));
 const facts = (price = 2490) => deriveBundleDecisionFacts({ slug: 'full-stack', price, courses: [{ id: 'course-1', title: 'TypeScript', slug: 'typescript', orderIndex: 0, regularPrice: 3500, lessonCount: 1 }] }, { now: new Date() });
 const response = (body: unknown) => ({ ok: true, json: async () => body }) as Response;
-beforeEach(() => { vi.clearAllMocks(); mocks.member = true; window.localStorage.clear(); });
+beforeEach(() => { vi.clearAllMocks(); mocks.member = true; mocks.status = undefined; window.localStorage.clear(); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 it('preserves the exact Bundle destination when a visitor starts checkout', async () => {
@@ -75,4 +75,15 @@ it('reviews the server-derived Bundle comparison before choosing a payment metho
   expect(screen.getByText('฿3,500.00')).toBeTruthy();
   expect(screen.getByText('ประหยัด ฿1,010 (29%)')).toBeTruthy();
   expect(screen.queryByRole('textbox', { name: 'มีโค้ดส่วนลด?' })).toBeNull();
+});
+
+it('waits while session status is loading instead of redirecting a signed-in buyer to login', async () => {
+  mocks.member = false;
+  mocks.status = 'loading';
+  const user = userEvent.setup();
+  render(<BundleEnrollButton bundleId="bundle-1" bundleSlug="full-stack" decisionFacts={facts()} />);
+  const button = screen.getByRole('button', { name: 'กำลังตรวจสอบ…' }) as HTMLButtonElement;
+  expect(button.disabled).toBe(true);
+  await user.click(button);
+  expect(mocks.push).not.toHaveBeenCalled();
 });
