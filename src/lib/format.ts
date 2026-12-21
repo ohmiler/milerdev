@@ -50,11 +50,41 @@ export function formatThaiDateTime(
   });
 }
 
+export function formatThaiShortDateTime(
+  value: Date | string | null | undefined,
+  fallback = '-',
+  options?: { includeSeconds?: boolean },
+): string {
+  if (!value) return fallback;
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return fallback;
+
+  return date.toLocaleString('th-TH', {
+    timeZone: THAI_TIME_ZONE,
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    ...(options?.includeSeconds ? { second: '2-digit' } : {}),
+  });
+}
+
 export function formatTHB(amount: number | string | null | undefined): string {
   return new Intl.NumberFormat('th-TH', {
     style: 'currency',
     currency: 'THB',
     maximumFractionDigits: 0,
+  }).format(Number(amount || 0));
+}
+
+export function formatTHBExact(
+  amount: number | string | null | undefined,
+  currency = 'THB',
+): string {
+  return new Intl.NumberFormat('th-TH', {
+    style: 'currency',
+    currency: currency || 'THB',
   }).format(Number(amount || 0));
 }
 

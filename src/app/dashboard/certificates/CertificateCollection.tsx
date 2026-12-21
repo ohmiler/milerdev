@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Award, Check, CircleAlert, Share2 } from 'lucide-react';
 import Link from 'next/link';
-import { toast } from 'sonner';
 import type { OwnerCertificateCollection } from '@/lib/certificates/credentials';
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -27,6 +26,7 @@ import {
 } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import { showToast } from '@/components/ui/Toast';
 import { formatThaiDate } from '@/lib/format';
 
 function formatDate(date: string) {
@@ -110,7 +110,7 @@ export default function CertificateCollection({
             title: `ใบรับรอง ${courseTitle} — MilerDev`,
             url,
           });
-          toast.success('แชร์ลิงก์ใบรับรองแล้ว');
+          showToast('แชร์ลิงก์ใบรับรองแล้ว', 'success');
           return;
         } catch (shareError) {
           if (shareError instanceof DOMException && shareError.name === 'AbortError') return;
@@ -122,9 +122,9 @@ export default function CertificateCollection({
       setCopiedCode(code);
       if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
       copiedTimerRef.current = setTimeout(() => setCopiedCode(null), 2000);
-      toast.success('คัดลอกลิงก์ใบรับรองแล้ว');
+      showToast('คัดลอกลิงก์ใบรับรองแล้ว', 'success');
     } catch {
-      toast.error('ไม่สามารถคัดลอกลิงก์ได้', {
+      showToast('ไม่สามารถคัดลอกลิงก์ได้', 'error', {
         description: 'กรุณาเปิดใบรับรองแล้วคัดลอกที่อยู่จากเบราว์เซอร์',
       });
     }

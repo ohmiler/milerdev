@@ -1,5 +1,3 @@
-'use client';
-
 import Link from 'next/link';
 import type { FAQItem } from '@/app/faq/faq-data';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';

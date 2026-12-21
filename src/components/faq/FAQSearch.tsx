@@ -7,7 +7,7 @@ import { useState, type ReactNode } from 'react';
 import type { FAQCategory, FAQItem } from '@/app/faq/faq-data';
 import { FAQAnswer } from '@/components/faq/FAQAccordion';
 import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 
 export type FAQMatch = { category: string; item: FAQItem };
 
@@ -42,18 +42,19 @@ export default function FAQSearch({ categories, nav, children, footer }: FAQSear
       <aside className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-24">
         <search className="flex flex-col gap-2">
           <label htmlFor="faq-search" className="text-sm font-medium">ค้นหาคำถาม</label>
-          <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <Input
+          <InputGroup className="h-11 bg-card">
+            <InputGroupAddon>
+              <Search aria-hidden="true" />
+            </InputGroupAddon>
+            <InputGroupInput
               id="faq-search"
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="เช่น คืนเงิน หรือ ใบรับรอง"
               autoComplete="off"
-              className="h-11 bg-card pl-9"
             />
-          </div>
+          </InputGroup>
         </search>
         {!matches && categories.length > 0 ? (
           <nav
