@@ -111,7 +111,7 @@ export default async function DashboardPage() {
                 {primary.enrollment === 'completed' ? 'ตรวจสอบผลลัพธ์ล่าสุด' : 'เดินหน้าจากจุดล่าสุด'}
               </h2>
               <Card className="mt-4 overflow-hidden border-border/80 py-0 shadow-[var(--academy-shadow-card)] sm:mt-5">
-                <div className="grid lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+                <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
                   {/* On phones the course and its next step come first; the cover follows as a short strip. */}
                   <div className="relative order-last h-36 bg-navy sm:h-auto sm:min-h-64 lg:order-first">
                     {primaryCover ? (
@@ -129,14 +129,14 @@ export default async function DashboardPage() {
                       </div>
                     )}
                   </div>
-                  <div className="flex flex-col py-5 sm:py-7">
+                  <div className="flex min-w-0 flex-col py-5 sm:py-7">
                     <CardHeader>
                       <div>
                         <Badge variant={getStatusBadgeVariant(primary)}>
                           {primary.status.label}
                         </Badge>
                       </div>
-                      <CardTitle className="mt-2 text-xl sm:text-2xl">{primary.course.title}</CardTitle>
+                      <CardTitle className="mt-2 text-xl wrap-anywhere sm:text-2xl">{primary.course.title}</CardTitle>
                       <CardDescription>{primary.status.description}</CardDescription>
                     </CardHeader>
                     {primary.enrollment === 'completed' ? null : (
@@ -205,22 +205,22 @@ export default async function DashboardPage() {
                   <Link href="/courses">ดูคอร์สเพิ่มเติม</Link>
                 </Button>
               </div>
-              <ul className="grid gap-3">
+              <ul className="grid grid-cols-1 gap-3">
                 {remaining.map((item) => {
                   if (!item.course) return null;
                   const itemAction = splitResumeAction(item.action);
                   return (
-                    <li key={item.course.slug}>
+                    <li key={item.course.slug} className="min-w-0">
                       <Card size="sm" className="border-border/80 transition-[border-color,box-shadow] duration-200 hover:border-link/40 hover:shadow-[var(--shadow-sm)]">
                         <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
                           <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
                             <CourseThumbnail course={item.course} className="w-24 sm:w-28" />
                             <div className="min-w-0 flex-1">
-                              <p className="font-semibold leading-snug">{item.course.title}</p>
+                              <p className="font-semibold leading-snug wrap-anywhere">{item.course.title}</p>
                               {item.enrollment === 'completed' ? (
                                 item.certificate === 'revoked' ? (
                                   <div className="mt-1.5">
-                                    <Badge variant="destructive">{item.status.label}</Badge>
+                                    <Badge variant="destructive" className="h-auto max-w-full whitespace-normal">{item.status.label}</Badge>
                                   </div>
                                 ) : (
                                   <p className="mt-1 text-sm text-muted-foreground">{item.status.label}</p>
@@ -286,7 +286,7 @@ export default async function DashboardPage() {
                     <CourseThumbnail course={nextCourse} className="w-24 sm:w-28" />
                     <div className="min-w-0 flex-1">
                       <p className="text-caption font-medium text-link">{nextCourse.step}</p>
-                      <p className="mt-0.5 font-semibold leading-snug">{nextCourse.title}</p>
+                      <p className="mt-0.5 font-semibold leading-snug wrap-anywhere">{nextCourse.title}</p>
                       {nextCourse.summary ? (
                         <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{nextCourse.summary}</p>
                       ) : null}

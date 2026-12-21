@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { CONTACT_TOPICS } from '@/lib/content/contact';
+import { CONTACT_TOPICS, type ContactTopic } from '@/lib/content/contact';
 import TurnstileWidget from '@/components/security/TurnstileWidget';
 
 type SubmitStatus = 'idle' | 'success' | 'error';
@@ -29,8 +29,26 @@ function validateContactForm(form: typeof emptyForm): FieldErrors {
   return errors;
 }
 
-export default function ContactForm({ turnstileSiteKey = null }: { turnstileSiteKey?: string | null }) {
-  const [formData, setFormData] = useState(emptyForm);
+const PAYMENT_REF_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
+
+export default function ContactForm({
+  turnstileSiteKey = null,
+  initialSubject,
+  initialReference,
+}: {
+  turnstileSiteKey?: string | null;
+  initialSubject?: ContactTopic;
+  initialReference?: string;
+}) {
+  const [formData, setFormData] = useState(() => {
+    const subject = initialSubject && CONTACT_TOPICS.includes(initialSubject) ? initialSubject : '';
+    const ref = initialReference && PAYMENT_REF_PATTERN.test(initialReference) ? initialReference : '';
+    return {
+      ...emptyForm,
+      subject,
+      message: ref ? `เลขอ้างอิงการชำระเงิน: ${ref}\n` : '',
+    };
+  });
   const [honey, setHoney] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitBusyRef = useRef(false);

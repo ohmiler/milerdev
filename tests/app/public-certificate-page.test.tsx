@@ -98,11 +98,15 @@ describe('public certificate page', () => {
   });
 
   it('does not import database authority into the public page', () => {
-    const source = readFileSync('src/app/certificate/[code]/page.tsx', 'utf8');
+    const pageSource = readFileSync('src/app/certificate/[code]/page.tsx', 'utf8');
+    const layoutSource = readFileSync('src/app/certificate/[code]/layout.tsx', 'utf8');
+    const lookupSource = readFileSync('src/app/certificate/[code]/lookup.ts', 'utf8');
 
-    expect(source).toContain('getPublicCertificateVerification');
-    expect(source).not.toContain("from '@/lib/db'");
-    expect(source).not.toContain("from '@/lib/db/schema'");
+    expect(lookupSource).toContain('getPublicCertificateVerification');
+    for (const source of [pageSource, layoutSource, lookupSource]) {
+      expect(source).not.toContain("from '@/lib/db'");
+      expect(source).not.toContain("from '@/lib/db/schema'");
+    }
   });
 
   it.each(['active', 'revoked', 'not_found'])('metadata describes %s without indexing private names', async (kind) => {

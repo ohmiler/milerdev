@@ -48,7 +48,9 @@ describe('MobileActionBar', () => {
     act(() => notify(false));
     const link = screen.getByRole('link', { name: 'ซื้อคอร์สนี้ ฿1,490' });
     expect(link.getAttribute('href')).toBe('#course-action');
-    expect(screen.getByText('฿1,490')).toBeTruthy();
+    const summaryEl = screen.getByText('฿1,490');
+    expect(summaryEl).toBeTruthy();
+    expect(summaryEl.className).toContain('leading-8');
 
     act(() => notify(true));
     expect(screen.queryByRole('link', { name: 'ซื้อคอร์สนี้ ฿1,490' })).toBeNull();

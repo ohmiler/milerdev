@@ -24,7 +24,7 @@ export default function HomeFAQ({ items }: HomeFAQProps) {
           <AccordionTrigger className="p-5 text-base leading-7 font-semibold no-underline hover:no-underline sm:p-6">
             <span>{item.q}</span>
           </AccordionTrigger>
-          <AccordionContent className="px-2 pb-2 text-sm leading-7 text-muted-foreground sm:px-3 sm:text-base">
+          <AccordionContent className="px-5 pb-5 text-sm leading-7 text-muted-foreground sm:px-6 sm:pb-6 sm:text-base">
             <p>{item.a}</p>
           </AccordionContent>
         </AccordionItem>

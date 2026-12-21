@@ -190,7 +190,7 @@ export default function CourseLessonList({ lessons, courseSlug, isEnrolled = fal
                     </span>
                   </span>
                 </AccordionTrigger>
-                <AccordionContent className="pb-3">
+                <AccordionContent className="px-0 pb-3">
                   <ol className="divide-y border-t">
                     {(expanded ? chapter.items : chapter.items.slice(0, CHAPTER_INITIAL_SHOW)).map(renderLesson)}
                   </ol>

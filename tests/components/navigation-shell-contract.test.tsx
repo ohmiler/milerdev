@@ -18,6 +18,7 @@ describe('canonical navigation shell contracts', () => {
     );
 
     expect(html).toContain('aria-label="เส้นทางนำทาง"');
+    expect(html).toContain('w-full max-w-full min-w-0');
     expect(html).toContain('href="/dashboard"');
     expect(html).toContain('aria-current="page"');
     expect(html).toContain('การชำระเงิน');

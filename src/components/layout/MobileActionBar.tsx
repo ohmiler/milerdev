@@ -82,7 +82,7 @@ export default function MobileActionBar({
         <div className="mx-auto flex max-w-lg items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="flex items-baseline gap-2 tabular-nums">
-              <strong className="truncate text-lg leading-6 font-semibold">{summary}</strong>
+              <strong className="truncate text-lg leading-8 font-semibold">{summary}</strong>
               {regular ? <del className="shrink-0 text-sm text-muted-foreground">{regular}</del> : null}
             </p>
             {hint ? <span className="block truncate text-caption text-muted-foreground">{hint}</span> : null}

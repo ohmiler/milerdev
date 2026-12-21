@@ -444,6 +444,9 @@ export default function LearnPageClient({
 
       button.addEventListener('click', handleCopy);
       pre.setAttribute('data-code-enhanced', 'true');
+      pre.setAttribute('tabindex', '0');
+      pre.setAttribute('role', 'region');
+      pre.setAttribute('aria-label', language ? `บล็อกโค้ด ${language}` : 'บล็อกโค้ด');
       pre.parentNode?.insertBefore(wrapper, pre);
       wrapper.appendChild(toolbar);
       wrapper.appendChild(pre);
@@ -453,6 +456,9 @@ export default function LearnPageClient({
         button.removeEventListener('click', handleCopy);
         if (wrapper.parentNode) {
           pre.removeAttribute('data-code-enhanced');
+          pre.removeAttribute('tabindex');
+          pre.removeAttribute('role');
+          pre.removeAttribute('aria-label');
           wrapper.parentNode.insertBefore(pre, wrapper);
           wrapper.remove();
         }

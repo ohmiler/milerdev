@@ -18,13 +18,13 @@ const supportLinks = [
   { href: '/privacy', label: 'นโยบายความเป็นส่วนตัว' },
 ];
 
-const linkClass = 'inline-flex min-h-10 items-center py-1.5 text-sm leading-6 text-muted-foreground transition-colors hover:text-foreground focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
+const linkClass = 'inline-flex min-h-10 items-center py-1.5 text-sm leading-6 wrap-anywhere text-muted-foreground transition-colors hover:text-foreground focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
 
 export default function Footer() {
   return (
     <footer className="border-t border-border/80 bg-muted">
       <div className="container py-12 sm:py-16">
-        <div className="grid gap-10 lg:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(10rem,.6fr))] lg:gap-12">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,.6fr))] lg:gap-12">
           <div className="max-w-xl">
             <Link href="/" className="inline-flex items-center gap-3 rounded-lg font-heading text-xl font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" aria-label="MilerDev หน้าแรก">
               <Image src="/milerdev-logo-transparent.png" alt="" width={48} height={48} className="size-12 object-contain" />

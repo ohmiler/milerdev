@@ -522,7 +522,7 @@ export default async function CourseDetailPage({ params }: Props) {
                       <Accordion type="single" collapsible className="mt-5 rounded-xl border bg-card">
                         <AccordionItem value="course-description">
                         <AccordionTrigger className="min-h-11 px-6 py-4 text-sm font-semibold hover:no-underline">อ่านคำอธิบายคอร์สฉบับเต็ม</AccordionTrigger>
-                        <AccordionContent className="px-2 pb-2">
+                        <AccordionContent className="px-6 pb-5">
                           <div className="rich-content text-sm leading-8 [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg [&_p]:leading-8 [&_li]:leading-8" dangerouslySetInnerHTML={{ __html: getSanitizedRichContentCached(course.description) }} />
                         </AccordionContent>
                         </AccordionItem>
@@ -543,35 +543,35 @@ export default async function CourseDetailPage({ params }: Props) {
                     )}
                   </CourseDetailSection>
                 )}
+
+                {workshops.length > 0 && (
+                  <CourseDetailSection id="course-projects" eyebrow="ลงมือทำจริง" title={`${workshops.length} โปรเจกต์ที่คุณจะสร้างเอง`} className="border-t">
+                    <CourseProjects workshops={workshops} />
+                  </CourseDetailSection>
+                )}
+                <CourseDetailSection
+                  id="course-curriculum"
+                  title={courseReady ? `บทเรียนทั้งหมด ${course.lessons.length} บท` : 'บทเรียนทั้งหมด'}
+                  description={curriculumDescription || undefined}
+                  className="border-t"
+                >
+                  <CourseDetailClient courseId={course.id} courseSlug={course.slug} decisionFacts={decisionFacts} lessons={course.lessons} />
+                </CourseDetailSection>
+                <CourseDetailSection id="course-instructor" title="ผู้สอน" className="border-t">
+                  {course.instructor && instructorName
+                    ? <CourseInstructorCard instructor={{ ...course.instructor, name: instructorName, avatarUrl: instructorAvatarUrl }} />
+                    : <FounderInstructorCard />}
+                </CourseDetailSection>
+                <CourseDetailSection id="course-reviews" title="ผู้เรียนพูดถึงคอร์สนี้" className="border-t">
+                  <Suspense fallback={<div role="status" aria-label="กำลังโหลดรีวิว"><Skeleton className="h-32 w-full" /></div>}>
+                    <CourseReviews courseSlug={course.slug} initialStats={course.reviewStats} />
+                  </Suspense>
+                </CourseDetailSection>
+                <CourseDetailSection id="course-faq" title="คำถามก่อนซื้อ" className="border-t">
+                  <CourseFAQ items={COURSE_FAQ_ITEMS} />
+                </CourseDetailSection>
               </div>
             </div>
-
-            {workshops.length > 0 && (
-              <CourseDetailSection id="course-projects" eyebrow="ลงมือทำจริง" title={`${workshops.length} โปรเจกต์ที่คุณจะสร้างเอง`} className="border-t">
-                <CourseProjects workshops={workshops} />
-              </CourseDetailSection>
-            )}
-            <CourseDetailSection
-              id="course-curriculum"
-              title={courseReady ? `บทเรียนทั้งหมด ${course.lessons.length} บท` : 'บทเรียนทั้งหมด'}
-              description={curriculumDescription || undefined}
-              className="border-t"
-            >
-              <CourseDetailClient courseId={course.id} courseSlug={course.slug} decisionFacts={decisionFacts} lessons={course.lessons} />
-            </CourseDetailSection>
-            <CourseDetailSection id="course-instructor" title="ผู้สอน" className="border-t">
-              {course.instructor && instructorName
-                ? <CourseInstructorCard instructor={{ ...course.instructor, name: instructorName, avatarUrl: instructorAvatarUrl }} />
-                : <FounderInstructorCard />}
-            </CourseDetailSection>
-            <CourseDetailSection id="course-reviews" title="ผู้เรียนพูดถึงคอร์สนี้" className="border-t">
-              <Suspense fallback={<div role="status" aria-label="กำลังโหลดรีวิว"><Skeleton className="h-32 w-full" /></div>}>
-                <CourseReviews courseSlug={course.slug} initialStats={course.reviewStats} />
-              </Suspense>
-            </CourseDetailSection>
-            <CourseDetailSection id="course-faq" title="คำถามก่อนซื้อ" className="border-t">
-              <CourseFAQ items={COURSE_FAQ_ITEMS} />
-            </CourseDetailSection>
           </div>
 
           <CoursePathSection path={path} bundle={bundle} covers={covers} publishedCount={catalog.length} />

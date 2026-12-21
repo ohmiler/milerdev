@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import "tailwindcss" source("../");
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
@@ -386,6 +386,12 @@
     word-break: normal;
     font-family: var(--font-code);
     position: relative;
+  }
+
+  .rich-content pre:focus-visible,
+  .lesson-content pre:focus-visible {
+    outline: 2px solid var(--link-inverse);
+    outline-offset: -2px;
   }
 
   .rich-content code,

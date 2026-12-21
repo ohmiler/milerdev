@@ -232,7 +232,11 @@ describe('W2.2 copy-code buttons, Ctrl+B mobile sheet, and decorative lock icons
 
     const copyButton = await screen.findByRole('button', { name: 'คัดลอกโค้ด' });
     expect(container.querySelector('.lesson-code-lang')?.textContent).toBe('ts');
-    expect(container.querySelector('pre[data-code-enhanced="true"]')).toBeTruthy();
+    const enhancedPre = container.querySelector('pre[data-code-enhanced="true"]');
+    expect(enhancedPre).toBeTruthy();
+    expect(enhancedPre?.getAttribute('tabindex')).toBe('0');
+    expect(enhancedPre?.getAttribute('role')).toBe('region');
+    expect(enhancedPre?.getAttribute('aria-label')).toBe('บล็อกโค้ด ts');
 
     vi.useFakeTimers();
     await act(async () => {
