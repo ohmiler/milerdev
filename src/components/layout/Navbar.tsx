@@ -7,6 +7,7 @@ import PromotionBar from '@/components/promotion/PromotionBar';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import type { SitePromotion } from '@/lib/courses/promotion-display';
 import PublicNavigationBar from './PublicNavigationBar';
+import SkipToMainContent from './SkipToMainContent';
 
 /**
  * Pages that read the running promotion pass it, and the bar shows above the navigation.
@@ -25,9 +26,11 @@ export default function Navbar({
 
     return (
         <>
+            <SkipToMainContent />
             {promotion ? <PromotionBar promotion={promotion} /> : null}
             <PublicNavigationBar
                 initialSession={initialSession}
+                includeSkipLink={false}
                 onRequestLogout={(returnFocus) => {
                     logoutReturnFocusRef.current = returnFocus;
                     setShowLogoutDialog(true);
