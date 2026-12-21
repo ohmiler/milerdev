@@ -220,7 +220,7 @@ export default async function DashboardPage() {
                               {item.enrollment === 'completed' ? (
                                 item.certificate === 'revoked' ? (
                                   <div className="mt-1.5">
-                                    <Badge variant="destructive">{item.status.label}</Badge>
+                                    <Badge variant="destructive" className="h-auto max-w-full whitespace-normal">{item.status.label}</Badge>
                                   </div>
                                 ) : (
                                   <p className="mt-1 text-sm text-muted-foreground">{item.status.label}</p>
