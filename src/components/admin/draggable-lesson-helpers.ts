@@ -4,7 +4,6 @@ import {
   readCourseStructure,
   type CourseStructure,
 } from '@/lib/courses/course-structure';
-import { type LessonProductionStatus } from '@/lib/courses/teaching-guide';
 import { parseDurationInput } from '@/lib/format';
 
 export interface Lesson {
@@ -16,7 +15,6 @@ export interface Lesson {
   orderIndex: number | null;
   isFreePreview: boolean | null;
   sectionId?: string | null;
-  productionStatus?: LessonProductionStatus | null;
 }
 
 export interface LessonSection {

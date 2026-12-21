@@ -14,8 +14,6 @@ import AdminEditCourseLayout, { metadata as editCourseMetadata } from '@/app/adm
 import { metadata as courseEnrollmentsMetadata } from '@/app/admin/courses/[id]/enrollments/page';
 import AdminCourseLessonsLayout, { metadata as courseLessonsMetadata } from '@/app/admin/courses/[id]/lessons/layout';
 import AdminEditLessonLayout, { metadata as editLessonMetadata } from '@/app/admin/lessons/[lessonId]/edit/layout';
-import { metadata as lessonPresentMetadata } from '@/app/admin/lessons/[lessonId]/present/page';
-import { metadata as lessonSlidesMetadata } from '@/app/admin/lessons/[lessonId]/slides/page';
 import AdminPaymentsLayout, { metadata as paymentsMetadata } from '@/app/admin/payments/layout';
 import AdminReportsLayout, { metadata as reportsMetadata } from '@/app/admin/reports/layout';
 import AdminReviewsLayout, { metadata as reviewsMetadata } from '@/app/admin/reviews/layout';
@@ -57,7 +55,7 @@ describe('Admin route document titles (FE-015)', () => {
     });
   });
 
-  it('resolves unique descriptive Thai titles for all 16 rendering admin routes', () => {
+  it('resolves unique descriptive Thai titles for all 14 rendering admin routes', () => {
     const routes: Array<{ route: string; chain: Array<Metadata['title']> }> = [
       { route: '/admin', chain: [adminDashboardMetadata.title] },
       { route: '/admin/courses', chain: [adminLayoutMetadata.title, coursesMetadata.title] },
@@ -66,8 +64,6 @@ describe('Admin route document titles (FE-015)', () => {
       { route: '/admin/courses/[id]/enrollments', chain: [adminLayoutMetadata.title, courseEnrollmentsMetadata.title] },
       { route: '/admin/courses/[id]/lessons', chain: [adminLayoutMetadata.title, courseLessonsMetadata.title] },
       { route: '/admin/lessons/[lessonId]/edit', chain: [adminLayoutMetadata.title, editLessonMetadata.title] },
-      { route: '/admin/lessons/[lessonId]/present', chain: [adminLayoutMetadata.title, lessonPresentMetadata.title] },
-      { route: '/admin/lessons/[lessonId]/slides', chain: [adminLayoutMetadata.title, lessonSlidesMetadata.title] },
       { route: '/admin/audit-logs', chain: [adminLayoutMetadata.title, auditLogsMetadata.title] },
       { route: '/admin/bundles', chain: [adminLayoutMetadata.title, bundlesMetadata.title] },
       { route: '/admin/payments', chain: [adminLayoutMetadata.title, paymentsMetadata.title] },

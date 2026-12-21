@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -26,10 +24,7 @@ describe('PR 5 performance boundaries, mobile touch ergonomics, and checkout/rec
     vi.unstubAllGlobals();
   });
 
-  it('keeps zod out of client teaching-guide helpers and wraps lesson code blocks server-side', () => {
-    const clientGuideSource = readFileSync(resolve(process.cwd(), 'src/lib/courses/teaching-guide.ts'), 'utf8');
-    expect(clientGuideSource).not.toContain("from 'zod'");
-
+  it('wraps lesson code blocks server-side', () => {
     const html = prepareLessonContent('<pre><code class="language-ts">const x = 1;</code></pre>') ?? '';
     expect(html).toContain('<div class="lesson-code-block">');
     expect(html).toContain('<div class="lesson-code-toolbar">');
