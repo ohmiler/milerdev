@@ -1,8 +1,11 @@
+'use client';
+
 import Link from 'next/link';
 import { ArrowRight, PlayCircle, Star } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { FOUNDER } from '@/lib/content/founder';
+import { useHomeContinueLearning } from './HomeContinueLearningSlot';
 
 /** The hero's buttons. Home's mobile price bar stays away while they are on screen. */
 export const HOME_HERO_ACTIONS_ID = 'home-hero-actions';
@@ -26,6 +29,8 @@ export default function HomeHeroActions({
   /** The average and count of every verified review, shown after the channel's numbers. */
   rating?: { averageRating: number; reviewCount: number } | null;
 }) {
+  const hasContinueLearning = useHomeContinueLearning();
+  const usePrimaryCatalogCta = forVisitor && !hasContinueLearning;
   const stats = [
     ...FOUNDER.channelStats.map((stat) => ({ value: stat.value, label: stat.label, rated: false })),
     ...(rating
@@ -36,7 +41,7 @@ export default function HomeHeroActions({
   return (
     <>
       <div id={HOME_HERO_ACTIONS_ID} className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-        <Button asChild size="hero" variant={forVisitor ? 'hero' : 'heroOutline'}>
+        <Button asChild size="hero" variant={usePrimaryCatalogCta ? 'hero' : 'heroOutline'}>
           <Link href="/courses">
             {onSale ? 'ดูคอร์สลดราคา' : 'ดูคอร์สทั้งหมด'}
             <ArrowRight data-icon="inline-end" aria-hidden="true" />

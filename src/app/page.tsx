@@ -20,7 +20,7 @@ import { HOME_FAQ_ITEMS } from '@/app/faq/faq-data';
 import { YouTubeIcon } from '@/components/content/SocialIcons';
 import CourseCard from '@/components/course/CourseCard';
 import HomeBundleOffer from '@/components/home/HomeBundleOffer';
-import HomeContinueLearningSlot from '@/components/home/HomeContinueLearningSlot';
+import HomeContinueLearningSlot, { HomeContinueLearningProvider } from '@/components/home/HomeContinueLearningSlot';
 import HomeCourseRow from '@/components/home/HomeCourseRow';
 import HomeFAQ from '@/components/home/HomeFAQ';
 import HomeHeroActions, { HOME_HERO_ACTIONS_ID } from '@/components/home/HomeHeroActions';
@@ -251,8 +251,7 @@ export default async function HomePage() {
       <Navbar promotion={promotion} />
 
       <MainContent className="overflow-x-clip bg-background text-foreground">
-        <HomeContinueLearningSlot />
-
+        <HomeContinueLearningProvider>
         {/* ADR 0021: the founder facing the camera beside the offer on white, still, with the channel's numbers. */}
         <section
           data-home-section="hero"
@@ -296,6 +295,9 @@ export default async function HomePage() {
             </div>
           </div>
         </section>
+
+        <HomeContinueLearningSlot />
+        </HomeContinueLearningProvider>
 
         <HomePartners />
 

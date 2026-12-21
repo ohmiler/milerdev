@@ -68,7 +68,6 @@ export default function MobileNavigationPanel({
 
             {hasMemberSession ? (
                 <>
-                    <MobileContinueCard onNavigate={onClose} />
                     <nav className="flex flex-col gap-1 py-2" aria-label="เมนูบัญชีสมาชิก">
                         {ACCOUNT_MENU_LINKS.map((destination) => {
                             const state = getNavigationState(pathname, destination);
@@ -104,6 +103,7 @@ export default function MobileNavigationPanel({
 
             {hasMemberSession ? (
                 <>
+                    <MobileContinueCard onNavigate={onClose} />
                     <Separator />
                     {isAdmin ? (
                         <>

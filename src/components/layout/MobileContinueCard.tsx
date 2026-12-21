@@ -9,8 +9,8 @@ import { Progress } from '@/components/ui/progress';
 import type { ContinueLearning } from '@/lib/learning/dashboard';
 
 /**
- * The member's next lesson at the top of the mobile menu, read when the menu opens. Shows nothing
- * while loading, when no course is in progress, or when the read fails: the menu works without it.
+ * The member's next lesson inside the mobile menu, read when the menu opens and placed below
+ * primary navigation lists so loading it never shifts account or storefront links mid-tap.
  */
 export default function MobileContinueCard({ onNavigate }: { onNavigate: () => void }) {
   const [learning, setLearning] = useState<ContinueLearning | null>(null);
@@ -28,7 +28,7 @@ export default function MobileContinueCard({ onNavigate }: { onNavigate: () => v
   const starting = learning.continuation === 'start';
 
   return (
-    <section aria-label={starting ? 'เริ่มเรียนคอร์สของคุณ' : 'เรียนต่อจากครั้งก่อน'} className="mx-1 mb-2 grid gap-2 rounded-xl border bg-secondary/40 p-3">
+    <section aria-label={starting ? 'เริ่มเรียนคอร์สของคุณ' : 'เรียนต่อจากครั้งก่อน'} className="mx-1 mt-1 mb-3 grid gap-2 rounded-xl border bg-secondary/40 p-3">
       <p className="grid min-w-0 leading-snug">
         <span className="truncate text-caption text-muted-foreground">{learning.course.title}</span>
         <strong className="truncate text-sm font-semibold">บทที่ {learning.lesson.position} · {learning.lesson.title}</strong>
