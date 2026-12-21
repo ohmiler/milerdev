@@ -69,12 +69,18 @@ export default function NewCoursePage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...formData, tagIds: selectedTagIds }),
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'สร้างคอร์สไม่สำเร็จ');
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const message = typeof data?.error === 'string' && /[\u0E00-\u0E7F]/.test(data.error)
+          ? data.error
+          : 'สร้างคอร์สไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+        setError(message);
+        return;
+      }
       setSaved(true);
       router.push('/admin/courses');
-    } catch (caughtError) {
-      setError(caughtError instanceof Error ? caughtError.message : 'สร้างคอร์สไม่สำเร็จ กรุณาลองใหม่');
+    } catch {
+      setError('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาลองใหม่อีกครั้ง');
     } finally {
       setLoading(false);
     }

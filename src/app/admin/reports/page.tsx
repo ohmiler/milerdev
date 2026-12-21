@@ -409,7 +409,7 @@ export default function AdminReportsPage() {
                       <CardDescription className="leading-5">{option.description}</CardDescription>
                     </CardHeader>
                     <CardContent>
-                      <Button className="w-full" disabled={pending} onClick={() => handleExport(option.type)}>
+                      <Button className="w-full" disabled={exporting !== null} aria-busy={pending} onClick={() => handleExport(option.type)}>
                         {pending ? (
                           <AdminPendingLabel>กำลังส่งออก...</AdminPendingLabel>
                         ) : (

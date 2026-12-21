@@ -96,7 +96,8 @@ export default async function LearnPage({ params, searchParams }: Props) {
   const continuationLesson = selectContinuationLesson(courseLessons, progress);
 
   if (continuationLesson) {
-    redirect('/courses/' + slug + '/learn/' + continuationLesson.id);
+    const paymentQuery = payment === 'success' ? '?payment=success' : '';
+    redirect('/courses/' + slug + '/learn/' + continuationLesson.id + paymentQuery);
   }
 
   return <EmptyCourseWorkspace courseTitle={course.title} courseSlug={slug} paymentSuccess={payment === 'success'} />;

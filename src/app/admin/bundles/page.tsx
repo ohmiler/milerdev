@@ -87,6 +87,7 @@ export default function AdminBundlesPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [courseOptions, setCourseOptions] = useState<CourseOption[]>([]);
+  const [coursesLoadError, setCoursesLoadError] = useState('');
   const [deleting, setDeleting] = useState<string | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState('');
@@ -102,11 +103,18 @@ export default function AdminBundlesPage() {
   useEffect(() => {
     const controller = new AbortController();
     fetch('/api/admin/courses', { signal: controller.signal })
-      .then((response) => (response.ok ? response.json().catch(() => null) : null))
-      .then((data) => {
-        if (data?.courses) setCourseOptions(data.courses);
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'ไม่สามารถโหลดรายการคอร์สสำหรับเลือกได้');
+        setCourseOptions(data.courses || []);
+        setCoursesLoadError('');
       })
-      .catch(() => undefined);
+      .catch((caughtError) => {
+        if (controller.signal.aborted) return;
+        setCoursesLoadError(caughtError instanceof Error && /[\u0E00-\u0E7F]/.test(caughtError.message)
+          ? caughtError.message
+          : 'ไม่สามารถโหลดรายการคอร์สสำหรับเลือกได้ กรุณารีเฟรชหน้าแล้วลองใหม่');
+      });
     return () => controller.abort();
   }, []);
 
@@ -435,7 +443,13 @@ export default function AdminBundlesPage() {
               </Field>
 
               <Field>
-                <FieldLabel>คอร์สในชุดคอร์ส *</FieldLabel>
+                <FieldLabel asChild><span>คอร์สในชุดคอร์ส *</span></FieldLabel>
+                {coursesLoadError ? (
+                  <Alert variant="destructive">
+                    <AlertTitle>โหลดรายการคอร์สไม่สำเร็จ</AlertTitle>
+                    <AlertDescription>{coursesLoadError}</AlertDescription>
+                  </Alert>
+                ) : null}
                 <div className="max-h-72 divide-y divide-border overflow-y-auto rounded-xl border border-border">
                   {courseOptions.map((course) => {
                     const selected = form.courseIds.includes(course.id);

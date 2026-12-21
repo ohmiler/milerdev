@@ -87,6 +87,7 @@ export default function AdminReviewsPage() {
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState('');
   const [deleting, setDeleting] = useState(false);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => setSearchDebounce(search), 400);
@@ -111,6 +112,8 @@ export default function AdminReviewsPage() {
   const loadError = loadErrorMessage(error, 'ไม่สามารถโหลดรีวิวได้');
 
   const toggleHidden = async (id: string, isHidden: boolean) => {
+    if (togglingId) return;
+    setTogglingId(id);
     try {
       const res = await fetch('/api/admin/reviews/' + id, {
         method: 'PUT',
@@ -126,6 +129,8 @@ export default function AdminReviewsPage() {
       }
     } catch {
       showToast('เกิดข้อผิดพลาด', 'error');
+    } finally {
+      setTogglingId(null);
     }
   };
 
@@ -329,6 +334,8 @@ export default function AdminReviewsPage() {
                         <Button
                           variant="ghost"
                           size="icon-sm"
+                          disabled={togglingId === review.id}
+                          aria-busy={togglingId === review.id}
                           title={review.isHidden ? 'แสดงรีวิว' : 'ซ่อนรีวิว'}
                           onClick={() => toggleHidden(review.id, review.isHidden)}
                         >

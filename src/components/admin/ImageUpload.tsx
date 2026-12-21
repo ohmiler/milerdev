@@ -150,11 +150,18 @@ export default function ImageUpload({ value, onChange, folder = 'courses' }: Ima
             </Empty>
           )}
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
-              <RefreshCw data-icon="inline-start" aria-hidden />
-              เปลี่ยนรูป
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={uploading}
+              aria-busy={uploading}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {uploading ? <Spinner data-icon="inline-start" aria-hidden /> : <RefreshCw data-icon="inline-start" aria-hidden />}
+              {uploading ? 'กำลังอัปโหลด...' : 'เปลี่ยนรูป'}
             </Button>
-            <Button type="button" variant="destructive" size="sm" onClick={handleRemove}>
+            <Button type="button" variant="destructive" size="sm" disabled={uploading} onClick={handleRemove}>
               <Trash2 data-icon="inline-start" aria-hidden />
               ลบรูป
             </Button>
