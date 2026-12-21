@@ -51,13 +51,13 @@ export function CourseCatalogTopics({
                 className={cn(
                   'inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
                   active
-                    ? 'border-navy bg-navy text-background'
+                    ? 'border-navy bg-navy text-navy-foreground'
                     : 'bg-background text-foreground hover:border-link/40 hover:text-link',
                 )}
               >
                 {/* The name comes from this content, so the visible text stays inside it (WCAG 2.5.3). */}
                 {topic.name}{' '}
-                <span className={cn('text-caption tabular-nums', active ? 'text-background/80' : 'text-muted-foreground')}>
+                <span className={cn('text-caption tabular-nums', active ? 'text-navy-muted-foreground' : 'text-muted-foreground')}>
                   {topic.count}{' '}<span className="sr-only">คอร์ส</span>
                 </span>
               </Link>
@@ -110,7 +110,7 @@ export function CourseCatalogQuickFilters({ query }: { query: CourseCatalogQuery
           className={cn(
             'inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
             pill.active
-              ? 'border-navy bg-navy text-background'
+              ? 'border-navy bg-navy text-navy-foreground'
               : 'bg-background text-foreground hover:border-link/40 hover:text-link',
           )}
         >

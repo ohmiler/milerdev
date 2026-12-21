@@ -452,7 +452,7 @@ export default async function HomePage() {
               </Button>
             </div>
 
-            <div className="flex flex-col items-start gap-6 rounded-2xl bg-navy px-6 py-9 text-background shadow-[var(--academy-shadow-card)] [background-image:radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--color-accent)_18%,transparent),transparent_60%)] sm:px-9 sm:py-11 lg:sticky lg:top-24">
+            <div className="flex flex-col items-start gap-6 rounded-2xl bg-navy px-6 py-9 text-navy-foreground shadow-[var(--academy-shadow-card)] [background-image:radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--color-accent)_18%,transparent),transparent_60%)] sm:px-9 sm:py-11 lg:sticky lg:top-24">
               {promotionLine ? <Badge variant="discount">{promotionLine}</Badge> : null}
               <SectionHeader
                 id="home-final-cta-title"
@@ -462,7 +462,7 @@ export default async function HomePage() {
                   ? `ดูบทเรียนฟรีก่อน แล้วค่อยเลือกคอร์สแรก หรือเรียนครบทั้งเส้นทางในราคา ${bundleOffer.decisionFacts.price.bundleFormatted}`
                   : 'ดูบทเรียนฟรีก่อน แล้วค่อยเลือกคอร์สแรกที่ใช่'}
               />
-              <ul className="grid w-full gap-2.5 border-y border-white/10 py-5 text-sm text-background/80">
+              <ul className="grid w-full gap-2.5 border-y border-navy-border py-5 text-sm text-navy-muted-foreground">
                 <li className="flex items-center gap-2.5">
                   <Check className="size-4 shrink-0 text-link-inverse" aria-hidden="true" />
                   ดูบทเรียนทดลองฟรีก่อนตัดสินใจ

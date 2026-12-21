@@ -21,14 +21,14 @@ export default function PromotionBar({ promotion }: { promotion: SitePromotion }
   if (ended) return null;
 
   return (
-    <aside aria-label="โปรโมชั่น" className="bg-navy text-background">
+    <aside aria-label="โปรโมชั่น" className="bg-navy text-navy-foreground">
       <Link
         href="/sale"
         className="container flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 py-2.5 text-center text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:gap-x-3"
       >
         <Badge variant="discount" className="h-auto px-2.5 py-0.5 text-sm font-semibold">{promotion.label}</Badge>
         {endsAt ? <span>ถึง {formatPromotionEnd(endsAt)}</span> : null}
-        {endsAt ? <PromotionCountdown endsAt={endsAt} precision="days" className="text-background/75" /> : null}
+        {endsAt ? <PromotionCountdown endsAt={endsAt} precision="days" className="text-navy-muted-foreground" /> : null}
         {/* The whole bar is the link; on a phone the arrow alone keeps it on one line. */}
         <span className="inline-flex items-center gap-1 font-semibold text-link-inverse underline-offset-4 hover:underline">
           <span className="hidden sm:inline">ดูโปร</span>

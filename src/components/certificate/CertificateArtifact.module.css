@@ -188,31 +188,43 @@
 }
 
 .certificateRevoked {
-  border-color: #b42318;
+  border-color: var(--color-error-strong, #be123c);
+}
+
+.certificateRevoked .certificateMasthead {
+  background:
+    radial-gradient(ellipse 68% 90% at 88% 12%, rgba(190, 18, 60, 0.24), transparent 62%),
+    linear-gradient(135deg, #1f1218 0%, #311520 58%, #1c1016 100%);
+  border-bottom-color: var(--color-error-strong, #be123c);
+}
+
+.certificateRevoked .certificateHeading p {
+  color: #fda4af;
+}
+
+.certificateRevoked .certificateRule {
+  background: var(--color-error-strong, #be123c);
 }
 
 .certificateRevoked::after {
   position: absolute;
   inset: 0;
   z-index: 5;
-  border: 10px solid rgba(180, 35, 24, 0.16);
+  border: 10px solid rgba(190, 18, 60, 0.14);
   pointer-events: none;
   content: '';
 }
 
 .revokedWatermark {
-  position: absolute;
-  top: 48%;
-  left: 50%;
+  position: relative;
   z-index: 6;
-  width: 120%;
-  transform: translate(-50%, -50%) rotate(-16deg);
-  border-block: 4px solid rgba(180, 35, 24, 0.72);
-  color: rgba(180, 35, 24, 0.72);
-  font: 900 clamp(1.5rem, 6vw, 4rem)/1.4 var(--font-code);
-  letter-spacing: 0.06em;
+  padding: 12px 24px;
+  border-bottom: 2px solid var(--color-error-strong, #be123c);
+  background: var(--color-error-soft, #fff1f2);
+  color: var(--color-error-strong, #be123c);
+  font: 700 clamp(0.875rem, 1.8vw, 1.0625rem)/1.5 var(--font-display);
+  letter-spacing: 0.08em;
   text-align: center;
-  pointer-events: none;
 }
 
 .verificationNotice {
@@ -326,7 +338,8 @@
 }
 
 .certificateExport .revokedWatermark {
-  font-size: 3.75rem;
+  padding: 14px 48px;
+  font-size: 1.125rem;
 }
 
 @page certificate-landscape {

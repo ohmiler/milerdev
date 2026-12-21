@@ -730,7 +730,7 @@ export default async function CoursesPage({ searchParams }: Props) {
           aria-labelledby="courses-help-title"
         >
           <div className="container">
-            <div className="grid gap-8 rounded-2xl bg-navy px-6 py-10 text-background sm:px-10 sm:py-12 lg:grid-cols-[1fr_auto] lg:items-center lg:px-14">
+            <div className="grid gap-8 rounded-2xl bg-navy px-6 py-10 text-navy-foreground sm:px-10 sm:py-12 lg:grid-cols-[1fr_auto] lg:items-center lg:px-14">
               <SectionHeader
                 id="courses-help-title"
                 tone="inverse"

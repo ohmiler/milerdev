@@ -30,7 +30,7 @@ export default function LearnLoading() {
               <Skeleton className="h-9 w-[min(32rem,80vw)]" />
               <Skeleton className="h-4 w-52" />
             </div>
-            <Skeleton className="aspect-video w-full rounded-2xl bg-slate-900/15" />
+            <Skeleton className="aspect-video w-full rounded-2xl bg-navy/15" />
             {/* ADR 0006 Amendment: rich lesson content renders above the completion section. */}
             <div className="mt-6 rounded-2xl border bg-background p-6" data-learning-loading="rich-content">
               <Skeleton className="h-6 w-40" />

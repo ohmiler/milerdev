@@ -18,9 +18,9 @@ export const adminStackedTableClass = 'max-md:block max-md:[&_thead]:hidden max-
 const toneClasses: Record<AdminTone, string> = {
   neutral: 'border-border bg-muted/60 text-foreground',
   info: 'border-primary/20 bg-secondary text-secondary-foreground',
-  success: 'border-[var(--color-success)]/20 bg-[var(--color-success-soft)] text-[var(--color-success-strong)]',
-  warning: 'border-[var(--color-warning)]/25 bg-[var(--color-warning-soft)] text-[var(--color-warning-strong)]',
-  danger: 'border-destructive/20 bg-[var(--color-error-soft)] text-[var(--color-error-strong)]',
+  success: 'border-success/20 bg-success-muted text-success',
+  warning: 'border-warning/25 bg-warning-muted text-warning',
+  danger: 'border-destructive/20 bg-destructive-muted text-destructive',
 };
 
 export function AdminPageHeader({

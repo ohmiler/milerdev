@@ -426,7 +426,7 @@ export default function AdminCoursesTable({ courses }: AdminCoursesTableProps) {
         </div>
 
         {lifecycleError ? (
-          <div className="rounded-xl border border-destructive/20 bg-[var(--color-error-soft)] px-4 py-3 text-sm text-[var(--color-error-strong)]" role="alert">
+          <div className="rounded-xl border border-destructive/20 bg-destructive-muted px-4 py-3 text-sm text-destructive" role="alert">
             <strong className="block font-semibold">เปลี่ยนสถานะไม่สำเร็จ</strong>
             <span className="mt-1 block">{lifecycleError}</span>
           </div>
@@ -468,7 +468,7 @@ export default function AdminCoursesTable({ courses }: AdminCoursesTableProps) {
                           <strong className="font-semibold tabular-nums">
                             {formatCoursePrice(promoActive ? course.promoPrice : course.price)}
                           </strong>
-                          {promoActive ? <span className="mt-1 block text-xs font-medium text-[var(--color-warning-strong)]">โปรโมชัน</span> : null}
+                          {promoActive ? <span className="mt-1 block text-xs font-medium text-warning">โปรโมชัน</span> : null}
                         </TableCell>
                         <TableCell className="text-right tabular-nums">{Number(course.lessonCount || 0)}</TableCell>
                         <TableCell className="text-right tabular-nums">{Number(course.enrollmentCount || 0)}</TableCell>

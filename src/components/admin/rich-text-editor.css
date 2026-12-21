@@ -116,45 +116,47 @@
   border-top: 1px solid var(--border);
   margin: 1.2em 0;
 }
-/* Syntax Highlighting using Design System v2 semantic tokens (>= 6:1 on --navy) */
+/* Syntax Highlighting synced with globals.css learner code blocks (>= 6:1 on --navy) */
 .tiptap pre .hljs-keyword,
 .tiptap pre .hljs-selector-tag,
 .tiptap pre .hljs-name {
-  color: color-mix(in srgb, var(--hue-violet-fg) 35%, var(--gray-200));
+  color: var(--hljs-keyword);
 }
 .tiptap pre .hljs-string,
 .tiptap pre .hljs-template-string,
 .tiptap pre .hljs-template-variable {
-  color: color-mix(in srgb, var(--color-success) 55%, var(--gray-200));
+  color: var(--hljs-string);
 }
 .tiptap pre .hljs-number,
 .tiptap pre .hljs-literal,
 .tiptap pre .hljs-symbol {
-  color: color-mix(in srgb, var(--color-warning) 60%, var(--gray-200));
+  color: var(--hljs-number);
 }
 .tiptap pre .hljs-comment {
-  color: var(--gray-400);
+  color: var(--hljs-comment);
   font-style: italic;
 }
 .tiptap pre .hljs-title,
 .tiptap pre .hljs-function,
-.tiptap pre .hljs-title.function_,
+.tiptap pre .hljs-title.function_ {
+  color: var(--hljs-title);
+}
 .tiptap pre .hljs-operator,
 .tiptap pre .hljs-punctuation {
-  color: var(--link-inverse);
+  color: var(--hljs-operator);
 }
 .tiptap pre .hljs-variable,
 .tiptap pre .hljs-params {
-  color: var(--gray-200);
+  color: var(--hljs-variable);
 }
 .tiptap pre .hljs-attr,
 .tiptap pre .hljs-attribute,
 .tiptap pre .hljs-tag,
 .tiptap pre .hljs-property {
-  color: color-mix(in srgb, var(--hue-pink-fg) 35%, var(--gray-200));
+  color: var(--hljs-attr);
 }
 .tiptap pre .hljs-built_in,
 .tiptap pre .hljs-type,
 .tiptap pre .hljs-meta {
-  color: color-mix(in srgb, var(--color-warning) 75%, var(--gray-200));
+  color: var(--hljs-built-in);
 }

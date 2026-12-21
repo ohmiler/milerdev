@@ -66,18 +66,18 @@ export default function CourseFit({ content }: { content: CourseFitContent }) {
           className={cn('grid gap-3.5', hasTargetAudience && showPrerequisites ? 'sm:grid-cols-2' : 'grid-cols-1')}
         >
           {hasTargetAudience ? (
-            <li className="rounded-2xl bg-navy p-5 leading-7 text-background">
+            <li className="rounded-2xl bg-navy p-5 leading-7 text-navy-foreground">
               <h3 className="font-heading text-base font-semibold">เหมาะกับ</h3>
-              <ul className="mt-2 grid list-disc gap-1.5 pl-5 text-background/80 marker:text-link-inverse">
+              <ul className="mt-2 grid list-disc gap-1.5 pl-5 text-navy-muted-foreground marker:text-link-inverse">
                 {targetAudience!.map((item) => <li key={item}>{item}</li>)}
               </ul>
             </li>
           ) : null}
           {showPrerequisites ? (
-            <li className="rounded-2xl bg-navy p-5 leading-7 text-background">
+            <li className="rounded-2xl bg-navy p-5 leading-7 text-navy-foreground">
               <h3 className="font-heading text-base font-semibold">ควรรู้ก่อนเรียน</h3>
               {prerequisites?.length ? (
-                <ul className="mt-2 grid list-disc gap-1.5 pl-5 text-background/80 marker:text-link-inverse">
+                <ul className="mt-2 grid list-disc gap-1.5 pl-5 text-navy-muted-foreground marker:text-link-inverse">
                   {prerequisites.map((item) => <li key={item}>{item}</li>)}
                 </ul>
               ) : null}

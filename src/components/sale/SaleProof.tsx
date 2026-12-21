@@ -36,7 +36,7 @@ export default function SaleProof({
             {rating ? (
               <li className="col-span-2 min-w-0 rounded-2xl border bg-card p-4 sm:col-span-1">
                 <strong className="flex items-center gap-1 font-heading text-xl font-bold tabular-nums sm:text-2xl">
-                  {rating.averageRating.toFixed(1)}<Star className="size-4 fill-current text-[var(--color-warning-strong)]" aria-hidden="true" />
+                  {rating.averageRating.toFixed(1)}<Star className="size-4 fill-current text-warning" aria-hidden="true" />
                 </strong>
                 <span className="text-caption text-muted-foreground">จาก {rating.reviewCount} รีวิวที่ยืนยันแล้ว</span>
               </li>

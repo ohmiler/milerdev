@@ -101,7 +101,6 @@ Every fixed, sticky, and portal layer follows one predictable vertical stack:
 
 ### Elevation
 - `shadow-[var(--shadow-sm)]`: Resting cards and clean UI panels
-- `shadow-[var(--shadow-md)]`: Interactive hover lift on compact rows
 - `shadow-[var(--academy-shadow-card)]`: Sticky purchase cards, hero photos, featured navy panels
 - `shadow-[var(--academy-shadow-card-hover)]`: Interactive hover elevation on primary cards (`CourseCard`, `BundleCard`)
 

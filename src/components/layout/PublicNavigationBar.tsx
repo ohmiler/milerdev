@@ -62,7 +62,7 @@ export default function PublicNavigationBar({
         <>
             {includeSkipLink ? <SkipToMainContent /> : null}
             <header
-                className="sticky top-0 z-40 border-b border-border/70 bg-background/80 text-foreground shadow-sm backdrop-blur-md supports-[backdrop-filter]:bg-background/80"
+                className="sticky top-0 z-40 border-b border-border/70 bg-background/95 text-foreground shadow-sm backdrop-blur-md supports-[backdrop-filter]:bg-background/80"
                 data-surface="public"
             >
                 <nav

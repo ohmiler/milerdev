@@ -66,7 +66,7 @@ export default function ProfileForm({ user }: { user: User }) {
     <form noValidate className="flex flex-col gap-5" onSubmit={handleSubmit} aria-busy={isSubmitting}>
       {message && (
         <Alert
-          variant={message.type === 'error' ? 'destructive' : 'default'}
+          variant={message.type === 'error' ? 'destructive' : 'success'}
           role={message.type === 'error' ? 'alert' : 'status'}
         >
           {message.type === 'error' ? <CircleAlert aria-hidden="true" /> : <CircleCheck aria-hidden="true" />}

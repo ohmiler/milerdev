@@ -104,7 +104,7 @@ export default function RegisterForm({ returnTo, loginHref, forgotPasswordHref, 
     <ol className="flex flex-col gap-3">
       {SENT_STEPS.map((step, index) => (
         <li key={step} className="flex items-start gap-3">
-          <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full bg-navy font-heading text-sm font-semibold text-white">{index + 1}</span>
+          <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full bg-navy font-heading text-sm font-semibold text-navy-foreground">{index + 1}</span>
           <span>{step}</span>
         </li>
       ))}

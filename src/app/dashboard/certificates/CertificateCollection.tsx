@@ -230,7 +230,7 @@ export default function CertificateCollection({
         ) : null}
       </div>
 
-      {recoveryMessage && <Alert role="status"><AlertDescription>{recoveryMessage}</AlertDescription></Alert>}
+      {recoveryMessage && <Alert variant="success" role="status"><AlertDescription>{recoveryMessage}</AlertDescription></Alert>}
       <div className="grid gap-3">
         {collection.items.map((certificate, index) => (
           <Card size="sm" className="border-border/80 transition-[border-color,box-shadow] duration-200 hover:border-link/40 hover:shadow-[var(--shadow-sm)]" key={certificate.kind === 'missing' ? certificate.courseSlug : certificate.code}>
@@ -243,7 +243,7 @@ export default function CertificateCollection({
             <CardContent>
               <Badge
                 variant={certificate.kind === 'revoked' ? 'destructive' : 'secondary'}
-                className={certificate.kind === 'active' ? 'border-transparent bg-[var(--color-success-soft)] text-[var(--color-success-strong)]' : undefined}
+                className={certificate.kind === 'active' ? 'border-transparent bg-success-muted text-success' : undefined}
               >
                 {certificate.kind === 'active' ? 'ใช้งานได้' : certificate.kind === 'revoked' ? 'เพิกถอนแล้ว' : 'เรียนจบแล้ว ยังไม่มีใบรับรอง'}
               </Badge>

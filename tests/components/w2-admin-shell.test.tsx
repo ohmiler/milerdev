@@ -555,7 +555,7 @@ describe('W2.4a Admin Shell, Navigation, Breadcrumbs & Operational Workflows', (
       const courseLink = await screen.findByRole('link', { name: 'ดูหน้าคอร์ส' });
       expect(courseLink.getAttribute('rel')).toBe('noopener noreferrer');
       expect(container.innerHTML).not.toContain('fill-amber-500');
-      expect(container.innerHTML).toContain('text-[var(--color-warning-strong)]');
+      expect(container.innerHTML).toContain('text-warning');
     });
 
     it('uses rel="noopener noreferrer" on published bundle sales link', async () => {

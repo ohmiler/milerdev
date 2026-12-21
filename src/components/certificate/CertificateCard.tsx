@@ -221,7 +221,7 @@ export default function CertificateCard({
       {feedback ? (
         <Alert
           className="mx-auto mt-3 max-w-xl print:hidden"
-          variant={feedback.tone === 'error' ? 'destructive' : 'default'}
+          variant={feedback.tone === 'error' ? 'destructive' : 'success'}
           role={feedback.tone === 'error' ? 'alert' : 'status'}
           aria-live="polite"
         >

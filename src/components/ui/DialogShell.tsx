@@ -33,6 +33,13 @@ interface DialogShellProps {
   bodySurface?: 'muted' | 'plain';
 }
 
+const TONE_ICON_CLASSES: Record<FeedbackTone, string> = {
+  success: 'bg-success-muted text-success',
+  error: 'bg-destructive-muted text-destructive',
+  warning: 'bg-warning-muted text-warning',
+  info: 'bg-info-muted text-info',
+};
+
 export default function DialogShell({
   isOpen,
   onClose,
@@ -56,17 +63,6 @@ export default function DialogShell({
   if (!isOpen) return null;
   const pinFooter = stickyFooter && variant !== 'media' && Boolean(children);
 
-  if (typeof document === 'undefined') {
-    return (
-      <div role={role} aria-labelledby={titleId} aria-describedby={descriptionId} aria-modal="true" data-tone={tone} data-variant={variant} data-size={size}>
-        <h3 id={titleId}>{title}</h3>
-        <div id={descriptionId}>{description}</div>
-        {body}
-        {children}
-      </div>
-    );
-  }
-
   return (
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent
@@ -76,10 +72,7 @@ export default function DialogShell({
         data-tone={tone}
         variant={variant === 'informational' ? 'default' : variant}
         size={size}
-        className={cn(
-          'max-h-[calc(100dvh-2rem)] overflow-y-auto',
-          pinFooter && 'pb-0',
-        )}
+        className={cn(pinFooter && 'pb-0')}
         onPointerDownOutside={(event) => { if (!dismissOnBackdrop) event.preventDefault(); }}
         onOpenAutoFocus={(event) => {
           if (!initialFocusRef?.current) return;
@@ -94,7 +87,7 @@ export default function DialogShell({
       >
         <DialogHeader className={cn(icon && 'items-center text-center sm:items-start sm:text-left')}>
           {icon ? (
-            <div className="flex size-12 items-center justify-center rounded-full bg-muted [&_svg]:size-6" aria-hidden="true">
+            <div className={cn('flex size-12 items-center justify-center rounded-full [&_svg]:size-6', TONE_ICON_CLASSES[tone])} aria-hidden="true">
               {icon}
             </div>
           ) : null}

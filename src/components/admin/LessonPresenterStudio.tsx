@@ -432,7 +432,7 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
               ) : null}
               <span>สถานะ: {LESSON_PRODUCTION_STATUS_META[guide.productionStatus].label}</span>
               {slidePeerConnected ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 font-medium text-emerald-600 dark:text-emerald-400">
+                <span className="inline-flex items-center gap-1 rounded-full bg-success-muted px-2 py-0.5 font-medium text-success">
                   <Link2 className="size-3" aria-hidden />
                   ซิงก์สไลด์ 2 จอแล้ว
                 </span>
@@ -462,7 +462,7 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
               timerState === 'over'
                 ? 'border-destructive/60 bg-destructive/15 text-destructive'
                 : timerState === 'near'
-                  ? 'border-amber-500/60 bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                  ? 'border-warning/50 bg-warning-muted text-warning'
                   : 'border-border bg-muted text-foreground',
             )}
           >
@@ -594,6 +594,7 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
           <Button
             type="button"
             size="sm"
+            variant="secondary"
             disabled={saving}
             onClick={() =>
               void persistGuide(
@@ -639,7 +640,7 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
                     )}
                   >
                     <span className="mt-0.5 shrink-0 text-xs">
-                      {isDone ? <Check className="size-4 text-emerald-500" aria-hidden /> : `${index + 1}.`}
+                      {isDone ? <Check className="size-4 text-success" aria-hidden /> : `${index + 1}.`}
                     </span>
                     <span className="line-clamp-2">{slide.title}</span>
                   </Button>
@@ -701,7 +702,7 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
                 <span className="text-sm font-medium text-muted-foreground">
                   ขั้นที่ {safeIndex + 1} / {slides.length}
                 </span>
-                <span className="text-xs text-muted-foreground">
+                <span className="text-caption text-foreground/80">
                   คีย์ลัด: Space จับเวลา · J/K เลื่อนขั้น · C คัดลอกโค้ด · R/X/H จดจุดตัดต่อ
                 </span>
               </div>
@@ -715,10 +716,10 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
               ) : (
                 <>
                   {activeSlide.screenCue?.trim() ? (
-                    <div className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-[0.95em] text-foreground">
-                      <Monitor className="mt-0.5 size-5 shrink-0 text-amber-500" aria-hidden />
+                    <div className="flex items-start gap-3 rounded-xl border border-warning/40 bg-warning-muted p-4 text-[0.95em] text-foreground">
+                      <Monitor className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden />
                       <div>
-                        <div className="text-xs font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-400">
+                        <div className="text-xs font-semibold uppercase tracking-wide text-warning">
                           Screen Cue
                         </div>
                         <div className="mt-0.5">{activeSlide.screenCue}</div>
@@ -922,7 +923,7 @@ export default function LessonPresenterStudio({ lessonId }: LessonPresenterStudi
                     }))
                   }
                   aria-label="ลบจุดตัดต่อ"
-                  className="size-7 text-muted-foreground hover:text-foreground"
+                  className="size-7 text-foreground/75 hover:text-destructive"
                 >
                   <Trash2 className="size-3" aria-hidden />
                 </Button>

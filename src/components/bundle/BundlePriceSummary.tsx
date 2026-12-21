@@ -20,7 +20,7 @@ export default function BundlePriceSummary({ price }: BundlePriceSummaryProps) {
         </div>
         <div className={'flex flex-wrap justify-between gap-2'}>
           <dt className={'text-muted-foreground'}>เปรียบเทียบ</dt>
-          <dd className={price.comparison.kind === 'savings' ? 'font-semibold text-[var(--color-success-strong)]' : 'font-semibold'}>
+          <dd className={price.comparison.kind === 'savings' ? 'font-semibold text-success' : 'font-semibold'}>
             {price.comparison.label}
           </dd>
         </div>

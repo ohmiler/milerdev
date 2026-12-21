@@ -28,7 +28,7 @@ export default function StudioProofSection({
   return (
     <section
       data-home-section="studio-proof"
-      className="bg-navy py-16 text-background sm:py-20 lg:py-24"
+      className="bg-navy py-16 text-navy-foreground sm:py-20 lg:py-24"
       aria-labelledby="studio-proof-title"
     >
       <div className="container grid items-center gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-16">
@@ -52,13 +52,13 @@ export default function StudioProofSection({
             title="จารย์โอม สอนทั้งบนเวที ในห้องเรียน และในสตูดิโอของตัวเอง"
             description={`${FOUNDER.name} ผู้ก่อตั้ง MilerDev ทำคลิปสอนเขียนโปรแกรมเป็นภาษาไทยบน YouTube มาแล้วกว่า ${VIDEO_COUNT} คลิป แล้วนำความรู้นั้นมาจัดลำดับเป็นคอร์สที่เรียนต่อเนื่องได้`}
           />
-          <dl className={cn('grid w-full gap-4 border-y border-background/15 py-6', stats.length === 3 ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2')}>
+          <dl className={cn('grid w-full gap-4 border-y border-navy-border py-6', stats.length === 3 ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2')}>
             {stats.map((stat, index) => (
               <div
                 key={stat.label}
                 className={cn('flex min-w-0 flex-col-reverse gap-1', stats.length === 3 && index === 2 && 'col-span-2 sm:col-span-1')}
               >
-                <dt className="text-caption text-background/70">{stat.label}</dt>
+                <dt className="text-caption text-navy-muted-foreground">{stat.label}</dt>
                 <dd className="font-heading text-2xl font-bold leading-tight tabular-nums sm:text-3xl">{stat.value}</dd>
               </div>
             ))}

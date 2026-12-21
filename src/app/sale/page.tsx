@@ -223,7 +223,7 @@ export default async function SalePage() {
           </div>
         </section>
 
-        <section aria-labelledby="sale-final-title" className="bg-navy text-background [background-image:radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--color-accent)_18%,transparent),transparent_58%)]">
+        <section aria-labelledby="sale-final-title" className="bg-navy text-navy-foreground [background-image:radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--color-accent)_18%,transparent),transparent_58%)]">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-8 px-4 py-14 sm:px-6 lg:px-8 lg:py-18">
             <div className="flex flex-col gap-4">
               <h2 id="sale-final-title" className="text-h2 font-semibold text-balance">

@@ -54,7 +54,7 @@ export default function BundleCourseRow({
           ) : (
             <CourseArtwork compact title={course.title} slug={course.slug} />
           )}
-          <Badge variant={'outline'} className={'absolute top-3.5 left-3.5 border-background/20 bg-navy/85 font-mono text-background backdrop-blur-sm'}>
+          <Badge variant={'outline'} className={'absolute top-3.5 left-3.5 border-navy-border bg-navy/85 font-mono text-navy-foreground backdrop-blur-sm'}>
             {String(position).padStart(2, '0')}
           </Badge>
         </div>
@@ -90,7 +90,7 @@ export default function BundleCourseRow({
             ) : null}
             {review ? (
               <span className={'inline-flex items-center gap-1'}>
-                <Star className={'size-3.5 fill-current text-[var(--color-warning-strong)]'} aria-hidden="true" />
+                <Star className={'size-3.5 fill-current text-warning'} aria-hidden="true" />
                 {`${review.average.toFixed(1)} · ${review.count} รีวิว`}
               </span>
             ) : null}

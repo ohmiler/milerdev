@@ -85,8 +85,19 @@
   --academy-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -8px rgba(15, 23, 42, 0.08);
   --academy-shadow-card-hover: 0 4px 10px -2px rgba(15, 23, 42, 0.06), 0 18px 36px -12px rgba(15, 23, 42, 0.12);
   --home-hero-cta-shadow: 0 1px 2px rgba(0, 64, 136, 0.22), 0 10px 24px -6px rgba(0, 98, 204, 0.34);
+  --home-hero-cta-shadow-hover: 0 14px 30px -6px rgba(0, 98, 204, 0.38);
   --home-hero-media-shadow: 0 24px 64px -20px rgba(11, 21, 38, 0.18);
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 1px rgba(15, 23, 42, 0.02);
+  /* Shared highlight.js syntax tokens (>= 6:1 on --navy) used by learner view and admin TipTap editor */
+  --hljs-keyword: #c792ea;
+  --hljs-string: #c3e88d;
+  --hljs-number: #f78c6c;
+  --hljs-comment: #94a3b8;
+  --hljs-title: #82aaff;
+  --hljs-variable: #e2e8f0;
+  --hljs-attr: #f07178;
+  --hljs-built-in: #ffcb6b;
+  --hljs-operator: #89ddff;
   --canvas: var(--color-background);
   --ink: var(--color-text-primary);
   --accent: var(--color-accent);
@@ -187,8 +198,8 @@
   --primary: #38bdf8;
   --primary-pressed: var(--color-primary-pressed);
   --primary-foreground: #061923;
-  --secondary: #17202a;
-  --secondary-foreground: #f5f8fa;
+  --secondary: #0c2640;
+  --secondary-foreground: #7dd3fc;
   --muted: #17202a;
   --muted-foreground: #9aa8b5;
   --accent-foreground: #061923;
@@ -382,7 +393,7 @@
     overscroll-behavior-inline: contain;
     scrollbar-width: thin;
     scrollbar-color: rgba(148, 163, 184, 0.5) transparent;
-    font-size: max(0.8125rem, 0.875rem);
+    font-size: max(0.8125rem, 0.875em);
     line-height: 1.7;
     max-width: 100%;
     white-space: pre;
@@ -498,68 +509,68 @@
     font-family: inherit;
   }
 
-  /* Syntax Highlighting (lowlight / highlight.js classes) */
+  /* Syntax Highlighting (lowlight / highlight.js classes, shared with admin rich-text-editor.css) */
   .rich-content pre .hljs-keyword,
   .rich-content pre .hljs-selector-tag,
   .lesson-content pre .hljs-keyword,
-  .lesson-content pre .hljs-selector-tag { color: #c792ea; }
+  .lesson-content pre .hljs-selector-tag { color: var(--hljs-keyword); }
 
   .rich-content pre .hljs-string,
   .rich-content pre .hljs-template-string,
   .rich-content pre .hljs-template-variable,
   .lesson-content pre .hljs-string,
   .lesson-content pre .hljs-template-string,
-  .lesson-content pre .hljs-template-variable { color: #c3e88d; }
+  .lesson-content pre .hljs-template-variable { color: var(--hljs-string); }
 
   .rich-content pre .hljs-number,
   .rich-content pre .hljs-literal,
   .lesson-content pre .hljs-number,
-  .lesson-content pre .hljs-literal { color: #f78c6c; }
+  .lesson-content pre .hljs-literal { color: var(--hljs-number); }
 
   .rich-content pre .hljs-comment,
-  .lesson-content pre .hljs-comment { color: #94a3b8; font-style: italic; }
+  .lesson-content pre .hljs-comment { color: var(--hljs-comment); font-style: italic; }
 
   .rich-content pre .hljs-title,
   .rich-content pre .hljs-function,
   .rich-content pre .hljs-title.function_,
   .lesson-content pre .hljs-title,
   .lesson-content pre .hljs-function,
-  .lesson-content pre .hljs-title.function_ { color: #82aaff; }
+  .lesson-content pre .hljs-title.function_ { color: var(--hljs-title); }
 
   .rich-content pre .hljs-variable,
   .rich-content pre .hljs-params,
   .lesson-content pre .hljs-variable,
-  .lesson-content pre .hljs-params { color: #e2e8f0; }
+  .lesson-content pre .hljs-params { color: var(--hljs-variable); }
 
   .rich-content pre .hljs-attr,
   .rich-content pre .hljs-attribute,
   .lesson-content pre .hljs-attr,
-  .lesson-content pre .hljs-attribute { color: #f07178; }
+  .lesson-content pre .hljs-attribute { color: var(--hljs-attr); }
 
   .rich-content pre .hljs-built_in,
   .rich-content pre .hljs-type,
   .lesson-content pre .hljs-built_in,
-  .lesson-content pre .hljs-type { color: #ffcb6b; }
+  .lesson-content pre .hljs-type { color: var(--hljs-built-in); }
 
   .rich-content pre .hljs-tag,
-  .lesson-content pre .hljs-tag { color: #f07178; }
+  .lesson-content pre .hljs-tag { color: var(--hljs-attr); }
 
   .rich-content pre .hljs-name,
-  .lesson-content pre .hljs-name { color: #c792ea; }
+  .lesson-content pre .hljs-name { color: var(--hljs-keyword); }
 
   .rich-content pre .hljs-operator,
   .rich-content pre .hljs-punctuation,
   .lesson-content pre .hljs-operator,
-  .lesson-content pre .hljs-punctuation { color: #89ddff; }
+  .lesson-content pre .hljs-punctuation { color: var(--hljs-operator); }
 
   .rich-content pre .hljs-property,
-  .lesson-content pre .hljs-property { color: #f07178; }
+  .lesson-content pre .hljs-property { color: var(--hljs-attr); }
 
   .rich-content pre .hljs-meta,
-  .lesson-content pre .hljs-meta { color: #ffcb6b; }
+  .lesson-content pre .hljs-meta { color: var(--hljs-built-in); }
 
   .rich-content pre .hljs-symbol,
-  .lesson-content pre .hljs-symbol { color: #f78c6c; }
+  .lesson-content pre .hljs-symbol { color: var(--hljs-number); }
 
   /* Language badge on standalone code blocks (suppressed when wrapped in .lesson-code-block toolbar) */
   .rich-content pre[data-language]::before,
@@ -791,13 +802,6 @@
   --radius-2xl: 1rem;
   --radius-3xl: 1.25rem;
   --radius-4xl: 1.5rem;
-}
-
-@utility no-scrollbar {
-  scrollbar-width: none;
-  &::-webkit-scrollbar {
-    display: none;
-  }
 }
 
 @layer base {

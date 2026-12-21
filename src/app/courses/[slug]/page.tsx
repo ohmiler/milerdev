@@ -426,7 +426,7 @@ export default async function CourseDetailPage({ params }: Props) {
                               return (
                                 <Star
                                   key={star}
-                                  className={cn('size-4', filled ? 'fill-current text-[var(--color-warning-strong)]' : 'text-muted-foreground/50')}
+                                  className={cn('size-4', filled ? 'fill-current text-warning' : 'text-muted-foreground/50')}
                                   fill={filled ? 'currentColor' : 'none'}
                                 />
                               );

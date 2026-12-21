@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, type RefObject } from 'react';
+import { type RefObject } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import {
   AlertDialog,
@@ -13,7 +13,6 @@ import {
   AlertDialogMedia,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
 
 interface ConfirmDialogProps {
   isOpen: boolean;
@@ -38,14 +37,6 @@ export default function ConfirmDialog({
   confirmDisabled = false,
   returnFocusRef,
 }: ConfirmDialogProps) {
-  const titleId = useId();
-  const descriptionId = useId();
-
-  if (typeof document === 'undefined') {
-    if (!isOpen) return null;
-    return <div role="alertdialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={descriptionId} data-tone="error" data-variant="destructive"><h3 id={titleId}>{title}</h3><p id={descriptionId}>{message}</p><Button type="button" variant="outline" onClick={onCancel}>{cancelText}</Button><Button type="button" variant="destructive" onClick={onConfirm} disabled={confirmDisabled}>{confirmText}</Button></div>;
-  }
-
   return (
     <AlertDialog open={isOpen} onOpenChange={(open) => { if (!open) onCancel(); }}>
       <AlertDialogContent

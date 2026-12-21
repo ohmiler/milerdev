@@ -55,7 +55,7 @@ export default function EmptyCourseWorkspace({
       <MainContent className="min-h-screen bg-background text-foreground">
         {paymentSuccess ? (
           <div className="mx-auto max-w-7xl px-4 pt-4">
-            <Alert>
+            <Alert variant="success" role="status">
               <CircleCheck aria-hidden="true" />
               <AlertTitle>สิทธิ์เข้าเรียนพร้อมแล้ว</AlertTitle>
               <AlertDescription>

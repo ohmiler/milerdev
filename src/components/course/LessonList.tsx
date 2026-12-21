@@ -119,7 +119,7 @@ export default function LessonList({
 
     const badgeClassName = cn(
       'min-w-8 justify-center font-mono tabular-nums',
-      isCompleted && !isCurrent && 'border-transparent bg-[var(--color-success-soft)] text-[var(--color-success-strong)]',
+      isCompleted && !isCurrent && 'border-transparent bg-success-muted text-success',
       isLocked && 'border-transparent bg-muted text-muted-foreground',
     );
 
@@ -140,7 +140,7 @@ export default function LessonList({
               isCurrent
                 ? 'text-link'
                 : isCompleted
-                  ? 'text-[var(--color-success-strong)]'
+                  ? 'text-success'
                   : 'text-muted-foreground',
             )}
           >
@@ -148,7 +148,7 @@ export default function LessonList({
               <><Lock className="size-3" aria-hidden="true" />ล็อก</>
             ) : isCurrent ? (
               <>
-                {isCompleted ? <Check className="size-3.5 text-[var(--color-success-strong)]" aria-hidden="true" /> : null}
+                {isCompleted ? <Check className="size-3.5 text-success" aria-hidden="true" /> : null}
                 กำลังเรียน
               </>
             ) : (

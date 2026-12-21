@@ -86,7 +86,7 @@ export default function CourseArtwork({
     // Fills its parent, which sets the size: a long title is clamped instead of stretching the cover.
     <div
       className={cn(
-        'relative flex size-full flex-col overflow-hidden bg-navy bg-gradient-to-br from-navy via-navy to-navy-raised text-white',
+        'relative flex size-full flex-col overflow-hidden bg-navy bg-gradient-to-br from-navy via-navy to-navy-raised text-navy-foreground',
         bare
           ? 'justify-end p-3'
           : compact
@@ -102,7 +102,7 @@ export default function CourseArtwork({
 
       {/* Subtle studio code-window silhouette anchored to the right edge so the top-left badge slot stays clear. */}
       {compact || bare ? null : (
-        <div className="pointer-events-none absolute top-11 right-5 hidden w-28 flex-col gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] p-2.5 backdrop-blur-sm sm:flex">
+        <div className="pointer-events-none absolute top-11 right-5 hidden w-28 flex-col gap-1.5 rounded-xl border border-navy-border bg-white/[0.04] p-2.5 backdrop-blur-sm sm:flex">
           <span className={cn('h-1 w-10 rounded-full opacity-75', theme.accent)} />
           <span className="h-1 w-16 rounded-full bg-white/20" />
           <span className="h-1 w-12 rounded-full bg-white/15" />
@@ -118,7 +118,7 @@ export default function CourseArtwork({
             <span className="size-1.5 rounded-full bg-white/20" />
             <span className="size-1.5 rounded-full bg-white/15" />
           </span>
-          <span className="font-mono tracking-[0.16em] text-white/60">MD—{artworkNumber}</span>
+          <span className="font-mono tracking-[0.16em] text-navy-muted-foreground">MD—{artworkNumber}</span>
         </div>
       )}
 
@@ -135,7 +135,7 @@ export default function CourseArtwork({
               ))}
             </div>
           )}
-          <strong className={cn('line-clamp-2 max-w-[17rem] leading-snug font-semibold text-white/95 text-balance', compact ? 'text-sm' : reserveCorner ? 'text-base sm:text-lg' : 'text-lg sm:text-xl')}>{title}</strong>
+          <strong className={cn('line-clamp-2 max-w-[17rem] leading-snug font-semibold text-navy-foreground text-balance', compact ? 'text-sm' : reserveCorner ? 'text-base sm:text-lg' : 'text-lg sm:text-xl')}>{title}</strong>
           <span className={cn('block h-0.5 w-10 rounded-full opacity-90', compact || reserveCorner ? 'mt-2.5' : 'mt-3.5', theme.accent)} />
         </div>
       )}
