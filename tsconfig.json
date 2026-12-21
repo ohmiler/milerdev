@@ -33,6 +33,9 @@
   "exclude": [
     "node_modules",
     ".claude",
+    ".cloudflare",
+    ".vinext",
+    "dist",
     "output",
     "coverage",
     "playwright-report",

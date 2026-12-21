@@ -184,11 +184,12 @@ export function sanitizeRichContent(html: string): string {
         allowedClasses: RICH_CONTENT_ALLOWED_CLASSES,
         allowedSchemes: ['http', 'https', 'mailto'],
         allowedSchemesByTag: {
-            img: ['http', 'https'],
+            img: ['https'],
         },
         allowProtocolRelative: false,
         transformTags: {
             a: enforceSafeAnchorTarget,
+            h1: 'h2',
         },
     });
 }
