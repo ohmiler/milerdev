@@ -431,6 +431,7 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
   return (
     <DialogShell
       isOpen={open} onClose={close} returnFocusRef={returnFocusRef} size="wide" stickyFooter
+      bodySurface={intent ? 'muted' : 'plain'}
       title={resumePaymentId ? 'แนบสลิปในรายการเดิม' : intent ? 'โอนเงินและแนบสลิป' : review?.action === 'enroll-free' ? 'ลงทะเบียนเรียนฟรี' : review?.action === 'owned' ? 'คุณมีสิทธิ์เรียนแล้ว' : 'เลือกช่องทางชำระเงิน'}
       description={intent ? 'ใช้รายการและยอดนี้ในการตรวจสอบสลิป หากโอนแล้วอย่าชำระซ้ำ' : review?.action === 'enroll-free' ? 'ตรวจรายการ แล้วกดยืนยันเพื่อเริ่มเรียน' : review?.action === 'owned' ? 'เรียนต่อได้จากหน้าการเรียนของฉัน' : 'ตรวจรายการและยอดชำระ แล้วเลือกวิธีที่สะดวก'}
       body={(
@@ -657,34 +658,39 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
               {!review && error && !isUncertain ? <Button type="button" variant="outline" className="h-auto min-h-11 whitespace-normal py-3" disabled={pending} onClick={() => refreshReview()}>ตรวจสอบรายการอีกครั้ง</Button> : null}
               {review?.action === 'unavailable' ? <Alert><AlertTitle>ยังไม่เปิดให้ลงทะเบียนเรียน</AlertTitle><AlertDescription>สินค้านี้ยังไม่พร้อมรับการลงทะเบียน กรุณากลับมาตรวจสอบภายหลัง</AlertDescription></Alert> : null}
               {review?.action === 'owned' ? <Button asChild><Link href="/dashboard">ไปการเรียนของฉัน</Link></Button> : null}
-              {review?.action === 'pay' && !isUncertain ? <div className="flex flex-col gap-3" role="group" aria-label="ช่องทางชำระเงิน">
-                {PAYMENT_METHODS.map((method) => {
-                  const isMethodLoading = pendingMethod === method.id;
-                  return (
-                    <button
-                      key={method.id}
-                      type="button"
-                      disabled={pending}
-                      aria-busy={isMethodLoading}
-                      onClick={() => startPayment(method.id)}
-                      className="flex w-full min-w-0 items-center gap-2.5 rounded-xl border bg-card p-3 text-left transition-colors hover:border-link hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 sm:gap-3 sm:p-4"
-                    >
-                      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted sm:size-10"><method.icon className="size-5" aria-hidden="true" /></span>
-                      {/* Words may break anywhere so a long name never sets a minimum width wider than a 320px screen. */}
-                      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                        <span className="block font-semibold">{method.title}</span>
-                        <span className="block text-sm text-muted-foreground">{method.next}</span>
-                        <span className="mt-0.5 block text-caption text-muted-foreground">{method.meta}</span>
-                      </span>
-                      {isMethodLoading ? (
-                        <Spinner className="size-4 shrink-0" aria-hidden="true" />
-                      ) : (
-                        <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div> : null}
+              {review?.action === 'pay' && !isUncertain ? (
+                <div className="flex flex-col gap-3" role="group" aria-label="ช่องทางชำระเงิน">
+                  <p className="text-caption font-semibold text-muted-foreground">
+                    เลือกวิธีชำระเงิน
+                  </p>
+                  {PAYMENT_METHODS.map((method) => {
+                    const isMethodLoading = pendingMethod === method.id;
+                    return (
+                      <button
+                        key={method.id}
+                        type="button"
+                        disabled={pending}
+                        aria-busy={isMethodLoading}
+                        onClick={() => startPayment(method.id)}
+                        className="flex w-full min-w-0 items-start gap-3 rounded-xl border border-border bg-card p-3.5 text-left shadow-[var(--shadow-sm)] transition-[border-color,background-color,box-shadow] hover:border-link hover:bg-muted/40 hover:shadow-[var(--academy-shadow-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 sm:items-center sm:p-4"
+                      >
+                        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground"><method.icon className="size-5" aria-hidden="true" /></span>
+                        {/* Words may break anywhere so a long name never sets a minimum width wider than a 320px screen. */}
+                        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                          <span className="block font-semibold text-foreground">{method.title}</span>
+                          <span className="mt-0.5 block text-sm leading-6 text-muted-foreground">{method.next}</span>
+                          <span className="mt-1 block text-caption font-medium text-link">{method.meta}</span>
+                        </span>
+                        {isMethodLoading ? (
+                          <Spinner className="mt-1 size-4 shrink-0 sm:mt-0" aria-hidden="true" />
+                        ) : (
+                          <ChevronRight className="mt-1 size-4 shrink-0 text-muted-foreground sm:mt-0" aria-hidden="true" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
               {review?.action === 'enroll-free' && !isUncertain ? (
                 <Button type="button" className="h-auto min-h-11 whitespace-normal py-3" disabled={pending} aria-busy={pendingMethod === 'free'} onClick={() => startPayment('free')}>
                   {pendingMethod === 'free' ? <><Spinner data-icon="inline-start" aria-hidden="true" />กำลังลงทะเบียน...</> : 'ยืนยันลงทะเบียนเรียนฟรี'}
