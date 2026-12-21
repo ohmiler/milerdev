@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { desc, eq, sql } from 'drizzle-orm';
@@ -10,6 +11,10 @@ import { db } from '@/lib/db';
 import { courses, enrollments, lessons } from '@/lib/db/schema';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'จัดการคอร์ส',
+};
 
 async function getCourses() {
   return db

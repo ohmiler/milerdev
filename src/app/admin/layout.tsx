@@ -4,6 +4,10 @@ import AdminShell from '@/components/admin/AdminShell';
 import './admin-theme.css';
 
 export const metadata: Metadata = {
+  title: {
+    default: 'จัดการระบบ',
+    template: '%s | จัดการระบบ MilerDev',
+  },
   robots: { index: false, follow: false },
 };
 

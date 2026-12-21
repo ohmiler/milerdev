@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { count, desc, eq, gte, sql } from 'drizzle-orm';
 
 import AdminDashboardView, { type AdminDashboardData } from '@/app/admin/AdminDashboardView';
@@ -8,6 +9,10 @@ import { db } from '@/lib/db';
 import { courses, enrollments, lessons, payments, users } from '@/lib/db/schema';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: { absolute: 'ภาพรวมระบบ | จัดการระบบ MilerDev' },
+};
 
 type AdminDashboardCacheEntry = {
   expiresAt: number;

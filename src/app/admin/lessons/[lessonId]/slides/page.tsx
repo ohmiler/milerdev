@@ -1,5 +1,10 @@
+import type { Metadata } from 'next';
 import { requireAdminPage } from '@/lib/auth/admin-page';
 import LessonSlideDeck from '@/components/admin/LessonSlideDeck';
+
+export const metadata: Metadata = {
+  title: 'สไลด์บทเรียน',
+};
 
 interface LessonSlidesPageProps {
   params: Promise<{ lessonId: string }>;
