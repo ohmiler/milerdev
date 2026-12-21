@@ -6,10 +6,8 @@ import {
   FileText,
   Film,
   GripVertical,
-  Monitor,
   MoreHorizontal,
   Pencil,
-  Presentation,
   Save,
   Trash2,
   Video,
@@ -42,7 +40,6 @@ import {
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
-import { LESSON_PRODUCTION_STATUS_META } from '@/lib/courses/teaching-guide';
 import { cn } from '@/lib/utils';
 
 import {
@@ -155,11 +152,6 @@ export default function SortableLessonItem({
                 {lesson.title}
               </Link>
               <AdminStatusBadge tone={health.tone}>{health.label}</AdminStatusBadge>
-              {lesson.productionStatus ? (
-                <AdminStatusBadge tone={LESSON_PRODUCTION_STATUS_META[lesson.productionStatus].tone}>
-                  {LESSON_PRODUCTION_STATUS_META[lesson.productionStatus].label}
-                </AdminStatusBadge>
-              ) : null}
             </CardTitle>
             <CardDescription className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption">
               <span className="tabular-nums">{formatLessonDuration(lesson.videoDuration)}</span>
@@ -227,20 +219,6 @@ export default function SortableLessonItem({
           >
             <Video data-icon="inline-start" aria-hidden />
             {lesson.videoUrl ? 'แก้วิดีโอ' : 'เพิ่มวิดีโอ'}
-          </Button>
-          <Button asChild variant="outline" size="sm">
-            <Link href={`/admin/lessons/${lesson.id}/slides`} target="_blank" rel="noopener noreferrer">
-              <Monitor data-icon="inline-start" aria-hidden />
-              สไลด์
-              <span className="sr-only"> (เปิดในแท็บใหม่)</span>
-            </Link>
-          </Button>
-          <Button asChild variant="outline" size="sm">
-            <Link href={`/admin/lessons/${lesson.id}/present`} target="_blank" rel="noopener noreferrer">
-              <Presentation data-icon="inline-start" aria-hidden />
-              จอสอน
-              <span className="sr-only"> (เปิดในแท็บใหม่)</span>
-            </Link>
           </Button>
           <Button asChild variant="outline" size="sm">
             <Link href={`/admin/lessons/${lesson.id}/edit`}>

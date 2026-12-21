@@ -1,16 +1,7 @@
-'use client';
-
-import { usePathname } from 'next/navigation';
 import AdminHeader from '@/components/admin/AdminHeader';
 import AdminSidebar from '@/components/admin/AdminSidebar';
 import SkipToMainContent from '@/components/layout/SkipToMainContent';
 import { MAIN_CONTENT_ID } from '@/lib/navigation-model';
-
-const FULLSCREEN_STUDIO_ROUTE_RE = /^\/admin\/lessons\/[^/]+\/(?:present|slides)(?:\/|$)/;
-
-export function isAdminFullscreenStudioRoute(pathname: string | null | undefined): boolean {
-  return Boolean(pathname && FULLSCREEN_STUDIO_ROUTE_RE.test(pathname));
-}
 
 interface AdminShellProps {
   userName: string;
@@ -18,12 +9,6 @@ interface AdminShellProps {
 }
 
 export default function AdminShell({ userName, children }: AdminShellProps) {
-  const pathname = usePathname();
-
-  if (isAdminFullscreenStudioRoute(pathname)) {
-    return <>{children}</>;
-  }
-
   return (
     <>
       <SkipToMainContent />
