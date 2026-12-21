@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { PHASE_PRODUCTION_BUILD } from 'next/constants';
 import MainContent from '@/components/layout/MainContent';
 
 // Cache public Home HTML in Cloudflare KV ISR (revalidated on admin course/bundle/tag/review edits).
@@ -54,6 +55,7 @@ import { formatPromotionEnd } from '@/lib/courses/promotion-display';
 import { getSitePromotion } from '@/lib/courses/site-promotion';
 import { displayTopicName } from '@/lib/courses/topic-name';
 import { getHomeReviewCarousel, getHomeReviewSummary } from '@/lib/home/proof';
+import { logError } from '@/lib/error-handler';
 import { cn } from '@/lib/utils';
 
 // The catalog is small; this cap only guards against an unexpectedly large one.
@@ -191,13 +193,36 @@ const PATH_GRID_COLUMNS: Record<number, string> = {
 
 export default async function HomePage() {
   const now = new Date();
+  const isBuildPhase = process.env.NEXT_PHASE === PHASE_PRODUCTION_BUILD;
   const [publishedCourses, freePreviewLessons, reviews, reviewSummary, promotion, publishedBundles] = await Promise.all([
-    getPublishedCourses().catch(() => []),
-    getPublishedHomeFreePreviewLessons().catch(() => []),
-    getHomeReviewCarousel().catch(() => []),
-    getHomeReviewSummary().catch(() => null),
-    getSitePromotion(now).catch(() => null),
-    getPublishedBundles(now).catch(() => []),
+    getPublishedCourses().catch((error) => {
+      // Allow static prerender during `next build` when no runtime DB is attached,
+      // but propagate runtime D1 failures so ISR serves the last good cached HTML
+      // instead of caching an empty storefront for 1 hour.
+      if (isBuildPhase) return [];
+      logError(error, { action: 'home.courses_load_failed' });
+      throw error;
+    }),
+    getPublishedHomeFreePreviewLessons().catch((error) => {
+      if (!isBuildPhase) logError(error, { action: 'home.free_lessons_load_failed' });
+      return [];
+    }),
+    getHomeReviewCarousel().catch((error) => {
+      if (!isBuildPhase) logError(error, { action: 'home.reviews_load_failed' });
+      return [];
+    }),
+    getHomeReviewSummary().catch((error) => {
+      if (!isBuildPhase) logError(error, { action: 'home.review_summary_load_failed' });
+      return null;
+    }),
+    getSitePromotion(now).catch((error) => {
+      if (!isBuildPhase) logError(error, { action: 'home.promotion_load_failed' });
+      return null;
+    }),
+    getPublishedBundles(now).catch((error) => {
+      if (!isBuildPhase) logError(error, { action: 'home.bundles_load_failed' });
+      return [];
+    }),
   ]);
   const bundleOffer = pickHomeBundle(publishedBundles);
   const coursePlan = planHomeCourses(publishedCourses);
