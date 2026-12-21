@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return { title: 'คำขอมากเกินไป', robots: { index: false, follow: false } };
   }
   if (lookup.kind === 'not_found') {
-    notFound();
+    return { title: 'ไม่พบใบรับรอง', robots: { index: false, follow: false } };
   }
 
   const cert = lookup.credential;

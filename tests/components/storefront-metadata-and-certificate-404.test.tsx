@@ -25,7 +25,7 @@ describe('certificate true 404 boundary and /courses social metadata', () => {
     vi.clearAllMocks();
   });
 
-  it('calls notFound() inside CertificateCodeLayout and generateMetadata before streaming when a code does not exist', async () => {
+  it('calls notFound() inside CertificateCodeLayout before streaming when a code does not exist while metadata stays noindex', async () => {
     mocks.getCertificate.mockResolvedValue({ kind: 'not_found' });
 
     await expect(
@@ -35,11 +35,15 @@ describe('certificate true 404 boundary and /courses social metadata', () => {
       }),
     ).rejects.toThrow('NEXT_NOT_FOUND');
 
-    await expect(
-      generateCertificateMetadata({ params: Promise.resolve({ code: 'INVALID-CODE' }) }),
-    ).rejects.toThrow('NEXT_NOT_FOUND');
+    expect(mocks.notFound).toHaveBeenCalledTimes(1);
 
-    expect(mocks.notFound).toHaveBeenCalledTimes(2);
+    const metadata = await generateCertificateMetadata({
+      params: Promise.resolve({ code: 'INVALID-CODE' }),
+    });
+    expect(metadata).toEqual({
+      title: 'ไม่พบใบรับรอง',
+      robots: { index: false, follow: false },
+    });
   });
 
   it('passes through CertificateCodeLayout children for found and rate-limited lookups', async () => {
