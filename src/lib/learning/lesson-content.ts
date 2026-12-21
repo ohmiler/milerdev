@@ -31,11 +31,12 @@ const LESSON_SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
   allowedClasses: RICH_CONTENT_ALLOWED_CLASSES,
   allowedSchemes: ['http', 'https', 'mailto'],
   allowedSchemesByTag: {
-    img: ['http', 'https'],
+    img: ['https'],
   },
   allowProtocolRelative: false,
   transformTags: {
     a: enforceSafeAnchorTarget,
+    h1: 'h2',
   },
   exclusiveFilter: (frame) => frame.tag === 'img' && !frame.attribs.src,
 };

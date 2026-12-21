@@ -124,12 +124,16 @@ export function logAuthError(error: Error): void {
 
 function resolveAuthBaseUrl(): string | undefined {
     for (const candidate of [
+        process.env.BETTER_AUTH_URL,
         process.env.AUTH_URL,
         process.env.NEXTAUTH_URL,
         process.env.NEXT_PUBLIC_APP_URL,
     ]) {
         const trimmed = candidate?.trim();
         if (trimmed) return trimmed.replace(/\/+$/, '');
+    }
+    if (process.env.NEXT_PHASE === 'phase-production-build') {
+        return 'https://milerdev.com';
     }
     return undefined;
 }
