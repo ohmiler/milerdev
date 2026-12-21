@@ -522,7 +522,7 @@ export default async function CourseDetailPage({ params }: Props) {
                       <Accordion type="single" collapsible className="mt-5 rounded-xl border bg-card">
                         <AccordionItem value="course-description">
                         <AccordionTrigger className="min-h-11 px-6 py-4 text-sm font-semibold hover:no-underline">อ่านคำอธิบายคอร์สฉบับเต็ม</AccordionTrigger>
-                        <AccordionContent className="px-2 pb-2">
+                        <AccordionContent className="px-6 pb-5">
                           <div className="rich-content text-sm leading-8 [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg [&_p]:leading-8 [&_li]:leading-8" dangerouslySetInnerHTML={{ __html: getSanitizedRichContentCached(course.description) }} />
                         </AccordionContent>
                         </AccordionItem>
