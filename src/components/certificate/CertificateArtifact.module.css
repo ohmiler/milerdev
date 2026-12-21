@@ -216,18 +216,15 @@
 }
 
 .revokedWatermark {
-  position: absolute;
-  top: 48%;
-  left: 50%;
+  position: relative;
   z-index: 6;
-  width: 120%;
-  transform: translate(-50%, -50%) rotate(-16deg);
-  border-block: 3px solid rgba(190, 18, 60, 0.34);
-  color: rgba(190, 18, 60, 0.28);
-  font: 700 clamp(1.5rem, 6vw, 4rem)/1.4 var(--font-display);
-  letter-spacing: 0.04em;
+  padding: 12px 24px;
+  border-bottom: 2px solid var(--color-error-strong, #be123c);
+  background: var(--color-error-soft, #fff1f2);
+  color: var(--color-error-strong, #be123c);
+  font: 700 clamp(0.875rem, 1.8vw, 1.0625rem)/1.5 var(--font-display);
+  letter-spacing: 0.08em;
   text-align: center;
-  pointer-events: none;
 }
 
 .verificationNotice {
@@ -341,7 +338,8 @@
 }
 
 .certificateExport .revokedWatermark {
-  font-size: 3.75rem;
+  padding: 14px 48px;
+  font-size: 1.125rem;
 }
 
 @page certificate-landscape {
