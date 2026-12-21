@@ -24,7 +24,7 @@ export default function NavigationBreadcrumbs({
   className?: string;
 }) {
   return (
-    <Breadcrumb aria-label="เส้นทางนำทาง" className={cn('min-w-0', className)}>
+    <Breadcrumb aria-label="เส้นทางนำทาง" className={cn('w-full max-w-full min-w-0', className)}>
       <BreadcrumbList className="min-w-0 flex-nowrap overflow-hidden">
         {items.map((item, index) => {
           const isCurrent = index === items.length - 1;

@@ -543,35 +543,35 @@ export default async function CourseDetailPage({ params }: Props) {
                     )}
                   </CourseDetailSection>
                 )}
+
+                {workshops.length > 0 && (
+                  <CourseDetailSection id="course-projects" eyebrow="ลงมือทำจริง" title={`${workshops.length} โปรเจกต์ที่คุณจะสร้างเอง`} className="border-t">
+                    <CourseProjects workshops={workshops} />
+                  </CourseDetailSection>
+                )}
+                <CourseDetailSection
+                  id="course-curriculum"
+                  title={courseReady ? `บทเรียนทั้งหมด ${course.lessons.length} บท` : 'บทเรียนทั้งหมด'}
+                  description={curriculumDescription || undefined}
+                  className="border-t"
+                >
+                  <CourseDetailClient courseId={course.id} courseSlug={course.slug} decisionFacts={decisionFacts} lessons={course.lessons} />
+                </CourseDetailSection>
+                <CourseDetailSection id="course-instructor" title="ผู้สอน" className="border-t">
+                  {course.instructor && instructorName
+                    ? <CourseInstructorCard instructor={{ ...course.instructor, name: instructorName, avatarUrl: instructorAvatarUrl }} />
+                    : <FounderInstructorCard />}
+                </CourseDetailSection>
+                <CourseDetailSection id="course-reviews" title="ผู้เรียนพูดถึงคอร์สนี้" className="border-t">
+                  <Suspense fallback={<div role="status" aria-label="กำลังโหลดรีวิว"><Skeleton className="h-32 w-full" /></div>}>
+                    <CourseReviews courseSlug={course.slug} initialStats={course.reviewStats} />
+                  </Suspense>
+                </CourseDetailSection>
+                <CourseDetailSection id="course-faq" title="คำถามก่อนซื้อ" className="border-t">
+                  <CourseFAQ items={COURSE_FAQ_ITEMS} />
+                </CourseDetailSection>
               </div>
             </div>
-
-            {workshops.length > 0 && (
-              <CourseDetailSection id="course-projects" eyebrow="ลงมือทำจริง" title={`${workshops.length} โปรเจกต์ที่คุณจะสร้างเอง`} className="border-t">
-                <CourseProjects workshops={workshops} />
-              </CourseDetailSection>
-            )}
-            <CourseDetailSection
-              id="course-curriculum"
-              title={courseReady ? `บทเรียนทั้งหมด ${course.lessons.length} บท` : 'บทเรียนทั้งหมด'}
-              description={curriculumDescription || undefined}
-              className="border-t"
-            >
-              <CourseDetailClient courseId={course.id} courseSlug={course.slug} decisionFacts={decisionFacts} lessons={course.lessons} />
-            </CourseDetailSection>
-            <CourseDetailSection id="course-instructor" title="ผู้สอน" className="border-t">
-              {course.instructor && instructorName
-                ? <CourseInstructorCard instructor={{ ...course.instructor, name: instructorName, avatarUrl: instructorAvatarUrl }} />
-                : <FounderInstructorCard />}
-            </CourseDetailSection>
-            <CourseDetailSection id="course-reviews" title="ผู้เรียนพูดถึงคอร์สนี้" className="border-t">
-              <Suspense fallback={<div role="status" aria-label="กำลังโหลดรีวิว"><Skeleton className="h-32 w-full" /></div>}>
-                <CourseReviews courseSlug={course.slug} initialStats={course.reviewStats} />
-              </Suspense>
-            </CourseDetailSection>
-            <CourseDetailSection id="course-faq" title="คำถามก่อนซื้อ" className="border-t">
-              <CourseFAQ items={COURSE_FAQ_ITEMS} />
-            </CourseDetailSection>
           </div>
 
           <CoursePathSection path={path} bundle={bundle} covers={covers} publishedCount={catalog.length} />
