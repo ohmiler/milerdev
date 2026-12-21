@@ -12,11 +12,11 @@ const buttonVariants = cva(
         default: "bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.16),var(--shadow-sm)] hover:bg-[var(--color-primary-hover,var(--color-accent-hover))] hover:shadow-md active:bg-primary-pressed",
         ink: "bg-foreground text-background shadow-[var(--shadow-sm)] hover:bg-foreground/90 active:bg-foreground/85",
         hero:
-          "bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.18),var(--home-hero-cta-shadow)] hover:bg-[var(--color-primary-hover,var(--color-accent-hover))] hover:shadow-[0_14px_30px_-6px_rgba(0,108,224,0.38)] active:bg-primary-pressed",
+          "bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.18),var(--home-hero-cta-shadow)] hover:bg-[var(--color-primary-hover,var(--color-accent-hover))] hover:shadow-[var(--home-hero-cta-shadow-hover)] active:bg-primary-pressed",
         heroOutline:
           "border-border bg-card text-foreground shadow-[var(--shadow-sm)] hover:border-primary/35 hover:bg-muted hover:text-foreground",
         inverseOutline:
-          "border-background/30 bg-transparent text-background hover:border-background/65 hover:bg-background/10 hover:text-background focus-visible:ring-link-inverse focus-visible:ring-offset-navy",
+          "border-navy-border bg-transparent text-navy-foreground hover:border-navy-foreground/65 hover:bg-navy-foreground/10 hover:text-navy-foreground focus-visible:ring-link-inverse focus-visible:ring-offset-navy",
         outline:
           "border-border bg-card text-foreground shadow-[var(--shadow-sm)] hover:border-primary/35 hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground",
         secondary:
@@ -27,7 +27,7 @@ const buttonVariants = cva(
         navigation:
           "bg-transparent text-muted-foreground hover:border-border hover:bg-secondary hover:text-secondary-foreground aria-[current=page]:bg-secondary aria-[current=page]:text-secondary-foreground aria-[current=location]:bg-secondary aria-[current=location]:text-secondary-foreground aria-expanded:border-border aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
         destructive:
-          "bg-destructive text-white hover:bg-destructive/90 focus-visible:border-destructive focus-visible:ring-destructive dark:bg-destructive dark:hover:bg-destructive/90",
+          "bg-destructive text-destructive-foreground hover:bg-destructive/90 focus-visible:border-destructive focus-visible:ring-destructive dark:bg-destructive dark:hover:bg-destructive/90",
         link: "text-link underline-offset-4 hover:underline",
       },
       size: {

@@ -124,11 +124,17 @@ describe('MilerDev brand color contract', () => {
     expect(contrastRatio(token('color-accent-pressed'), token('color-accent-soft'))).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio('#ffffff', token('color-accent-pressed'))).toBeGreaterThanOrEqual(4.5);
 
-    // Destructive buttons put white text on the red; destructive badges put the red on a 10% tint of itself.
+    // Destructive buttons put destructive-foreground ink on the red (light white 6.29:1, dark rose-950 6.89:1).
     expect(globals).toContain('--destructive: var(--color-error-strong);');
+    expect(readSource('src/components/ui/button.tsx')).toContain('bg-destructive text-destructive-foreground');
     const red = token('color-error-strong');
     expect(contrastRatio('#ffffff', red)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(red, tintOnWhite(red, 0.1))).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio('#2a0610', '#fb7185')).toBeGreaterThanOrEqual(4.5);
+    // Dark secondary surfaces stay visibly distinct from muted cards with high-contrast sky ink.
+    expect(globals).toContain('--secondary: #0c2640;');
+    expect(globals).toContain('--secondary-foreground: #7dd3fc;');
+    expect(contrastRatio('#7dd3fc', '#0c2640')).toBeGreaterThanOrEqual(4.5);
 
     // Links and numbers on the navy contact and sign-in panels.
     expect(contrastRatio(token('link-inverse'), token('navy'))).toBeGreaterThanOrEqual(4.5);

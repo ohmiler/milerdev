@@ -408,7 +408,7 @@ export default function LessonSlideDeck({ lessonId }: LessonSlideDeckProps) {
 
       {/* Minimal Bottom HUD (press H to hide completely while recording) */}
       {!hideHud ? (
-        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-card/90 px-4 py-2.5 text-xs text-muted-foreground sm:px-6">
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-card/90 px-4 py-2.5 text-caption text-foreground/80 sm:px-6">
           <div className="flex items-center gap-2">
             <Button asChild variant="outline" size="sm">
               <Link href={`/admin/lessons/${lessonId}/present`}>
