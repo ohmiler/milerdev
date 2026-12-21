@@ -10,13 +10,27 @@ import { Button } from '@/components/ui/button';
 export default function AdminError({
   error,
   retry,
+  reset,
 }: {
   error: Error & { digest?: string };
-  retry: () => void;
+  retry?: () => void;
+  reset?: () => void;
 }) {
   useEffect(() => {
     console.error('Admin page error:', error);
   }, [error]);
+
+  const handleRetry = () => {
+    if (retry) {
+      retry();
+      return;
+    }
+    if (reset) {
+      reset();
+      return;
+    }
+    window.location.reload();
+  };
 
   return (
     <AdminErrorState
@@ -24,7 +38,7 @@ export default function AdminError({
       description="เกิดข้อผิดพลาดระหว่างแสดงหน้านี้ ลองโหลดใหม่ หรือกลับไปที่ภาพรวม รายละเอียดทางเทคนิคถูกบันทึกไว้และไม่แสดงบนหน้านี้"
       action={(
         <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" onClick={() => retry()}>
+          <Button type="button" size="sm" onClick={handleRetry}>
             <RotateCcw data-icon="inline-start" aria-hidden />
             ลองใหม่อีกครั้ง
           </Button>
