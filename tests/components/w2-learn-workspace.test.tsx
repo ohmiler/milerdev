@@ -293,17 +293,17 @@ describe('W2.2 copy-code buttons, Ctrl+B mobile sheet, and decorative lock icons
       />,
     );
 
-    const desktopToggle = screen.getByRole('button', { name: 'ซ่อนรายการบทเรียน' });
-    expect(desktopToggle.getAttribute('aria-pressed')).toBe('false');
+    const desktopToggle = screen.getByRole('button', { name: 'รายการบทเรียน' });
+    expect(desktopToggle.getAttribute('aria-expanded')).toBe('true');
     expect(screen.queryByRole('dialog')).toBeNull();
 
     fireEvent.keyDown(window, { key: 'b', ctrlKey: true });
     expect(await screen.findByRole('dialog')).toBeTruthy();
-    expect(desktopToggle.getAttribute('aria-pressed')).toBe('false');
+    expect(desktopToggle.getAttribute('aria-expanded')).toBe('true');
 
     fireEvent.keyDown(window, { key: 'b', metaKey: true });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(desktopToggle.getAttribute('aria-pressed')).toBe('false');
+    expect(desktopToggle.getAttribute('aria-expanded')).toBe('true');
   });
 
   it('marks the decorative Lock icon in the locked-lesson alert dialog as aria-hidden', async () => {
@@ -453,7 +453,8 @@ describe('W2.2 LessonList, LearningCurriculum, LearningNavbar, and EmptyCourseWo
       />,
     );
 
-    const desktopToggle = screen.getByRole('button', { name: 'ซ่อนรายการบทเรียน' });
+    const desktopToggle = screen.getByRole('button', { name: 'รายการบทเรียน' });
+    expect(desktopToggle.getAttribute('aria-expanded')).toBe('true');
     expect(desktopToggle.getAttribute('data-size')).toBe('icon');
 
     const divider = container.querySelector('div.w-px.bg-border');

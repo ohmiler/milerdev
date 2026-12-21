@@ -173,7 +173,7 @@ export function AdminLoadingState({
   description?: ReactNode;
 }) {
   return (
-    <Empty className="min-h-44 border bg-muted/30">
+    <Empty role="status" aria-busy="true" className="min-h-44 border bg-muted/30">
       <EmptyHeader>
         <EmptyMedia variant="icon">
           <Spinner aria-hidden />

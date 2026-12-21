@@ -649,7 +649,7 @@ export default function LearnPageClient({
                   disabled={completionSaveState === 'pending'}
                 >
                   {completionSaveState === 'pending'
-                    ? <Spinner data-icon="inline-start" />
+                    ? <Spinner data-icon="inline-start" aria-hidden="true" />
                     : <Check data-icon="inline-start" aria-hidden="true" />}
                   {completionSaveState === 'pending'
                     ? 'กำลังบันทึก...'

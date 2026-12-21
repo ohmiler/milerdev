@@ -307,6 +307,9 @@ export default function AdminCoursesTable({ courses }: AdminCoursesTableProps) {
     setStatusFilter('all');
     setHealthFilter('all');
     setCurrentPage(1);
+    if (searchParams.toString() && typeof router.replace === 'function') {
+      router.replace('/admin/courses', { scroll: false });
+    }
   };
 
   const requestLifecycleAction = (course: Course, action: CourseLifecycleAction) => {

@@ -311,7 +311,7 @@ export default function LessonSlideDeck({ lessonId }: LessonSlideDeckProps) {
       {/* Top Progress Hairline */}
       <div className="h-1 w-full bg-border">
         <div
-          className="h-full bg-primary transition-all duration-300"
+          className="h-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
           style={{ width: `${progressPercent}%` }}
         />
       </div>

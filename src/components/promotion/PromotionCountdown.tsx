@@ -1,12 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-
 import { describeTimeLeft } from '@/lib/courses/promotion-display';
+import { useCountdownNow } from '@/lib/hooks/use-countdown-now';
 
 /**
  * The time left in a promotion, counted on the visitor's clock. It renders nothing until mounted, so the
- * server and client never disagree about "now"; once the promotion ends it says so.
+ * server and client never disagree about "now"; once the promotion ends it says so and stops ticking.
  */
 export default function PromotionCountdown({
   endsAt,
@@ -17,17 +16,8 @@ export default function PromotionCountdown({
   precision: 'days' | 'full';
   className?: string;
 }) {
-  const [now, setNow] = useState<number | null>(null);
   const end = Date.parse(endsAt);
-
-  useEffect(() => {
-    const tick = () => setNow(Date.now());
-    tick();
-    // Seconds only show on the last day of the full countdown.
-    const everySecond = precision === 'full' && end - Date.now() < 24 * 60 * 60 * 1000;
-    const timer = window.setInterval(tick, everySecond ? 1000 : 60 * 1000);
-    return () => window.clearInterval(timer);
-  }, [end, precision]);
+  const now = useCountdownNow(endsAt, { everySecondUnder24h: precision === 'full' });
 
   if (now === null) return null;
   const timeLeft = describeTimeLeft(end - now, precision);

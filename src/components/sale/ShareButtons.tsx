@@ -13,7 +13,7 @@ import { buildShareLinks } from '@/lib/sale/sale-offer';
  */
 export default function ShareButtons({ url, text }: { url: string; text: string }) {
   const [canShare, setCanShare] = useState(false);
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const links = buildShareLinks(url, text);
 
   useEffect(() => {
@@ -23,9 +23,9 @@ export default function ShareButtons({ url, text }: { url: string; text: string 
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(url);
-      setStatus('คัดลอกลิงก์แล้ว');
+      setStatus({ tone: 'success', text: 'คัดลอกลิงก์แล้ว' });
     } catch {
-      setStatus('คัดลอกไม่ได้ กรุณาคัดลอกลิงก์ด้านล่าง');
+      setStatus({ tone: 'error', text: 'คัดลอกไม่ได้ กรุณาคัดลอกลิงก์ด้านบน' });
     }
   };
 
@@ -47,17 +47,17 @@ export default function ShareButtons({ url, text }: { url: string; text: string 
         ) : null}
         <li>
           <Button asChild variant="outline" size="lg">
-            <a href={links.facebook} target="_blank" rel="noopener noreferrer"><FacebookIcon />Facebook</a>
+            <a href={links.facebook} target="_blank" rel="noopener noreferrer"><FacebookIcon />Facebook{' '}<span className="sr-only">(เปิดในแท็บใหม่)</span></a>
           </Button>
         </li>
         <li>
           <Button asChild variant="outline" size="lg">
-            <a href={links.line} target="_blank" rel="noopener noreferrer"><LineIcon />LINE</a>
+            <a href={links.line} target="_blank" rel="noopener noreferrer"><LineIcon />LINE{' '}<span className="sr-only">(เปิดในแท็บใหม่)</span></a>
           </Button>
         </li>
         <li>
           <Button asChild variant="outline" size="lg">
-            <a href={links.x} target="_blank" rel="noopener noreferrer"><XIcon />X</a>
+            <a href={links.x} target="_blank" rel="noopener noreferrer"><XIcon />X{' '}<span className="sr-only">(เปิดในแท็บใหม่)</span></a>
           </Button>
         </li>
         <li>
@@ -65,7 +65,9 @@ export default function ShareButtons({ url, text }: { url: string; text: string 
         </li>
       </ul>
       <p className="text-sm text-muted-foreground">{url.replace(/^https?:\/\//, '')}</p>
-      <p role="status" className="min-h-6 text-sm font-medium text-success">{status}</p>
+      <p role="status" className={status?.tone === 'error' ? 'min-h-6 text-sm font-medium text-destructive' : 'min-h-6 text-sm font-medium text-success'}>
+        {status?.text ?? ''}
+      </p>
     </div>
   );
 }

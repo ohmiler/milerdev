@@ -82,7 +82,7 @@ export default function PasswordPolicyFeedback({
   const progressPercent = Math.min(100, Math.round((length / PASSWORD_MIN_LENGTH) * 100));
 
   return (
-    <Card id={id} aria-live="polite">
+    <Card id={id}>
       <CardHeader>
         <CardTitle>ข้อกำหนดรหัสผ่านใหม่</CardTitle>
         <CardDescription>
@@ -94,6 +94,8 @@ export default function PasswordPolicyFeedback({
           <div className="flex flex-wrap items-center justify-between gap-2 text-caption">
             <span className="text-muted-foreground">ความยาวรหัสผ่าน</span>
             <span
+              aria-live="polite"
+              aria-atomic="true"
               className={
                 isTooLong
                   ? 'font-mono font-semibold text-destructive'

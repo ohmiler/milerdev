@@ -39,6 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     },
     openGraph: {
       type: 'website',
+      locale: 'th_TH',
       title,
       description,
       url: `/certificate/${cert.code}`,

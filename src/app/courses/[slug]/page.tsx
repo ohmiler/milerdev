@@ -118,6 +118,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     },
     openGraph: {
       type: 'website',
+      locale: 'th_TH',
       title: course.title,
       description,
       url: `/courses/${slug}`,

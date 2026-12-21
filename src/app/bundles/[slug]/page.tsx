@@ -49,6 +49,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     alternates: { canonical: `/bundles/${slug}` },
     openGraph: {
       type: 'website',
+      locale: 'th_TH',
       title: bundle.title,
       description,
       url: `/bundles/${slug}`,

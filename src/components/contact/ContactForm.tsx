@@ -50,6 +50,10 @@ export default function ContactForm({
     };
   });
   const [honey, setHoney] = useState('');
+  const nameRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const firstSubjectRef = useRef<HTMLInputElement>(null);
+  const messageRef = useRef<HTMLTextAreaElement>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitBusyRef = useRef(false);
   const [submitStatus, setSubmitStatus] = useState<SubmitStatus>('idle');
@@ -86,6 +90,10 @@ export default function ContactForm({
       setFieldErrors(validationErrors);
       setSubmitStatus('idle');
       setErrorMessage('');
+      if (validationErrors.name) nameRef.current?.focus();
+      else if (validationErrors.email) emailRef.current?.focus();
+      else if (validationErrors.subject) firstSubjectRef.current?.focus();
+      else if (validationErrors.message) messageRef.current?.focus();
       return;
     }
 
@@ -174,25 +182,26 @@ export default function ContactForm({
         <div className={'grid gap-5 sm:grid-cols-2'}>
           <Field data-invalid={Boolean(fieldErrors.name) || undefined}>
             <FieldLabel htmlFor={'contact-name'}>ชื่อ</FieldLabel>
-            <Input id={'contact-name'} name={'name'} type={'text'} required minLength={2} maxLength={100} autoComplete={'name'} aria-invalid={Boolean(fieldErrors.name) || undefined} value={formData.name} onChange={(event) => { setFormData({ ...formData, name: event.target.value }); setFieldErrors((prev) => ({ ...prev, name: undefined })); }} placeholder={'ชื่อที่ใช้ติดต่อ'} />
-            {fieldErrors.name ? <FieldError>{fieldErrors.name}</FieldError> : null}
+            <Input ref={nameRef} id={'contact-name'} name={'name'} type={'text'} required minLength={2} maxLength={100} autoComplete={'name'} aria-invalid={Boolean(fieldErrors.name) || undefined} aria-describedby={fieldErrors.name ? 'contact-name-error' : undefined} value={formData.name} onChange={(event) => { setFormData({ ...formData, name: event.target.value }); setFieldErrors((prev) => ({ ...prev, name: undefined })); }} placeholder={'ชื่อที่ใช้ติดต่อ'} />
+            {fieldErrors.name ? <FieldError id={'contact-name-error'}>{fieldErrors.name}</FieldError> : null}
           </Field>
           <Field data-invalid={Boolean(fieldErrors.email) || undefined}>
             <FieldLabel htmlFor={'contact-email'}>อีเมล</FieldLabel>
-            <Input id={'contact-email'} name={'email'} type={'email'} required maxLength={255} autoComplete={'email'} aria-invalid={Boolean(fieldErrors.email) || undefined} value={formData.email} onChange={(event) => { setFormData({ ...formData, email: event.target.value }); setFieldErrors((prev) => ({ ...prev, email: undefined })); }} placeholder={'name@example.com'} />
-            {fieldErrors.email ? <FieldError>{fieldErrors.email}</FieldError> : null}
+            <Input ref={emailRef} id={'contact-email'} name={'email'} type={'email'} required maxLength={255} autoComplete={'email'} aria-invalid={Boolean(fieldErrors.email) || undefined} aria-describedby={fieldErrors.email ? 'contact-email-error' : undefined} value={formData.email} onChange={(event) => { setFormData({ ...formData, email: event.target.value }); setFieldErrors((prev) => ({ ...prev, email: undefined })); }} placeholder={'name@example.com'} />
+            {fieldErrors.email ? <FieldError id={'contact-email-error'}>{fieldErrors.email}</FieldError> : null}
           </Field>
         </div>
 
-        <FieldSet className={'gap-0'}>
+        <FieldSet className={'gap-0'} aria-describedby={fieldErrors.subject ? 'contact-subject-error' : undefined}>
           <FieldLegend variant={'label'}>เรื่องที่ต้องการติดต่อ</FieldLegend>
           <div className={'grid gap-2 sm:grid-cols-2'}>
-            {CONTACT_TOPICS.map((topic) => (
+            {CONTACT_TOPICS.map((topic, index) => (
               <label
                 key={topic}
                 className={'flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border bg-background px-4 py-2.5 text-sm font-medium transition-colors hover:border-link/40 hover:bg-muted has-checked:border-link has-checked:bg-secondary/60 has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-1'}
               >
                 <input
+                  ref={index === 0 ? firstSubjectRef : undefined}
                   type={'radio'}
                   name={'subject'}
                   value={topic}
@@ -205,7 +214,7 @@ export default function ContactForm({
               </label>
             ))}
           </div>
-          {fieldErrors.subject ? <FieldError className={'mt-2'}>{fieldErrors.subject}</FieldError> : null}
+          {fieldErrors.subject ? <FieldError id={'contact-subject-error'} className={'mt-2'}>{fieldErrors.subject}</FieldError> : null}
           {formData.subject === 'การชำระเงิน' ? (
             <p className={'mt-3 text-sm leading-6 text-muted-foreground'}>
               {member ? (
@@ -221,8 +230,8 @@ export default function ContactForm({
 
         <Field data-invalid={Boolean(fieldErrors.message) || undefined}>
           <FieldLabel htmlFor={'contact-message'}>รายละเอียด</FieldLabel>
-          <Textarea id={'contact-message'} name={'message'} required minLength={10} maxLength={5000} rows={7} aria-invalid={Boolean(fieldErrors.message) || undefined} value={formData.message} onChange={(event) => { setFormData({ ...formData, message: event.target.value }); setFieldErrors((prev) => ({ ...prev, message: undefined })); }} placeholder={'อธิบายสิ่งที่ต้องการให้ทีมช่วย พร้อมข้อมูลที่เกี่ยวข้อง'} />
-          {fieldErrors.message ? <FieldError>{fieldErrors.message}</FieldError> : <FieldDescription>10 ถึง 5,000 ตัวอักษร</FieldDescription>}
+          <Textarea ref={messageRef} id={'contact-message'} name={'message'} required minLength={10} maxLength={5000} rows={7} aria-invalid={Boolean(fieldErrors.message) || undefined} aria-describedby={fieldErrors.message ? 'contact-message-error' : 'contact-message-hint'} value={formData.message} onChange={(event) => { setFormData({ ...formData, message: event.target.value }); setFieldErrors((prev) => ({ ...prev, message: undefined })); }} placeholder={'อธิบายสิ่งที่ต้องการให้ทีมช่วย พร้อมข้อมูลที่เกี่ยวข้อง'} />
+          {fieldErrors.message ? <FieldError id={'contact-message-error'}>{fieldErrors.message}</FieldError> : <FieldDescription id={'contact-message-hint'}>10 ถึง 5,000 ตัวอักษร</FieldDescription>}
         </Field>
       </FieldGroup>
 

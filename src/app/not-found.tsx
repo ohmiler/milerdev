@@ -1,8 +1,14 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import StatusSurface from '@/components/status/StatusSurface';
 import { Button } from '@/components/ui/button';
+
+export const metadata: Metadata = {
+  title: 'ไม่พบหน้าที่ต้องการ',
+  robots: { index: false, follow: false },
+};
 
 export default function NotFound() {
   return (

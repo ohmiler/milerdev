@@ -21,6 +21,7 @@ export default function ForgotPasswordForm({
   turnstileSiteKey?: string | null;
 }) {
   const emailInputRef = useRef<HTMLInputElement>(null);
+  const submittingRef = useRef(false);
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
@@ -42,6 +43,7 @@ export default function ForgotPasswordForm({
   }, [cooldownSeconds, sent]);
 
   const requestReset = async () => {
+    if (submittingRef.current) return;
     setError('');
 
     const normalizedEmail = email.trim();
@@ -62,6 +64,7 @@ export default function ForgotPasswordForm({
       return;
     }
 
+    submittingRef.current = true;
     setEmail(normalizedEmail);
     setEmailError('');
     setLoading(true);
@@ -93,6 +96,7 @@ export default function ForgotPasswordForm({
     } catch {
       setError('เกิดข้อผิดพลาด กรุณาลองใหม่');
     } finally {
+      submittingRef.current = false;
       setLoading(false);
       if (turnstileRequired) {
         setTurnstileResetSignal((count) => count + 1);

@@ -321,7 +321,7 @@ export default function AdminPaymentsPage() {
             description={`${(pagination?.total ?? payments.length).toLocaleString('th-TH')} รายการ`}
             actions={
               <Button variant="outline" size="sm" disabled={loading} onClick={() => void reloadPayments()}>
-                <RefreshCw data-icon="inline-start" className={loading ? 'animate-spin' : undefined} aria-hidden />
+                <RefreshCw data-icon="inline-start" className={loading ? 'animate-spin motion-reduce:animate-none' : undefined} aria-hidden />
                 รีเฟรช
               </Button>
             }

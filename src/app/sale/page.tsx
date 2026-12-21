@@ -55,6 +55,7 @@ export async function generateMetadata(): Promise<Metadata> {
       robots: { index: false, follow: true },
       openGraph: {
         type: 'website',
+        locale: 'th_TH',
         url: SALE_PATH,
         siteName: 'MilerDev',
         title: `${endedTitle} | MilerDev`,
@@ -75,7 +76,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description: seo.description,
     alternates: { canonical: SALE_PATH },
     // The image comes from ./opengraph-image.tsx, made from the same prices.
-    openGraph: { type: 'website', url: SALE_PATH, siteName: 'MilerDev', title: `${seo.title} | MilerDev`, description: seo.description },
+    openGraph: { type: 'website', locale: 'th_TH', url: SALE_PATH, siteName: 'MilerDev', title: `${seo.title} | MilerDev`, description: seo.description },
     twitter: { card: 'summary_large_image', title: `${seo.title} | MilerDev`, description: seo.description },
   };
 }
@@ -127,7 +128,7 @@ export default async function SalePage() {
     ...(promotion.endsAt
       ? [{
           q: 'โปรนี้ถึงเมื่อไหร่?',
-          a: `ราคาโปรใช้ถึงวันที่ ${formatSaleEnd(promotion.endsAt)}${offer ? ` ทั้งคอร์สเดี่ยวและแพ็ก ${offer.courseCount} คอร์ส ${offer.priceFormatted}` : ''}`,
+          a: `ราคาโปรใช้ถึงวันที่ ${formatSaleEnd(promotion.endsAt)}${offer ? ` ทั้งคอร์สเดี่ยวและชุดคอร์ส ${offer.courseCount} คอร์ส ${offer.priceFormatted}` : ''}`,
         }]
       : []),
     ...SALE_FAQ_ITEMS,
@@ -231,7 +232,7 @@ export default async function SalePage() {
               {promotion.endsAt ? <SaleCountdown endsAt={promotion.endsAt} tone="inverse" /> : null}
             </div>
             <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-              {offer ? <Button asChild size="hero" variant="hero"><a href="#pack">ซื้อแพ็ก {offer.priceFormatted}</a></Button> : null}
+              {offer ? <Button asChild size="hero" variant="hero"><a href="#pack">ซื้อชุดคอร์ส {offer.priceFormatted}</a></Button> : null}
               <Button asChild size="hero" variant="inverseOutline">
                 <a href="#courses">ดูคอร์สเดี่ยว</a>
               </Button>
@@ -245,8 +246,9 @@ export default async function SalePage() {
           targetId="sale-pack-action"
           summary={offer.priceFormatted}
           regular={offer.savingsRegularFormatted ? offer.separateRegularFormatted : null}
-          hint={`แพ็ก ${offer.courseCount} คอร์ส${promotion.endsAt ? ` · ถึง ${formatPromotionEnd(promotion.endsAt)}` : ''}`}
-          actionLabel="ซื้อแพ็ก"
+          hint={`ชุดคอร์ส ${offer.courseCount} คอร์ส${promotion.endsAt ? ` · ถึง ${formatPromotionEnd(promotion.endsAt)}` : ''}`}
+          actionLabel="ซื้อชุดคอร์ส"
+          ariaLabel="ทางลัดไปชุดคอร์สราคาพิเศษ"
           href="#pack"
           hiddenFrom="lg"
         />

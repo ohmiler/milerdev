@@ -209,7 +209,7 @@ export default function CertificateCard({
 
       <div role="group" className="mt-8 flex flex-wrap justify-center gap-3 print:hidden" aria-label="เครื่องมือใบรับรอง">
         <Button type="button" onClick={handleDownload} disabled={downloading}>
-          {downloading ? <><Spinner data-icon="inline-start" />กำลังสร้างไฟล์...</> : <><Download data-icon="inline-start" aria-hidden="true" />ดาวน์โหลด PNG</>}
+          {downloading ? <><Spinner data-icon="inline-start" aria-hidden="true" />กำลังสร้างไฟล์...</> : <><Download data-icon="inline-start" aria-hidden="true" />ดาวน์โหลด PNG</>}
         </Button>
         <Button variant="outline" type="button" onClick={handlePrint}>
           <Printer data-icon="inline-start" aria-hidden="true" />พิมพ์ใบรับรอง

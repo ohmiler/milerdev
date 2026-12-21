@@ -22,20 +22,21 @@ import {
   HOSTINGER_STEPS,
   type HostingerProductId,
 } from '@/lib/content/hostinger';
+import { buildPublicMetadata } from '@/lib/content/seo';
 import { getSitePromotion } from '@/lib/courses/site-promotion';
 import { readNavbarSession } from '@/lib/navbar-session';
 
 const title = `Hostinger พร้อมโค้ด ${HOSTINGER_COUPON.code}`;
 const description = `เรียนเขียนเว็บแล้วเอาขึ้นออนไลน์กับ Hostinger สปอนเซอร์ของ MilerDev ตั้งแต่ Web Hosting โฮสติ้งเว็บแอป VPS จนถึงโดเมน ใช้โค้ด ${HOSTINGER_COUPON.code} กับระยะเวลา 12 หรือ 24 เดือน`;
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPublicMetadata({
   title,
+  ogTitle: `${title} | MilerDev`,
   description,
-  alternates: { canonical: HOSTINGER_PATH },
+  canonical: HOSTINGER_PATH,
   // The image comes from ./opengraph-image.tsx.
-  openGraph: { type: 'website', url: HOSTINGER_PATH, siteName: 'MilerDev', title: `${title} | MilerDev`, description },
-  twitter: { card: 'summary_large_image', title: `${title} | MilerDev`, description },
-};
+  image: null,
+});
 
 const PRODUCT_ICONS: Record<HostingerProductId, LucideIcon> = {
   'web-hosting': Globe,

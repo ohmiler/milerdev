@@ -59,7 +59,7 @@ describe('shared feedback primitives', () => {
   });
 
   it.each(['info', 'warning', 'success', 'destructive'] as const)(
-    'exposes the %s alert meaning to consumers',
+    'exposes the %s alert meaning to consumers and limits assertive role="alert" to destructive banners by default',
     (variant) => {
       const html = renderToStaticMarkup(
         <Alert variant={variant}>
@@ -68,7 +68,11 @@ describe('shared feedback primitives', () => {
         </Alert>,
       );
 
-      expect(html).toContain(`role=${quote}alert${quote}`);
+      if (variant === 'destructive') {
+        expect(html).toContain(`role=${quote}alert${quote}`);
+      } else {
+        expect(html).not.toContain(`role=${quote}alert${quote}`);
+      }
       expect(html).toContain(`data-variant=${quote}${variant}${quote}`);
       expect(html).toContain('Status');
       expect(html).toContain('Actionable context');

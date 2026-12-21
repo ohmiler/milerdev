@@ -99,7 +99,6 @@ export function PasswordInput({
           size="icon-sm"
           onClick={onVisibilityChange}
           aria-label={visible ? hideLabel : showLabel}
-          aria-pressed={visible}
         >
           {visible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
         </InputGroupButton>

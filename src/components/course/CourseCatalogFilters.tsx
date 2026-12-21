@@ -2,14 +2,13 @@ import Link from 'next/link';
 import { Banknote, PlayCircle, Search, X } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { cn } from '@/lib/utils';
 import {
   buildCourseCatalogHref,
-  courseCatalogFormFields,
   type CourseCatalogQuery,
 } from '@/lib/courses/catalog-query';
+
+export { CourseCatalogSearch } from './CourseCatalogSearchForm';
 
 export interface CatalogTopic {
   slug: string;
@@ -23,49 +22,6 @@ const PRICE_LABELS: Record<string, string> = {
 };
 
 const PREVIEW_LABEL = 'มีบทเรียนทดลองฟรี';
-
-/** Search by course title, summary, or topic tag. A GET form works before JavaScript loads, and keeps the other facets. */
-export function CourseCatalogSearch({ query }: { query: CourseCatalogQuery }) {
-  const clearHref = buildCourseCatalogHref(query, { search: '', page: 1 });
-
-  return (
-    <form method="GET" action="/courses" role="search" className="flex w-full items-center gap-2">
-      <label htmlFor="course-catalog-search" className="sr-only">ค้นหาคอร์ส</label>
-      <InputGroup className="h-12 flex-1 bg-background">
-        <InputGroupAddon>
-          <Search aria-hidden="true" />
-        </InputGroupAddon>
-        <InputGroupInput
-          key={query.search}
-          id="course-catalog-search"
-          type="search"
-          name="search"
-          defaultValue={query.search}
-          placeholder="ค้นหา เช่น JavaScript, React"
-          enterKeyHint="search"
-          className="[&::-webkit-search-cancel-button]:appearance-none"
-        />
-        {query.search ? (
-          <InputGroupAddon align="inline-end" className="py-0 pr-0.5">
-            <Link
-              href={clearHref}
-              aria-label="ล้างคำค้น"
-              className="inline-flex size-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-            >
-              <X className="size-4" aria-hidden="true" />
-            </Link>
-          </InputGroupAddon>
-        ) : null}
-      </InputGroup>
-      <Button type="submit" variant="secondary" className="h-12 shrink-0 px-4">
-        ค้นหา
-      </Button>
-      {courseCatalogFormFields(query, 'search').map(([name, value]) => (
-        <input key={name} type="hidden" name={name} value={value} />
-      ))}
-    </form>
-  );
-}
 
 /**
  * Topic chips built from the tags that published courses carry, so a new topic shows up by itself.
@@ -135,7 +91,7 @@ export function CourseCatalogQuickFilters({ query }: { query: CourseCatalogQuery
     },
     {
       key: 'preview-free',
-      label: 'มีบทเรียนทดลอง',
+      label: PREVIEW_LABEL,
       active: query.preview === 'free',
       href: buildCourseCatalogHref(query, { preview: query.preview === 'free' ? 'all' : 'free', page: 1 }),
       icon: <PlayCircle className="size-4 shrink-0" aria-hidden="true" />,

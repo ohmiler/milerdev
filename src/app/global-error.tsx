@@ -30,11 +30,13 @@ export default function GlobalError({
 
   return (
     <html lang="th">
+      <head>
+        <title>เกิดข้อผิดพลาด | MilerDev</title>
+      </head>
       <body
         data-theme="light"
         className="flex min-h-screen items-center justify-center bg-background p-6 text-foreground antialiased"
       >
-        <title>เกิดข้อผิดพลาด | MilerDev</title>
         <main className="w-full max-w-lg rounded-2xl border border-border bg-card p-8 shadow-sm">
           <p className="mb-2 text-sm font-semibold tracking-wider uppercase text-muted-foreground">
             ERR · MilerDev

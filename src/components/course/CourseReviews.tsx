@@ -12,7 +12,6 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Pagination, PaginationContent, PaginationItem } from '@/components/ui/pagination';
-import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
@@ -102,8 +101,15 @@ function StarRating({ rating, interactive = false, onChange, labelledBy }: {
 }
 
 function ReviewBar({ count, total }: { count: number; total: number }) {
-  const pct = total > 0 ? (count / total) * 100 : 0;
-  return <Progress value={pct} aria-label={`${count} จาก ${total} รีวิว`} />;
+  const pct = total > 0 ? Math.min(100, Math.max(0, (count / total) * 100)) : 0;
+  return (
+    <span aria-hidden="true" className="relative block h-2 w-full overflow-hidden rounded-full bg-muted">
+      <span
+        className="block h-full rounded-full bg-primary transition-[width] duration-200 motion-reduce:transition-none"
+        style={{ width: `${pct}%` }}
+      />
+    </span>
+  );
 }
 
 export default function CourseReviews({ courseSlug, isEnrolled, initialStats = null }: CourseReviewsProps) {
@@ -303,8 +309,11 @@ export default function CourseReviews({ courseSlug, isEnrolled, initialStats = n
             <CardContent>
               <FieldGroup>
                 <Field data-invalid={Boolean(submitError && formRating === 0) || undefined}>
-                  <FieldLabel id={ratingLabelId}>คะแนน *</FieldLabel>
+                  <FieldLabel asChild id={ratingLabelId}><span>คะแนน *</span></FieldLabel>
                   <StarRating rating={formRating} interactive onChange={setFormRating} labelledBy={ratingLabelId} />
+                  {formRating === 0 ? (
+                    <p className="text-caption text-muted-foreground">กรุณาเลือกคะแนน 1–5 ดาวก่อนส่งรีวิว</p>
+                  ) : null}
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="course-review-comment">ความคิดเห็น</FieldLabel>

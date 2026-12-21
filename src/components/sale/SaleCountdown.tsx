@@ -1,7 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-
+import { useCountdownNow } from '@/lib/hooks/use-countdown-now';
 import { splitTimeLeft } from '@/lib/sale/sale-offer';
 
 const UNITS = [
@@ -13,18 +12,11 @@ const UNITS = [
 
 /**
  * The time left in the sale on the visitor's clock (ADR 0023). It shows dashes until mounted, so the server
- * and the browser never disagree about "now"; once the end passes it says so.
+ * and the browser never disagree about "now"; once the end passes it says so and stops ticking.
  */
 export default function SaleCountdown({ endsAt, tone = 'default' }: { endsAt: string; tone?: 'default' | 'inverse' }) {
-  const [now, setNow] = useState<number | null>(null);
   const end = Date.parse(endsAt);
-
-  useEffect(() => {
-    const tick = () => setNow(Date.now());
-    tick();
-    const timer = window.setInterval(tick, 1000);
-    return () => window.clearInterval(timer);
-  }, []);
+  const now = useCountdownNow(endsAt, { alwaysEverySecond: true });
 
   const left = now === null ? null : splitTimeLeft(end - now);
   if (now !== null && left === null) {

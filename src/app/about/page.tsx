@@ -16,31 +16,19 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { resolveCoverImage } from '@/lib/courses/cover-image';
 import { FOUNDER, STUDIO_PHOTOS } from '@/lib/content/founder';
-import { buildFounderProfileJsonLd, DEFAULT_OG_IMAGE, serializeJsonLd } from '@/lib/content/seo';
+import { buildFounderProfileJsonLd, buildPublicMetadata, serializeJsonLd } from '@/lib/content/seo';
 import { describePathStep, planHomeCourses } from '@/lib/home/course-plan';
 import { getLearningPathCourses } from '@/lib/learning/path-courses';
 import { readNavbarSession } from '@/lib/navbar-session';
 
 const DESCRIPTION = 'รู้จัก MilerDev และผู้ก่อตั้ง ที่เรียนเขียนโปรแกรมภาษาไทยที่เน้นลงมือสร้างงานจริง';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPublicMetadata({
   title: 'เกี่ยวกับเรา',
+  ogTitle: 'เกี่ยวกับ MilerDev',
   description: DESCRIPTION,
-  alternates: { canonical: '/about' },
-  openGraph: {
-    title: 'เกี่ยวกับ MilerDev',
-    description: DESCRIPTION,
-    url: '/about',
-    siteName: 'MilerDev',
-    images: [DEFAULT_OG_IMAGE],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'เกี่ยวกับเรา - MilerDev',
-    description: DESCRIPTION,
-    images: [DEFAULT_OG_IMAGE.url],
-  },
-};
+  canonical: '/about',
+});
 
 // The course path is read from the database on each request, as on Home.
 export const dynamic = 'force-dynamic';
@@ -124,8 +112,8 @@ export default async function AboutPage() {
                 ))}
               </dl>
               <p className={'flex flex-wrap gap-3'}>
-                <a href={FOUNDER.youtube} target={'_blank'} rel={'noopener noreferrer'} className={founderLinkClass}><YouTubeIcon />ช่อง YouTube</a>
-                <a href={FOUNDER.facebook} target={'_blank'} rel={'noopener noreferrer'} className={founderLinkClass}><FacebookIcon />เพจ Facebook</a>
+                <a href={FOUNDER.youtube} target={'_blank'} rel={'noopener noreferrer'} className={founderLinkClass}><YouTubeIcon />ช่อง YouTube{' '}<span className="sr-only">(เปิดในแท็บใหม่)</span></a>
+                <a href={FOUNDER.facebook} target={'_blank'} rel={'noopener noreferrer'} className={founderLinkClass}><FacebookIcon />เพจ Facebook{' '}<span className="sr-only">(เปิดในแท็บใหม่)</span></a>
               </p>
             </div>
           </div>

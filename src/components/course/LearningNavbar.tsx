@@ -42,9 +42,9 @@ export default function LearningNavbar({
             variant="ghost"
             className="hidden lg:inline-flex"
             onClick={onToggleSidebar}
-            aria-label={sidebarCollapsed ? 'แสดงรายการบทเรียน' : 'ซ่อนรายการบทเรียน'}
+            aria-label="รายการบทเรียน"
             title={sidebarCollapsed ? 'แสดงรายการบทเรียน (Ctrl+B)' : 'ซ่อนรายการบทเรียน (Ctrl+B)'}
-            aria-pressed={sidebarCollapsed}
+            aria-expanded={!sidebarCollapsed}
             data-learning-control="curriculum"
           >
             {sidebarCollapsed ? (
