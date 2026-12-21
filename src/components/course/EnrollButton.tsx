@@ -1,16 +1,21 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useSession } from '@/lib/auth-client';
 import { CircleAlert, PlayCircle, RefreshCw } from 'lucide-react';
-import CheckoutDialog, { CHECKOUT_CONTRACT } from '@/components/checkout/CheckoutDialog';
+import { CHECKOUT_CONTRACT } from '@/components/checkout/checkout-contract';
 import { rememberBuyIntent, takeBuyIntent } from '@/components/checkout/buy-intent';
 import Modal from '@/components/ui/Modal';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import type { CourseLearning } from '@/lib/learning/dashboard';
+
+const CheckoutDialog = dynamic(() => import('@/components/checkout/CheckoutDialog'), {
+  ssr: false,
+});
 
 interface EnrollButtonProps {
   courseId: string;
@@ -51,6 +56,11 @@ export default function EnrollButton({ courseId, courseSlug, price, onEnrollment
   const [answer, setAnswer] = useState<EnrollmentAnswer | null>(null);
   const [checkNonce, setCheckNonce] = useState(0);
   const [open, setOpen] = useState(false);
+  const [hasOpenedCheckout, setHasOpenedCheckout] = useState(false);
+  const openCheckout = useCallback(() => {
+    setHasOpenedCheckout(true);
+    setOpen(true);
+  }, []);
   const [checkoutUserId, setCheckoutUserId] = useState<string | undefined>(sessionUserId);
   // Keep an open CheckoutDialog mounted across transient session flickers; reset when a different user signs in.
   if (sessionUserId && sessionUserId !== checkoutUserId) {
@@ -88,7 +98,7 @@ export default function EnrollButton({ courseId, courseSlug, price, onEnrollment
         const isEnrolled = data.enrolled === true;
         updateEnrolled(checkKey, isEnrolled, data.learning ?? null);
         // Back from signing in after pressing buy: open the order review instead of asking for a second press.
-        if (takeBuyIntent({ type: 'course', id: courseId }) && !isEnrolled && price > 0) setOpen(true);
+        if (takeBuyIntent({ type: 'course', id: courseId }) && !isEnrolled && price > 0) openCheckout();
       })
       .catch(() => {
         if (!controller.signal.aborted) {
@@ -96,7 +106,7 @@ export default function EnrollButton({ courseId, courseSlug, price, onEnrollment
         }
       });
     return () => controller.abort();
-  }, [checkKey, checkNonce, status, courseId, price, onEnrollmentChange, updateEnrolled]);
+  }, [checkKey, checkNonce, status, courseId, price, onEnrollmentChange, openCheckout, updateEnrolled]);
 
   const retryEnrollmentCheck = () => {
     setAnswer(null);
@@ -114,7 +124,7 @@ export default function EnrollButton({ courseId, courseSlug, price, onEnrollment
       return;
     }
     if (price > 0) {
-      setOpen(true);
+      openCheckout();
       return;
     }
     setLoading(true);
@@ -150,7 +160,9 @@ export default function EnrollButton({ courseId, courseSlug, price, onEnrollment
           {checking ? 'กำลังตรวจสอบ…' : loading ? 'กำลังดำเนินการ…' : enrolled ? 'เข้าเรียน' : price === 0 ? 'ลงทะเบียนเรียนฟรี' : `ซื้อคอร์สนี้ ${thbFormatter.format(price)}`}
         </Button>
       )}
-      <CheckoutDialog key={`${checkoutUserId ?? 'guest'}:${courseId}`} open={open} onClose={() => setOpen(false)} target={{ type: 'course', id: courseId }} returnFocusRef={triggerRef} onEnrolled={markEnrolled} />
+      {open || hasOpenedCheckout ? (
+        <CheckoutDialog key={`${checkoutUserId ?? 'guest'}:${courseId}`} open={open} onClose={() => setOpen(false)} target={{ type: 'course', id: courseId }} returnFocusRef={triggerRef} onEnrolled={markEnrolled} />
+      ) : null}
       <Modal isOpen={Boolean(error)} onClose={() => setError(null)} returnFocusRef={triggerRef} type="error" title="เกิดข้อผิดพลาด">{error}</Modal>
     </>
   );

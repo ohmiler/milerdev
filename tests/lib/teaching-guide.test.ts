@@ -4,8 +4,8 @@ import {
   buildLearnerNotesFromGuide,
   formatMarkersExportText,
   formatMarkerTimestamp,
-  updateTeachingGuideSchema,
 } from '@/lib/courses/teaching-guide';
+import { updateTeachingGuideSchema } from '@/lib/courses/teaching-guide-schema';
 
 describe('teaching-guide helpers', () => {
   it('validates a complete teaching guide payload and coerces string duration', () => {

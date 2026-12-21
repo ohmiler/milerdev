@@ -537,7 +537,7 @@
   .rich-content pre .hljs-symbol,
   .lesson-content pre .hljs-symbol { color: #f78c6c; }
 
-  /* Language badge on code blocks */
+  /* Language badge on standalone code blocks (suppressed when wrapped in .lesson-code-block toolbar) */
   .rich-content pre[data-language]::before,
   .lesson-content pre[data-language]:not([data-code-enhanced])::before {
     content: attr(data-language);
@@ -554,6 +554,10 @@
     letter-spacing: 0.05em;
     margin-bottom: 0.75rem;
     font-family: var(--font-body);
+  }
+
+  .lesson-content .lesson-code-block > pre[data-language]::before {
+    content: none;
   }
 
   /* Sanitized lesson rich content */

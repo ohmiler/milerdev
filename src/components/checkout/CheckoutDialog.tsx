@@ -13,17 +13,13 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 import { formatCheckoutErrorMessage } from '@/lib/checkout-error-messages';
+import { CHECKOUT_CONTRACT } from './checkout-contract';
 import OrderReviewSummary, { formatOrderAmount } from './OrderReviewSummary';
 import type { OrderReview } from '@/lib/commerce/order-review';
 import type { PaymentPresentation } from '@/lib/commerce/payment-presentation';
 import { useLoad } from '@/lib/hooks/use-load';
 
-export const CHECKOUT_CONTRACT = {
-  reviewEndpoint: '/api/checkout/review',
-  intentEndpoint: '/api/promptpay/intents',
-  allowedSlipTypes: ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'] as readonly string[],
-  maxSlipBytes: 5 * 1024 * 1024,
-};
+export { CHECKOUT_CONTRACT };
 
 // PromptPay first: most learners pay from a Thai bank app. Each card says what happens next.
 const PAYMENT_METHODS = [

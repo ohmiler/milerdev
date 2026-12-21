@@ -372,7 +372,8 @@ export default function LearnPageClient({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Enhance server-highlighted <pre> code blocks with an accessible copy-code button toolbar.
+  // Bind copy-code handlers on server-wrapped <pre> code blocks in place (avoiding DOM moves that reset LCP),
+  // with a client fallback if raw <pre> markup was passed directly.
   useEffect(() => {
     const container = lessonContentRef.current;
     if (!container || !renderedContent) return;
@@ -381,33 +382,65 @@ export default function LearnPageClient({
     const codeBlocks = Array.from(container.querySelectorAll('pre'));
 
     for (const pre of codeBlocks) {
-      if (pre.parentElement?.classList.contains('lesson-code-block')) continue;
-
-      const wrapper = document.createElement('div');
-      wrapper.className = 'lesson-code-block';
-
-      const toolbar = document.createElement('div');
-      toolbar.className = 'lesson-code-toolbar';
-
       const language = pre.getAttribute('data-language')?.trim();
-      if (language) {
-        const langBadge = document.createElement('span');
-        langBadge.className = 'lesson-code-lang';
-        langBadge.textContent = language;
-        toolbar.appendChild(langBadge);
+      const existingWrapper = pre.parentElement?.classList.contains('lesson-code-block')
+        ? pre.parentElement
+        : null;
+      const existingButton = existingWrapper?.querySelector<HTMLButtonElement>('button[data-copy-code]') ?? null;
+
+      let button: HTMLButtonElement;
+      let iconEl: Element;
+      let labelEl: HTMLSpanElement;
+      let createdWrapper: HTMLDivElement | null = null;
+
+      if (existingButton) {
+        button = existingButton;
+        const foundSvg = button.querySelector('svg');
+        if (foundSvg) {
+          iconEl = foundSvg;
+        } else {
+          iconEl = createCodeCopyIcon(false);
+          button.prepend(iconEl);
+        }
+        const foundLabel = button.querySelector('span');
+        if (foundLabel) {
+          labelEl = foundLabel;
+        } else {
+          labelEl = document.createElement('span');
+          labelEl.textContent = 'คัดลอกโค้ด';
+          button.appendChild(labelEl);
+        }
+      } else {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'lesson-code-block';
+
+        const toolbar = document.createElement('div');
+        toolbar.className = 'lesson-code-toolbar';
+
+        if (language) {
+          const langBadge = document.createElement('span');
+          langBadge.className = 'lesson-code-lang';
+          langBadge.textContent = language;
+          toolbar.appendChild(langBadge);
+        }
+
+        button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'lesson-code-copy';
+        button.dataset.copyCode = '';
+
+        iconEl = createCodeCopyIcon(false);
+        labelEl = document.createElement('span');
+        labelEl.textContent = 'คัดลอกโค้ด';
+        button.appendChild(iconEl);
+        button.appendChild(labelEl);
+        toolbar.appendChild(button);
+
+        pre.parentNode?.insertBefore(wrapper, pre);
+        wrapper.appendChild(toolbar);
+        wrapper.appendChild(pre);
+        createdWrapper = wrapper;
       }
-
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'lesson-code-copy';
-      button.dataset.copyCode = '';
-
-      let iconEl = createCodeCopyIcon(false);
-      const labelEl = document.createElement('span');
-      labelEl.textContent = 'คัดลอกโค้ด';
-      button.appendChild(iconEl);
-      button.appendChild(labelEl);
-      toolbar.appendChild(button);
 
       let resetTimer: number | null = null;
       const setCopiedState = (copied: boolean) => {
@@ -447,20 +480,17 @@ export default function LearnPageClient({
       pre.setAttribute('tabindex', '0');
       pre.setAttribute('role', 'region');
       pre.setAttribute('aria-label', language ? `บล็อกโค้ด ${language}` : 'บล็อกโค้ด');
-      pre.parentNode?.insertBefore(wrapper, pre);
-      wrapper.appendChild(toolbar);
-      wrapper.appendChild(pre);
 
       cleanups.push(() => {
         if (resetTimer !== null) window.clearTimeout(resetTimer);
         button.removeEventListener('click', handleCopy);
-        if (wrapper.parentNode) {
+        if (createdWrapper?.parentNode) {
           pre.removeAttribute('data-code-enhanced');
           pre.removeAttribute('tabindex');
           pre.removeAttribute('role');
           pre.removeAttribute('aria-label');
-          wrapper.parentNode.insertBefore(pre, wrapper);
-          wrapper.remove();
+          createdWrapper.parentNode.insertBefore(pre, createdWrapper);
+          createdWrapper.remove();
         }
       });
     }

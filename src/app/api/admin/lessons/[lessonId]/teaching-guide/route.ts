@@ -6,9 +6,9 @@ import { requireAdmin } from '@/lib/auth/helpers';
 import {
   createEmptyTeachingGuide,
   DEFAULT_PRE_RECORD_CHECKLIST,
-  updateTeachingGuideSchema,
   type TeachingGuidePayload,
 } from '@/lib/courses/teaching-guide';
+import { updateTeachingGuideSchema } from '@/lib/courses/teaching-guide-schema';
 import { db } from '@/lib/db';
 import { lessons, lessonTeachingGuides } from '@/lib/db/schema';
 import { logError } from '@/lib/error-handler';
