@@ -55,6 +55,7 @@ export async function generateMetadata(): Promise<Metadata> {
       robots: { index: false, follow: true },
       openGraph: {
         type: 'website',
+        locale: 'th_TH',
         url: SALE_PATH,
         siteName: 'MilerDev',
         title: `${endedTitle} | MilerDev`,
@@ -75,7 +76,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description: seo.description,
     alternates: { canonical: SALE_PATH },
     // The image comes from ./opengraph-image.tsx, made from the same prices.
-    openGraph: { type: 'website', url: SALE_PATH, siteName: 'MilerDev', title: `${seo.title} | MilerDev`, description: seo.description },
+    openGraph: { type: 'website', locale: 'th_TH', url: SALE_PATH, siteName: 'MilerDev', title: `${seo.title} | MilerDev`, description: seo.description },
     twitter: { card: 'summary_large_image', title: `${seo.title} | MilerDev`, description: seo.description },
   };
 }

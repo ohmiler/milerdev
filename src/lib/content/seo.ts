@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { CONTACT_EMAIL } from '@/lib/content/contact';
 import { FOUNDER } from '@/lib/content/founder';
 import { normalizeImageUrl } from '@/lib/url';
@@ -24,6 +25,66 @@ export const DEFAULT_OG_IMAGE = {
   height: 630,
   alt: 'MilerDev คอร์สเขียนโปรแกรมออนไลน์ภาษาไทย',
 };
+
+export interface PublicMetadataOptions {
+  title: string;
+  description: string;
+  canonical: string;
+  ogTitle?: string;
+  ogDescription?: string;
+  twitterTitle?: string;
+  twitterDescription?: string;
+  /** Pass null when a route provides a dynamic ./opengraph-image.tsx file. */
+  image?: { url: string; width?: number; height?: number; alt?: string } | null;
+  robots?: Metadata['robots'];
+}
+
+/**
+ * Shared public-page metadata builder so Next.js shallow-merge overrides never drop
+ * `og:locale = th_TH`, `siteName`, `summary_large_image`, or the `| MilerDev` title separator.
+ */
+export function buildPublicMetadata({
+  title,
+  description,
+  canonical,
+  ogTitle,
+  ogDescription,
+  twitterTitle,
+  twitterDescription,
+  image = DEFAULT_OG_IMAGE,
+  robots,
+}: PublicMetadataOptions): Metadata {
+  const resolvedOgTitle = ogTitle ?? title;
+  const resolvedTwitterTitle = twitterTitle ?? `${title} | MilerDev`;
+  const resolvedOgImage = image === null
+    ? undefined
+    : image === DEFAULT_OG_IMAGE
+      ? [DEFAULT_OG_IMAGE]
+      : [{ url: image.url, width: image.width ?? 1200, height: image.height ?? 630, alt: image.alt ?? title }];
+  const resolvedTwitterImages = image === null ? undefined : [image.url];
+
+  return {
+    title,
+    description,
+    alternates: { canonical },
+    ...(robots ? { robots } : {}),
+    openGraph: {
+      type: 'website',
+      locale: 'th_TH',
+      url: canonical,
+      siteName: 'MilerDev',
+      title: resolvedOgTitle,
+      description: ogDescription ?? description,
+      ...(resolvedOgImage ? { images: resolvedOgImage } : {}),
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: resolvedTwitterTitle,
+      description: twitterDescription ?? description,
+      ...(resolvedTwitterImages ? { images: resolvedTwitterImages } : {}),
+    },
+  };
+}
 
 export function absoluteUrl(path: string, baseUrl = SITE_URL): string {
   if (/^https?:\/\//i.test(path)) return path;
