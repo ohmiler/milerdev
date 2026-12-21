@@ -37,6 +37,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { formatTHBExact, formatThaiShortDateTime } from '@/lib/format';
 import { loadErrorMessage, useLoad } from '@/lib/hooks/use-load';
 
 interface PaymentRecord {
@@ -260,10 +261,8 @@ export default function AdminReconciliationPanel({
   // After a failed refresh the rows on screen may be out of date, so mutations stay off until a reload succeeds.
   const showingStaleRows = Boolean(loadError) && payments.length > 0;
 
-  const formatDate = (date: string | null) => date
-    ? new Date(date).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' })
-    : '-';
-  const formatAmount = (amount: string | number) => new Intl.NumberFormat('th-TH', { style: 'currency', currency: 'THB' }).format(Number(amount || 0));
+  const formatDate = (date: string | null) => formatThaiShortDateTime(date);
+  const formatAmount = (amount: string | number) => formatTHBExact(amount);
   const statusTone = (status: string) => status === 'completed' ? 'success' : status === 'failed' ? 'danger' : status === 'verifying' ? 'warning' : 'info';
 
   const selectedPayments = payments.filter((payment) => selected.has(payment.id));

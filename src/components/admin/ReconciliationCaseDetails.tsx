@@ -3,6 +3,7 @@
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { formatTHBExact, formatThaiShortDateTime } from '@/lib/format';
 
 export interface ReconciliationCase {
   payment: {
@@ -54,11 +55,11 @@ const actionLabels: Record<string, string> = {
 };
 
 function formatDate(value: string | null) {
-  return value ? new Date(value).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) : '-';
+  return formatThaiShortDateTime(value);
 }
 
 function formatAmount(amount: string, currency: string) {
-  return new Intl.NumberFormat('th-TH', { style: 'currency', currency: currency || 'THB' }).format(parseFloat(amount));
+  return formatTHBExact(amount, currency);
 }
 
 function entitlementText(entitlement: ReconciliationCase['entitlement']) {

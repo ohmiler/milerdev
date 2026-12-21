@@ -43,6 +43,7 @@ import {
 } from '@/components/ui/input-group';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { formatThaiShortDate } from '@/lib/format';
 import { showToast } from '@/components/ui/Toast';
 import { loadErrorMessage, useLoad } from '@/lib/hooks/use-load';
 import {
@@ -286,9 +287,7 @@ export default function AdminUsersPage() {
     }
   };
 
-  const formatDate = (dateString: string) => dateString
-    ? new Date(dateString).toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' })
-    : '-';
+  const formatDate = (dateString: string) => formatThaiShortDate(dateString);
   const roleText = (role: User['role']) => role === 'admin' ? 'ผู้ดูแล' : role === 'instructor' ? 'ผู้สอน' : 'ผู้เรียน';
   const roleTone = (role: User['role']): AdminTone => role === 'admin' ? 'danger' : role === 'instructor' ? 'warning' : 'success';
   const selectedUserRecords = users.filter((user) => selectedUsers.includes(user.id));

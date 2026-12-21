@@ -10,6 +10,13 @@ export function toastDurationFor(type: ToastType): number {
   return type === 'error' ? ERROR_TOAST_LIFETIME_MS : TOAST_LIFETIME_MS;
 }
 
-export function showToast(message: string, type: ToastType = 'info') {
-  toast[type](message, { duration: toastDurationFor(type) });
+export function showToast(
+  message: string,
+  type: ToastType = 'info',
+  options?: { description?: string },
+) {
+  toast[type](message, {
+    duration: toastDurationFor(type),
+    ...(options?.description ? { description: options.description } : {}),
+  });
 }
