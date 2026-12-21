@@ -42,7 +42,7 @@ function LegalTableOfContents({ title, sections, mobile = false }: LegalTableOfC
       <aside className={'lg:hidden'} aria-label={'สารบัญบนมือถือ'}>
         <Accordion type={'single'} collapsible>
           <AccordionItem value={'legal-table-of-contents'}>
-            <AccordionTrigger className={'items-center'}>
+            <AccordionTrigger headingAs="h2" className={'items-center'}>
               <span className={'flex items-center gap-3'}>
                 สารบัญ
                 <Badge variant={'secondary'}>{sections.length} หัวข้อ</Badge>

@@ -71,46 +71,58 @@ export default async function ProfilePage() {
     >
       {/* One page for who you are and how you sign in; the old settings page redirects here. */}
       <div className="flex flex-col gap-6">
-        <Card aria-labelledby="profile-identity-title">
-          <CardHeader>
-            {/* CardHeader is a grid, so the photo and the name share a row of their own. */}
-            <div className="flex items-center gap-4">
-              <Avatar size="lg">
-                {account.avatarUrl && <AvatarImage src={account.avatarUrl} alt={account.name || 'รูปโปรไฟล์สมาชิก'} />}
-                <AvatarFallback aria-hidden>{account.name?.charAt(0).toUpperCase() || 'U'}</AvatarFallback>
-              </Avatar>
-              <div className="flex min-w-0 flex-col gap-1">
-                <CardTitle id="profile-identity-title">{account.name || 'ไม่ระบุชื่อ'}</CardTitle>
-                <CardDescription className="break-all">{account.email}</CardDescription>
+        <section aria-labelledby="profile-identity-title">
+          <Card>
+            <CardHeader>
+              {/* CardHeader is a grid, so the photo and the name share a row of their own. */}
+              <div className="flex items-center gap-4">
+                <Avatar size="lg">
+                  {account.avatarUrl && <AvatarImage src={account.avatarUrl} alt={account.name || 'รูปโปรไฟล์สมาชิก'} />}
+                  <AvatarFallback aria-hidden>{account.name?.charAt(0).toUpperCase() || 'U'}</AvatarFallback>
+                </Avatar>
+                <div className="flex min-w-0 flex-col gap-1">
+                  <CardTitle>
+                    <h2 id="profile-identity-title">{account.name || 'ไม่ระบุชื่อ'}</h2>
+                  </CardTitle>
+                  <CardDescription className="break-all">{account.email}</CardDescription>
+                </div>
               </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <dl className="grid gap-4 sm:grid-cols-3" aria-label="ข้อมูลสรุปบัญชี">
-              <div><dt className="text-sm text-muted-foreground">คอร์สที่ลงทะเบียนเรียน</dt><dd className="mt-1 font-semibold tabular-nums">{account.totalEnrollments}</dd></div>
-              <div><dt className="text-sm text-muted-foreground">ประเภทบัญชี</dt><dd className="mt-1 font-semibold">{getRoleLabel(account.role)}</dd></div>
-              <div><dt className="text-sm text-muted-foreground">สมาชิกตั้งแต่</dt><dd className="mt-1 font-semibold tabular-nums">{memberSince}</dd></div>
-            </dl>
-          </CardContent>
-        </Card>
+            </CardHeader>
+            <CardContent>
+              <dl className="grid gap-4 sm:grid-cols-3" aria-label="ข้อมูลสรุปบัญชี">
+                <div><dt className="text-sm text-muted-foreground">คอร์สที่ลงทะเบียนเรียน</dt><dd className="mt-1 font-semibold tabular-nums">{account.totalEnrollments}</dd></div>
+                <div><dt className="text-sm text-muted-foreground">ประเภทบัญชี</dt><dd className="mt-1 font-semibold">{getRoleLabel(account.role)}</dd></div>
+                <div><dt className="text-sm text-muted-foreground">สมาชิกตั้งแต่</dt><dd className="mt-1 font-semibold tabular-nums">{memberSince}</dd></div>
+              </dl>
+            </CardContent>
+          </Card>
+        </section>
 
-        <Card aria-labelledby="edit-profile-title">
-          <CardHeader>
-            <CardTitle id="edit-profile-title">ชื่อในบัญชี</CardTitle>
-            <CardDescription>ชื่อนี้แสดงในบัญชีสมาชิกและบนใบรับรองที่ออกใหม่</CardDescription>
-          </CardHeader>
-          <CardContent><ProfileForm user={{ name: account.name, email: account.email }} /></CardContent>
-        </Card>
+        <section aria-labelledby="edit-profile-title">
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                <h2 id="edit-profile-title">ชื่อในบัญชี</h2>
+              </CardTitle>
+              <CardDescription>ชื่อนี้แสดงในบัญชีสมาชิกและบนใบรับรองที่ออกใหม่</CardDescription>
+            </CardHeader>
+            <CardContent><ProfileForm user={{ name: account.name, email: account.email }} /></CardContent>
+          </Card>
+        </section>
 
-        <Card aria-labelledby="security-settings-title">
-          <CardHeader>
-            <CardTitle id="security-settings-title">การเข้าสู่ระบบ</CardTitle>
-            <CardDescription>รหัสผ่านสำหรับเข้าสู่ระบบด้วยอีเมล</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <PasswordSettingsForm hasPassword={account.hasPassword} signsInWithGoogle={account.signsInWithGoogle} />
-          </CardContent>
-        </Card>
+        <section aria-labelledby="security-settings-title">
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                <h2 id="security-settings-title">การเข้าสู่ระบบ</h2>
+              </CardTitle>
+              <CardDescription>รหัสผ่านสำหรับเข้าสู่ระบบด้วยอีเมล</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <PasswordSettingsForm hasPassword={account.hasPassword} signsInWithGoogle={account.signsInWithGoogle} />
+            </CardContent>
+          </Card>
+        </section>
       </div>
     </LearnerAccountShell>
   );

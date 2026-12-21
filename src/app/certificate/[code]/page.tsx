@@ -64,6 +64,7 @@ export default async function CertificatePage({ params }: Props) {
         <div className="print:hidden"><Navbar initialSession={initialSession} /></div>
         <MainContent className="min-h-screen bg-muted py-10 sm:py-14">
           <div className="mx-auto max-w-2xl px-4 sm:px-6 lg:px-8">
+            <h1 className="mb-4 text-h2 font-semibold">ตรวจสอบใบรับรอง</h1>
             <Alert variant="destructive" data-verification-status="rate-limited">
               <CircleX aria-hidden="true" />
               <AlertTitle>ตรวจสอบใบรับรองถี่เกินไป</AlertTitle>
