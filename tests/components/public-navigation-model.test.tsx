@@ -11,7 +11,8 @@ const navigationMocks = vi.hoisted(() => ({
       user: { id: string; name: string; email: string; role: string };
       expires: string;
     },
-    status: 'unauthenticated' as 'loading' | 'authenticated' | 'unauthenticated',
+    status: 'unauthenticated' as 'loading' | 'authenticated' | 'unauthenticated' | 'error',
+    update: vi.fn(),
   },
 }));
 
@@ -72,6 +73,32 @@ describe('public navigation model adapters', () => {
     expect(await screen.findByLabelText('กำลังโหลดเมนูบัญชี')).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'เข้าสู่ระบบ' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'สมัครสมาชิก' })).toBeNull();
+  });
+
+  it('offers to load the account again, not to sign in, when the session could not be read', async () => {
+    navigationMocks.sessionResult.status = 'error';
+    navigationMocks.sessionResult.update.mockClear();
+    const user = userEvent.setup();
+    renderNavigation();
+
+    expect(screen.queryByRole('link', { name: 'เข้าสู่ระบบ' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'โหลดบัญชีอีกครั้ง' }));
+    expect(navigationMocks.sessionResult.update).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: 'เปิดเมนูหลัก' }));
+    const menu = within(await screen.findByRole('dialog'));
+    expect(menu.queryByRole('link', { name: 'เข้าสู่ระบบ' })).toBeNull();
+    expect(menu.queryByRole('link', { name: 'สมัครสมาชิก' })).toBeNull();
+    await user.click(menu.getByRole('button', { name: 'โหลดบัญชีอีกครั้ง' }));
+    expect(navigationMocks.sessionResult.update).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the account the server rendered when the browser could not read the session', () => {
+    navigationMocks.sessionResult.status = 'error';
+    renderNavigation(null);
+
+    expect(screen.getByRole('link', { name: 'เข้าสู่ระบบ' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'โหลดบัญชีอีกครั้ง' })).toBeNull();
   });
 
   it('uses exact account active state in the authenticated mobile menu', async () => {
