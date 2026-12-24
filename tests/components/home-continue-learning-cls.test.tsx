@@ -92,6 +92,7 @@ describe('Returning-learner Home CTA hierarchy and non-shifting drawer placement
         isAdmin={false}
         pathname="/"
         onClose={vi.fn()}
+        onReloadAccount={vi.fn()}
         onLogout={vi.fn()}
       />,
     );

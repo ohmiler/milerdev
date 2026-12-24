@@ -29,6 +29,13 @@ export const AUTH_ERROR_MESSAGES: Record<string, string> = {
   unauthorized: 'กรุณาเข้าสู่ระบบก่อนเข้าใช้งานหน้านี้',
 };
 
+/** Only the server's refusal (401) says the email or password is wrong; anything else is not the learner's fault. */
+function describeCredentialsError(status: number | undefined): string {
+  if (status === undefined || status === 401) return 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
+  if (status === 429) return 'ส่งคำขอถี่เกินไป กรุณารอสักครู่แล้วลองใหม่';
+  return 'ระบบขัดข้องชั่วคราว ยังตรวจสอบบัญชีไม่ได้ กรุณาลองใหม่อีกครั้ง';
+}
+
 function isAccountNotLinkedError(code: string | null): boolean {
   return (
     code === 'OAuthAccountNotLinked'
@@ -124,7 +131,7 @@ export default function LoginForm({
       });
 
       if (result?.error) {
-        setError('อีเมลหรือรหัสผ่านไม่ถูกต้อง');
+        setError(describeCredentialsError(result.status));
       } else {
         router.push(returnTo);
         router.refresh();

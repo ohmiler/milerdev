@@ -4,11 +4,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useSession } from '@/lib/auth-client';
-import { CircleAlert, PlayCircle, RefreshCw } from 'lucide-react';
+import { PlayCircle } from 'lucide-react';
+import AccessCheckFailed from '@/components/checkout/AccessCheckFailed';
 import { CHECKOUT_CONTRACT, CHECKOUT_REQUEST_TIMEOUT_MS } from '@/components/checkout/checkout-contract';
 import { rememberBuyIntent, takeBuyIntent } from '@/components/checkout/buy-intent';
 import Modal from '@/components/ui/Modal';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { deadlineSignal } from '@/lib/deadline-signal';
@@ -51,6 +51,7 @@ export default function EnrollButton({ courseId, courseSlug, price, onEnrollment
   const sessionResult = useSession();
   const session = sessionResult?.data;
   const status = sessionResult?.status ?? 'unauthenticated';
+  const sessionFailed = status === 'error';
   const sessionUserId = session?.user.id;
   // The learner and course an enrollment answer belongs to; signed out, there is nothing to check.
   const checkKey = sessionUserId ? `${sessionUserId}:${courseId}` : null;
@@ -72,7 +73,7 @@ export default function EnrollButton({ courseId, courseSlug, price, onEnrollment
 
   const currentAnswer = checkKey !== null && answer?.key === checkKey ? answer : null;
   const checking = status === 'loading' || (checkKey !== null && currentAnswer === null);
-  const checkFailed = currentAnswer?.state === 'error';
+  const checkFailed = sessionFailed || currentAnswer?.state === 'error';
   const enrolled = currentAnswer?.state === 'resolved' && currentAnswer.enrolled;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,7 +84,7 @@ export default function EnrollButton({ courseId, courseSlug, price, onEnrollment
   }, [onEnrollmentChange]);
 
   useEffect(() => {
-    if (status === 'loading') return;
+    if (status === 'loading' || status === 'error') return;
     if (!checkKey) {
       onEnrollmentChange?.(false, null);
       return;
@@ -112,6 +113,10 @@ export default function EnrollButton({ courseId, courseSlug, price, onEnrollment
   }, [checkKey, checkNonce, status, courseId, price, onEnrollmentChange, openCheckout, updateEnrolled]);
 
   const retryEnrollmentCheck = () => {
+    if (sessionFailed) {
+      void sessionResult.update();
+      return;
+    }
     setAnswer(null);
     setCheckNonce((nonce) => nonce + 1);
   };
@@ -147,17 +152,7 @@ export default function EnrollButton({ courseId, courseSlug, price, onEnrollment
   return (
     <>
       {checkFailed ? (
-        <div className="flex flex-col gap-3">
-          <Alert variant="destructive">
-            <CircleAlert aria-hidden="true" />
-            <AlertTitle>ยังตรวจสอบสิทธิ์เรียนไม่ได้</AlertTitle>
-            <AlertDescription>กรุณาลองตรวจสอบใหม่อีกครั้งก่อนดำเนินการ เพื่อป้องกันการชำระซ้ำ</AlertDescription>
-          </Alert>
-          <Button ref={triggerRef} type="button" variant="outline" size={size} className="w-full" onClick={retryEnrollmentCheck}>
-            <RefreshCw data-icon="inline-start" aria-hidden="true" />
-            ตรวจสอบสิทธิ์อีกครั้ง
-          </Button>
-        </div>
+        <AccessCheckFailed retryRef={triggerRef} size={size} onRetry={retryEnrollmentCheck} />
       ) : (
         <Button ref={triggerRef} type="button" size={size} className="w-full tabular-nums" disabled={checking || loading} aria-busy={checking || loading} onClick={enrolled ? () => router.push(`/courses/${courseSlug}/learn`) : handleEnroll}>
           {checking || loading ? <Spinner data-icon="inline-start" aria-hidden="true" /> : enrolled ? <PlayCircle data-icon="inline-start" aria-hidden="true" /> : null}
