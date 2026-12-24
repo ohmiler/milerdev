@@ -39,7 +39,9 @@ export function CourseCatalogTopics({
   const chips: CatalogTopic[] = [{ slug: 'all', name: 'ทั้งหมด', count: total }, ...topics];
 
   return (
-    <nav aria-label="หัวข้อคอร์ส" className="no-scrollbar -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+    // relative keeps the chips' screen-reader text, which is absolutely placed, inside the scrolling strip.
+    // Without it that text widens the whole page on a phone.
+    <nav aria-label="หัวข้อคอร์ส" className="no-scrollbar relative -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
       <ul className="flex w-max gap-2 pb-1">
         {chips.map((topic) => {
           const active = query.tag === topic.slug;

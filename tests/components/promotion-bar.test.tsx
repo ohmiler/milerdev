@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { act, cleanup, render, screen } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import PromotionBar from '@/components/promotion/PromotionBar';
@@ -28,6 +29,16 @@ describe('promotion bar', () => {
     expect(bar.textContent).toContain('ถึง 31 ธ.ค.');
     expect(bar.textContent).toContain('เหลือ 30 วัน');
     expect(screen.getByRole('link').getAttribute('href')).toBe('/sale');
+  });
+
+  it('keeps room for the countdown in the first paint, so the page below does not move when it appears', () => {
+    const firstPaint = document.createElement('div');
+    firstPaint.innerHTML = renderToString(<PromotionBar promotion={{ label: 'ลด 50% ทุกคอร์ส', maxDiscountPercent: 50, endsAt: END }} />);
+
+    // The server does not know the visitor's clock, so it holds the place without naming a number of days.
+    const room = firstPaint.querySelector('[aria-hidden="true"].invisible');
+    expect(room?.textContent).toBe('เหลือ 00 วัน');
+    expect(firstPaint.textContent).not.toContain('เหลือ 30 วัน');
   });
 
   it('hides itself once the promotion ends on the visitor clock, even on a cached page', () => {
