@@ -1,5 +1,6 @@
 'use client';
 
+import type { SessionStatus } from '@/lib/auth-client';
 import type { AppSession as Session } from '@/lib/auth/types';
 import Link from 'next/link';
 import { LogIn, LogOut, ShieldCheck, UserRoundPlus } from 'lucide-react';
@@ -19,13 +20,15 @@ import {
     UserAvatar,
 } from './navigation-config';
 import MobileContinueCard from './MobileContinueCard';
+import ReloadAccountButton from './ReloadAccountButton';
 
 interface MobileNavigationPanelProps {
     session: Session | null;
-    sessionStatus: 'loading' | 'authenticated' | 'unauthenticated';
+    sessionStatus: SessionStatus;
     isAdmin: boolean;
     pathname: string;
     onClose: () => void;
+    onReloadAccount: () => void;
     onLogout: () => void;
 }
 
@@ -35,6 +38,7 @@ export default function MobileNavigationPanel({
     isAdmin,
     pathname,
     onClose,
+    onReloadAccount,
     onLogout,
 }: MobileNavigationPanelProps) {
     const hasMemberSession = sessionStatus === 'authenticated' && session;
@@ -138,6 +142,10 @@ export default function MobileNavigationPanel({
                             {REGISTER_NAVIGATION.label}
                         </Link>
                     </Button>
+                </div>
+            ) : sessionStatus === 'error' ? (
+                <div className="grid gap-2 pt-4">
+                    <ReloadAccountButton onReload={onReloadAccount} />
                 </div>
             ) : null}
         </div>

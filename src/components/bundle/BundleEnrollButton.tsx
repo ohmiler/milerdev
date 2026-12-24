@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useSession } from '@/lib/auth-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CircleAlert, CircleCheck } from 'lucide-react';
+import AccessCheckFailed from '@/components/checkout/AccessCheckFailed';
 import { CHECKOUT_CONTRACT, CHECKOUT_REQUEST_TIMEOUT_MS } from '@/components/checkout/checkout-contract';
 import { rememberBuyIntent, takeBuyIntent } from '@/components/checkout/buy-intent';
 import Modal from '@/components/ui/Modal';
@@ -102,6 +103,9 @@ export default function BundleEnrollButton({ bundleId, bundleSlug, decisionFacts
   const disclosure = decisionFacts.ownership.disclosure ? <Alert><CircleAlert aria-hidden="true" /><AlertTitle>มีบางคอร์สอยู่ในบัญชีแล้ว</AlertTitle><AlertDescription>{decisionFacts.ownership.disclosure}</AlertDescription></Alert> : null;
   if (decisionFacts.actions.acquisition.kind === 'unavailable') {
     return <div className="flex flex-col gap-4">{disclosure}<Empty className="border"><EmptyHeader><EmptyMedia variant="icon"><CircleAlert aria-hidden="true" /></EmptyMedia><EmptyTitle>ชุดคอร์สนี้กำลังเตรียมเนื้อหา</EmptyTitle><EmptyDescription>จะเปิดให้ลงทะเบียนเรียนเมื่อทุกคอร์สในชุดมีบทเรียนพร้อมแล้ว</EmptyDescription></EmptyHeader></Empty></div>;
+  }
+  if (sessionStatus === 'error') {
+    return <AccessCheckFailed retryRef={triggerRef} size={size} onRetry={() => void sessionResult.update()} />;
   }
   return (
     <>

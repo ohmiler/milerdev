@@ -21,6 +21,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { getAccountDestination, getNavigationState, LOGIN_NAVIGATION, REGISTER_NAVIGATION } from '@/lib/navigation-model';
 import MobileNavigationPanel from './MobileNavigationPanel';
 import { NAV_LINKS } from './navigation-config';
+import ReloadAccountButton from './ReloadAccountButton';
 import SkipToMainContent from './SkipToMainContent';
 import UserNavigationMenus from './UserNavigationMenus';
 
@@ -38,7 +39,8 @@ export default function PublicNavigationBar({
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const sessionResult = useSession();
     const hasInitialSession = initialSession !== undefined;
-    const useInitial = sessionResult?.status === 'loading' && hasInitialSession;
+    // The server's answer stands in until the browser has one of its own.
+    const useInitial = (sessionResult?.status === 'loading' || sessionResult?.status === 'error') && hasInitialSession;
     const session = useInitial
         ? initialSession
         : (sessionResult?.data as Session | null);
@@ -124,6 +126,8 @@ export default function PublicNavigationBar({
                                     onLogout={requestLogout}
                                 />
                             </>
+                        ) : status === 'error' ? (
+                            <ReloadAccountButton onReload={() => void sessionResult.update()} />
                         ) : (
                             <>
                                 <Button asChild variant="ghost">
@@ -181,6 +185,7 @@ export default function PublicNavigationBar({
                                 isAdmin={isAdmin}
                                 pathname={pathname}
                                 onClose={closeMobileMenu}
+                                onReloadAccount={() => void sessionResult.update()}
                                 onLogout={() => requestLogout(mobileMenuTriggerRef.current)}
                             />
                         </SheetContent>

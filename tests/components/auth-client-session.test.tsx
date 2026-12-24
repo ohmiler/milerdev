@@ -13,8 +13,9 @@ vi.mock('better-auth/react', () => ({
   }),
 }));
 
-import { SessionProvider, signIn, useSession } from '@/lib/auth-client';
+import { SESSION_REQUEST_TIMEOUT_MS, SessionProvider, signIn, useSession } from '@/lib/auth-client';
 import type { AppSession } from '@/lib/auth/types';
+import { neverAnswers, waitMs } from '../fixtures/silent-server';
 
 const memberSession: AppSession = {
   user: {
@@ -27,11 +28,12 @@ const memberSession: AppSession = {
 };
 
 function SessionProbe() {
-  const { data, status } = useSession();
+  const { data, status, update } = useSession();
   return (
     <div>
       <span data-testid="status">{status}</span>
       <span data-testid="user-id">{data?.user.id ?? 'none'}</span>
+      <button type="button" onClick={() => void update()}>ตรวจสอบอีกครั้ง</button>
     </div>
   );
 }
@@ -42,8 +44,13 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
+
+const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as Response;
+const failed = (status = 500) => ({ ok: false, status, json: async () => ({ error: 'server error' }) }) as Response;
+const shown = (id: string) => screen.getByTestId(id).textContent;
 
 describe('SessionProvider focus revalidation resilience', () => {
   it('preserves an authenticated session when window.focus encounters HTTP 500 or network error', async () => {
@@ -120,20 +127,94 @@ describe('SessionProvider focus revalidation resilience', () => {
       expect(screen.getByTestId('user-id').textContent).toBe('none');
     });
   });
+});
 
-  it('settles initial loading state to unauthenticated if the initial session request fails', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(new TypeError('offline')));
-
+// A learner whose session could not be read must never be treated as a guest: the course page would
+// offer them a course they already own.
+describe('SessionProvider when the first session answer does not arrive', () => {
+  function renderProvider() {
     render(
       <SessionProvider>
         <SessionProbe />
       </SessionProvider>,
     );
+  }
 
-    await waitFor(() => {
-      expect(screen.getByTestId('status').textContent).toBe('unauthenticated');
-      expect(screen.getByTestId('user-id').textContent).toBe('none');
-    });
+  it('recovers by itself when the server fails once', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn().mockResolvedValueOnce(failed()).mockResolvedValue(ok(memberSession));
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderProvider();
+    await waitMs(5_000);
+
+    expect(shown('status')).toBe('authenticated');
+    expect(shown('user-id')).toBe('member-1');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['HTTP 500', () => Promise.resolve(failed())],
+    ['a network error', () => Promise.reject(new TypeError('offline'))],
+  ])('reports an error, not a signed-out visitor, when %s persists', async (_name, answer) => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn(answer);
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderProvider();
+    await waitMs(0);
+    expect(shown('status')).toBe('loading');
+    await waitMs(5_000);
+
+    expect(shown('status')).toBe('error');
+    // The retries stop, so a struggling server is not asked again and again.
+    await waitMs(60_000);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('stops waiting for a server that never answers', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn(neverAnswers));
+
+    renderProvider();
+    await waitMs(SESSION_REQUEST_TIMEOUT_MS - 1);
+    expect(shown('status')).toBe('loading');
+    await waitMs(1);
+
+    expect(shown('status')).toBe('error');
+  });
+
+  it('checks again on request, and accepts a confirmed guest', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn().mockResolvedValue(failed());
+    vi.stubGlobal('fetch', fetchMock);
+    renderProvider();
+    await waitMs(5_000);
+
+    let answer: (response: Response) => void = () => {};
+    fetchMock.mockReturnValueOnce(new Promise<Response>((resolve) => { answer = resolve; }));
+    fireEvent.click(screen.getByRole('button', { name: 'ตรวจสอบอีกครั้ง' }));
+    await waitMs(0);
+    expect(shown('status')).toBe('loading');
+    answer(ok(null));
+    await waitMs(0);
+
+    expect(shown('status')).toBe('unauthenticated');
+  });
+
+  it('does not keep calling a visitor a guest when the check after signing in fails', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn().mockResolvedValueOnce(ok(null));
+    vi.stubGlobal('fetch', fetchMock);
+    renderProvider();
+    await waitMs(0);
+    expect(shown('status')).toBe('unauthenticated');
+
+    fetchMock.mockResolvedValueOnce(ok({ ok: true })).mockResolvedValue(failed());
+    await signIn('credentials', { email: 'member@example.test', password: 'synthetic', redirect: false });
+    await waitMs(5_000);
+
+    expect(shown('status')).toBe('error');
   });
 });
 

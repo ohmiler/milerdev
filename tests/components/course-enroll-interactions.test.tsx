@@ -6,12 +6,12 @@ import EnrollButton from '@/components/course/EnrollButton';
 import { rememberBuyIntent, takeBuyIntent } from '@/components/checkout/buy-intent';
 import { neverAnswers, waitMs } from '../fixtures/silent-server';
 
-const mocks = vi.hoisted(() => ({ push: vi.fn(), member: true }));
+const mocks = vi.hoisted(() => ({ push: vi.fn(), member: true, sessionFailed: false, update: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }));
-vi.mock('@/lib/auth-client', () => ({ useSession: () => ({ data: mocks.member ? { user: { id: 'member-1' } } : null, status: mocks.member ? 'authenticated' : 'unauthenticated' }) }));
+vi.mock('@/lib/auth-client', () => ({ useSession: () => ({ data: mocks.member ? { user: { id: 'member-1' } } : null, status: mocks.sessionFailed ? 'error' : mocks.member ? 'authenticated' : 'unauthenticated', update: mocks.update }) }));
 vi.mock('@/components/analytics/analytics-client', () => ({ trackClientAnalyticsEvent: vi.fn() }));
 const response = (body: unknown, ok = true, status = ok ? 200 : 500) => ({ ok, status, json: async () => body }) as Response;
-beforeEach(() => { vi.clearAllMocks(); mocks.member = true; window.localStorage.clear(); });
+beforeEach(() => { vi.clearAllMocks(); mocks.member = true; mocks.sessionFailed = false; window.localStorage.clear(); });
 const courseReview = { review: {
   target: { type: 'course', id: 'course-1', title: 'คอร์สจาก server', href: '/courses/typescript' },
   price: { amountDue: '990.25', currency: 'THB' },
@@ -155,4 +155,25 @@ it('releases the button when a free enrollment never answers', async () => {
   await waitMs(21_000);
   expect(screen.getByText('ไม่สามารถเชื่อมต่อได้ กรุณาลองใหม่')).toBeTruthy();
   expect(screen.queryByText('กำลังดำเนินการ…')).toBeNull();
+});
+
+it('offers another check, never the price, when the session itself could not be read', async () => {
+  mocks.member = false;
+  mocks.sessionFailed = true;
+  rememberBuyIntent({ type: 'course', id: 'course-1' });
+  const fetchMock = vi.fn();
+  vi.stubGlobal('fetch', fetchMock);
+  const user = userEvent.setup(); const changed = vi.fn();
+  render(<EnrollButton courseId="course-1" courseSlug="typescript" price={2490} onEnrollmentChange={changed} />);
+
+  expect(screen.getByText('ยังตรวจสอบสิทธิ์เรียนไม่ได้')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /ซื้อคอร์สนี้/ })).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'ตรวจสอบสิทธิ์อีกครั้ง' }));
+
+  expect(mocks.update).toHaveBeenCalledTimes(1);
+  expect(mocks.push).not.toHaveBeenCalled();
+  expect(fetchMock).not.toHaveBeenCalled();
+  // Unknown is not "not enrolled": the rest of the page keeps waiting, and the purchase stays remembered.
+  expect(changed).not.toHaveBeenCalled();
+  expect(takeBuyIntent({ type: 'course', id: 'course-1' })).toBe(true);
 });

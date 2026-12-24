@@ -7,9 +7,9 @@ import { deriveBundleDecisionFacts } from '@/lib/commerce/bundle-decision-facts'
 import { rememberBuyIntent, takeBuyIntent } from '@/components/checkout/buy-intent';
 import { neverAnswers, waitMs } from '../fixtures/silent-server';
 
-const mocks = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), member: true, status: undefined as 'loading' | 'authenticated' | 'unauthenticated' | undefined }));
+const mocks = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), update: vi.fn(), member: true, status: undefined as 'loading' | 'authenticated' | 'unauthenticated' | 'error' | undefined }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }) }));
-vi.mock('@/lib/auth-client', () => ({ useSession: () => ({ data: mocks.member ? { user: { id: 'member-1' } } : null, status: mocks.status }) }));
+vi.mock('@/lib/auth-client', () => ({ useSession: () => ({ data: mocks.member ? { user: { id: 'member-1' } } : null, status: mocks.status, update: mocks.update }) }));
 vi.mock('@/components/analytics/analytics-client', () => ({ trackClientAnalyticsEvent: vi.fn() }));
 const facts = (price = 2490) => deriveBundleDecisionFacts({ slug: 'full-stack', price, courses: [{ id: 'course-1', title: 'TypeScript', slug: 'typescript', orderIndex: 0, regularPrice: 3500, lessonCount: 1 }] }, { now: new Date() });
 const response = (body: unknown) => ({ ok: true, json: async () => body }) as Response;
@@ -98,4 +98,18 @@ it('releases the button when a free Bundle enrollment never answers', async () =
   await waitMs(21_000);
   expect(screen.getByText('ไม่สามารถเชื่อมต่อได้ กรุณาลองใหม่')).toBeTruthy();
   expect(screen.queryByText('กำลังดำเนินการ…')).toBeNull();
+});
+
+it('offers another check instead of a purchase when the session could not be read', async () => {
+  mocks.member = false;
+  mocks.status = 'error';
+  const user = userEvent.setup();
+  render(<BundleEnrollButton bundleId="bundle-1" bundleSlug="full-stack" decisionFacts={facts()} />);
+
+  expect(screen.getByText('ยังตรวจสอบสิทธิ์เรียนไม่ได้')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /ซื้อชุดคอร์ส/ })).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'ตรวจสอบสิทธิ์อีกครั้ง' }));
+
+  expect(mocks.update).toHaveBeenCalledTimes(1);
+  expect(mocks.push).not.toHaveBeenCalled();
 });

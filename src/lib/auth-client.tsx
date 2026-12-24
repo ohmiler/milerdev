@@ -3,8 +3,15 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createAuthClient } from 'better-auth/react';
 import type { AppSession } from '@/lib/auth/types';
+import { deadlineSignal } from '@/lib/deadline-signal';
 
-export type SessionStatus = 'loading' | 'authenticated' | 'unauthenticated';
+/** 'error' means the server did not say who this is. It is not a guest: a learner may be behind it. */
+export type SessionStatus = 'loading' | 'authenticated' | 'unauthenticated' | 'error';
+
+// The session answer is small; past this the screen says so instead of waiting on.
+export const SESSION_REQUEST_TIMEOUT_MS = 10_000;
+// When nothing is known yet, a failed request is repeated after each of these waits.
+const SESSION_RETRY_DELAYS_MS = [500, 1_500];
 
 export interface ClientSessionContextValue {
     data: AppSession | null;
@@ -27,7 +34,7 @@ function notifySessionListeners() {
 
 type SessionFetchResult =
     | { ok: true; session: AppSession | null }
-    | { ok: false };
+    | { ok: false; timedOut?: boolean };
 
 async function fetchCurrentSessionResult(): Promise<SessionFetchResult> {
     try {
@@ -35,14 +42,27 @@ async function fetchCurrentSessionResult(): Promise<SessionFetchResult> {
             method: 'GET',
             credentials: 'same-origin',
             cache: 'no-store',
+            signal: deadlineSignal(SESSION_REQUEST_TIMEOUT_MS),
         });
         if (response.status === 401) return { ok: true, session: null };
         if (!response.ok) return { ok: false };
         const data = (await response.json()) as AppSession | null;
         return { ok: true, session: data?.user?.id ? data : null };
-    } catch {
-        return { ok: false };
+    } catch (error) {
+        return { ok: false, timedOut: error instanceof DOMException && error.name === 'TimeoutError' };
     }
+}
+
+/** A request that ran out of time is not repeated: the visitor has already waited for it. */
+async function fetchSessionWithRetries(isActive: () => boolean): Promise<SessionFetchResult> {
+    let result = await fetchCurrentSessionResult();
+    for (const delay of SESSION_RETRY_DELAYS_MS) {
+        if (result.ok || result.timedOut || !isActive()) break;
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        if (!isActive()) break;
+        result = await fetchCurrentSessionResult();
+    }
+    return result;
 }
 
 async function fetchCurrentSession(): Promise<AppSession | null> {
@@ -74,7 +94,7 @@ export function SessionProvider({
         if (!result.ok) {
             // Preserve the last confirmed session across transient 5xx/offline blips
             // (for example, returning from a mobile banking app on window.focus).
-            setStatus((current) => (current === 'loading' ? 'unauthenticated' : current));
+            setStatus((current) => (current === 'loading' ? 'error' : current));
             return dataRef.current;
         }
         dataRef.current = result.session;
@@ -84,6 +104,7 @@ export function SessionProvider({
     }, []);
 
     const refresh = useCallback(async () => {
+        setStatus((current) => (current === 'error' ? 'loading' : current));
         const result = await fetchCurrentSessionResult();
         return applySessionResult(result);
     }, [applySessionResult]);
@@ -97,14 +118,30 @@ export function SessionProvider({
             });
         };
 
+        // Signing in or out makes the last answer wrong, so a failure here leaves the session unknown.
+        const syncAfterChange = () => {
+            void fetchSessionWithRetries(() => active).then((result) => {
+                if (!active) return;
+                if (!result.ok) {
+                    dataRef.current = null;
+                    setData(null);
+                    setStatus('error');
+                    return;
+                }
+                applySessionResult(result);
+            });
+        };
+
         if (initialSession === undefined) {
-            sync();
+            void fetchSessionWithRetries(() => active).then((result) => {
+                if (active) applySessionResult(result);
+            });
         }
-        sessionListeners.add(sync);
+        sessionListeners.add(syncAfterChange);
         window.addEventListener('focus', sync);
         return () => {
             active = false;
-            sessionListeners.delete(sync);
+            sessionListeners.delete(syncAfterChange);
             window.removeEventListener('focus', sync);
         };
     }, [initialSession, applySessionResult]);
