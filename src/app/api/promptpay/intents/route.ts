@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
@@ -6,7 +6,7 @@ import { auth } from '@/lib/auth';
 import { authRateLimitUnavailableResponse, consumeAuthRateLimit } from '@/lib/auth/rate-limit';
 import { requirePublishedBundleCourses, requireReadyBundleCourses } from '@/lib/commerce/bundle-commerce';
 import { COURSE_NOT_READY, requireCourseHasLessons } from '@/lib/courses/availability';
-import { db } from '@/lib/db';
+import { db, type AppDatabase } from '@/lib/db';
 import { activeCourseColumns } from '@/lib/db/projections';
 import {
   bundleCourses,
@@ -17,7 +17,7 @@ import {
   payments,
 } from '@/lib/db/schema';
 import { loadPromptPayPresentation } from '@/lib/commerce/promptpay-presentation';
-import { PROMPTPAY_INTENT_TTL_MS } from '@/lib/commerce/promptpay-intent';
+import { canReusePromptPayIntent, PROMPTPAY_INTENT_TTL_MS } from '@/lib/commerce/promptpay-intent';
 import { createPromptPayQr } from '@/lib/commerce/promptpay-qr';
 import { checkRateLimit, rateLimits, rateLimitResponse } from '@/lib/security/rate-limit';
 import { logError } from '@/lib/error-handler';
@@ -35,6 +35,42 @@ const intentSchema = z.object({
 
 function unavailable(code: string, status: 400 | 403 | 404 | 409 = 409): never {
   throw Object.assign(new Error(code), { status });
+}
+
+/**
+ * The attempt this buyer already has open for the same product at the same price. Only the latest pending
+ * attempt counts, because payment-records.ts lets only the latest one take a slip.
+ */
+async function findReusableAttempt(
+  tx: AppDatabase,
+  { userId, targetType, targetId, amount, now }: {
+    userId: string;
+    targetType: 'course' | 'bundle';
+    targetId: string;
+    amount: number;
+    now: Date;
+  },
+) {
+  const [latest] = await tx.select({
+    id: payments.id,
+    userId: payments.userId,
+    courseId: payments.courseId,
+    bundleId: payments.bundleId,
+    amount: payments.amount,
+    currency: payments.currency,
+    method: payments.method,
+    status: payments.status,
+    createdAt: payments.createdAt,
+  }).from(payments)
+    .where(and(
+      eq(payments.userId, userId),
+      eq(targetType === 'course' ? payments.courseId : payments.bundleId, targetId),
+      eq(payments.status, 'pending'),
+    ))
+    .orderBy(desc(payments.createdAt), desc(payments.id))
+    .limit(1);
+  if (!latest?.createdAt || !canReusePromptPayIntent(latest, { userId, targetType, amount, now })) return null;
+  return { paymentId: latest.id, createdAt: latest.createdAt };
 }
 
 export async function POST(request: Request) {
@@ -60,7 +96,7 @@ export async function POST(request: Request) {
     // Match DATETIME(0) precision before insert: MySQL rounds fractional seconds up.
     // Using the same stored time for expiry avoids briefly treating a new intent as future-dated.
     const intentCreatedAt = new Date(Math.floor(now.getTime() / 1000) * 1000);
-    const paymentId = crypto.randomUUID();
+    const created = { paymentId: crypto.randomUUID(), createdAt: intentCreatedAt };
     const result = await db.transaction(async (tx) => {
       if (parsed.data.courseId) {
         const [course] = await tx.select(activeCourseColumns).from(courses)
@@ -109,8 +145,13 @@ export async function POST(request: Request) {
         if (parsed.data.expectedAmount !== undefined && parsed.data.expectedAmount !== amount.toFixed(2)) {
           unavailable('ราคาเปลี่ยนแปลง กรุณาตรวจสอบรายการและยืนยันยอดใหม่');
         }
+        const open = await findReusableAttempt(tx, {
+          userId: session.user.id, targetType: 'course', targetId: course.id, amount, now,
+        });
+        if (open) return { ...open, amount, itemTitle: course.title, resumed: true };
+
         await tx.insert(payments).values({
-          id: paymentId,
+          id: created.paymentId,
           userId: session.user.id,
           courseId: course.id,
           amount: amount.toFixed(2),
@@ -120,7 +161,7 @@ export async function POST(request: Request) {
           status: 'pending',
           createdAt: intentCreatedAt,
         });
-        return { amount, itemTitle: course.title };
+        return { ...created, amount, itemTitle: course.title, resumed: false };
       }
 
       const bundleId = parsed.data.bundleId!;
@@ -185,8 +226,13 @@ export async function POST(request: Request) {
       if (parsed.data.expectedAmount !== undefined && parsed.data.expectedAmount !== amount.toFixed(2)) {
         unavailable('ราคาเปลี่ยนแปลง กรุณาตรวจสอบรายการและยืนยันยอดใหม่');
       }
+      const open = await findReusableAttempt(tx, {
+        userId: session.user.id, targetType: 'bundle', targetId: bundle.id, amount, now,
+      });
+      if (open) return { ...open, amount, itemTitle: bundle.title, resumed: true };
+
       await tx.insert(payments).values({
-        id: paymentId,
+        id: created.paymentId,
         userId: session.user.id,
         bundleId: bundle.id,
         amount: amount.toFixed(2),
@@ -196,7 +242,7 @@ export async function POST(request: Request) {
         status: 'pending',
         createdAt: intentCreatedAt,
       });
-      return { amount, itemTitle: bundle.title };
+      return { ...created, amount, itemTitle: bundle.title, resumed: false };
     });
 
     // The intent is already stored; without a QR the dialog shows the bank account instead.
@@ -206,12 +252,13 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json({
-      paymentId,
+      paymentId: result.paymentId,
       amount: result.amount,
       itemTitle: result.itemTitle,
-      expiresAt: new Date(intentCreatedAt.getTime() + PROMPTPAY_INTENT_TTL_MS).toISOString(),
+      expiresAt: new Date(result.createdAt.getTime() + PROMPTPAY_INTENT_TTL_MS).toISOString(),
       promptpayQr,
-    }, { status: 201 });
+      resumed: result.resumed,
+    }, { status: result.resumed ? 200 : 201 });
   } catch (error) {
     const status = typeof error === 'object' && error && 'status' in error
       ? Number(error.status)

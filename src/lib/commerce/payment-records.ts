@@ -88,6 +88,16 @@ export async function loadPaymentRecords(userId: string): Promise<PaymentRecord[
       };
       presentation.recovery = contact;
     }
+    // Another attempt took over, so this one no longer takes a slip. Do not tell the buyer to attach one here.
+    if (attempt.status === 'pending' && attempt.method === 'promptpay' && conflictingAttempt) {
+      presentation.payment = {
+        ...presentation.payment,
+        label: 'มีรายการอื่นอยู่แล้ว',
+        heading: 'มีรายการชำระเงินอื่นของสินค้านี้แล้ว',
+        description: 'หากโอนเงินให้รายการนี้แล้ว อย่าชำระซ้ำ กรุณาติดต่อพร้อมเลขอ้างอิง',
+        preventDuplicatePayment: true,
+      };
+    }
     if (canSubmitSlip) {
       presentation.recovery = { kind: 'resume', label: 'แนบสลิปในรายการเดิม', href: `/dashboard/payments/${encodeURIComponent(attempt.id)}` };
     }

@@ -1,5 +1,12 @@
 export const PROMPTPAY_INTENT_TTL_MS = 30 * 60 * 1000;
 
+/**
+ * An open attempt is handed back only while the buyer still has time to transfer and return with the slip.
+ * With less, a new attempt is safer: it also accepts a slip transferred up to two hours before it
+ * (see promptpay-slip-time.ts), so money already sent for the old one is not lost.
+ */
+export const PROMPTPAY_INTENT_MIN_REUSE_MS = 10 * 60 * 1000;
+
 type PromptPayIntentStatus =
   | 'pending'
   | 'completed'
@@ -84,4 +91,26 @@ export function assertPromptPayIntentClaim(
   }
 
   return { status: 'claimable', amount };
+}
+
+/** Whether pressing buy again should return this attempt instead of creating a second one. */
+export function canReusePromptPayIntent(
+  payment: PromptPayIntentRecord,
+  { userId, targetType, amount, now }: {
+    userId: string;
+    targetType: 'course' | 'bundle';
+    amount: number;
+    now: Date;
+  },
+): boolean {
+  if (!payment.createdAt) return false;
+  const msLeft = payment.createdAt.getTime() + PROMPTPAY_INTENT_TTL_MS - now.getTime();
+  if (msLeft < PROMPTPAY_INTENT_MIN_REUSE_MS) return false;
+  try {
+    const claim = assertPromptPayIntentClaim(payment, { userId, targetType, now });
+    // A slip is checked against the attempt's own amount, so an attempt at an old price is never reused.
+    return claim.status === 'claimable' && claim.amount.toFixed(2) === amount.toFixed(2);
+  } catch {
+    return false;
+  }
 }

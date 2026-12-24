@@ -168,6 +168,68 @@ describe('PromptPay intent creation boundary', () => {
     } finally { vi.useRealTimers(); }
   });
 
+  describe('when the buyer already has an open attempt for the same product', () => {
+    const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+    const openAttempt = (over: Record<string, unknown> = {}) => ({
+      id: 'attempt-open', userId: 'student-1', courseId: 'course-1', bundleId: null, amount: '990.00', currency: 'THB',
+      method: 'promptpay', status: 'pending', createdAt: minutesAgo(5), ...over,
+    });
+    const queueCourse = (latest: unknown[]) => selectQueue.push(
+      [{ id: 'course-1', title: 'Course', price: '990.00', promoPrice: null, status: 'published' }], [{ lessonCount: 1 }], [], [], latest,
+    );
+
+    it('returns that attempt, its deadline and its QR instead of a second one', async () => {
+      vi.stubEnv('PROMPTPAY_ID', '0812345678');
+      const open = openAttempt();
+      queueCourse([open]);
+      const { POST } = await import('@/app/api/promptpay/intents/route');
+      const response = await POST(request({ courseId: 'course-1', expectedAmount: '990.00' }));
+
+      expect(response.status).toBe(200);
+      expect(inserted).toHaveLength(0);
+      const body = await response.json();
+      expect(body).toMatchObject({
+        paymentId: 'attempt-open', amount: 990, itemTitle: 'Course', resumed: true,
+        expiresAt: new Date(open.createdAt.getTime() + PROMPTPAY_INTENT_TTL_MS).toISOString(),
+      });
+      expect(body.promptpayQr).toMatch(/^data:image\/png;base64,/);
+    });
+
+    it('returns an open bundle attempt as well', async () => {
+      selectQueue.push(
+        [{ id: 'course-1', status: 'published' }],
+        [{ courseId: 'course-1', lessonCount: 1 }],
+        [{ id: 'bundle-1', title: 'Bundle', price: '990.00', status: 'published' }], [], [],
+        [openAttempt({ courseId: null, bundleId: 'bundle-1' })],
+      );
+      const { POST } = await import('@/app/api/promptpay/intents/route');
+      const response = await POST(request({ bundleId: 'bundle-1' }));
+
+      expect(response.status).toBe(200);
+      expect(inserted).toHaveLength(0);
+      expect(await response.json()).toMatchObject({ paymentId: 'attempt-open', itemTitle: 'Bundle', resumed: true });
+    });
+
+    it.each([
+      ['its price is no longer the price', { amount: '490.00' }],
+      ['it has too little time left for a transfer and a slip', { createdAt: minutesAgo(21) }],
+      ['it has expired', { createdAt: minutesAgo(31) }],
+      ['the latest attempt is a card payment', { method: 'stripe' }],
+      ['it has no creation time', { createdAt: null }],
+    ])('creates a new attempt when %s', async (_reason, over) => {
+      queueCourse([openAttempt(over)]);
+      const { POST } = await import('@/app/api/promptpay/intents/route');
+      const response = await POST(request({ courseId: 'course-1' }));
+
+      expect(response.status).toBe(201);
+      expect(inserted).toHaveLength(1);
+      const body = await response.json();
+      expect(body.paymentId).toBe(inserted[0].id);
+      expect(body.paymentId).not.toBe('attempt-open');
+      expect(body.resumed).toBe(false);
+    });
+  });
+
   it('rejects a stale reviewed amount without inserting an attempt', async () => {
     selectQueue.push(
       [{ id: 'course-1', title: 'Course', price: '990.00', promoPrice: null, promoStartsAt: null, promoEndsAt: null, status: 'published' }],

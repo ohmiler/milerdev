@@ -60,6 +60,15 @@ describe('owner-scoped payment recovery records', () => {
     expect(records.map((record) => record.canSubmitSlip)).toEqual([true, false, false]);
     expect(records[2].presentation.recovery.kind).toBe('contact');
   });
+  it('does not tell the buyer to attach a slip to an attempt that no longer takes one', async () => {
+    setup([{ ...attempt, id: 'new' }, attempt]);
+    const [latest, older] = await loadPaymentRecords('member-1');
+    expect(latest.presentation.payment.label).toBe('รอแนบสลิป');
+    expect(older.presentation.payment).toMatchObject({ state: 'pending', label: 'มีรายการอื่นอยู่แล้ว', preventDuplicatePayment: true });
+    expect(older.presentation.payment.description).toContain('อย่าชำระซ้ำ');
+    expect(older.presentation.payment.description).not.toContain('แนบสลิป');
+    expect(older.presentation.recovery.kind).toBe('contact');
+  });
   it('keeps completed Bundle payment distinct from partial or empty access', async () => {
     setup([{ ...attempt, courseId: null, bundleId: 'bundle-1', status: 'completed' } as unknown as typeof attempt], [{ courseId: 'course-1' }], [{ bundleId: 'bundle-1', courseId: 'course-1' }, { bundleId: 'bundle-1', courseId: 'course-2' }]);
     expect((await loadPaymentRecords('member-1'))[0].presentation).toMatchObject({ payment: { state: 'completed-access-pending' }, access: { state: 'partial', enrolledCount: 1, totalCount: 2 } });
