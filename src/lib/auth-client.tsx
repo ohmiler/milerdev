@@ -166,6 +166,8 @@ export function useSession(): ClientSessionContextValue {
 export interface SignInResult {
     ok: boolean;
     error?: string | null;
+    /** HTTP status of a failed credentials sign-in, so a wrong password (401) reads apart from an outage. */
+    status?: number;
     url?: string | null;
 }
 
@@ -213,6 +215,7 @@ export async function signIn(
         return {
             ok: false,
             error: body?.error || body?.message || 'CredentialsSignin',
+            status: response.status,
         };
     }
 

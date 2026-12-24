@@ -218,6 +218,15 @@ describe('SessionProvider when the first session answer does not arrive', () => 
   });
 });
 
+describe('credentials sign-in result', () => {
+  it.each([401, 429, 500, 503])('carries HTTP %i so the form can tell a wrong password from an outage', async (status) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(failed(status)));
+
+    expect(await signIn('credentials', { email: 'member@example.test', password: 'synthetic', redirect: false }))
+      .toMatchObject({ ok: false, status });
+  });
+});
+
 describe('Google OAuth errorCallbackURL', () => {
   it('passes /login without hardcoding OAuthAccountNotLinked and preserves safe return paths', async () => {
     socialSignIn.mockResolvedValue({ data: null, error: null });
