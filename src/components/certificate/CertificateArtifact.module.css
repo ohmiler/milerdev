@@ -342,14 +342,23 @@
   font-size: 1.125rem;
 }
 
+/*
+ * Print: one landscape sheet (A4 or Letter), whatever the length of the names.
+ *
+ * The page name sits on the body. On the certificate alone, the return to the default page after it
+ * printed an extra blank sheet.
+ */
 @page certificate-landscape {
   size: landscape;
-  margin: 12mm;
+  margin: 10mm;
 }
 
 @media print {
-  .certificateDocument {
+  body:has(.certificateDocument) {
     page: certificate-landscape;
+  }
+
+  .certificateDocument {
     border-radius: 12px;
     box-shadow: none;
     break-inside: avoid;
@@ -359,8 +368,9 @@
   }
 
   .certificateMasthead {
-    min-height: 180px;
-    padding: 28px 36px 32px;
+    min-height: 0;
+    gap: 16px;
+    padding: 20px 36px 22px;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
@@ -371,18 +381,42 @@
     justify-content: space-between;
   }
 
+  .certificateHeading strong {
+    font-size: 1.75rem;
+  }
+
   .certificateBody {
-    padding: 40px 48px 36px;
+    padding: 28px 48px 26px;
+  }
+
+  /* A longer name prints smaller, so the sheet's height stays about the same. */
+  .certificateBody h2 {
+    margin-bottom: 16px;
+    font-size: clamp(1rem, calc(120rem / var(--name-length)), 2.75rem);
+  }
+
+  .certificateBody h3 {
+    max-width: none;
+    margin-bottom: 18px;
+    font-size: clamp(1rem, calc(90rem / var(--name-length)), 1.6rem);
+  }
+
+  .certificateRule {
+    margin-bottom: 20px;
   }
 
   .certificateDetails {
     grid-template-columns: repeat(3, 1fr);
   }
 
+  .certificateDetails div {
+    padding: 10px 14px;
+  }
+
   .certificateFooter {
     flex-direction: row;
     align-items: center;
-    padding: 18px 36px;
+    padding: 12px 36px;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
@@ -398,7 +432,12 @@
     print-color-adjust: exact;
   }
 
+  .revokedWatermark {
+    padding: 8px 24px;
+    font-size: 0.875rem;
+  }
+
   .verificationNotice {
-    padding: 16px 36px;
+    padding: 10px 36px;
   }
 }

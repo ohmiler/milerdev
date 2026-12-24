@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Download, Printer, Share2 } from 'lucide-react';
 import { absoluteUrl } from '@/lib/content/seo';
@@ -22,6 +22,11 @@ interface CertificateData {
   revokedAt: string | null;
   courseSlug: string | null;
   courseId?: string;
+}
+
+/** Tells the print styles how long a name is, so that they can keep the certificate on one sheet. */
+function nameLength(name: string): CSSProperties {
+  return { '--name-length': Math.max(1, name.length) } as CSSProperties;
 }
 
 async function localAssetToDataUrl(path: string): Promise<string> {
@@ -178,9 +183,9 @@ export default function CertificateCard({
 
         <div className={styles.certificateBody}>
           <p className={styles.certificateIntro}>เอกสารฉบับนี้รับรองว่า</p>
-          <h2>{cert.recipientName}</h2>
+          <h2 style={nameLength(cert.recipientName)}>{cert.recipientName}</h2>
           <p className={styles.certificateIntro}>ได้สำเร็จหลักสูตร</p>
-          <h3>{cert.courseTitle}</h3>
+          <h3 style={nameLength(cert.courseTitle)}>{cert.courseTitle}</h3>
 
           <div className={styles.certificateRule} aria-hidden="true" />
 
