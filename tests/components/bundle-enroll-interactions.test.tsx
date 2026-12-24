@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import BundleEnrollButton from '@/components/bundle/BundleEnrollButton';
 import { deriveBundleDecisionFacts } from '@/lib/commerce/bundle-decision-facts';
 import { rememberBuyIntent, takeBuyIntent } from '@/components/checkout/buy-intent';
+import { neverAnswers, waitMs } from '../fixtures/silent-server';
 
 const mocks = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), member: true, status: undefined as 'loading' | 'authenticated' | 'unauthenticated' | undefined }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }) }));
@@ -13,7 +14,7 @@ vi.mock('@/components/analytics/analytics-client', () => ({ trackClientAnalytics
 const facts = (price = 2490) => deriveBundleDecisionFacts({ slug: 'full-stack', price, courses: [{ id: 'course-1', title: 'TypeScript', slug: 'typescript', orderIndex: 0, regularPrice: 3500, lessonCount: 1 }] }, { now: new Date() });
 const response = (body: unknown) => ({ ok: true, json: async () => body }) as Response;
 beforeEach(() => { vi.clearAllMocks(); mocks.member = true; mocks.status = undefined; window.localStorage.clear(); });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 it('preserves the exact Bundle destination when a visitor starts checkout', async () => {
   mocks.member = false;
@@ -86,4 +87,15 @@ it('waits while session status is loading instead of redirecting a signed-in buy
   expect(button.disabled).toBe(true);
   await user.click(button);
   expect(mocks.push).not.toHaveBeenCalled();
+});
+
+it('releases the button when a free Bundle enrollment never answers', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  vi.stubGlobal('fetch', vi.fn().mockImplementationOnce(neverAnswers));
+  render(<BundleEnrollButton bundleId="bundle-1" bundleSlug="full-stack" decisionFacts={facts(0)} />);
+  await user.click(screen.getByRole('button', { name: 'ลงทะเบียนชุดคอร์สฟรี' }));
+  await waitMs(21_000);
+  expect(screen.getByText('ไม่สามารถเชื่อมต่อได้ กรุณาลองใหม่')).toBeTruthy();
+  expect(screen.queryByText('กำลังดำเนินการ…')).toBeNull();
 });

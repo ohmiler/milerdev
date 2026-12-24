@@ -5,12 +5,13 @@ import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useSession } from '@/lib/auth-client';
 import { CircleAlert, PlayCircle, RefreshCw } from 'lucide-react';
-import { CHECKOUT_CONTRACT } from '@/components/checkout/checkout-contract';
+import { CHECKOUT_CONTRACT, CHECKOUT_REQUEST_TIMEOUT_MS } from '@/components/checkout/checkout-contract';
 import { rememberBuyIntent, takeBuyIntent } from '@/components/checkout/buy-intent';
 import Modal from '@/components/ui/Modal';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { deadlineSignal } from '@/lib/deadline-signal';
 import type { CourseLearning } from '@/lib/learning/dashboard';
 
 const CheckoutDialog = dynamic(() => import('@/components/checkout/CheckoutDialog'), {
@@ -88,7 +89,9 @@ export default function EnrollButton({ courseId, courseSlug, price, onEnrollment
       return;
     }
     const controller = new AbortController();
-    fetch(`/api/enrollments/check?courseId=${encodeURIComponent(courseId)}`, { signal: controller.signal })
+    fetch(`/api/enrollments/check?courseId=${encodeURIComponent(courseId)}`, {
+      signal: deadlineSignal(CHECKOUT_REQUEST_TIMEOUT_MS, controller.signal),
+    })
       .then(async (response) => {
         if (!response.ok) throw new Error(`Enrollment check failed (${response.status})`);
         return response.json();
@@ -131,6 +134,7 @@ export default function EnrollButton({ courseId, courseSlug, price, onEnrollment
     try {
       const response = await fetch(COURSE_PAYMENT_CONTRACT.enrollEndpoint, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ courseId }),
+        signal: deadlineSignal(CHECKOUT_REQUEST_TIMEOUT_MS),
       });
       const data = await response.json();
       if (response.ok) markEnrolled();

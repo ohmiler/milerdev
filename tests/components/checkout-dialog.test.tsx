@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CheckoutDialog from '@/components/checkout/CheckoutDialog';
 import { paymentRecord } from '../fixtures/payment-record';
+import { neverAnswers, waitMs } from '../fixtures/silent-server';
 import type { OrderReview } from '@/lib/commerce/order-review';
 
 const navigation = vi.hoisted(() => ({ push: vi.fn() }));
@@ -38,7 +39,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:test'), revokeObjectURL: vi.fn() }));
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe.each(['course', 'bundle'] as const)('%s order review and payment', (type) => {
   const body = type === 'course' ? { courseId: 'product-1' } : { bundleId: 'product-1' };
@@ -154,7 +155,7 @@ describe.each(['course', 'bundle'] as const)('%s order review and payment', (typ
     expect(enrolled).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'ตรวจสถานะอีกครั้ง' }));
     expect(await screen.findByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' })).toBeTruthy();
-    expect(fetchMock).toHaveBeenLastCalledWith('/api/promptpay/intents?paymentId=attempt-1', { cache: 'no-store' });
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/promptpay/intents?paymentId=attempt-1', { cache: 'no-store', signal: expect.any(AbortSignal) });
     expect(navigation.push).not.toHaveBeenCalled();
   });
 
@@ -319,5 +320,84 @@ describe.each(['course', 'bundle'] as const)('%s history resumption', (type) => 
     await screen.findByText(/ยังเปิดรายการเดิมไม่ได้/);
     expect(screen.queryByRole('button', { name: /Stripe/ })).toBeNull();
     expect(screen.queryByLabelText('แนบสลิปการโอนเงิน')).toBeNull();
+  });
+});
+
+// F-104: a request that never got an answer locked the dialog open with no message.
+describe('a server that never answers', () => {
+  const fakeUser = () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    return userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  };
+
+  it.each([['PromptPay', /PromptPay/], ['Stripe', /Stripe/]] as const)('stops waiting for a %s start, frees the dialog and never offers a second payment', async (_method, button) => {
+    const user = fakeUser();
+    const fetchMock = vi.fn().mockResolvedValueOnce(response({ review: review('course') })).mockImplementation(neverAnswers);
+    vi.stubGlobal('fetch', fetchMock); mount('course');
+    await user.click(await screen.findByRole('button', { name: button }));
+    await waitMs(15_000);
+    // The server may still create the attempt, so the dialog keeps waiting for now.
+    expect(screen.queryByText(/อย่าชำระซ้ำ/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(close).not.toHaveBeenCalled();
+
+    await waitMs(6_000);
+    expect(screen.getByText(/ยังยืนยันผลรายการไม่ได้ อย่าชำระซ้ำ/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'ดูประวัติการชำระเงิน' }).getAttribute('href')).toBe('/dashboard/payments');
+    expect(screen.queryByRole('group', { name: 'ช่องทางชำระเงิน' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'ตรวจสอบรายการอีกครั้ง' })).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets the buyer reload an order review that never arrived', async () => {
+    const user = fakeUser();
+    vi.stubGlobal('fetch', vi.fn().mockImplementationOnce(neverAnswers).mockImplementationOnce(neverAnswers).mockResolvedValueOnce(response({ review: review('course') })));
+    mount('course');
+    await waitMs(21_000);
+    await user.click(screen.getByRole('button', { name: 'ตรวจสอบรายการอีกครั้ง' }));
+    await waitMs(21_000);
+    await user.click(screen.getByRole('button', { name: 'ตรวจสอบรายการอีกครั้ง' }));
+    expect(await screen.findByRole('group', { name: 'ช่องทางชำระเงิน' })).toBeTruthy();
+  });
+
+  it('reads ownership again after a free enrollment that never answered', async () => {
+    const user = fakeUser();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response({ review: review('course', { action: 'enroll-free', price: { amountDue: '0.00', currency: 'THB' } }) }))
+      .mockImplementationOnce(neverAnswers).mockResolvedValueOnce(response({ review: review('course', { action: 'owned' }) })));
+    mount('course');
+    await user.click(await screen.findByRole('button', { name: 'ยืนยันลงทะเบียนเรียนฟรี' }));
+    await waitMs(21_000);
+    expect(enrolled).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'ตรวจสอบรายการอีกครั้ง' }));
+    expect(await screen.findByRole('link', { name: 'ไปการเรียนของฉัน' })).toBeTruthy();
+  });
+
+  it('keeps the attempt and its reference when a status check never answers', async () => {
+    const user = fakeUser();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response({ review: review('course') })).mockResolvedValueOnce(response(intent, 201))
+      .mockResolvedValueOnce(response({ error: 'timeout' }, 503)).mockImplementation(neverAnswers));
+    mount('course');
+    await user.click(await screen.findByRole('button', { name: /PromptPay/ }));
+    await user.upload(await screen.findByLabelText('แนบสลิปการโอนเงิน'), new File(['test'], 'test.png', { type: 'image/png' }));
+    await user.click(screen.getByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' }));
+    await user.click(await screen.findByRole('button', { name: 'ตรวจสถานะอีกครั้ง' }));
+    await waitMs(21_000);
+    expect(screen.getByText(/ยังตรวจสอบสถานะไม่ได้ อย่าชำระซ้ำ/)).toBeTruthy();
+    expect(screen.getByText('attempt-1')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'ปิดและเก็บรายการไว้' }));
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers to check an earlier attempt again when reopening it never answers', async () => {
+    const user = fakeUser();
+    vi.stubGlobal('fetch', vi.fn().mockImplementationOnce(neverAnswers).mockResolvedValueOnce(response({ ...paymentRecord({ method: 'promptpay', status: 'pending' }), canSubmitSlip: true })));
+    render(<CheckoutDialog open onClose={close} target={{ type: 'course', id: 'course-1' }} resumePaymentId="attempt-1" returnFocusRef={createRef<HTMLButtonElement>()} onEnrolled={enrolled} />);
+    await waitMs(21_000);
+    expect(screen.getByText(/ยังเปิดรายการเดิมไม่ได้/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'ตรวจสอบรายการเดิมอีกครั้ง' }));
+    expect(await screen.findByLabelText('แนบสลิปการโอนเงิน')).toBeTruthy();
   });
 });
