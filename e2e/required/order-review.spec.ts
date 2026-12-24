@@ -93,6 +93,18 @@ for (const type of ['course', 'bundle'] as const) {
     await transfer.getByRole('button', { name: 'ตรวจสถานะอีกครั้ง' }).click();
     await expect(transfer.getByText('รายการนี้ยังรอหลักฐานการชำระเงิน', { exact: true })).toBeVisible();
     expect(intentCreations).toBe(0);
+
+    // A buyer who reloads and presses buy again gets the same attempt back, not a second one to pay.
+    await page.reload();
+    await trigger.click();
+    const secondResponse = page.waitForResponse((response) => response.url().endsWith('/api/promptpay/intents') && response.request().method() === 'POST');
+    await dialog.getByRole('button', { name: /PromptPay/ }).click();
+    expect((await secondResponse).status()).toBe(200);
+    await expect(transfer.getByText(intent.paymentId, { exact: true })).toBeVisible();
+    await expect(transfer.getByText('คุณมีรายการนี้ค้างอยู่', { exact: true })).toBeInViewport();
+    await page.goto('/dashboard/payments');
+    await expect(page.getByRole('main').getByText(intent.paymentId, { exact: true })).toBeVisible();
+    await expect(page.getByRole('main').getByText('รอแนบสลิป', { exact: true })).toHaveCount(1);
     expect(network.blockedRequests).toEqual([]);
   });
 }

@@ -90,6 +90,24 @@ describe.each(['course', 'bundle'] as const)('%s order review and payment', (typ
     expect(screen.getByText(/ไม่ใช่รูป QR ด้านบน/)).toBeTruthy();
   });
 
+  it('says so when the server returns the attempt the buyer already had open', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response({ review: review(type) })).mockResolvedValueOnce(response({ ...intent, resumed: true })));
+    const user = userEvent.setup(); mount(type);
+    await user.click(await screen.findByRole('button', { name: /PromptPay/ }));
+    expect(await screen.findByText('attempt-1')).toBeTruthy();
+    expect(screen.getByText('คุณมีรายการนี้ค้างอยู่')).toBeTruthy();
+    expect(screen.getByText(/ถ้าโอนเงินแล้ว ให้แนบสลิปด้านล่างได้เลย อย่าโอนซ้ำ/)).toBeTruthy();
+    expect(screen.getByLabelText('แนบสลิปการโอนเงิน')).toBeTruthy();
+  });
+
+  it('does not mention an earlier attempt when the attempt is new', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response({ review: review(type) })).mockResolvedValueOnce(response({ ...intent, resumed: false }, 201)));
+    const user = userEvent.setup(); mount(type);
+    await user.click(await screen.findByRole('button', { name: /PromptPay/ }));
+    expect(await screen.findByText('attempt-1')).toBeTruthy();
+    expect(screen.queryByText('คุณมีรายการนี้ค้างอยู่')).toBeNull();
+  });
+
   it('falls back to the bank account when no PromptPay QR is configured', async () => {
     vi.stubEnv('NEXT_PUBLIC_BANK_ACCOUNT', '123-4-56789-0');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response({ review: review(type) })).mockResolvedValueOnce(response({ ...intent, promptpayQr: null }, 201)));

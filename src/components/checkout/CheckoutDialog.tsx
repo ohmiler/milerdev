@@ -51,10 +51,18 @@ function formatCountdown(totalSeconds: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
+// On a phone the dialog is still scrolled down to the payment buttons when this appears above the QR.
+// Kept outside the component so that it runs once, not on every tick of the countdown.
+const showOnArrival = (notice: HTMLDivElement | null) => notice?.scrollIntoView?.({ block: 'nearest' });
+
 type CopyField = 'amount' | 'reference' | 'account';
 type PaymentMethodId = 'stripe' | 'promptpay' | 'free';
 
-type Intent = { paymentId: string; amount: number; itemTitle: string; expiresAt: string; promptpayQr?: string | null };
+type Intent = {
+  paymentId: string; amount: number; itemTitle: string; expiresAt: string; promptpayQr?: string | null;
+  /** The server returned the attempt this buyer already had open instead of creating another. */
+  resumed?: boolean;
+};
 type Props = {
   open: boolean;
   onClose: () => void;
@@ -458,6 +466,12 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
             </>
           ) : intent ? (
             <>
+              {intent.resumed && !isExpired && !isUncertain && !presentation ? (
+                <Alert ref={showOnArrival}>
+                  <AlertTitle>คุณมีรายการนี้ค้างอยู่</AlertTitle>
+                  <AlertDescription>ถ้าโอนเงินแล้ว ให้แนบสลิปด้านล่างได้เลย อย่าโอนซ้ำ ถ้ายังไม่ได้โอน ใช้รายการนี้ต่อได้</AlertDescription>
+                </Alert>
+              ) : null}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="min-w-0 flex-1 break-words font-medium">{intent.itemTitle}</p>
                 {canChangeMethod ? (
