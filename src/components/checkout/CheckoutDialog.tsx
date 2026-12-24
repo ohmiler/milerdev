@@ -13,7 +13,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 import { formatCheckoutErrorMessage } from '@/lib/checkout-error-messages';
-import { CHECKOUT_CONTRACT } from './checkout-contract';
+import { deadlineSignal } from '@/lib/deadline-signal';
+import { CHECKOUT_CONTRACT, CHECKOUT_REQUEST_TIMEOUT_MS } from './checkout-contract';
 import OrderReviewSummary, { formatOrderAmount } from './OrderReviewSummary';
 import type { OrderReview } from '@/lib/commerce/order-review';
 import type { PaymentPresentation } from '@/lib/commerce/payment-presentation';
@@ -101,7 +102,7 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
     fetch(CHECKOUT_CONTRACT.reviewEndpoint, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(target.type === 'course' ? { courseId: target.id } : { bundleId: target.id }),
-      signal: controller.signal,
+      signal: deadlineSignal(CHECKOUT_REQUEST_TIMEOUT_MS, controller.signal),
     }).then(async (response) => {
       const data = await response.json();
       if (!response.ok || !data.review) throw new Error(formatCheckoutErrorMessage(data.error, 'ยังตรวจสอบรายการไม่ได้'));
@@ -119,7 +120,7 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
   const resumeCheck = useLoad(open && resumePaymentId ? `${resumeUrl}#${target.type}:${target.id}` : null, async (signal) => {
     if (!resumePaymentId) return;
     try {
-      const response = await fetch(resumeUrl, { cache: 'no-store', signal });
+      const response = await fetch(resumeUrl, { cache: 'no-store', signal: deadlineSignal(CHECKOUT_REQUEST_TIMEOUT_MS, signal) });
       const data = await response.json();
       const p: PaymentPresentation | undefined = data.presentation;
       if (!response.ok || p?.attempt?.id !== resumePaymentId || p.attempt.method !== 'promptpay'
@@ -208,6 +209,7 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
       const response = await fetch(CHECKOUT_CONTRACT.reviewEndpoint, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
+        signal: deadlineSignal(CHECKOUT_REQUEST_TIMEOUT_MS),
       });
       const data = await response.json();
       if (!response.ok || !data.review) {
@@ -236,6 +238,8 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
           ...body,
           ...(method !== 'free' ? { expectedAmount: review.price.amountDue } : {}),
         }),
+        // Running out of time proves nothing about the attempt, so the catch below treats it as uncertain.
+        signal: deadlineSignal(CHECKOUT_REQUEST_TIMEOUT_MS),
       });
       const data = await response.json();
       if (!response.ok) {
@@ -264,7 +268,7 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
       setUncertain(method !== 'free');
       setError(method === 'free'
         ? 'ยังยืนยันผลการลงทะเบียนไม่ได้ กรุณาตรวจสอบรายการอีกครั้งเพื่อดูสิทธิ์เรียนล่าสุด'
-        : 'การเชื่อมต่อขาดหาย ยังยืนยันผลรายการไม่ได้ อย่าชำระซ้ำ กรุณาดูประวัติการชำระเงิน');
+        : 'ระบบไม่ตอบกลับหรือการเชื่อมต่อขาดหาย ยังยืนยันผลรายการไม่ได้ อย่าชำระซ้ำ กรุณาดูประวัติการชำระเงิน');
     } finally {
       busyRef.current = false;
       setLoading(false);
@@ -285,7 +289,9 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
     busyRef.current = true;
     setLoading(true);
     try {
-      const response = await fetch(`${CHECKOUT_CONTRACT.intentEndpoint}?paymentId=${encodeURIComponent(intent.paymentId)}`, { cache: 'no-store' });
+      const response = await fetch(`${CHECKOUT_CONTRACT.intentEndpoint}?paymentId=${encodeURIComponent(intent.paymentId)}`, {
+        cache: 'no-store', signal: deadlineSignal(CHECKOUT_REQUEST_TIMEOUT_MS),
+      });
       const data = await response.json();
       if (!response.ok || !data.presentation) throw new Error();
       setPresentation(data.presentation);

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import EnrollButton from '@/components/course/EnrollButton';
 import { rememberBuyIntent, takeBuyIntent } from '@/components/checkout/buy-intent';
+import { neverAnswers, waitMs } from '../fixtures/silent-server';
 
 const mocks = vi.hoisted(() => ({ push: vi.fn(), member: true }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }));
@@ -16,7 +17,7 @@ const courseReview = { review: {
   price: { amountDue: '990.25', currency: 'THB' },
   comparison: null, access: { ownedCount: 0, totalCount: 1, description: 'ยืนยันแล้วจึงมีสิทธิ์เรียน' }, action: 'pay',
 } };
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 it('preserves the exact Course destination when a visitor starts checkout', async () => {
   mocks.member = false;
@@ -130,4 +131,28 @@ it('keeps an open CheckoutDialog mounted if the session briefly flickers to null
   view.rerender(<EnrollButton courseId="course-1" courseSlug="typescript" price={2490} />);
   expect(screen.getByText('attempt-keep-1')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /Stripe/ })).toBeNull();
+});
+
+it('offers a retry when the enrollment check never answers, and keeps the remembered purchase', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  rememberBuyIntent({ type: 'course', id: 'course-1' });
+  vi.stubGlobal('fetch', vi.fn().mockImplementationOnce(neverAnswers).mockResolvedValueOnce(response({ enrolled: false })).mockResolvedValue(response(courseReview)));
+  render(<EnrollButton courseId="course-1" courseSlug="typescript" price={2490} />);
+  await waitMs(21_000);
+  expect(screen.getByText('ยังตรวจสอบสิทธิ์เรียนไม่ได้')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /ซื้อคอร์สนี้/ })).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'ตรวจสอบสิทธิ์อีกครั้ง' }));
+  expect(await screen.findByRole('dialog', { name: 'เลือกช่องทางชำระเงิน' })).toBeTruthy();
+});
+
+it('releases the button when a free enrollment never answers', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response({ enrolled: false })).mockImplementationOnce(neverAnswers));
+  render(<EnrollButton courseId="course-1" courseSlug="typescript" price={0} />);
+  await user.click(await screen.findByRole('button', { name: 'ลงทะเบียนเรียนฟรี' }));
+  await waitMs(21_000);
+  expect(screen.getByText('ไม่สามารถเชื่อมต่อได้ กรุณาลองใหม่')).toBeTruthy();
+  expect(screen.queryByText('กำลังดำเนินการ…')).toBeNull();
 });

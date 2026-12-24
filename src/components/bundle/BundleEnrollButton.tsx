@@ -6,13 +6,14 @@ import { useRouter } from 'next/navigation';
 import { useSession } from '@/lib/auth-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CircleAlert, CircleCheck } from 'lucide-react';
-import { CHECKOUT_CONTRACT } from '@/components/checkout/checkout-contract';
+import { CHECKOUT_CONTRACT, CHECKOUT_REQUEST_TIMEOUT_MS } from '@/components/checkout/checkout-contract';
 import { rememberBuyIntent, takeBuyIntent } from '@/components/checkout/buy-intent';
 import Modal from '@/components/ui/Modal';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Spinner } from '@/components/ui/spinner';
+import { deadlineSignal } from '@/lib/deadline-signal';
 import type { BundleDecisionFacts } from '@/lib/commerce/bundle-decision-facts';
 
 const CheckoutDialog = dynamic(() => import('@/components/checkout/CheckoutDialog'), {
@@ -86,6 +87,7 @@ export default function BundleEnrollButton({ bundleId, bundleSlug, decisionFacts
     try {
       const response = await fetch(BUNDLE_PAYMENT_CONTRACT.enrollEndpoint, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bundleId }),
+        signal: deadlineSignal(CHECKOUT_REQUEST_TIMEOUT_MS),
       });
       const data = await response.json();
       if (response.ok) { setEnrolled(true); router.refresh(); }
