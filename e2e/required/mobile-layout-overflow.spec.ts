@@ -156,6 +156,13 @@ test('key public and storefront routes have no horizontal or clipped descendant 
         await expect(page.getByText(route.expectedText).first()).toBeVisible();
       }
 
+      if (route.path === '/courses') {
+        // The fixtures have few topics; production has enough for the strip to scroll sideways.
+        await page.getByRole('navigation', { name: 'หัวข้อคอร์ส' }).getByRole('list').evaluate((list) => {
+          for (let i = 0; i < 10; i++) list.append(list.lastElementChild!.cloneNode(true));
+        });
+      }
+
       await expectNoHorizontalOverflow(page, route.label, viewport.width);
 
       if (route.path === '/') {
@@ -182,4 +189,38 @@ test('key public and storefront routes have no horizontal or clipped descendant 
   }
 
   expect(network.blockedRequests).toEqual([]);
+});
+
+test('the sticky navigation and the purchase bar never cover the control that has keyboard focus', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+
+  for (const key of ['Tab', 'Shift+Tab'] as const) {
+    await page.goto(`/courses/${E2E_FIXTURES.courses.paid.slug}`);
+    await expect(page.locator(LOADING)).toHaveCount(0);
+    if (key === 'Shift+Tab') await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+
+    const covered: string[] = [];
+    let focused = 0;
+    for (; focused < 80; focused++) {
+      await page.keyboard.press(key);
+      const result = await page.evaluate(async () => {
+        await new Promise(requestAnimationFrame);
+        const control = document.activeElement;
+        if (!control || control === document.body) return 'left the page';
+        const box = control.getBoundingClientRect();
+        if (box.width < 3) return null;
+        const x = Math.min(Math.max(box.left + box.width / 2, 1), window.innerWidth - 1);
+        const seen = [box.top + 2, box.top + box.height / 2, box.bottom - 2].some((y) => {
+          const top = document.elementFromPoint(x, y);
+          return top !== null && (control.contains(top) || top.contains(control));
+        });
+        return seen ? null : `covered: ${control.getAttribute('aria-label') ?? control.textContent?.trim().slice(0, 40)}`;
+      });
+      if (result === 'left the page') break;
+      if (result) covered.push(result);
+    }
+
+    expect(focused, `controls reached with ${key}`).toBeGreaterThan(10);
+    expect(covered, `controls covered while moving with ${key}`).toEqual([]);
+  }
 });

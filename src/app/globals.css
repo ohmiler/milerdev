@@ -823,6 +823,12 @@
     overflow-x: clip;
   }
 
+  /* Moving through a page by keyboard stops short of the navigation at the top and the purchase bar at the
+     bottom of a phone, so neither covers the focused control (WCAG 2.4.11). */
+  :where(main, footer) :focus-visible {
+    scroll-margin-block: 5rem 6.5rem;
+  }
+
   body {
     @apply bg-background text-foreground;
     font-family: var(--font-body);
