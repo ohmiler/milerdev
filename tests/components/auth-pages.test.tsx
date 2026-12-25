@@ -18,12 +18,13 @@ describe('account journey UI contracts', () => {
     expect(register).not.toContain('evidence=');
   });
 
-  it('keeps Login server-owned with a Suspense-contained client form island', () => {
+  it('keeps Login server-owned with a client form island in the first render', () => {
     const page = readSource('src/app/login/page.tsx');
     const form = readSource('src/components/auth/LoginForm.tsx');
 
     expect(page).not.toContain('use client');
-    expect(page).toContain('<Suspense');
+    // A placeholder shorter than the form pushed the page down when the form replaced it.
+    expect(page).not.toContain('<Suspense');
     expect(page).toContain('<LoginForm');
     expect(form).toContain('useSearchParams()');
   });
