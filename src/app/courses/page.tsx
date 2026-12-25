@@ -86,7 +86,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const preview = getSingleParam(resolved.preview) || 'all';
   const hasFacets = !!search || price !== 'all' || tag !== 'all' || preview !== 'all' || sort !== 'recommended' || page > 1;
 
-  const title = search ? `ผลการค้นหา "${search}"` : 'คอร์สเขียนโปรแกรมออนไลน์ภาษาไทย';
+  const title = search ? `ผลการค้นหา "${search}"` : 'คอร์สเขียนโปรแกรมทั้งหมด';
   const description = search
     ? `ค้นหาคอร์สเขียนโปรแกรมออนไลน์ภาษาไทยสำหรับ "${search}" พร้อมบทเรียนทดลองฟรีและโปรเจกต์จริงบน MilerDev`
     : 'รวมคอร์สเขียนโปรแกรมออนไลน์ภาษาไทยสำหรับมือใหม่ถึงทำงานจริง HTML, CSS, JavaScript, React และสาย Web Development พร้อมบทเรียนทดลองฟรี';
