@@ -15,7 +15,17 @@ export default function PurchaseSummary({ purchase }: { purchase: PurchaseContex
       {covers.length > 0 ? (
         <div aria-hidden="true" className={cn('w-24 shrink-0 overflow-hidden rounded-lg bg-navy', grid && 'grid grid-cols-2 gap-0.5 p-1')}>
           {covers.map((cover) => (
-            <CourseCoverImage key={cover.src} cover={cover} alt="" width={160} height={90} sizes="6rem" className={cn('aspect-video w-full object-cover', grid && 'rounded-sm')} />
+            <CourseCoverImage
+              key={cover.src}
+              cover={cover}
+              // The product is named beside the covers, so a missing one is a plain tile.
+              fallback={<span className={cn('block aspect-video w-full bg-navy-raised', grid && 'rounded-sm')} />}
+              alt=""
+              width={160}
+              height={90}
+              sizes="6rem"
+              className={cn('aspect-video w-full object-cover', grid && 'rounded-sm')}
+            />
           ))}
         </div>
       ) : null}

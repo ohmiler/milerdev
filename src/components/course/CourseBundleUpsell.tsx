@@ -35,9 +35,15 @@ export default function CourseBundleUpsell({
           const cover = resolveCoverImage(covers.get(course.slug) ?? null);
           return (
             <span key={course.id} className={cn('relative block h-8 w-12 overflow-hidden rounded-md bg-navy ring-2 ring-muted', index > 0 && '-ml-4')}>
-              {cover
-                ? <CourseCoverImage cover={cover} alt="" width={96} height={64} sizes="3rem" className="size-full object-cover" />
-                : <CourseArtwork title={course.title} slug={course.slug} compact />}
+              <CourseCoverImage
+                cover={cover}
+                fallback={<CourseArtwork title={course.title} slug={course.slug} compact />}
+                alt=""
+                width={96}
+                height={64}
+                sizes="3rem"
+                className="size-full object-cover"
+              />
             </span>
           );
         })}

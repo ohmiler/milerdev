@@ -64,21 +64,18 @@ export default function CourseCard({
         <div className="relative aspect-[16/9] overflow-hidden border-b border-border/60 bg-navy">
           {/* Morphs into the cover on the course page when the card is opened. */}
           <ViewTransition name={courseCoverTransitionName(slug)} share="morph" default="none">
-            {cover
-              ? (
-                <CourseCoverImage
-                  cover={cover}
-                  alt={title}
-                  width={640}
-                  height={360}
-                  sizes="(min-width: 1280px) 33vw, (min-width: 768px) 50vw, 100vw"
-                  preload={eager}
-                  loading={eager ? 'eager' : undefined}
-                  fetchPriority={eager ? 'high' : undefined}
-                  className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transform-none"
-                />
-              )
-              : <CourseArtwork title={title} slug={slug} tags={tags} />}
+            <CourseCoverImage
+              cover={cover}
+              fallback={<CourseArtwork title={title} slug={slug} tags={tags} />}
+              alt={title}
+              width={640}
+              height={360}
+              sizes="(min-width: 1280px) 33vw, (min-width: 768px) 50vw, 100vw"
+              preload={eager}
+              loading={eager ? 'eager' : undefined}
+              fetchPriority={eager ? 'high' : undefined}
+              className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transform-none"
+            />
           </ViewTransition>
           <div className="absolute top-4 left-4 flex flex-col items-start gap-2">
             {decisionFacts.readiness === 'preparing' ? <Badge variant="secondary">กำลังเตรียมเนื้อหา</Badge> : null}

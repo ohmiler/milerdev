@@ -84,9 +84,15 @@ export default function HomeBundleOffer({
                 spanLead ? 'col-span-2 aspect-[21/9]' : 'aspect-[16/9]',
               )}
             >
-              {cover
-                ? <CourseCoverImage cover={cover} alt="" width={320} height={180} sizes={spanLead ? '(min-width: 768px) 38vw, 90vw' : '(min-width: 768px) 20vw, 45vw'} className="size-full object-cover" />
-                : <CourseArtwork title={course.title} slug={course.slug} compact />}
+              <CourseCoverImage
+                cover={cover}
+                fallback={<CourseArtwork title={course.title} slug={course.slug} compact />}
+                alt=""
+                width={320}
+                height={180}
+                sizes={spanLead ? '(min-width: 768px) 38vw, 90vw' : '(min-width: 768px) 20vw, 45vw'}
+                className="size-full object-cover"
+              />
             </div>
           );
         })}

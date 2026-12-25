@@ -106,9 +106,17 @@ export default function SaleHero({
                       ? 'relative col-span-2 aspect-[21/9] overflow-hidden rounded-xl bg-navy-raised ring-1 ring-navy-border'
                       : 'relative aspect-video overflow-hidden rounded-xl bg-navy-raised ring-1 ring-navy-border'}
                   >
-                    {cover ? (
-                      <CourseCoverImage cover={cover} alt={`ปกคอร์ส ${course.title}`} width={480} height={270} sizes="(min-width: 1024px) 15rem, 45vw" preload={index === 0} fetchPriority={index === 0 ? 'high' : undefined} className="size-full object-cover" />
-                    ) : <CourseArtwork title={course.title} slug={course.slug} compact />}
+                    <CourseCoverImage
+                      cover={cover}
+                      fallback={<CourseArtwork title={course.title} slug={course.slug} compact />}
+                      alt={`ปกคอร์ส ${course.title}`}
+                      width={480}
+                      height={270}
+                      sizes="(min-width: 1024px) 15rem, 45vw"
+                      preload={index === 0}
+                      fetchPriority={index === 0 ? 'high' : undefined}
+                      className="size-full object-cover"
+                    />
                   </li>
                 );
               })}
