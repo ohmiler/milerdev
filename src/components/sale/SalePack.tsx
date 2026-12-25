@@ -55,7 +55,15 @@ export default function SalePack({
                       className="group -mx-2 flex items-center gap-3.5 rounded-xl px-2 py-3.5 transition-colors hover:bg-background/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link-inverse focus-visible:ring-offset-2 focus-visible:ring-offset-navy sm:gap-4"
                     >
                       <span className="relative block aspect-video w-16 shrink-0 overflow-hidden rounded-lg bg-navy-raised ring-1 ring-navy-border sm:w-20" aria-hidden="true">
-                        {cover ? <CourseCoverImage cover={cover} alt="" width={160} height={90} sizes="5rem" className="size-full object-cover transition-transform duration-200 group-hover:scale-[1.03] motion-reduce:transform-none" /> : <CourseArtwork title={course.title} slug={course.slug} compact />}
+                        <CourseCoverImage
+                          cover={cover}
+                          fallback={<CourseArtwork title={course.title} slug={course.slug} compact />}
+                          alt=""
+                          width={160}
+                          height={90}
+                          sizes="5rem"
+                          className="size-full object-cover transition-transform duration-200 group-hover:scale-[1.03] motion-reduce:transform-none"
+                        />
                       </span>
                       <span className="min-w-0 flex-1">
                         <strong className="block font-heading font-semibold transition-colors group-hover:text-link-inverse">{course.title}</strong>

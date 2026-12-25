@@ -20,16 +20,15 @@ function PathStepCard({ step }: { step: CoursePathStep }) {
   const body = (
     <>
       <div className="relative aspect-video overflow-hidden bg-navy">
-        {cover ? (
-          <CourseCoverImage
-            cover={cover}
-            alt=""
-            width={640}
-            height={360}
-            sizes="(min-width: 1024px) 24rem, (min-width: 640px) 50vw, 100vw"
-            className="size-full object-cover transition-transform duration-300 group-hover/path:scale-[1.025] motion-reduce:transition-none"
-          />
-        ) : <CourseArtwork title={step.title} slug={step.slug} compact />}
+        <CourseCoverImage
+          cover={cover}
+          fallback={<CourseArtwork title={step.title} slug={step.slug} compact />}
+          alt=""
+          width={640}
+          height={360}
+          sizes="(min-width: 1024px) 24rem, (min-width: 640px) 50vw, 100vw"
+          className="size-full object-cover transition-transform duration-300 group-hover/path:scale-[1.025] motion-reduce:transition-none"
+        />
         {step.current ? <Badge className="absolute top-3.5 left-3.5">คอร์สนี้</Badge> : null}
       </div>
       <div className="flex flex-1 flex-col gap-2 p-6">

@@ -87,6 +87,9 @@ export default function CourseInstructorCard({ instructor }: { instructor: Cours
         // The name sits beside the photo, so the photo itself is decorative.
         <CourseCoverImage
           cover={avatar}
+          fallback={(
+            <span className="grid size-full place-items-center bg-secondary font-heading text-6xl font-semibold text-secondary-foreground" aria-hidden="true">{instructor.name.charAt(0)}</span>
+          )}
           alt=""
           fill
           sizes="(min-width: 768px) 16rem, 100vw"

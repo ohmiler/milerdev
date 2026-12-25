@@ -17,16 +17,15 @@ export default function ContinueLearningBar({ learning }: { learning: ContinueLe
     <section aria-label={starting ? 'เริ่มเรียนคอร์สของคุณ' : 'เรียนต่อจากครั้งก่อน'} className="border-b bg-secondary/40">
       <div className="container flex flex-col gap-3 py-3.5 md:flex-row md:items-center md:gap-5">
         <div className="flex min-w-0 flex-1 items-center gap-3 md:gap-4">
-          {cover ? (
-            <CourseCoverImage
-              cover={cover}
-              alt=""
-              width={192}
-              height={108}
-              sizes="96px"
-              className="aspect-video w-18 shrink-0 rounded-lg bg-navy object-cover md:w-24"
-            />
-          ) : null}
+          <CourseCoverImage
+            cover={cover}
+            fallback={null}
+            alt=""
+            width={192}
+            height={108}
+            sizes="96px"
+            className="aspect-video w-18 shrink-0 rounded-lg bg-navy object-cover md:w-24"
+          />
           <p className="grid min-w-0 leading-snug">
             <span className="truncate text-caption text-muted-foreground">
               {starting ? 'เริ่มเรียน' : 'เรียนต่อจากครั้งก่อน'} · {learning.course.title}

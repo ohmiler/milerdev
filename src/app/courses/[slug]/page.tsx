@@ -445,11 +445,17 @@ export default async function CourseDetailPage({ params }: Props) {
                     if (teacher.founder) {
                       return <Image src={FOUNDER.photo} alt="" width={48} height={48} className="size-12 shrink-0 rounded-full object-cover object-[50%_30%]" />;
                     }
-                    const teacherAvatar = resolveCoverImage(teacher.avatarUrl);
-                    if (teacherAvatar) {
-                      return <CourseCoverImage cover={teacherAvatar} alt="" width={48} height={48} sizes="48px" className="size-12 shrink-0 rounded-full object-cover" />;
-                    }
-                    return <span className="grid size-12 shrink-0 place-items-center rounded-full bg-secondary font-bold text-secondary-foreground" aria-hidden="true">{teacher.name.charAt(0)}</span>;
+                    return (
+                      <CourseCoverImage
+                        cover={resolveCoverImage(teacher.avatarUrl)}
+                        fallback={<span className="grid size-12 shrink-0 place-items-center rounded-full bg-secondary font-bold text-secondary-foreground" aria-hidden="true">{teacher.name.charAt(0)}</span>}
+                        alt=""
+                        width={48}
+                        height={48}
+                        sizes="48px"
+                        className="size-12 shrink-0 rounded-full object-cover"
+                      />
+                    );
                   })()}
                   <span className="grid text-sm leading-snug text-muted-foreground">
                     <span>สอนโดย <strong className="font-semibold text-foreground wrap-anywhere">{teacher.name}</strong></span>
@@ -463,29 +469,28 @@ export default async function CourseDetailPage({ params }: Props) {
                 <Card className="gap-0 border-border/80 py-0 max-lg:contents lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:overscroll-contain lg:shadow-[var(--academy-shadow-card)]">
                   <div className="relative order-first mt-5 overflow-hidden rounded-2xl bg-muted sm:mt-8 lg:order-none lg:mt-0 lg:shrink-0 lg:rounded-none">
                     <ViewTransition name={courseCoverTransitionName(course.slug)} share="morph" default="none">
-                      {cover ? (
-                        <CourseCoverImage
-                          cover={cover}
-                          alt={course.title}
-                          width={1200}
-                          height={675}
-                          // The purchase card is 24rem wide from lg; below lg the cover spans the page.
-                          sizes="(min-width: 1024px) 24rem, (min-width: 640px) calc(100vw - 4rem), calc(100vw - 2.5rem)"
-                          // The cover is the largest image in the first view, so it should not wait to be lazy-loaded.
-                          loading="eager"
-                          fetchPriority="high"
-                          className="aspect-video w-full object-cover"
-                        />
-                      ) : (
-                        <div className="aspect-video overflow-hidden">
-                          <CourseArtwork
-                            title={course.title}
-                            slug={course.slug}
-                            tags={course.tags}
-                            reserveBottomCorner={Boolean(signedPreviewVideoUrl)}
-                          />
-                        </div>
-                      )}
+                      <CourseCoverImage
+                        cover={cover}
+                        fallback={(
+                          <div className="aspect-video overflow-hidden">
+                            <CourseArtwork
+                              title={course.title}
+                              slug={course.slug}
+                              tags={course.tags}
+                              reserveBottomCorner={Boolean(signedPreviewVideoUrl)}
+                            />
+                          </div>
+                        )}
+                        alt={course.title}
+                        width={1200}
+                        height={675}
+                        // The purchase card is 24rem wide from lg; below lg the cover spans the page.
+                        sizes="(min-width: 1024px) 24rem, (min-width: 640px) calc(100vw - 4rem), calc(100vw - 2.5rem)"
+                        // The cover is the largest image in the first view, so it should not wait to be lazy-loaded.
+                        loading="eager"
+                        fetchPriority="high"
+                        className="aspect-video w-full object-cover"
+                      />
                     </ViewTransition>
                     {signedPreviewVideoUrl && (
                       <CoursePreviewVideo
