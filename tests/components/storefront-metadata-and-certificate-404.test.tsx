@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
     throw new Error('NEXT_NOT_FOUND');
   }),
   getCertificate: vi.fn(),
+  getPublishedBundleDetail: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -16,11 +17,16 @@ vi.mock('@/app/certificate/[code]/lookup', () => ({
   getCertificate: mocks.getCertificate,
 }));
 
+vi.mock('@/lib/bundles/bundle-detail', () => ({
+  getPublishedBundleDetail: mocks.getPublishedBundleDetail,
+}));
+
+import BundleDetailLayout from '@/app/bundles/[slug]/(detail)/layout';
 import CertificateCodeLayout from '@/app/certificate/[code]/layout';
 import { generateMetadata as generateCertificateMetadata } from '@/app/certificate/[code]/page';
 import { generateMetadata as generateCoursesMetadata } from '@/app/courses/page';
 
-describe('certificate true 404 boundary and /courses social metadata', () => {
+describe('certificate and bundle true 404 boundaries and /courses metadata', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -76,9 +82,22 @@ describe('certificate true 404 boundary and /courses social metadata', () => {
     expect(mocks.notFound).not.toHaveBeenCalled();
   });
 
+  it('calls notFound() above the loading screen for an unknown bundle, and passes a published one through', async () => {
+    const open = (slug: string) => BundleDetailLayout({ params: Promise.resolve({ slug }), children: 'bundle-page' });
+
+    mocks.getPublishedBundleDetail.mockResolvedValueOnce(null);
+    await expect(open('no-such-bundle')).rejects.toThrow('NEXT_NOT_FOUND');
+
+    mocks.getPublishedBundleDetail.mockResolvedValueOnce({ slug: 'web-pack' });
+    expect(await open('web-pack')).toBe('bundle-page');
+    expect(mocks.notFound).toHaveBeenCalledTimes(1);
+  });
+
   it('emits catalog-specific openGraph and twitter metadata on /courses', async () => {
     const metadata = await generateCoursesMetadata({ searchParams: Promise.resolve({}) });
 
+    // The home page is "คอร์สเขียนโปรแกรมออนไลน์ภาษาไทย"; the same title here made the two look alike in tabs and search results.
+    expect(metadata.title).toBe('คอร์สเขียนโปรแกรมทั้งหมด');
     expect(metadata.alternates?.canonical).toBe('/courses');
     expect(metadata.openGraph).toEqual(
       expect.objectContaining({
@@ -86,13 +105,13 @@ describe('certificate true 404 boundary and /courses social metadata', () => {
         locale: 'th_TH',
         url: '/courses',
         siteName: 'MilerDev',
-        title: 'คอร์สเขียนโปรแกรมออนไลน์ภาษาไทย',
+        title: 'คอร์สเขียนโปรแกรมทั้งหมด',
       }),
     );
     expect(metadata.twitter).toEqual(
       expect.objectContaining({
         card: 'summary_large_image',
-        title: 'คอร์สเขียนโปรแกรมออนไลน์ภาษาไทย',
+        title: 'คอร์สเขียนโปรแกรมทั้งหมด',
       }),
     );
 

@@ -172,6 +172,15 @@ test('homepage section order, FAQ accordion, static public pages, and retired UR
     expect(new URL(page.url()).pathname).toBe(expectedPathname);
   }
 
+  // An unknown bundle is a real 404, not a not-found page answered with 200.
+  const unknownBundle = await page.goto('/bundles/no-such-bundle');
+  expect(unknownBundle?.status()).toBe(404);
+  await expect(page.getByRole('heading', { level: 1, name: 'ไม่พบหน้าที่คุณต้องการ' })).toBeVisible();
+
+  // The sign-in form is in place from the first HTML, so nothing taller replaces a placeholder and moves the page.
+  const loginHtml = await (await page.request.get('/login')).text();
+  expect(loginHtml.slice(loginHtml.indexOf('<main'), loginHtml.indexOf('</main>'))).toContain('id="login-email"');
+
   expect(network.providerRequests, 'public pages must not invoke provider mocks').toEqual([]);
   expect(network.blockedRequests, 'public pages must not attempt unknown external traffic').toEqual([]);
 });

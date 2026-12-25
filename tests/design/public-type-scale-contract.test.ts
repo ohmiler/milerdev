@@ -12,7 +12,7 @@ describe('public pages use the shared type scale', () => {
     for (const path of [
       'src/app/about/page.tsx',
       'src/app/courses/page.tsx',
-      'src/app/bundles/[slug]/page.tsx',
+      'src/app/bundles/[slug]/(detail)/page.tsx',
       'src/app/faq/page.tsx',
       'src/components/course/CourseDetailSection.tsx',
     ]) {
@@ -25,7 +25,7 @@ describe('public pages use the shared type scale', () => {
   it('sizes page titles with text-h1', () => {
     for (const path of [
       'src/components/layout/PublicPageHeader.tsx',
-      'src/app/bundles/[slug]/page.tsx',
+      'src/app/bundles/[slug]/(detail)/page.tsx',
       'src/app/faq/page.tsx',
       'src/app/certificate/[code]/page.tsx',
       'src/app/courses/[slug]/page.tsx',

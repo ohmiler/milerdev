@@ -86,7 +86,7 @@ import AccountTabs from '@/components/account/AccountTabs';
 import LearnerAccountShell from '@/components/account/LearnerAccountShell';
 import LearnError from '@/app/courses/[slug]/learn/error';
 import LearnLoading from '@/app/courses/[slug]/learn/[lessonId]/loading';
-import BundleLoading from '@/app/bundles/[slug]/loading';
+import BundleLoading from '@/app/bundles/[slug]/(detail)/loading';
 import CertificateLoading from '@/app/certificate/[code]/loading';
 import { resolveSafeAuthReturn } from '@/lib/auth/safe-auth-return';
 import { paymentRecord } from '../fixtures/payment-record';

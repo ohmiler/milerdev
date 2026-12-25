@@ -20,7 +20,7 @@ import HomeReviews from '@/components/home/HomeReviews';
 import HomeSponsor from '@/components/home/HomeSponsor';
 import SalePack from '@/components/sale/SalePack';
 import ShareButtons from '@/components/sale/ShareButtons';
-import BundleDetailPage from '@/app/bundles/[slug]/page';
+import BundleDetailPage from '@/app/bundles/[slug]/(detail)/page';
 import type { PublishedBundleDetail } from '@/lib/bundles/bundle-detail';
 import { deriveBundleDecisionFacts } from '@/lib/commerce/bundle-decision-facts';
 import { deriveCourseDecisionFacts } from '@/lib/commerce/course-decision-facts';
