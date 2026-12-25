@@ -37,6 +37,17 @@ function monitorRuntimeErrors(page: Page) {
   };
 }
 
+/**
+ * A streamed page holds its loading skeleton and the real page side by side for a moment, even after the
+ * load event. Wait for the skeleton to go, then require exactly one main landmark with its heading.
+ */
+async function expectLoadedPage(page: Page) {
+  await expect(page.locator('main[aria-busy="true"], main [aria-busy="true"]'), 'the page finishes loading').toHaveCount(0);
+  await expect(page.locator('main'), 'the page has one main landmark').toHaveCount(1);
+  await expect(page.locator('main')).toBeVisible();
+  await expect(page.locator('main h1')).toBeVisible();
+}
+
 test.describe('Production deployment', () => {
   test('health endpoint confirms the app and database are ready', async ({ request }) => {
     const response = await request.get('/api/health');
@@ -56,7 +67,7 @@ test.describe('Production deployment', () => {
     expect(headers['content-security-policy']).toBeTruthy();
     expect(headers['x-content-type-options']).toBe('nosniff');
     await expect(page).toHaveTitle(/Miler/i);
-    await expect(page.locator('main')).toBeVisible();
+    await expectLoadedPage(page);
     monitor.assertClean();
   });
 
@@ -88,8 +99,7 @@ test.describe('Production deployment', () => {
     const response = await page.goto('/courses');
 
     expect(response?.ok()).toBe(true);
-    await expect(page.locator('main')).toBeVisible();
-    await expect(page.locator('main h1')).toBeVisible();
+    await expectLoadedPage(page);
 
     const firstCourseLink = page.locator('main a[href^="/courses/"]').first();
     await expect(firstCourseLink).toBeVisible();
@@ -98,8 +108,7 @@ test.describe('Production deployment', () => {
 
     const detailResponse = await page.goto(href!);
     expect(detailResponse?.ok()).toBe(true);
-    await expect(page.locator('main')).toBeVisible();
-    await expect(page.locator('main h1')).toBeVisible();
+    await expectLoadedPage(page);
     monitor.assertClean();
   });
 
@@ -125,8 +134,7 @@ test.describe('Production deployment', () => {
     const response = await page.goto('/sale');
 
     expect(response?.ok()).toBe(true);
-    await expect(page.locator('main')).toBeVisible();
-    await expect(page.locator('main h1')).toBeVisible();
+    await expectLoadedPage(page);
     monitor.assertClean();
   });
 });
