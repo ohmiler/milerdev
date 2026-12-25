@@ -41,19 +41,16 @@ export default function BundleCourseRow({
         href={`/courses/${course.slug}`}
       >
         <div className={'relative aspect-[16/9] overflow-hidden bg-navy sm:aspect-auto sm:min-h-52'}>
-          {cover ? (
-            <CourseCoverImage
-              cover={cover}
-              alt={course.title}
-              width={640}
-              height={360}
-              // The cover column is 12rem from the sm breakpoint and full width below it.
-              sizes={'(min-width: 640px) 12rem, 100vw'}
-              className={'size-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transform-none'}
-            />
-          ) : (
-            <CourseArtwork compact title={course.title} slug={course.slug} />
-          )}
+          <CourseCoverImage
+            cover={cover}
+            fallback={<CourseArtwork compact title={course.title} slug={course.slug} />}
+            alt={course.title}
+            width={640}
+            height={360}
+            // The cover column is 12rem from the sm breakpoint and full width below it.
+            sizes={'(min-width: 640px) 12rem, 100vw'}
+            className={'size-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transform-none'}
+          />
           <Badge variant={'outline'} className={'absolute top-3.5 left-3.5 border-navy-border bg-navy/85 font-mono text-navy-foreground backdrop-blur-sm'}>
             {String(position).padStart(2, '0')}
           </Badge>

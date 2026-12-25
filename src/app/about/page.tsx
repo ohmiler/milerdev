@@ -189,9 +189,14 @@ export default async function AboutPage() {
                     <li key={course.slug} className={'min-w-0'}>
                       <Link href={`/courses/${course.slug}`} className={'group flex h-full flex-col overflow-hidden rounded-2xl border bg-card transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-link/40 hover:shadow-[var(--academy-shadow-card-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transform-none'}>
                         <div className={'relative aspect-video bg-navy'}>
-                          {cover
-                            ? <CourseCoverImage cover={cover} alt={''} fill sizes={'(max-width: 767px) 100vw, 33vw'} className={'object-cover'} />
-                            : <CourseArtwork title={course.title} slug={course.slug} compact />}
+                          <CourseCoverImage
+                            cover={cover}
+                            fallback={<CourseArtwork title={course.title} slug={course.slug} compact />}
+                            alt={''}
+                            fill
+                            sizes={'(max-width: 767px) 100vw, 33vw'}
+                            className={'object-cover'}
+                          />
                         </div>
                         <div className={'flex flex-1 flex-col gap-1 p-5'}>
                           <p className={'text-caption font-medium text-link'}>{describePathStep(index, index > 0 ? pathSteps[index - 1].title : null)}</p>

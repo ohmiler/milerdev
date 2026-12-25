@@ -31,9 +31,15 @@ export default function HomeCourseRow({ title, slug, thumbnailUrl: rawThumbnailU
     >
       <Card size="sm" className="flex-row items-center gap-3 p-3 pr-4 transition-[box-shadow,border-color] group-hover:border-link/40 group-hover:shadow-[var(--academy-shadow-card-hover)] sm:gap-4 sm:pr-5">
         <div className="relative aspect-[16/9] w-24 shrink-0 overflow-hidden rounded-xl bg-navy sm:w-28">
-          {cover
-            ? <CourseCoverImage cover={cover} alt="" width={224} height={126} sizes="(min-width: 640px) 7rem, 6rem" className="size-full object-cover" />
-            : <CourseArtwork title={title} slug={slug} compact />}
+          <CourseCoverImage
+            cover={cover}
+            fallback={<CourseArtwork title={title} slug={slug} compact />}
+            alt=""
+            width={224}
+            height={126}
+            sizes="(min-width: 640px) 7rem, 6rem"
+            className="size-full object-cover"
+          />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">

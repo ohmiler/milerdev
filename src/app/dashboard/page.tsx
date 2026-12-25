@@ -74,9 +74,15 @@ function CourseThumbnail({ course, className }: {
   const cover = resolveCoverImage(course.thumbnailUrl);
   return (
     <div className={cn('relative aspect-video shrink-0 overflow-hidden rounded-lg bg-navy ring-1 ring-border/50', className)}>
-      {cover
-        ? <CourseCoverImage cover={cover} alt="" width={224} height={126} sizes="7rem" className="size-full object-cover" />
-        : <CourseArtwork title={course.title} slug={course.slug} bare />}
+      <CourseCoverImage
+        cover={cover}
+        fallback={<CourseArtwork title={course.title} slug={course.slug} bare />}
+        alt=""
+        width={224}
+        height={126}
+        sizes="7rem"
+        className="size-full object-cover"
+      />
     </div>
   );
 }
@@ -118,20 +124,19 @@ export default async function DashboardPage() {
                       ? 'relative order-first h-40 bg-navy sm:h-56 lg:h-auto lg:min-h-64'
                       : 'relative hidden bg-navy lg:order-first lg:block lg:min-h-64'}
                   >
-                    {primaryCover ? (
-                      <CourseCoverImage
-                        className="object-cover"
-                        cover={primaryCover}
-                        alt={primary.course.title}
-                        fill
-                        preload
-                        sizes="(max-width: 1024px) 100vw, 42vw"
-                      />
-                    ) : (
-                      <div className="absolute inset-0">
-                        <CourseArtwork title={primary.course.title} slug={primary.course.slug} />
-                      </div>
-                    )}
+                    <CourseCoverImage
+                      className="object-cover"
+                      cover={primaryCover}
+                      fallback={(
+                        <div className="absolute inset-0">
+                          <CourseArtwork title={primary.course.title} slug={primary.course.slug} />
+                        </div>
+                      )}
+                      alt={primary.course.title}
+                      fill
+                      preload
+                      sizes="(max-width: 1024px) 100vw, 42vw"
+                    />
                   </div>
                   <div className="flex min-w-0 flex-col py-5 sm:py-7">
                     <CardHeader>
