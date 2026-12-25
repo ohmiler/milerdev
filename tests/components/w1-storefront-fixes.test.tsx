@@ -463,7 +463,7 @@ describe('W1.2 storefront visual and layout fixes', () => {
         ['src/app/page.tsx', '<MobileActionBar'],
         ['src/app/sale/page.tsx', '<MobileActionBar'],
         ['src/app/courses/[slug]/page.tsx', 'renderMode="mobile-bar"'],
-        ['src/app/bundles/[slug]/page.tsx', '<MobileActionBar'],
+        ['src/app/bundles/[slug]/(detail)/page.tsx', '<MobileActionBar'],
       ] as const;
 
       for (const [path, marker] of pages) {

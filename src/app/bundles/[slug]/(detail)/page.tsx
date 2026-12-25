@@ -1,6 +1,5 @@
 import PaymentCancellationNotice from '@/components/checkout/PaymentCancellationNotice';
 import MainContent from '@/components/layout/MainContent';
-import { cache } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { CircleCheck } from 'lucide-react';
@@ -16,12 +15,13 @@ import NavigationBreadcrumbs from '@/components/layout/NavigationBreadcrumbs';
 import SectionHeader from '@/components/layout/SectionHeader';
 import { auth } from '@/lib/auth';
 import { toNavbarSession } from '@/lib/navigation-model';
-import { deriveBundleDetailFacts, getPublishedBundleDetail, readOwnedBundleCourseIds } from '@/lib/bundles/bundle-detail';
+import { deriveBundleDetailFacts, readOwnedBundleCourseIds } from '@/lib/bundles/bundle-detail';
 import { getExcerpt } from '@/lib/security/sanitize';
 import { absoluteUrl, DEFAULT_OG_IMAGE, resolveAbsoluteImageUrl, serializeJsonLd, SITE_URL } from '@/lib/content/seo';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { readBundleDetail } from './lookup';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,8 +29,6 @@ interface Props {
   searchParams?: Promise<{ payment?: string | string[] }>;
   params: Promise<{ slug: string }>;
 }
-
-const readBundleDetail = cache((slug: string) => getPublishedBundleDetail(slug));
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
