@@ -21,8 +21,8 @@ describe('About page', () => {
 
     expect(html).toContain(FOUNDER.name);
     expect(html).toContain(FOUNDER.role);
-    expect(html).toContain('190,000+');
-    expect(html).toContain('3,700+');
+    expect(html).toContain('200,000+');
+    expect(html).toContain('3,800+');
     expect(html).toContain('07-showcase');
     expect(html).toContain(`href="${FOUNDER.youtube}"`);
     expect(html).toContain(`href="${FOUNDER.facebook}"`);

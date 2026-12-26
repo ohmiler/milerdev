@@ -1,6 +1,6 @@
 # ADR 0021: Home leads with the founder on stage, the learning path, and real lessons
 
-- Status: Accepted (the owner approved the mockup on 2026-12-01 after two changes: no step numbers above the course cards, larger partner logos in two rows). Amended the same day: the owner asked for the hero on white instead of navy, and for a sponsor section after the reviews. Amended again the same day: the owner picked option A of a hero redesign (the founder facing the camera, the channel's numbers under the actions) and rewrote its title and lead.
+- Status: Accepted (the owner approved the mockup on 2026-12-01 after two changes: no step numbers above the course cards, larger partner logos in two rows). Amended the same day: the owner asked for the hero on white instead of navy, and for a sponsor section after the reviews. Amended again the same day: the owner picked option A of a hero redesign (the founder facing the camera, the channel's numbers under the actions) and rewrote its title and lead. Amended on 2026-12-26 by [ADR 0028](0028-home-polish-drawn-covers-and-fewer-words.md): the look of the hero, course cards, bundle, lesson preview, reviews and sponsor, and what the page repeats.
 - Date: 2026-12-01
 - Decision owners: MilerDev owner and engineering
 - Scope: Public Home page only

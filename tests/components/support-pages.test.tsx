@@ -11,9 +11,9 @@ const quote = String.fromCharCode(34);
 vi.mock('@/lib/auth-client', () => ({ useSession: () => ({ data: null, status: 'unauthenticated' }) }));
 
 describe('studio and support page contracts', () => {
-  it('preserves the four FAQ categories and all thirteen published answers', () => {
+  it('preserves the four FAQ categories and all fourteen published answers', () => {
     expect(FAQ_CATEGORIES).toHaveLength(4);
-    expect(FAQ_CATEGORIES.flatMap((category) => category.items)).toHaveLength(13);
+    expect(FAQ_CATEGORIES.flatMap((category) => category.items)).toHaveLength(14);
     expect(FAQ_CATEGORIES[3].items[0].a).toContain(`${quote}ลืมรหัสผ่าน${quote}`);
     expect(FAQ_CATEGORIES[3].items[2].a).toContain('milerdev.official@gmail.com');
   });
@@ -30,6 +30,8 @@ describe('studio and support page contracts', () => {
     expect(forgotPassword?.link?.href).toBe('/forgot-password');
     expect(changeEmail?.link?.href).toBe('/contact');
     expect(refund?.a).not.toContain('ไม่มีนโยบายคืนเงิน');
+    // Says the same as the terms: a paid digital course is not refunded.
+    expect(refund?.a).toContain('ขอคืนเงินไม่ได้');
 
     const html = renderToStaticMarkup(<FAQAnswer item={refund!} />);
     expect(html).toContain(`href=${quote}/terms#terms-payment${quote}`);

@@ -14,6 +14,8 @@ export const HOSTINGER_LINK_REL = 'sponsored noopener';
 export const HOSTINGER_COUPON = {
   code: 'MILERDEV',
   terms: 'ใช้ได้เมื่อเลือกระยะเวลา 12 หรือ 24 เดือน ใช้กับระยะเวลา 1 เดือนไม่ได้',
+  /** The same terms for the small card on Home. */
+  shortTerms: 'โค้ดใช้ได้เมื่อเลือก 12 หรือ 24 เดือน',
 } as const;
 
 export const HOSTINGER_DISCLOSURE =

@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 
 import PromotionCountdown from '@/components/promotion/PromotionCountdown';
-import { Badge } from '@/components/ui/badge';
 import { formatPromotionEnd, type SitePromotion } from '@/lib/courses/promotion-display';
 import { useCountdownNow } from '@/lib/hooks/use-countdown-now';
 
@@ -27,9 +26,9 @@ export default function PromotionBar({ promotion }: { promotion: SitePromotion }
     <aside aria-label="โปรโมชั่น" className="bg-navy text-navy-foreground">
       <Link
         href="/sale"
-        className="container flex flex-wrap items-center justify-center gap-x-2 gap-y-1 py-2.5 text-center text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:gap-x-3"
+        className="container flex min-h-11 flex-wrap items-center justify-center gap-x-2 gap-y-1 py-2 text-center text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:gap-x-3"
       >
-        <Badge variant="discount" className="h-auto px-2 py-0.5 text-sm font-semibold sm:px-2.5">{promotion.label}</Badge>
+        <strong className="font-semibold text-promo-inverse">{promotion.label}</strong>
         {endsAt ? <span>ถึง {formatPromotionEnd(endsAt)}</span> : null}
         {/* The countdown and the arrow wrap together, so a narrow phone never gets a line with only an arrow. */}
         <span className="inline-flex items-center gap-x-2 whitespace-nowrap sm:gap-x-3">

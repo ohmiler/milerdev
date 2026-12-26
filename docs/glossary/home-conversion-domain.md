@@ -51,7 +51,7 @@ One of the four most recently created published courses, shown only when the lea
 
 ### Studio proof
 
-Evidence that connects MilerDev Studio's teaching approach and software experience to real teaching activity. The current proof is a static three-image collage with descriptive alternative text, and an instructor card: the founder's name and role, and the YouTube channel's subscriber and video counts, rounded down from the public channel page (196K and 3.7K on 2026-10-07, shown as "กว่า 190,000" and "กว่า 3,700") so the claim stays true. Recheck the channel before changing those numbers. It is not a gallery product or testimonial.
+Evidence that connects MilerDev Studio's teaching approach and software experience to real teaching activity. The current proof is a static three-image collage with descriptive alternative text and the founder's story. The YouTube channel's subscriber and video counts stand in the hero, rounded down from the public channel page (201K and 3,875 on 2026-12-26, shown as "200,000+" and "3,800+") so the claim stays true. Recheck the channel before changing those numbers. It is not a gallery product or testimonial.
 
 ### Learner outcome proof
 
@@ -59,7 +59,7 @@ A verified review, learner project, or case study that shows a result attributab
 
 ### Canonical FAQ
 
-The shared pre-purchase answer set used by Home and the full FAQ page. Home currently admits five questions covering prerequisites, access duration, certificates, payment methods, and access after payment.
+The shared pre-purchase answer set used by Home and the full FAQ page. Home currently admits five questions covering prerequisites, why to buy when YouTube is free, access duration, payment methods, and refunds.
 
 ### Objection
 

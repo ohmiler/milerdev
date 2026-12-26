@@ -6,7 +6,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSession } from '@/lib/auth-client';
-import { BookOpen, Menu, UserRoundPlus } from 'lucide-react';
+import { BookOpen, Menu } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -73,7 +73,7 @@ export default function PublicNavigationBar({
                 >
                     <Link
                         href="/"
-                        className="group flex shrink-0 items-center gap-2.5 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                        className="group flex min-h-11 shrink-0 items-center gap-2.5 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                         aria-label="MilerDev หน้าแรก"
                         aria-current={pathname === '/' ? 'page' : undefined}
                     >
@@ -92,11 +92,11 @@ export default function PublicNavigationBar({
                         </span>
                     </Link>
 
-                    <div className="hidden flex-1 flex-wrap items-center justify-center gap-1 lg:flex">
+                    <div className="ml-auto hidden flex-wrap items-center gap-1 lg:flex">
                         {NAV_LINKS.map((destination) => {
                             const state = getNavigationState(pathname, destination);
                             return (
-                                <Button key={destination.href} asChild variant="navigation" size="sm">
+                                <Button key={destination.href} asChild variant="navigation" size="sm" className="h-11 text-base font-medium text-foreground">
                                     <Link href={destination.href} aria-current={state.ariaCurrent}>
                                         {destination.label}
                                     </Link>
@@ -105,7 +105,7 @@ export default function PublicNavigationBar({
                         })}
                     </div>
 
-                    <div className="ml-auto hidden items-center gap-2 lg:flex">
+                    <div className="hidden items-center gap-2 lg:flex">
                         {status === 'loading' ? (
                             <div role="status" className="flex items-center gap-2" aria-label="กำลังโหลดข้อมูลผู้ใช้">
                                 <Skeleton className="h-11 w-24 rounded-xl" />
@@ -130,14 +130,11 @@ export default function PublicNavigationBar({
                             <ReloadAccountButton onReload={() => void sessionResult.update()} />
                         ) : (
                             <>
-                                <Button asChild variant="ghost">
+                                <Button asChild variant="ghost" className="px-4 text-base font-medium">
                                     <Link href={LOGIN_NAVIGATION.href}>{LOGIN_NAVIGATION.label}</Link>
                                 </Button>
-                                <Button asChild variant="ink">
-                                    <Link href={REGISTER_NAVIGATION.href}>
-                                        <UserRoundPlus data-icon="inline-start" aria-hidden="true" />
-                                        {REGISTER_NAVIGATION.label}
-                                    </Link>
+                                <Button asChild variant="ink" className="text-base">
+                                    <Link href={REGISTER_NAVIGATION.href}>{REGISTER_NAVIGATION.label}</Link>
                                 </Button>
                             </>
                         )}

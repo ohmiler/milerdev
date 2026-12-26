@@ -13,14 +13,14 @@ export const metadata: Metadata = {
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRight, Check, PlayCircle } from 'lucide-react';
+import { PlayCircle } from 'lucide-react';
 import { and, avg, count, desc, eq, sql } from 'drizzle-orm';
 
 import { HOME_FAQ_ITEMS } from '@/app/faq/faq-data';
 import { YouTubeIcon } from '@/components/content/SocialIcons';
-import CourseCard from '@/components/course/CourseCard';
 import HomeBundleOffer from '@/components/home/HomeBundleOffer';
 import HomeContinueLearningSlot, { HomeContinueLearningProvider } from '@/components/home/HomeContinueLearningSlot';
+import HomeCourseCard from '@/components/home/HomeCourseCard';
 import HomeCourseRow from '@/components/home/HomeCourseRow';
 import HomeFAQ from '@/components/home/HomeFAQ';
 import HomeHeroActions, { HOME_HERO_ACTIONS_ID } from '@/components/home/HomeHeroActions';
@@ -33,7 +33,6 @@ import Footer from '@/components/layout/Footer';
 import MobileActionBar from '@/components/layout/MobileActionBar';
 import Navbar from '@/components/layout/Navbar';
 import SectionHeader from '@/components/layout/SectionHeader';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Empty,
@@ -46,7 +45,8 @@ import { HOME_HERO_PHOTO } from '@/lib/content/founder';
 import { db } from '@/lib/db';
 import { courses, courseTags, lessons, reviews, tags, users } from '@/lib/db/schema';
 import { deriveCourseDecisionFacts } from '@/lib/commerce/course-decision-facts';
-import { describePathStep, planHomeCourses } from '@/lib/home/course-plan';
+import { describePathOrder, planHomeCourses } from '@/lib/home/course-plan';
+import { pickFeaturedLesson } from '@/lib/home/course-showcase';
 import { getPublishedHomeFreePreviewLessons, selectHomeFreeLessonPreview } from '@/lib/home/free-lesson';
 import { pickHomeBundle } from '@/lib/home/bundle-offer';
 import { describeHomeCatalog } from '@/lib/home/catalog-facts';
@@ -60,12 +60,12 @@ import { cn } from '@/lib/utils';
 
 // The catalog is small; this cap only guards against an unexpectedly large one.
 const PUBLISHED_COURSE_LIMIT = 24;
-// A path card shows at most two of the course's own learning outcomes.
+// A card shows at most two of a course's own learning outcomes when Home has no sentence for it.
 const CARD_OUTCOMES = 2;
 
 function FinalCtaFreeLessonButton({ href }: { href: string }) {
   return (
-    <Button asChild size="lg" variant="inverseOutline">
+    <Button asChild size="hero" variant="inverseOutline">
       <Link href={href}>
         <PlayCircle data-icon="inline-start" aria-hidden="true" />
         ดูบทเรียนแรกฟรี
@@ -186,9 +186,9 @@ async function getPublishedCourses() {
 }
 
 const PATH_GRID_COLUMNS: Record<number, string> = {
-  2: 'lg:grid-cols-2',
-  3: 'lg:grid-cols-3',
-  4: 'lg:grid-cols-2',
+  2: 'md:grid-cols-2',
+  3: 'md:grid-cols-3',
+  4: 'md:grid-cols-2',
 };
 
 export default async function HomePage() {
@@ -233,6 +233,7 @@ export default async function HomePage() {
     freePreviewLessons,
   );
   const firstFreeLessonHref = lessonPreview?.lessons[0]?.href ?? null;
+  const featuredLessonHref = lessonPreview ? pickFeaturedLesson(lessonPreview.lessons).href : null;
   const firstFreeLessonByCourse = new Map<string, string>();
   for (const row of freePreviewLessons) {
     if (!firstFreeLessonByCourse.has(row.courseId)) {
@@ -241,7 +242,9 @@ export default async function HomePage() {
   }
   // Courses outside the path that the bundle on offer already holds are shown there instead.
   const bundledSlugs = new Set(bundleOffer?.decisionFacts.courses.map((course) => course.slug) ?? []);
+  const cardCourses = coursePlan.mode === 'path' ? coursePlan.steps : coursePlan.courses;
   const extras = coursePlan.mode === 'path' ? coursePlan.extras.filter((course) => !bundledSlugs.has(course.slug)) : [];
+  const everyCardHasFreeLesson = cardCourses.every((course) => firstFreeLessonByCourse.has(course.id));
   const promotionLine = promotion
     ? `${promotion.label}${promotion.endsAt ? ` ถึง ${formatPromotionEnd(promotion.endsAt)}` : ''}`
     : null;
@@ -252,45 +255,47 @@ export default async function HomePage() {
 
       <MainContent className="overflow-x-clip bg-background text-foreground">
         <HomeContinueLearningProvider>
-        {/* ADR 0021: the founder facing the camera beside the offer on white, still, with the channel's numbers. */}
+        {/* ADR 0021, 0028: the founder facing the camera beside the offer on white, still, with the channel's numbers. */}
         <section
           data-home-section="hero"
-          className="border-b bg-background text-foreground [background-image:radial-gradient(ellipse_at_80%_0%,color-mix(in_srgb,var(--color-accent-soft)_70%,transparent),transparent_55%)]"
+          className="bg-background text-foreground"
           aria-labelledby="home-hero-title"
         >
-          <div className="container grid items-center gap-5 py-4 max-[360px]:gap-3.5 max-[360px]:py-3 sm:gap-8 sm:py-10 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-16 lg:py-14 xl:grid-cols-[minmax(0,1fr)_30rem] xl:gap-22">
-            <div className="relative aspect-[11/6] overflow-hidden rounded-2xl bg-muted shadow-[var(--academy-shadow-card)] ring-1 ring-border/70 max-[360px]:aspect-[2/1] sm:aspect-[2/1] lg:order-last lg:aspect-[24/29] lg:rounded-3xl">
+          <div className="container grid items-center gap-4.5 pt-4 pb-9 md:grid-cols-[minmax(0,1fr)_40%] md:gap-8 md:pt-6 md:pb-13 xl:grid-cols-[minmax(0,1fr)_31.25rem] xl:gap-16 xl:pb-15">
+            {/* The cut-out stands on the panel's bottom edge: head and shoulders on a phone, to the waist beside the text. */}
+            <div className="relative h-59 overflow-hidden rounded-3xl bg-portrait md:order-last md:h-110 xl:h-145">
               <Image
                 src={HOME_HERO_PHOTO.src}
                 alt={HOME_HERO_PHOTO.alt}
-                fill
+                width={HOME_HERO_PHOTO.width}
+                height={HOME_HERO_PHOTO.height}
                 preload
                 fetchPriority="high"
-                sizes="(min-width: 1280px) 30rem, (min-width: 1024px) 26rem, 100vw"
-                className="object-cover object-[50%_14%] lg:object-[50%_24%]"
+                sizes="(min-width: 1280px) 492px, (min-width: 768px) 374px, 290px"
+                className="absolute -bottom-31 left-1/2 h-auto w-72.5 max-w-none -translate-x-1/2 md:-bottom-6.5 md:w-93.5 xl:w-123"
               />
             </div>
-            <div className="flex min-w-0 flex-col items-start gap-3.5 sm:gap-4 lg:gap-6">
-              <p className="flex items-center gap-2.5 text-sm font-medium text-muted-foreground">
-                <span className="text-destructive"><YouTubeIcon /></span>
-                จารย์โอม · ช่อง YouTube MilerDev
+            <div className="flex min-w-0 flex-col items-start">
+              <p className="mb-1 flex items-center gap-2.5 font-medium text-muted-foreground md:mb-2.5">
+                <span className="text-destructive [&_svg]:size-5"><YouTubeIcon /></span>
+                จารย์โอม ช่อง YouTube MilerDev
               </p>
               {/* Each line is a phrase that never breaks mid-way: Thai has no spaces between words to wrap on.
                   On the narrowest phones the first line keeps "เรียนเขียนโค้ด" intact and only wraps before "& AI". */}
               <h1 id="home-hero-title" className="text-hero font-bold">
-                <span className="block lg:whitespace-nowrap">
+                <span className="block md:whitespace-nowrap">
                   <span className="whitespace-nowrap">เรียนเขียนโค้ด</span>{' '}
                   <span className="whitespace-nowrap">&amp;&nbsp;AI</span>
                 </span>{' '}
                 <span className="block text-link">กับจารย์โอม</span>
               </h1>
-              <p className="max-w-xl text-lead text-pretty text-muted-foreground">
+              <p className="mt-2 max-w-xl text-lead text-pretty text-muted-foreground md:mt-4.5 xl:text-xl xl:leading-9">
                 คอร์สเรียนที่จะพาคุณเรียนรู้จากพื้นฐานทีละขั้น เข้าใจหลักการ จนถึงสามารถเอาไปต่อยอดใช้งานได้จริง
               </p>
 
               <HomeHeroActions
                 forVisitor={true}
-                freeLessonHref={firstFreeLessonHref}
+                freeLessonHref={featuredLessonHref}
                 onSale={promotion !== null}
                 rating={reviewSummary}
               />
@@ -306,23 +311,22 @@ export default async function HomePage() {
         <section
           id="home-courses"
           data-home-section="courses"
-          className="border-b bg-muted py-16 sm:py-20 lg:py-24"
+          className="bg-muted py-16 sm:py-20 lg:py-24"
           aria-labelledby="home-courses-title"
         >
           <div className="container">
             <SectionHeader
               id="home-courses-title"
-              eyebrow={coursePlan.mode === 'path' ? `เส้นทางเรียน ${coursePlan.steps.length} ขั้น` : 'คอร์สล่าสุดจาก MilerDev'}
+              size="section"
               title={coursePlan.mode === 'path' ? 'ยังไม่มีพื้นฐาน เริ่มตามลำดับนี้' : 'เลือกจากเนื้อหา ราคา และบททดลองจริง'}
               description={coursePlan.mode === 'path'
-                ? 'เรียงจากพื้นฐานไปสู่งานจริง ทุกขั้นมีบทเรียนทดลองให้ดูฟรีก่อนซื้อ'
+                ? everyCardHasFreeLesson
+                  ? 'เรียงจากพื้นฐานไปสู่งานจริง ทุกคอร์สมีบทเรียนให้ดูฟรีก่อนซื้อ'
+                  : 'เรียงจากพื้นฐานไปสู่งานจริง'
                 : undefined}
               action={coursePlan.publishedCount > 0 ? (
-                <Button asChild variant="outline">
-                  <Link href="/courses">
-                    ดูคอร์สทั้งหมด {coursePlan.publishedCount} คอร์ส
-                    <ArrowRight data-icon="inline-end" aria-hidden="true" />
-                  </Link>
+                <Button asChild variant="link" className="px-0 text-base">
+                  <Link href="/courses">ดูคอร์สทั้งหมด {coursePlan.publishedCount} คอร์ส</Link>
                 </Button>
               ) : undefined}
             />
@@ -330,14 +334,13 @@ export default async function HomePage() {
             {coursePlan.mode === 'path' ? (
               <ol
                 data-count={coursePlan.steps.length}
-                className={cn('mt-10 grid gap-5 sm:grid-cols-2', PATH_GRID_COLUMNS[Math.min(coursePlan.steps.length, 4)])}
+                className={cn('mt-6 grid gap-4 sm:mt-9 xl:gap-6.5', PATH_GRID_COLUMNS[Math.min(coursePlan.steps.length, 4)])}
               >
                 {coursePlan.steps.map((course, index) => {
                   const freeLessonId = firstFreeLessonByCourse.get(course.id);
                   return (
                     <li key={course.id}>
-                      <CourseCard
-                        id={course.id}
+                      <HomeCourseCard
                         title={course.title}
                         slug={course.slug}
                         description={course.description}
@@ -345,7 +348,7 @@ export default async function HomePage() {
                         decisionFacts={course.decisionFacts}
                         tags={course.tags}
                         outcomes={course.outcomes}
-                        eyebrow={describePathStep(index, index > 0 ? coursePlan.steps[index - 1].title : null)}
+                        eyebrow={describePathOrder(index > 0 ? coursePlan.steps[index - 1].title : null)}
                         freeLessonHref={freeLessonId ? `/courses/${course.slug}/learn/${freeLessonId}` : null}
                       />
                     </li>
@@ -355,14 +358,13 @@ export default async function HomePage() {
             ) : coursePlan.courses.length > 0 ? (
               <ul
                 data-count={coursePlan.courses.length}
-                className={cn('mt-10 grid gap-5 sm:grid-cols-2', PATH_GRID_COLUMNS[Math.max(2, coursePlan.courses.length)])}
+                className={cn('mt-6 grid gap-4 sm:mt-9 xl:gap-6.5', PATH_GRID_COLUMNS[Math.min(Math.max(2, coursePlan.courses.length), 4)])}
               >
                 {coursePlan.courses.map((course) => {
                   const freeLessonId = firstFreeLessonByCourse.get(course.id);
                   return (
                     <li key={course.id}>
-                      <CourseCard
-                        id={course.id}
+                      <HomeCourseCard
                         title={course.title}
                         slug={course.slug}
                         description={course.description}
@@ -393,11 +395,12 @@ export default async function HomePage() {
             )}
 
             {bundleOffer ? (
-              <div className="mt-10">
+              <div className="mt-4 xl:mt-6.5">
                 <HomeBundleOffer
                   bundle={bundleOffer}
                   covers={new Map(publishedCourses.map((course) => [course.slug, course.thumbnailUrl]))}
                   coversEveryCourse={bundleOffer.decisionFacts.evidence.courseCount >= coursePlan.publishedCount}
+                  shownSlugs={new Set(cardCourses.map((course) => course.slug))}
                 />
               </div>
             ) : null}
@@ -424,7 +427,7 @@ export default async function HomePage() {
 
         {lessonPreview ? <HomeLessonPreview preview={lessonPreview} /> : null}
 
-        <StudioProofSection rating={reviewSummary} />
+        <StudioProofSection />
 
         {reviews.length > 0 ? <HomeReviews reviews={reviews} summary={reviewSummary} /> : null}
 
@@ -435,52 +438,29 @@ export default async function HomePage() {
           className="bg-muted py-16 sm:py-20 lg:py-24"
           aria-labelledby="home-faq-title"
         >
-          <div className="container grid items-start gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-12">
+          <div className="container grid items-start gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-14">
             <div className="min-w-0">
               <SectionHeader
                 id="home-faq-title"
-                eyebrow="ก่อนเริ่มเรียน"
+                size="section"
                 title="คำถามที่คนถามบ่อย"
               />
-              <div className="mt-7"><HomeFAQ items={HOME_FAQ_ITEMS} /></div>
-              <Button asChild variant="link" className="mt-4 px-0">
-                <Link href="/faq">
-                  ดูคำถามทั้งหมด
-                  <ArrowRight data-icon="inline-end" aria-hidden="true" />
-                </Link>
-              </Button>
+              <div className="mt-2 sm:mt-5"><HomeFAQ items={HOME_FAQ_ITEMS} /></div>
             </div>
 
-            <div className="flex flex-col items-start gap-6 rounded-2xl bg-navy px-6 py-9 text-navy-foreground shadow-[var(--academy-shadow-card)] [background-image:radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--color-accent)_18%,transparent),transparent_60%)] sm:px-9 sm:py-11 lg:sticky lg:top-24">
-              {promotionLine ? <Badge variant="discount">{promotionLine}</Badge> : null}
+            <div className="flex flex-col items-start gap-6.5 rounded-2xl bg-navy px-6 py-8 text-navy-foreground sm:rounded-3xl sm:px-11 sm:py-11 lg:sticky lg:top-24">
               <SectionHeader
                 id="home-final-cta-title"
+                size="panel"
                 tone="inverse"
                 title="เริ่มจากบทแรกวันนี้"
                 description={bundleOffer
                   ? `ดูบทเรียนฟรีก่อน แล้วค่อยเลือกคอร์สแรก หรือเรียนครบทั้งเส้นทางในราคา ${bundleOffer.decisionFacts.price.bundleFormatted}`
                   : 'ดูบทเรียนฟรีก่อน แล้วค่อยเลือกคอร์สแรกที่ใช่'}
               />
-              <ul className="grid w-full gap-2.5 border-y border-navy-border py-5 text-sm text-navy-muted-foreground">
-                <li className="flex items-center gap-2.5">
-                  <Check className="size-4 shrink-0 text-link-inverse" aria-hidden="true" />
-                  ดูบทเรียนทดลองฟรีก่อนตัดสินใจ
-                </li>
-                <li className="flex items-center gap-2.5">
-                  <Check className="size-4 shrink-0 text-link-inverse" aria-hidden="true" />
-                  ชำระครั้งเดียว เรียนทบทวนได้ตลอดชีพ
-                </li>
-                <li className="flex items-center gap-2.5">
-                  <Check className="size-4 shrink-0 text-link-inverse" aria-hidden="true" />
-                  ออกใบรับรองที่ตรวจสอบได้เมื่อเรียนจบ
-                </li>
-              </ul>
-              <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-                <Button asChild size="lg" variant="hero">
-                  <Link href="/courses">
-                    {promotion ? 'ดูคอร์สลดราคา' : 'ดูคอร์สทั้งหมด'}
-                    <ArrowRight data-icon="inline-end" aria-hidden="true" />
-                  </Link>
+              <div className="grid w-full gap-3">
+                <Button asChild size="hero" variant="hero">
+                  <Link href="/courses">{promotion ? 'ดูคอร์สลดราคา' : 'ดูคอร์สทั้งหมด'}</Link>
                 </Button>
                 {firstFreeLessonHref ? (
                   <FinalCtaFreeLessonButton href={firstFreeLessonHref} />

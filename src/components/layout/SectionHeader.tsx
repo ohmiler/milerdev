@@ -2,6 +2,17 @@ import { Fragment, type ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
 
+/**
+ * `default` everywhere; Home sets its sections one step larger and bold, with `panel` for a heading inside a
+ * navy panel and `card` for the small sponsor card (ADR 0028).
+ */
+const HEADING_SIZE = {
+  default: 'text-h2 font-semibold',
+  section: 'text-section font-bold',
+  panel: 'text-h2 font-bold',
+  card: 'text-2xl leading-snug font-bold sm:text-3xl sm:leading-snug',
+} as const;
+
 interface SectionHeaderProps {
   /** The heading's id, for the section's aria-labelledby. */
   id: string;
@@ -12,6 +23,7 @@ interface SectionHeaderProps {
   action?: ReactNode;
   /** `inverse` on navy surfaces. */
   tone?: 'default' | 'inverse';
+  size?: keyof typeof HEADING_SIZE;
   className?: string;
 }
 
@@ -29,7 +41,7 @@ function keepPhrasesWhole(title: ReactNode): ReactNode {
   ));
 }
 
-/** The heading block of a public page section: one size, one rhythm, on every page that uses it. */
+/** The heading block of a public page section: one set of sizes, one rhythm, on every page that uses it. */
 export default function SectionHeader({
   id,
   title,
@@ -37,6 +49,7 @@ export default function SectionHeader({
   description,
   action,
   tone = 'default',
+  size = 'default',
   className,
 }: SectionHeaderProps) {
   const inverse = tone === 'inverse';
@@ -46,18 +59,18 @@ export default function SectionHeader({
       data-section-header=""
       className={cn('flex flex-col gap-5', action && 'sm:flex-row sm:items-end sm:justify-between', className)}
     >
-      <div className="max-w-2xl">
+      <div className={size === 'section' ? 'max-w-3xl' : 'max-w-2xl'}>
         {eyebrow ? (
           <p className={cn('flex items-center gap-2 text-sm font-semibold', inverse ? 'text-link-inverse' : 'text-link')}>
             {eyebrow}
           </p>
         ) : null}
         {/* scroll-mt keeps a heading clear of the sticky navbar when a link jumps to it. */}
-        <h2 id={id} className={cn('scroll-mt-24 text-h2 font-semibold text-balance', eyebrow && 'mt-3')}>
+        <h2 id={id} className={cn('scroll-mt-24 text-balance', HEADING_SIZE[size], eyebrow && (size === 'card' ? 'mt-1' : 'mt-3'))}>
           {keepPhrasesWhole(title)}
         </h2>
         {description ? (
-          <p className={cn('mt-3 text-pretty leading-8', inverse ? 'text-background/75' : 'text-muted-foreground')}>
+          <p className={cn('mt-3 text-pretty leading-8', size !== 'default' && 'sm:text-lg sm:leading-8', inverse ? 'text-background/75' : 'text-muted-foreground')}>
             {description}
           </p>
         ) : null}

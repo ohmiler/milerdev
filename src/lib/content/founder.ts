@@ -5,12 +5,12 @@ import { FACEBOOK_PAGE_URL } from '@/lib/content/contact';
 export const FOUNDER = {
   name: 'ปฏิภาณ เพ็งเภา',
   role: 'ผู้ก่อตั้งและผู้สอน MilerDev',
-  // From the public YouTube channel on 2026-10-07: 196K subscribers and 3.7K videos. Rounded down
+  // From the public YouTube channel on 2026-12-26: 201K subscribers and 3,875 videos. Rounded down
   // so the claim stays true as the channel grows; recheck the channel before changing the numbers.
-  bio: 'สอนเขียนโปรแกรมภาษาไทยผ่านช่อง YouTube MilerDev ที่มีผู้ติดตามกว่า 190,000 คน และวิดีโอกว่า 3,700 คลิป คอร์สใน MilerDev คือการจัดลำดับความรู้เหล่านั้นให้เรียนต่อเนื่องจนสร้างงานได้จริง',
+  bio: 'สอนเขียนโปรแกรมภาษาไทยผ่านช่อง YouTube MilerDev ที่มีผู้ติดตามกว่า 200,000 คน และวิดีโอกว่า 3,800 คลิป คอร์สใน MilerDev คือการจัดลำดับความรู้เหล่านั้นให้เรียนต่อเนื่องจนสร้างงานได้จริง',
   channelStats: [
-    { label: 'ผู้ติดตามบน YouTube', value: '190,000+' },
-    { label: 'คลิปสอนบน YouTube', value: '3,700+' },
+    { label: 'ผู้ติดตามบน YouTube', value: '200,000+' },
+    { label: 'คลิปสอนบน YouTube', value: '3,800+' },
   ],
   photo: '/showcase/07-showcase-1024x768.webp',
   youtube: 'https://www.youtube.com/@MilerDev',
@@ -36,11 +36,14 @@ export const STUDIO_PHOTOS = [
   },
 ] as const;
 
-// Home (ADR 0021): the founder facing the camera fills the hero, the way channel viewers know him; the
-// instructor section shows a talk, a workshop and the studio. Each photo appears once on the page.
+// Home (ADR 0028): the founder facing the camera, the way channel viewers know him, cut out of the studio
+// photo (`FOUNDER.photo`) to stand on a plain panel; the instructor section shows a workshop, a panel talk
+// and the studio. Each photo appears once on the page.
 export const HOME_HERO_PHOTO = {
-  src: FOUNDER.photo,
-  alt: `${FOUNDER.name} ผู้สอนของ MilerDev ในสตูดิโอ`,
+  src: '/images/home/founder-cutout.webp',
+  alt: `จารย์โอม ${FOUNDER.name} ผู้สอนของ MilerDev`,
+  width: 1200,
+  height: 1432,
 } as const;
 
 // The founder on stage, beside the instructor's story on a course page.
@@ -51,12 +54,12 @@ export const FOUNDER_STAGE_PHOTO = {
 
 export const HOME_INSTRUCTOR_PHOTOS = [
   {
-    src: '/showcase/03-showcase-1024x768.webp',
-    alt: `${FOUNDER.name} ร่วมเวทีเสวนาในงาน National Coding Day 2023`,
+    src: '/showcase/02-showcase-1024x768.webp',
+    alt: 'จารย์โอมสอนในเวิร์กช็อปที่มีผู้เรียนนั่งล้อมวง',
   },
   {
-    src: '/showcase/02-showcase-1024x768.webp',
-    alt: 'ผู้เรียนฟังการบรรยายในเวิร์กช็อปการเขียนโปรแกรมของ MilerDev',
+    src: '/showcase/03-showcase-1024x768.webp',
+    alt: `${FOUNDER.name} ร่วมเวทีเสวนาในงาน National Coding Day 2023`,
   },
   {
     src: '/showcase/09-showcase-1024x768.webp',

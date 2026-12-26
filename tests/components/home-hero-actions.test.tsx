@@ -19,27 +19,27 @@ describe('Home hero actions', () => {
     render(<HomeHeroActions forVisitor freeLessonHref={FREE_LESSON} />);
 
     expect(screen.getByRole('link', { name: 'ดูคอร์สทั้งหมด' }).getAttribute('data-variant')).toBe('hero');
-    expect(screen.getByRole('link', { name: 'ดูบทเรียนแรกฟรี' }).getAttribute('href')).toBe(FREE_LESSON);
+    expect(screen.getByRole('link', { name: 'ดูบทเรียนจริงฟรี' }).getAttribute('href')).toBe(FREE_LESSON);
   });
 
   it('shows the channel numbers, then the verified rating when there is one', () => {
     const { rerender } = render(<HomeHeroActions forVisitor freeLessonHref={FREE_LESSON} rating={{ averageRating: 5, reviewCount: 13 }} />);
 
     expect(stats()).toEqual([
-      { label: 'ผู้ติดตามบน YouTube', value: '190,000+' },
-      { label: 'คลิปสอนบน YouTube', value: '3,700+' },
+      { label: 'ผู้ติดตามบน YouTube', value: '200,000+' },
+      { label: 'คลิปสอนบน YouTube', value: '3,800+' },
       { label: 'จาก 13 รีวิวที่ยืนยันแล้ว', value: '5.0' },
     ]);
 
     rerender(<HomeHeroActions forVisitor freeLessonHref={FREE_LESSON} rating={null} />);
-    expect(stats().map((stat) => stat.value)).toEqual(['190,000+', '3,700+']);
+    expect(stats().map((stat) => stat.value)).toEqual(['200,000+', '3,800+']);
     expect(screen.queryByText(/รีวิวที่ยืนยันแล้ว/)).toBeNull();
   });
 
   it('offers no free lesson when there is none to open', () => {
     render(<HomeHeroActions forVisitor freeLessonHref={null} />);
 
-    expect(screen.queryByRole('link', { name: 'ดูบทเรียนแรกฟรี' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'ดูบทเรียนจริงฟรี' })).toBeNull();
     expect(stats()).toHaveLength(2);
   });
 
@@ -47,7 +47,7 @@ describe('Home hero actions', () => {
     render(<HomeHeroActions forVisitor={false} freeLessonHref={null} rating={{ averageRating: 5, reviewCount: 13 }} />);
 
     expect(screen.getByRole('link', { name: 'ดูคอร์สทั้งหมด' }).getAttribute('data-variant')).toBe('heroOutline');
-    expect(screen.queryByRole('link', { name: 'ดูบทเรียนแรกฟรี' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'ดูบทเรียนจริงฟรี' })).toBeNull();
     expect(stats()).toEqual([]);
   });
 
@@ -63,6 +63,6 @@ describe('Home hero actions', () => {
 
     const group = document.getElementById(HOME_HERO_ACTIONS_ID);
     expect(group?.contains(screen.getByRole('link', { name: 'ดูคอร์สลดราคา' }))).toBe(true);
-    expect(group?.contains(screen.getByRole('link', { name: 'ดูบทเรียนแรกฟรี' }))).toBe(true);
+    expect(group?.contains(screen.getByRole('link', { name: 'ดูบทเรียนจริงฟรี' }))).toBe(true);
   });
 });

@@ -76,7 +76,7 @@ describe('course page instructor and questions', () => {
     render(<FounderInstructorCard />);
 
     expect(screen.getByRole('heading', { level: 3, name: 'ปฏิภาณ เพ็งเภา (จารย์โอม)' })).toBeTruthy();
-    expect(screen.getByText('190,000+')).toBeTruthy();
+    expect(screen.getByText('200,000+')).toBeTruthy();
     const channel = screen.getByRole('link', { name: 'ช่อง YouTube' });
     expect(channel.getAttribute('target')).toBe('_blank');
     expect(channel.getAttribute('rel')).toBe('noopener noreferrer');

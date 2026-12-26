@@ -14,7 +14,6 @@ import CourseDetailClient, {
 import CourseLessonList from '@/components/course/CourseLessonList';
 import CourseReviews from '@/components/course/CourseReviews';
 import CourseSectionNav from '@/components/course/CourseSectionNav';
-import StudioProofSection from '@/components/home/StudioProofSection';
 import MobileActionBar from '@/components/layout/MobileActionBar';
 import SaleHero from '@/components/sale/SaleHero';
 import SalePack from '@/components/sale/SalePack';
@@ -476,23 +475,7 @@ describe('W1.2 storefront visual and layout fixes', () => {
     });
   });
 
-  describe('StudioProofSection and SaleProof mobile stat grid responsiveness', () => {
-    it('uses grid-cols-2 sm:grid-cols-3 with balanced 3rd-item span in StudioProofSection', () => {
-      const { container } = render(
-        <StudioProofSection rating={{ averageRating: 4.9, reviewCount: 24 }} />,
-      );
-
-      const dl = container.querySelector('dl') as HTMLElement;
-      expect(dl.className).toContain('grid-cols-2');
-      expect(dl.className).toContain('sm:grid-cols-3');
-      expect(dl.className).not.toMatch(/(?:^|\s)grid-cols-3(?:\s|$)/);
-
-      const statItems = Array.from(dl.children) as HTMLElement[];
-      expect(statItems).toHaveLength(3);
-      expect(statItems[2].className).toContain('col-span-2');
-      expect(statItems[2].className).toContain('sm:col-span-1');
-    });
-
+  describe('SaleProof mobile stat grid responsiveness', () => {
     it('uses grid-cols-2 sm:grid-cols-3 with balanced 3rd-item span in SaleProof', () => {
       const { container } = render(
         <SaleProof reviews={[]} rating={{ averageRating: 4.9, reviewCount: 24 }} />,
