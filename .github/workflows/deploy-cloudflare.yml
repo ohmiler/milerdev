@@ -49,10 +49,23 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
+      # Checkout shows these bank details when it has no PromptPay QR. They are compiled into the browser
+      # bundle, so they are public and a Worker secret cannot supply them: set them as variables on the
+      # `production` environment. A partial set stops here, because the page would show a default bank name.
       - name: Build Cloudflare Workers bundle
-        run: npm run build:vinext
+        run: |
+          if [ -z "${NEXT_PUBLIC_BANK_NAME}${NEXT_PUBLIC_BANK_ACCOUNT}${NEXT_PUBLIC_BANK_ACCOUNT_NAME}" ]; then
+            echo "::warning::NEXT_PUBLIC_BANK_* variables are not set, so checkout has no bank account to show without a PromptPay QR."
+          elif [ -z "${NEXT_PUBLIC_BANK_NAME}" ] || [ -z "${NEXT_PUBLIC_BANK_ACCOUNT}" ] || [ -z "${NEXT_PUBLIC_BANK_ACCOUNT_NAME}" ]; then
+            echo "::error::Set all of NEXT_PUBLIC_BANK_NAME, NEXT_PUBLIC_BANK_ACCOUNT and NEXT_PUBLIC_BANK_ACCOUNT_NAME, or none of them."
+            exit 1
+          fi
+          npm run build:vinext
         env:
           NEXT_PUBLIC_APP_URL: https://milerdev.com
+          NEXT_PUBLIC_BANK_NAME: ${{ vars.NEXT_PUBLIC_BANK_NAME }}
+          NEXT_PUBLIC_BANK_ACCOUNT: ${{ vars.NEXT_PUBLIC_BANK_ACCOUNT }}
+          NEXT_PUBLIC_BANK_ACCOUNT_NAME: ${{ vars.NEXT_PUBLIC_BANK_ACCOUNT_NAME }}
 
       - name: Apply Cloudflare D1 migrations
         run: npx cf d1 migrations apply 3f932444-6b5e-4fe4-b7a0-a0a36c96327b --dir drizzle-d1
