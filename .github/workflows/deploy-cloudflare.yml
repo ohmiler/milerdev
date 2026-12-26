@@ -60,8 +60,10 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
+      # Upload the bundle built before the migrations. Without --skip-build the CLI builds again here,
+      # so a build failure could leave the new schema behind the old code.
       - name: Deploy Cloudflare Worker
-        run: npm run deploy:vinext
+        run: npm run deploy:vinext -- --skip-build
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
