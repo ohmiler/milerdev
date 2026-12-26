@@ -8,10 +8,10 @@ describe('Home FAQ', () => {
   it('reuses the five canonical pre-purchase answers', () => {
     expect(HOME_FAQ_ITEMS.map((item) => item.q)).toEqual([
       'ต้องมีพื้นฐานการเขียนโปรแกรมก่อนไหม?',
+      'YouTube ดูฟรีอยู่แล้ว ทำไมต้องซื้อคอร์ส?',
       'เรียนได้ตลอดชีพหรือมีกำหนดเวลา?',
-      'มีใบรับรอง (Certificate) ให้ไหม?',
       'ชำระเงินได้ช่องทางไหนบ้าง?',
-      'ชำระเงินแล้วได้เรียนเลยไหม?',
+      'ขอคืนเงินได้ไหม?',
     ]);
 
     const markup = renderToStaticMarkup(<HomeFAQ items={HOME_FAQ_ITEMS} />);

@@ -16,7 +16,8 @@ describe('Home sponsor section', () => {
     expect(within(section).getByText('สปอนเซอร์ · Hostinger')).toBeTruthy();
     expect(within(section).getByText(/ค่าคอมมิชชัน/)).toBeTruthy();
     expect(within(section).getByText(HOSTINGER_COUPON.code)).toBeTruthy();
-    expect(within(section).getByText(HOSTINGER_COUPON.terms)).toBeTruthy();
+    expect(within(section).getByText(new RegExp(HOSTINGER_COUPON.shortTerms))).toBeTruthy();
+    expect(within(section).getByRole('button', { name: 'คัดลอกโค้ด' })).toBeTruthy();
     expect(within(section).getByRole('link', { name: 'ดูบริการที่แนะนำ' }).getAttribute('href')).toBe('/hostinger');
     // The sponsor page carries the full disclosure, so Home does not link to Hostinger directly.
     expect(section.querySelector(`a[href="${HOSTINGER_AFFILIATE_URL}"]`)).toBeNull();

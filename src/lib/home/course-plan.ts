@@ -46,7 +46,12 @@ export function planHomeCourses<T extends { slug: string }>(
   };
 }
 
+/** "ต่อจาก JavaScript Mastery" — the order in words above Home's cards, without a number (ADR 0021). */
+export function describePathOrder(previousTitle: string | null): string {
+  return previousTitle ? `ต่อจาก ${previousTitle}` : 'เริ่มที่นี่';
+}
+
 /** "ขั้นที่ 2 · ต่อจาก JavaScript Mastery" — the label above each step's card. */
 export function describePathStep(index: number, previousTitle: string | null): string {
-  return previousTitle ? `ขั้นที่ ${index + 1} · ต่อจาก ${previousTitle}` : `ขั้นที่ ${index + 1} · เริ่มที่นี่`;
+  return `ขั้นที่ ${index + 1} · ${describePathOrder(previousTitle)}`;
 }

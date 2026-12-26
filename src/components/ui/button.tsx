@@ -15,6 +15,8 @@ const buttonVariants = cva(
           "bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.18),var(--home-hero-cta-shadow)] hover:bg-[var(--color-primary-hover,var(--color-accent-hover))] hover:shadow-[var(--home-hero-cta-shadow-hover)] active:bg-primary-pressed",
         heroOutline:
           "border-border bg-card text-foreground shadow-[var(--shadow-sm)] hover:border-primary/35 hover:bg-muted hover:text-foreground",
+        inverse:
+          "bg-navy-foreground text-navy hover:bg-navy-foreground/90 active:bg-navy-foreground/85 focus-visible:ring-link-inverse focus-visible:ring-offset-navy",
         inverseOutline:
           "border-navy-border bg-transparent text-navy-foreground hover:border-navy-foreground/65 hover:bg-navy-foreground/10 hover:text-navy-foreground focus-visible:ring-link-inverse focus-visible:ring-offset-navy",
         outline:

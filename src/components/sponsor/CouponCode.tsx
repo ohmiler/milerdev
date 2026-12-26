@@ -9,8 +9,19 @@ import { cn } from '@/lib/utils';
 
 type CopyState = 'idle' | 'copied' | 'failed';
 
-/** The owner's Hostinger coupon with a copy button and the plan lengths it works with. `inverse` on navy. */
-export default function CouponCode({ tone = 'default', className }: { tone?: 'default' | 'inverse'; className?: string }) {
+/**
+ * The owner's Hostinger coupon with a copy button. `card` also names it and says which plan lengths it works
+ * with, `inverse` on navy; `inline` is the code and the button alone, for a card that says the rest itself.
+ */
+export default function CouponCode({
+  tone = 'default',
+  layout = 'card',
+  className,
+}: {
+  tone?: 'default' | 'inverse';
+  layout?: 'card' | 'inline';
+  className?: string;
+}) {
   const [state, setState] = useState<CopyState>('idle');
   const inverse = tone === 'inverse';
 
@@ -22,6 +33,24 @@ export default function CouponCode({ tone = 'default', className }: { tone?: 'de
       setState('failed');
     }
   };
+
+  const status = state === 'copied'
+    ? `คัดลอกโค้ด ${HOSTINGER_COUPON.code} แล้ว`
+    : state === 'failed' ? `คัดลอกไม่ได้ พิมพ์ ${HOSTINGER_COUPON.code} ในช่องคูปองเองได้เลย` : null;
+
+  if (layout === 'inline') {
+    return (
+      <div className={cn('flex flex-wrap items-center gap-2.5', className)}>
+        <span className="rounded-xl border border-dashed border-muted-foreground/60 px-4.5 py-2.5 font-mono text-lg font-semibold tracking-wider">
+          {HOSTINGER_COUPON.code}
+        </span>
+        <Button type="button" variant="outline" size="lg" onClick={() => void copy()} className="px-4.5">
+          {state === 'copied' ? 'คัดลอกแล้ว' : 'คัดลอกโค้ด'}
+        </Button>
+        <p role="status" className={state === 'failed' ? 'w-full text-sm font-medium' : 'sr-only'}>{status}</p>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -49,8 +78,7 @@ export default function CouponCode({ tone = 'default', className }: { tone?: 'de
       </div>
       <p className={cn('mt-2 text-sm leading-6', inverse ? 'text-background/75' : 'text-muted-foreground')}>{HOSTINGER_COUPON.terms}</p>
       <p role="status" className={cn(state === 'failed' ? 'mt-2 text-sm font-medium' : 'sr-only', inverse ? 'text-background' : 'text-foreground')}>
-        {state === 'copied' ? `คัดลอกโค้ด ${HOSTINGER_COUPON.code} แล้ว` : null}
-        {state === 'failed' ? `คัดลอกไม่ได้ พิมพ์ ${HOSTINGER_COUPON.code} ในช่องคูปองเองได้เลย` : null}
+        {status}
       </p>
     </div>
   );

@@ -67,11 +67,14 @@
      utilities. text-caption (13px) is the smallest text people read on non-admin pages.
      Headings grow with the viewport from a phone size to a desktop size, so they need no breakpoints.
      Thai stacks vowels and tone marks above and below the line, so no heading line height goes below 1.22. */
-  /* The Home hero title: two short lines, 32px on compact 320px phones and 68px from 1440 up. */
-  --type-hero: clamp(2rem, 1.1rem + 4vw, 4.25rem);
+  /* The Home hero title: two short lines that fill a phone's width (33px at 320, 41px at 390). From 768px,
+     where the photo stands beside it, it follows the column instead (41px at 768, 77px from 1440 up). */
+  --type-hero: clamp(2rem, 10.4vw, 3.25rem);
   /* A landing hero title such as /hostinger: stays strictly larger than --type-h1 across viewports. */
   --type-display: clamp(2.25rem, 1.35rem + 2.6vw, 3.5rem);
   --type-h1: clamp(2.125rem, 1.55rem + 1.8vw, 3rem);
+  /* Home's section headings, one step above --type-h2 (ADR 0028). */
+  --type-section: clamp(1.75rem, 1.15rem + 2.1vw, 3rem);
   --type-h2: clamp(1.75rem, 1.25rem + 1.5vw, 2.5rem);
   --type-h3: 1.25rem;
   --type-lead: 1.125rem;
@@ -121,6 +124,12 @@
   --navy-foreground: #ffffff;
   --navy-muted-foreground: #cbd5e1;
   --navy-border: rgba(255, 255, 255, 0.12);
+  /* The running promotion's name on navy (11.4:1 on #0b1526). */
+  --promo-inverse: #ffc24a;
+  /* Rating stars beside a number that already says the rating; decorative, never text. */
+  --star: #f5a300;
+  /* The pale blue behind the founder's cut-out portrait on Home (ADR 0028). */
+  --portrait: #cfe9ff;
   /* Topic hues for tags and categories: soft fill + dark text, each pair >= 4.5:1. */
   --hue-orange-bg: #fff1e3; --hue-orange-fg: #9a4a00;
   --hue-violet-bg: #efeaff; --hue-violet-fg: #5b3fd0;
@@ -146,6 +155,12 @@
   /* Focus ring uses primary blue (5.80:1 on white) to satisfy WCAG 2.1 SC 1.4.11 (>= 3:1). */
   --ring: var(--color-primary);
   --radius: 0.625rem;
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --type-hero: clamp(2.375rem, 5.35vw, 4.8125rem);
+  }
 }
 
 [data-theme="light"] {
@@ -734,6 +749,8 @@
   --text-display--line-height: var(--leading-display);
   --text-h1: var(--type-h1);
   --text-h1--line-height: var(--leading-display);
+  --text-section: var(--type-section);
+  --text-section--line-height: var(--leading-heading);
   --text-h2: var(--type-h2);
   --text-h2--line-height: var(--leading-heading);
   --text-h3: var(--type-h3);
@@ -777,6 +794,9 @@
   --color-navy-foreground: var(--navy-foreground);
   --color-navy-muted-foreground: var(--navy-muted-foreground);
   --color-navy-border: var(--navy-border);
+  --color-promo-inverse: var(--promo-inverse);
+  --color-star: var(--star);
+  --color-portrait: var(--portrait);
   --color-hue-orange-bg: var(--hue-orange-bg);
   --color-hue-orange-fg: var(--hue-orange-fg);
   --color-hue-violet-bg: var(--hue-violet-bg);

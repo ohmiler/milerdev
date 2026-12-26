@@ -1,101 +1,96 @@
+import { Fragment } from 'react';
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
 
-import CourseArtwork from '@/components/course/CourseArtwork';
-import CourseCoverImage from '@/components/course/CourseCoverImage';
-import { Badge } from '@/components/ui/badge';
+import HomeCourseCover from '@/components/home/HomeCourseCover';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import type { PublishedBundle } from '@/lib/bundles/published-bundles';
-import { resolveCoverImage } from '@/lib/courses/cover-image';
 import { cn } from '@/lib/utils';
 
+/** Up to this many bundled courses that Home shows no card for are named in the offer. */
+const MAX_NAMED_EXTRAS = 2;
+
 /**
- * A bundle at the end of the learning path (ADR 0021), on navy, priced against buying its courses
- * separately today and at their regular prices. `covers` maps a course slug to its cover, from the courses
- * Home already read; `coversEveryCourse` says whether it holds every published course.
+ * A bundle at the end of the learning path (ADR 0021, 0028), on navy, priced against buying its courses
+ * separately today and at their regular prices. `covers` maps a course slug to its uploaded cover, from the
+ * courses Home already read; `coversEveryCourse` says whether it holds every published course;
+ * `shownSlugs` are the courses that already have a card above, so the offer names only the others.
  */
 export default function HomeBundleOffer({
   bundle,
   covers,
   coversEveryCourse,
+  shownSlugs,
 }: {
   bundle: PublishedBundle;
   covers: ReadonlyMap<string, string | null>;
   coversEveryCourse: boolean;
+  shownSlugs: ReadonlySet<string>;
 }) {
   const { decisionFacts } = bundle;
   const { price, evidence } = decisionFacts;
   const showRegular = price.separateRegular > price.separateCurrent;
-  const shownCourses = decisionFacts.courses.slice(0, 4);
+  const tiles = decisionFacts.courses.slice(0, 4);
+  const extras = decisionFacts.courses.filter((course) => !shownSlugs.has(course.slug)).map((course) => course.title);
+  const facts = [
+    `${evidence.totalLessons} บทเรียน`,
+    extras.length > 0 && extras.length <= MAX_NAMED_EXTRAS ? `รวมคอร์ส ${extras.join(' และ ')}` : null,
+    'จ่ายครั้งเดียว',
+  ].filter((fact): fact is string => fact !== null);
 
   return (
     <Card
       role="group"
       aria-labelledby="home-bundle-title"
-      className="grid gap-0 border-0 bg-navy py-0 text-navy-foreground shadow-[var(--academy-shadow-card)] [background-image:radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--color-accent)_16%,transparent),transparent_58%)] lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]"
+      className="grid gap-0 rounded-3xl border-0 bg-navy py-0 text-base text-navy-foreground shadow-none lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] xl:grid-cols-[minmax(0,1fr)_32.5rem]"
     >
-      <div className="flex flex-col items-start gap-4 p-7 sm:p-10">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge className="bg-background/10 text-link-inverse">
-            {coversEveryCourse ? 'ครบทุกคอร์สในราคาเดียว' : `${evidence.courseCount} คอร์สในราคาเดียว`}
-          </Badge>
-          {price.comparison.kind === 'savings' ? <Badge variant="discount">{price.comparison.label}</Badge> : null}
-        </div>
-        <h3 id="home-bundle-title" className="text-h3 font-semibold text-balance">{bundle.title}</h3>
-        <p className="text-navy-muted-foreground">
-          {decisionFacts.courses.map((course) => course.title).join(' · ')}
+      <div className="flex flex-col items-start justify-center px-5 py-6.5 md:px-8 lg:py-9 xl:pl-11">
+        <h3 id="home-bundle-title" className="text-2xl leading-snug font-bold text-balance md:text-3xl">
+          {coversEveryCourse ? `ครบทั้ง ${evidence.courseCount} คอร์สในราคาเดียว` : `${evidence.courseCount} คอร์สในราคาเดียว`}
+        </h3>
+        <p className="mt-1 text-navy-muted-foreground tabular-nums">
+          {facts.map((fact, index) => (
+            <Fragment key={fact}>{index > 0 ? ' ' : null}<span className="inline-block">{fact}</span></Fragment>
+          ))}
         </p>
-        <p className="text-sm text-navy-muted-foreground tabular-nums">
-          {evidence.courseCount} คอร์ส {evidence.totalLessons} บทเรียน · ชำระครั้งเดียว เรียนได้ตลอดชีพ
-        </p>
-        <div role="group" aria-label={`ราคาชุดคอร์ส ${price.bundleFormatted} ซื้อแยกวันนี้ ${price.separateCurrentFormatted}`}>
-          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 tabular-nums">
-            <strong className="font-heading text-4xl font-bold">{price.bundleFormatted}</strong>
-            <span className="text-navy-muted-foreground">
-              {showRegular ? <>ราคาปกติ <s>{price.separateRegularFormatted}</s> · </> : null}
-              ซื้อแยกวันนี้ {price.separateCurrentFormatted}
-            </span>
-          </div>
+        <div
+          role="group"
+          aria-label={`ราคาชุดคอร์ส ${price.bundleFormatted} ซื้อแยกวันนี้ ${price.separateCurrentFormatted}`}
+          className="mt-3 flex flex-wrap items-baseline gap-x-3 tabular-nums"
+        >
+          <strong className="font-heading text-4xl leading-snug font-bold md:text-5xl md:leading-snug">{price.bundleFormatted}</strong>
+          {showRegular ? <span className="text-navy-muted-foreground">ปกติ <s>{price.separateRegularFormatted}</s></span> : null}
+          <span className="text-navy-muted-foreground">ซื้อแยกวันนี้ {price.separateCurrentFormatted}</span>
         </div>
-        <Button asChild size="lg" variant="hero" className="mt-2">
-          <Link href={decisionFacts.actions.discovery.href}>
-            ดูชุดคอร์สนี้
-            <ArrowRight data-icon="inline-end" aria-hidden="true" />
-          </Link>
+        <Button asChild size="hero" variant="hero" className="mt-4 w-full md:w-auto">
+          <Link href={decisionFacts.actions.discovery.href}>ดูชุดคอร์สนี้</Link>
         </Button>
       </div>
 
       <div
         className={cn(
-          'grid content-center gap-3 border-t border-navy-border bg-navy-raised/80 p-5 sm:p-7 lg:border-t-0 lg:border-l',
-          shownCourses.length === 1 ? 'grid-cols-1' : 'grid-cols-2',
+          'grid content-center gap-2 px-5 pb-5 md:gap-3 md:px-8 md:pb-8 lg:p-6 lg:pl-0',
+          tiles.length === 1 ? 'grid-cols-1' : 'grid-cols-2',
         )}
         aria-hidden="true"
       >
-        {shownCourses.map((course, index) => {
-          const cover = resolveCoverImage(covers.get(course.slug) ?? null);
-          const spanLead = shownCourses.length === 3 && index === 0;
-          return (
-            <div
-              key={course.id}
-              className={cn(
-                'relative overflow-hidden rounded-xl bg-navy ring-1 ring-navy-border',
-                spanLead ? 'col-span-2 aspect-[21/9]' : 'aspect-[16/9]',
-              )}
-            >
-              <CourseCoverImage
-                cover={cover}
-                fallback={<CourseArtwork title={course.title} slug={course.slug} compact />}
-                alt=""
-                width={320}
-                height={180}
-                sizes={spanLead ? '(min-width: 768px) 38vw, 90vw' : '(min-width: 768px) 20vw, 45vw'}
-                className="size-full object-cover"
-              />
-            </div>
-          );
-        })}
+        {tiles.map((course, index) => (
+          <div
+            key={course.id}
+            className={cn(
+              'relative h-24 overflow-hidden rounded-xl bg-navy-raised md:h-35',
+              tiles.length === 3 && index === 0 && 'col-span-2',
+            )}
+          >
+            <HomeCourseCover
+              title={course.title}
+              slug={course.slug}
+              thumbnailUrl={covers.get(course.slug) ?? null}
+              compact
+              sizes="(min-width: 1024px) 16rem, 45vw"
+            />
+          </div>
+        ))}
       </div>
     </Card>
   );

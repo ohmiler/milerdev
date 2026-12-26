@@ -34,6 +34,11 @@ Dark editorial surfaces (`bg-navy` / `bg-navy-raised`) pair with dedicated seman
 - `--navy-muted-foreground`: Secondary readable ink on `--navy` (`>= 4.5:1`)
 - `--navy-border`: Restrained hairline border on dark navy panels and cards
 - `--link-inverse`: Accent links, icons, and highlights on navy (`#38bdf8`, `9.45:1`)
+- `--promo-inverse`: The running promotion's name in the promotion bar (`#ffc24a`, `11.4:1`)
+
+### Home Accents
+- `--portrait` (`#cfe9ff`): the panel behind the founder's cut-out portrait
+- `--star` (`#f5a300`): the star beside a written rating; decorative, never text
 
 ### Ink & Semantic Status
 | Role | Foreground Token | Soft Surface Token | Contrast |
@@ -56,9 +61,10 @@ Loaded via `next/font/google` in `src/app/layout.tsx` with three targeted font f
 - **Code & Identifiers (`--font-code` / `font-mono`):** `JetBrains Mono` (`400`, `500`, `preload: false`, loaded on demand)
 
 ### Type Scale Utilities (`@theme inline`)
-- `text-hero` (`--text-hero`: `clamp(2.5rem, 1.25rem + 3.4vw, 4.25rem)`, line-height `1.22`) — Home hero `h1` only
+- `text-hero` (`--type-hero`: `clamp(2rem, 10.4vw, 3.25rem)`, from `48rem` `clamp(2.375rem, 5.35vw, 4.8125rem)`, line-height `1.22`) — Home hero `h1` only
 - `text-display` (`--text-display`: `clamp(2.25rem, 1.35rem + 2.6vw, 3.5rem)`, line-height `1.22`) — Campaign landing hero
 - `text-h1` (`--text-h1`: `clamp(2.125rem, 1.55rem + 1.8vw, 3rem)`, line-height `1.22`, weight `font-semibold`) — Page titles
+- `text-section` (`--type-section`: `clamp(1.75rem, 1.15rem + 2.1vw, 3rem)`, line-height `1.3`, weight `font-bold`) — Home section headings via `SectionHeader` `size="section"` ([ADR 0028](../adr/0028-home-polish-drawn-covers-and-fewer-words.md))
 - `text-h2` (`--text-h2`: `clamp(1.75rem, 1.25rem + 1.5vw, 2.5rem)`, line-height `1.3`, weight `font-semibold`) — Section headings via `SectionHeader`
 - `text-h3` (`--text-h3`: `1.25rem`, line-height `1.3`, weight `font-semibold`) — Card & group titles
 - `text-lead` (`--text-lead`: `1.125rem`, line-height `1.75`) — Lead introductions

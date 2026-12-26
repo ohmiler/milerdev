@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import HomeLessonPreview from '@/components/home/HomeLessonPreview';
 import HomePartners from '@/components/home/HomePartners';
+import { HOME_LESSON_SCREEN } from '@/lib/home/course-showcase';
 
 afterEach(cleanup);
 
@@ -31,14 +32,23 @@ describe('Home lesson preview', () => {
     ],
   };
 
-  it('links every free lesson with its length and starts the first', () => {
+  it('links every free lesson with its length, and opens the first from the picture', () => {
     render(<HomeLessonPreview preview={preview} />);
     const section = screen.getByRole('region', { name: 'เปิดบทเรียนจริงได้เลย ไม่ต้องสมัครสมาชิก' });
 
-    expect(within(section).getByText(/บทเรียนทดลองของ HTML CSS Masterful/)).toBeTruthy();
-    expect(within(section).getByRole('link', { name: /Introduction\s*1:09\s*ดูฟรี/ }).getAttribute('href')).toBe('/courses/html-css-masterful/learn/l1');
+    const list = within(section).getByRole('list', { name: 'บทเรียนฟรีของ HTML CSS Masterful' });
+    expect(within(list).getByRole('link', { name: /Introduction\s*1:09/ }).getAttribute('href')).toBe('/courses/html-css-masterful/learn/l1');
     expect(within(section).getByRole('link', { name: /ติดตั้ง VScode และ Extensions\s*4:31/ })).toBeTruthy();
-    expect(within(section).getByRole('link', { name: /บทที่ยังไม่มีวิดีโอ\s*ดูฟรี/ })).toBeTruthy();
-    expect(within(section).getByRole('link', { name: 'เริ่มดูบทแรก' }).getAttribute('href')).toBe('/courses/html-css-masterful/learn/l1');
+    expect(within(section).getByRole('link', { name: 'บทที่ยังไม่มีวิดีโอ' })).toBeTruthy();
+    expect(within(section).getByRole('link', { name: 'เปิดบทเรียน Introduction' }).getAttribute('href')).toBe('/courses/html-css-masterful/learn/l1');
+  });
+
+  it('opens the lesson its picture shows while that lesson is free', () => {
+    const pictured = { id: HOME_LESSON_SCREEN.lessonId, title: 'HTML คืออะไร', durationSeconds: 395, href: `/courses/html-css-masterful/learn/${HOME_LESSON_SCREEN.lessonId}` };
+    render(<HomeLessonPreview preview={{ ...preview, lessons: [...preview.lessons, pictured] }} />);
+
+    const picture = screen.getByRole('link', { name: 'เปิดบทเรียน HTML คืออะไร' });
+    expect(picture.getAttribute('href')).toBe(pictured.href);
+    expect(within(picture).getByRole('img').getAttribute('alt')).toBe(HOME_LESSON_SCREEN.alt);
   });
 });

@@ -27,7 +27,7 @@ describe('Home review carousel', () => {
     const copy = container.querySelector('ul[aria-hidden="true"]') as HTMLElement;
     expect(copy.hasAttribute('inert')).toBe(true);
     expect(copy.querySelectorAll('li')).toHaveLength(3);
-    expect(screen.getByText('รีวิวที่ยืนยันแล้ว · คะแนนเฉลี่ย 5.0 จาก 13 รีวิว')).toBeTruthy();
+    expect(screen.getByText('5.0 จาก 13 รีวิวที่ยืนยันแล้ว')).toBeTruthy();
   });
 
   it('lets a visitor stop and restart the moving row', async () => {

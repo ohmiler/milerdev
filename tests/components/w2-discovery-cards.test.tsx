@@ -340,8 +340,8 @@ describe('W2.3a Visual Restraint Rule #1, HomeReviews, CourseFit, hero tags, and
   it('downgrades non-primary bg-primary elements in HomeSponsor, BundleCard, and ShareButtons, and fixes surface tokens', async () => {
     render(<HomeSponsor flushTop />);
     const sponsorLink = screen.getByRole('link', { name: 'ดูบริการที่แนะนำ' });
-    expect(sponsorLink.getAttribute('data-variant')).toBe('outline');
     expect(sponsorLink.className).not.toContain('bg-primary');
+    expect(screen.getByRole('button', { name: 'คัดลอกโค้ด' }).className).not.toContain('bg-primary');
     cleanup();
 
     const bundleFacts = deriveBundleDecisionFacts(
