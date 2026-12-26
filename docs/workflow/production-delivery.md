@@ -31,6 +31,7 @@
 | ป้องกัน branch ที่ deploy | ยังไม่มี | `master` มี branch protection แต่ `production` ไม่มี จึง force-push หรือลบได้ (อ่านจาก GitHub API 2026-11-16) | เจ้าของเปิด protection ของ `production`: ห้าม force-push และห้ามลบ |
 | ผู้ตรวจ (review) งานเสี่ยงสูง | บางส่วน | ไม่บังคับ approval; [CODEOWNERS](../../.github/CODEOWNERS) ระบุ path เสี่ยงสูงที่ต้องให้เจ้าของ merge (tier C) | - |
 | Secrets | มีแล้ว | Infisical + กฎห้ามอ่าน `.env` | - |
+| เลขบัญชีสำรองในหน้าจ่ายเงิน | บางส่วน | `deploy-cloudflare.yml` ส่ง `NEXT_PUBLIC_BANK_NAME`, `NEXT_PUBLIC_BANK_ACCOUNT` และ `NEXT_PUBLIC_BANK_ACCOUNT_NAME` จาก variables ของ GitHub environment `production` เข้าไปตอน build; เป็นค่าสาธารณะ (อยู่ใน JavaScript และ log ของ workflow) และตั้งเป็น Worker secret ไม่ได้ผล; ไม่ตั้งเลย deploy จะเตือน ตั้งไม่ครบสามค่า deploy จะหยุดก่อน build | เจ้าของตั้งค่าทั้งสาม โดยใช้บัญชีเดียวกับที่ SlipOK ตรวจ |
 
 ## เมื่อ deploy แล้วผิดปกติ
 
