@@ -1,6 +1,6 @@
 # ADR 0028: Home keeps its shape, with drawn covers, larger headings and fewer words
 
-- Status: Accepted (the owner chose "keep the current look, polish it" over a cyan rebrand, then approved the mockup, on 2026-12-26)
+- Status: Accepted (the owner chose "keep the current look, polish it" over a cyan rebrand, then approved the mockup, on 2026-12-26). Amended on 2026-12-27: the owner asked for the real covers on Home, so decision 2 is withdrawn (see Amendment)
 - Date: 2026-12-26
 - Decision owners: MilerDev owner and engineering
 - Scope: Public Home page, plus two parts it shares with every public page: the navigation bar and the promotion bar
@@ -14,7 +14,7 @@ On 2026-12-26 Home was 6,602 px tall at 1440 and 10,282 px at 390. The channel's
 ## Decision
 
 1. **Hero.** The founder is cut out of his studio photo and stands on a plain pale-blue panel (`--portrait`), to the waist beside the text from `md` up, head and shoulders above it on a phone. The title fills the width of its column at every size (`--type-hero`). The second action opens the lesson pictured further down ("ดูบทเรียนจริงฟรี"), not the one-minute introduction.
-2. **Drawn covers, on Home only.** The four courses share one family of flat drawings, one ground colour each (`public/images/home/covers/`). The mapping, by slug, is in `src/lib/home/course-showcase.ts`. A course that is not listed shows its uploaded cover, so publishing one needs no change here. The catalogue and course pages keep the uploaded covers.
+2. **Drawn covers, on Home only (withdrawn on 2026-12-27).** The four courses share one family of flat drawings, one ground colour each (`public/images/home/covers/`). The mapping, by slug, is in `src/lib/home/course-showcase.ts`. A course that is not listed shows its uploaded cover, so publishing one needs no change here. The catalogue and course pages keep the uploaded covers.
 3. **Course cards say what a learner can make**, in one sentence that names things the course's own lessons build, then the length, today's price and when it ends (`HomeCourseCard`). The order is in words ("เริ่มที่นี่", "ต่อจาก JavaScript Mastery").
 4. **The bundle card** leads with what it is ("ครบทั้ง 4 คอร์สในราคาเดียว") and names only the course that has no card above. Course pages keep their own card (`CourseBundleOffer`), which shows uploaded covers.
 5. **Lesson preview.** The picture is a real screen of lesson 4 of HTML CSS Masterful (`HOME_LESSON_SCREEN`), links to that lesson, and the same lesson is marked in the list. If that lesson stops being free, the section falls back to the picture of the learning page and the first free lesson.
@@ -27,8 +27,15 @@ On 2026-12-26 Home was 6,602 px tall at 1440 and 10,282 px at 390. The channel's
 ## Consequences
 
 - Home is 13% shorter at 1440 and about 21% shorter at 390 with the same sections.
-- A new course on the learning path should get a drawn cover and a sentence in `course-showcase.ts`; until then it shows its uploaded cover beside the drawn ones.
+- A new course on the learning path should get a sentence in `course-showcase.ts`; until then it shows its own outcomes or description.
 - The result sentences are claims about the courses. When a course's workshops change, check its sentence.
 - The lesson screen is a still of one lesson; retake it if that video is replaced.
-- A course's cover on Home differs from its cover on the catalogue and course page until the owner decides to use the drawn family everywhere.
 - The channel's numbers were rechecked on 2026-12-26 (201K subscribers, 3,875 videos) and now read 200,000+ and 3,800+.
+
+## Amendment, 2026-12-27: the uploaded covers are back on Home
+
+The day after the drawn covers went live the owner asked why Home did not use the real ones, compared both on Home, and chose the real ones. The course cards and the bundle card now show the cover uploaded for each course, as every other page does, and the drawings are deleted.
+
+- The uploaded covers carry the course's name and its technologies, so a visitor knows the course before reading the card.
+- The picture a visitor clicks on Home is the one they see on the course page.
+- The four covers still come from different sources, which is what the drawings were meant to solve. Making them one family is a job for the uploaded covers themselves, so it shows on every page at once.

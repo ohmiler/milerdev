@@ -1,36 +1,15 @@
-// How Home presents the courses it knows (ADR 0028): one family of drawn covers, and what a learner can
-// make afterwards instead of a list of topics. A course that is not listed keeps its uploaded cover and its
-// own outcomes or description, so publishing a new course never needs a change here.
-
-export type HomeCourseShowcase = {
-  /** A drawn cover in `public/images/home/covers/`: wide, its drawing centred and standing on the bottom edge. */
-  cover: string;
-  /** What the learner can make. Each claim names something the course's own lessons build. */
-  result: string;
-};
-
-const cover = (slug: string) => `/images/home/covers/${slug}.svg`;
-
-export const HOME_COURSE_SHOWCASE: Readonly<Record<string, HomeCourseShowcase | undefined>> = {
+/**
+ * What a learner can make after each course Home knows, by slug (ADR 0028). Each claim names something the
+ * course's own lessons build. A course that is not listed uses its own outcomes or description.
+ */
+export const HOME_COURSE_RESULTS: Readonly<Record<string, string | undefined>> = {
   // Lessons: "ทำ Responsive", "อัพโหลดเว็บไซต์ด้วย Netlify".
-  'html-css-masterful': {
-    cover: cover('html-css-masterful'),
-    result: 'ทำหน้าเว็บให้สวยทั้งบนคอมและมือถือ แล้วเอาขึ้นออนไลน์ให้คนอื่นเปิดดูได้',
-  },
+  'html-css-masterful': 'ทำหน้าเว็บให้สวยทั้งบนคอมและมือถือ แล้วเอาขึ้นออนไลน์ให้คนอื่นเปิดดูได้',
   // Lessons: "Create Responsive Menu", "Create Slideshow", "Create Image lightbox", "Create info modal".
-  'javascript-mastery': {
-    cover: cover('javascript-mastery'),
-    result: 'ทำให้เว็บตอบสนองคนใช้ ทั้งเมนู สไลด์โชว์ รูปขยาย และหน้าต่างข้อมูล',
-  },
+  'javascript-mastery': 'ทำให้เว็บตอบสนองคนใช้ ทั้งเมนู สไลด์โชว์ รูปขยาย และหน้าต่างข้อมูล',
   // Lessons: "Blog Page", "Validate form", "ทำ Dark Mode ให้ทุกหน้า".
-  'reactjs-front-end-mastery': {
-    cover: cover('reactjs-front-end-mastery'),
-    result: 'ทำเว็บหลายหน้าจากชิ้นส่วนที่ใช้ซ้ำได้ มีบล็อก ฟอร์ม และ dark mode',
-  },
-  'figma-to-code': {
-    cover: cover('figma-to-code'),
-    result: 'เปลี่ยนแบบที่ออกแบบใน Figma ให้เป็นหน้าเว็บจริง',
-  },
+  'reactjs-front-end-mastery': 'ทำเว็บหลายหน้าจากชิ้นส่วนที่ใช้ซ้ำได้ มีบล็อก ฟอร์ม และ dark mode',
+  'figma-to-code': 'เปลี่ยนแบบที่ออกแบบใน Figma ให้เป็นหน้าเว็บจริง',
 };
 
 /** The lesson Home's lesson picture was taken from. While it is a free lesson, Home points at it. */

@@ -8,7 +8,7 @@ import { Card } from '@/components/ui/card';
 import type { CourseDecisionFacts } from '@/lib/commerce/course-decision-facts';
 import { formatCourseDuration } from '@/lib/courses/duration';
 import { formatPromotionEnd } from '@/lib/courses/promotion-display';
-import { HOME_COURSE_SHOWCASE } from '@/lib/home/course-showcase';
+import { HOME_COURSE_RESULTS } from '@/lib/home/course-showcase';
 import { getExcerpt } from '@/lib/security/sanitize';
 import { cn } from '@/lib/utils';
 
@@ -65,7 +65,7 @@ function HomeCoursePrice({ decisionFacts }: { decisionFacts: CourseDecisionFacts
 }
 
 /**
- * A course on Home (ADR 0028): its drawn cover, what the learner can make afterwards, and today's price. The
+ * A course on Home (ADR 0028): its cover, what the learner can make afterwards, and today's price. The
  * catalogue keeps `CourseCard`, which carries the topics, instructor and rating people compare there.
  */
 export default function HomeCourseCard({
@@ -80,7 +80,7 @@ export default function HomeCourseCard({
   freeLessonHref = null,
 }: HomeCourseCardProps) {
   const { evidence } = decisionFacts;
-  const result = HOME_COURSE_SHOWCASE[slug]?.result
+  const result = HOME_COURSE_RESULTS[slug]
     ?? (outcomes?.length ? outcomes.join(' · ') : description ? getExcerpt(description, 120) : null);
   const facts = [`${evidence.lessonCount} บทเรียน`, formatCourseDuration(evidence.knownDurationSeconds)].filter(Boolean).join(' · ');
 
@@ -89,7 +89,7 @@ export default function HomeCourseCard({
     // without nesting one link in another. "ดูรายละเอียด" is that same link drawn as a button; it must never
     // move on press, because a transform would lift it above the link and swallow the click.
     <Card className="group relative h-full gap-0 overflow-hidden rounded-3xl border-0 py-0 text-base shadow-none transition-[transform,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-[var(--academy-shadow-card-hover)] motion-reduce:transform-none">
-      <div className="relative aspect-[16/8.4] overflow-hidden bg-navy md:aspect-[16/10]">
+      <div className="relative aspect-[16/8.4] overflow-hidden border-b border-border/60 bg-muted md:aspect-[16/10]">
         <HomeCourseCover
           title={title}
           slug={slug}
