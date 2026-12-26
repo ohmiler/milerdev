@@ -1,6 +1,6 @@
 # ADR 0017: Deploy merged work without waiting for "deploy"
 
-- Status: Accepted (the owner asked for this change on 2026-11-29 and accepts it by merging the PR that adds this file)
+- Status: Accepted (the owner asked for this change on 2026-11-29 and accepts it by merging the PR that adds this file). Production has since moved from Railway to Cloudflare Workers ([ADR 0026](0026-cloudflare-workers-vinext-migration.md)), so "Railway" below means the host at the time; AGENTS.md has the current deploy and rollback steps.
 - Date: 2026-11-29
 - Decision owners: MilerDev owner and engineering
 - Scope: When finished work on `master` reaches Railway production

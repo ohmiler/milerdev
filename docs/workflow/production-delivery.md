@@ -1,6 +1,6 @@
 # Production delivery standard
 
-วันที่: 2026-10-02, ปรับล่าสุด 2026-12-20. กติกาการ merge และ deploy อยู่ใน [AGENTS.md](../../AGENTS.md) ที่เดียว; ไฟล์นี้บันทึกช่องว่างที่ยังเหลือ และสิ่งที่ต้องทำเมื่อ deploy แล้วผิดปกติ
+วันที่: 2026-10-02, ปรับล่าสุด 2026-12-26. กติกาการ merge และ deploy อยู่ใน [AGENTS.md](../../AGENTS.md) ที่เดียว; ไฟล์นี้บันทึกช่องว่างที่ยังเหลือ และสิ่งที่ต้องทำเมื่อ deploy แล้วผิดปกติ
 
 เทียบ workflow ของ MilerDev กับแนวปฏิบัติที่ใช้กันทั่วไปสำหรับเว็บ production ขนาดทีมเล็ก
 (แนวคิดจาก [DORA](https://dora.dev/capabilities/continuous-delivery/): trunk-based development, ชุด test อัตโนมัติ, deploy ที่ย้อนกลับได้, เฝ้าดูหลัง deploy)
@@ -23,10 +23,10 @@
 | ติดตั้งแบบ lockfile เป๊ะบน production | มีแล้ว | `.github/workflows/deploy-cloudflare.yml` และ `ci.yml` ติดตั้ง dependency ด้วย `npm ci` | - |
 | ล็อกเวอร์ชัน runtime | มีแล้ว | `.nvmrc` + `engines.node` = 22 (ใช้ร่วมกันใน CI, `Deploy Production` และ `Production Smoke`) | - |
 | Smoke test หลัง deploy | มีแล้ว | `Production Smoke` ทำงานผ่าน `workflow_run` หลัง `Deploy Production` สำเร็จ และมีตารางเวลาทุก 30 นาที แต่ GitHub ไม่รับประกันความตรงเวลาของ cron จึงเป็นตัวเสริม ไม่ใช่ uptime monitor | - |
-| ย้อนกลับ (rollback) | บางส่วน | rollback Worker version ใน Cloudflare Dashboard หรือ revert PR ได้; schema/data D1 ย้อนไม่ได้; ขั้นตอนอยู่ในหัวข้อ "เมื่อ deploy แล้วผิดปกติ" ด้านล่าง ยังไม่เคยซ้อม | ซ้อม rollback หนึ่งครั้ง |
+| ย้อนกลับ (rollback) | บางส่วน | rollback Worker version ใน Cloudflare Dashboard หรือ revert PR ได้ ซึ่งย้อนเฉพาะโค้ด ไม่ย้อน schema/data ใน D1; ขั้นตอนอยู่ในหัวข้อ "เมื่อ deploy แล้วผิดปกติ" ด้านล่าง ยังไม่เคยซ้อม | ซ้อม rollback หนึ่งครั้ง |
 | Staging / preview | ยังไม่มี | `previewUrls: false` ใน `cloudflare.config.ts`; ทดสอบบน `workerd` จริงได้หลัง deploy | พิจารณา Cloudflare Workers preview/staging หรือ `workerd` smoke ใน CI |
 | Log และ alert | บางส่วน | log redacted และมี label แยก route + เปิด `observability: { enabled: true }` ใน `cloudflare.config.ts`; ยังไม่มี uptime monitor ภายนอก | เจ้าของสมัคร uptime monitor ภายนอกที่ยิง `/api/health` |
-| Backup และการกู้คืน | บางส่วน | เคยซ้อมกู้คืนในเครื่อง; ยังไม่ยืนยันตารางสำรองและการทดสอบกู้คืนเป็นระยะ | เจ้าของยืนยัน |
+| Backup และการกู้คืน | บางส่วน | D1 Time Travel เปิดอยู่เสมอ ย้อนได้ถึงระดับนาทีภายใน 7 วัน (Workers Free) หรือ 30 วัน (Workers Paid) ([Cloudflare](https://developers.cloudflare.com/d1/reference/time-travel/)); 2026-12-26 คัดลอก D1 ทั้งฐานออกมาเป็นไฟล์ SQLite และตรวจ `integrity_check` ผ่าน; ยังไม่เคยซ้อมย้อนฐานจริง และยังไม่มีสำเนานอก Cloudflare ตามรอบเวลา | เจ้าของตัดสินใจเรื่องสำเนาตามรอบเวลา |
 | Dependency และช่องโหว่ | บางส่วน | `.github/dependabot.yml` เปิด PR อัปเดต npm และ GitHub Actions เดือนละครั้ง และข้าม Stripe รุ่น minor กับ patch (#304, 2026-11-30); secret scanning และ push protection เปิดแล้ว ส่วน Dependabot alerts และ security updates ยังปิด (อ่านจาก GitHub API 2026-11-16) | เจ้าของเปิด Dependabot alerts และ security updates ใน Settings |
 | ป้องกัน branch ที่ deploy | ยังไม่มี | `master` มี branch protection แต่ `production` ไม่มี จึง force-push หรือลบได้ (อ่านจาก GitHub API 2026-11-16) | เจ้าของเปิด protection ของ `production`: ห้าม force-push และห้ามลบ |
 | ผู้ตรวจ (review) งานเสี่ยงสูง | บางส่วน | ไม่บังคับ approval; [CODEOWNERS](../../.github/CODEOWNERS) ระบุ path เสี่ยงสูงที่ต้องให้เจ้าของ merge (tier C) | - |
@@ -41,10 +41,12 @@
 
 ถ้าผิดปกติ: เจ้าของ rollback Worker version ใน Cloudflare Dashboard (ย้อนแค่โค้ด D1 migration ยังอยู่) หรือ revert ใน `master` ผ่าน PR ใหม่แล้ว deploy อีกครั้ง ถ้ามี migration แล้ว **ห้ามคาดว่าย้อนได้** ใช้ migration ถัดไปแก้ไปข้างหน้า ถ้าเกี่ยวกับเงินหรือสิทธิ์เรียน แจ้งผู้ได้รับผลกระทบและตรวจ `payments`/`enrollments` เทียบกัน
 
+ถ้าข้อมูลใน D1 เสียหรือถูกลบ: แก้เฉพาะแถวที่เสียก่อนถ้าทำได้ การย้อนทั้งฐานด้วย `npx cf d1 time-travel restore` **เขียนทับฐานที่ใช้งานอยู่** และทิ้งทุกอย่างที่เขียนหลังเวลาที่เลือก รวมการชำระเงินและการสมัครเรียนใหม่ เจ้าของจึงเป็นคนตัดสินใจและรันเอง โดยจด bookmark ปัจจุบันจาก `npx cf d1 time-travel get-bookmark` ไว้ก่อน เพื่อย้อนกลับได้ถ้าเลือกเวลาผิด Railway ไม่ใช่ทางสำรองแล้ว ([ADR 0027](../adr/0027-keep-data-in-d1-and-leave-railway.md))
+
 ## ลำดับที่แนะนำให้เจ้าของลงมือ
 
 1. สมัคร uptime monitor ภายนอกที่ยิง `/api/health`
-2. ยืนยันตาราง backup ของ Cloudflare D1 database และซ้อมกู้คืนหนึ่งครั้ง
+2. ตัดสินใจเรื่องสำเนา D1 นอก Cloudflare ตามรอบเวลา และซ้อมกู้คืนหนึ่งครั้งบนฐานที่ไม่ใช่ production
 3. เปิด Dependabot alerts และ security updates ใน GitHub Settings (secret scanning เปิดแล้ว)
 4. เปิด branch protection ของ `production`: ห้าม force-push และห้ามลบ
 5. ตัดสินใจ: จะมี staging หรือไม่
@@ -56,3 +58,5 @@
 ทำแล้ว 2026-11-29 ถึง 2026-11-30: CI ทดสอบบน MySQL 9 (#300), `Production Smoke` มีตารางเวลา (#299), Railway ติดตั้งด้วย `npm ci`
 
 ทำแล้ว 2026-12-20: ย้ายไป Cloudflare Workers (`vinext`) + D1 (`drizzle-d1/`), สลับ `build:vinext` ก่อน D1 migration พร้อม `environment: production` และ branch guard ใน `deploy-cloudflare.yml`, และลบ trigger Railway เก่าออกจาก `production-smoke.yml`
+
+ทำแล้ว 2026-12-26: เลิกใช้ Railway (ADR 0027) หลังสำรองฐาน MySQL เดิมและเทียบกับ D1 แล้ว; ลบ environment ของ Railway และ secret `PRODUCTION_DATABASE_URL` ออกจาก GitHub

@@ -1,6 +1,6 @@
 # ADR 0026: Migrate Production App Runtime to Cloudflare Workers (`vinext`), Better Auth, and Hyperdrive
 
-- **Status:** Accepted (Implemented)
+- **Status:** Accepted (Implemented). Superseded in part by [ADR 0027](0027-keep-data-in-d1-and-leave-railway.md): the database is Cloudflare D1, not Railway MySQL through Hyperdrive, and Railway is no longer a fallback.
 - **Date:** 2026-12-08
 
 ## Context
@@ -13,7 +13,7 @@ MilerDev previously ran its Next.js App Router application on Railway alongside 
    - Serve the Next.js App Router application on Cloudflare Workers with Workers Static Assets (`cloudflare.config.ts`, `vite.config.ts`, `worker/index.ts`).
    - Use Cloudflare KV (`VINEXT_KV_CACHE`) via `kvDataAdapter()` for ISR caching.
    - Disable `workers.dev` and `previewUrls` in production; bind `milerdev.com` and `www.milerdev.com` as Custom Domains.
-2. **Database (Cloudflare Hyperdrive → Railway MySQL):**
+2. **Database (Cloudflare Hyperdrive → Railway MySQL), superseded by ADR 0027:**
    - Connect `mysql2` + Drizzle to Railway MySQL through Cloudflare Hyperdrive (`HYPERDRIVE` binding) with **query caching disabled** (`caching.disabled = true`) so payments, enrollments, and auth state are always read fresh.
    - Configure `mysql2` on Workers with `disableEval: true` and `maxIdle: 0` (avoiding `eval` and cross-request socket reuse while Hyperdrive pools origin connections).
 3. **Authentication (Better Auth + WebCrypto PBKDF2):**
@@ -24,11 +24,11 @@ MilerDev previously ran its Next.js App Router application on Railway alongside 
    - Protect sensitive auth, contact, and OG image endpoints with Cloudflare WAF Rate Limiting (`http_ratelimit`).
 5. **CI/CD:**
    - Build both `npm run build` and `npm run build:vinext` in `.github/workflows/ci.yml`.
-   - Deploy `production` pushes via `.github/workflows/deploy-cloudflare.yml` (runs `npm run db:migrate` when `PRODUCTION_DATABASE_URL` is configured, then `npm run deploy:vinext` with `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`).
+   - Deploy `production` pushes via `.github/workflows/deploy-cloudflare.yml` (runs `npm run deploy:vinext` with `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`). It first ran `npm run db:migrate` against `PRODUCTION_DATABASE_URL`; D1 migrations replaced that step (ADR 0027).
    - Trigger `.github/workflows/production-smoke.yml` automatically on `workflow_run` completion of `Deploy Production`.
 
 ## Consequences
 
 - `milerdev.com` is served directly from Cloudflare Edge (`BKK`) with ~35 ms Worker startup time.
-- Rollback is instantaneous via Cloudflare Worker Versions (code-only; forward-only MySQL migrations remain applied), or by restoring Railway CNAME records during the temporary overlap window.
-- Repository secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, and `PRODUCTION_DATABASE_URL` are required in GitHub Actions for automated production deploys.
+- Rollback is instantaneous via Cloudflare Worker Versions (code-only; forward-only migrations remain applied). The overlap window in which Railway could take the traffic back has ended (ADR 0027).
+- Repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are required in GitHub Actions for automated production deploys. `PRODUCTION_DATABASE_URL` is no longer used (ADR 0027).
