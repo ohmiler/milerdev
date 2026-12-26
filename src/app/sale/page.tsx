@@ -12,19 +12,17 @@ import MainContent from '@/components/layout/MainContent';
 import MobileActionBar from '@/components/layout/MobileActionBar';
 import Navbar from '@/components/layout/Navbar';
 import SectionHeader from '@/components/layout/SectionHeader';
+import PromotionEndRefresh from '@/components/promotion/PromotionEndRefresh';
 import SaleCountdown from '@/components/sale/SaleCountdown';
 import SaleHero from '@/components/sale/SaleHero';
 import SalePack from '@/components/sale/SalePack';
 import SaleProof from '@/components/sale/SaleProof';
 import ShareButtons from '@/components/sale/ShareButtons';
 import { Button } from '@/components/ui/button';
-import { auth } from '@/lib/auth';
-import { deriveBundleDetailFacts, getPublishedBundleDetail, readOwnedBundleCourseIds } from '@/lib/bundles/bundle-detail';
+import { deriveBundleDetailFacts, getPublishedBundleDetail } from '@/lib/bundles/bundle-detail';
 import { absoluteUrl, DEFAULT_OG_IMAGE, serializeJsonLd, SITE_URL } from '@/lib/content/seo';
 import { formatPromotionEnd } from '@/lib/courses/promotion-display';
 import { getHomeReviews, getHomeReviewSummary } from '@/lib/home/proof';
-import { readNavbarSession } from '@/lib/navbar-session';
-import { toNavbarSession } from '@/lib/navigation-model';
 import { readSale } from '@/lib/sale/read-sale';
 import {
   describeBundleLine,
@@ -33,8 +31,9 @@ import {
   formatSaleEnd,
 } from '@/lib/sale/sale-offer';
 
-// ADR 0023: prices, the end date and the member's courses are read on every request.
-export const dynamic = 'force-dynamic';
+// ADR 0029: cached like Home, because drawing the whole page for every visit ran into the Worker's limits.
+// Admin edits to courses, bundles, tags and reviews purge it; PromotionEndRefresh covers the sale's end.
+export const revalidate = 900;
 
 const SALE_PATH = '/sale';
 
@@ -85,10 +84,9 @@ export default async function SalePage() {
   const { now, promotion, courses, bundle, offer } = await readCurrentSale();
 
   if (!promotion) {
-    const initialSession = await readNavbarSession();
     return (
       <>
-        <Navbar promotion={null} initialSession={initialSession} />
+        <Navbar promotion={null} />
         <MainContent className="bg-background text-foreground [background-image:radial-gradient(ellipse_at_50%_0%,color-mix(in_srgb,var(--color-accent-soft)_65%,transparent),transparent_55%)]">
           <section aria-labelledby="sale-ended-title" className="mx-auto flex max-w-2xl flex-col items-center gap-5 px-5 py-24 text-center sm:py-32">
             <Badge variant="secondary" className="font-medium">โปรโมชันสิ้นสุดแล้ว</Badge>
@@ -105,16 +103,12 @@ export default async function SalePage() {
     );
   }
 
-  const [bundleDetail, session, reviews, rating] = await Promise.all([
+  const [bundleDetail, reviews, rating] = await Promise.all([
     bundle ? getPublishedBundleDetail(bundle.slug) : Promise.resolve(null),
-    auth(),
     getHomeReviews(),
     getHomeReviewSummary(),
   ]);
-  const ownedCourseIds = session?.user && bundleDetail
-    ? await readOwnedBundleCourseIds(session.user.id, bundleDetail.courses.map((course) => course.courseId))
-    : new Set<string>();
-  const bundleFacts = bundleDetail ? deriveBundleDetailFacts(bundleDetail, { now, ownedCourseIds }) : null;
+  const bundleFacts = bundleDetail ? deriveBundleDetailFacts(bundleDetail, { now }) : null;
 
   const name = describeSaleName(promotion.endsAt);
   const onSale = courses.filter((course) => course.decisionFacts.promotion.isActive && !course.decisionFacts.price.isFree);
@@ -158,7 +152,8 @@ export default async function SalePage() {
     <>
       {productJsonLd ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(productJsonLd) }} /> : null}
       {/* Already on /sale, so omit the top PromotionBar that links back to /sale. */}
-      <Navbar promotion={null} initialSession={toNavbarSession(session)} />
+      <Navbar promotion={null} />
+      {promotion.endsAt ? <PromotionEndRefresh endsAt={promotion.endsAt} /> : null}
       <MainContent className="bg-background text-foreground">
         <SaleHero
           name={name}

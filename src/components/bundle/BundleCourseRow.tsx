@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ArrowRight, Star } from 'lucide-react';
+import { OwnedCourseBadge } from '@/components/bundle/BundleOwnership';
 import CourseArtwork from '@/components/course/CourseArtwork';
 import CourseCoverImage from '@/components/course/CourseCoverImage';
 
@@ -62,7 +63,7 @@ export default function BundleCourseRow({
               <Badge variant={course.readiness === 'ready' ? 'outline' : 'secondary'}>
                 {course.readiness === 'ready' ? 'พร้อมเรียน' : 'กำลังเตรียมเนื้อหา'}
               </Badge>
-              {course.owned ? <Badge variant={'secondary'}>มีสิทธิ์เรียนแล้ว</Badge> : null}
+              <OwnedCourseBadge courseId={course.id} />
               {course.evidence.freePreviewCount > 0 ? (
                 <Badge variant={'secondary'}>ทดลองเรียน {course.evidence.freePreviewCount} บท</Badge>
               ) : null}

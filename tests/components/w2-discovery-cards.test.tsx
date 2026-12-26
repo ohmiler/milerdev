@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import BundleCard from '@/components/bundle/BundleCard';
 import BundleCourseRow from '@/components/bundle/BundleCourseRow';
+import { BundleOwnershipProvider } from '@/components/bundle/BundleOwnership';
 import {
   CourseCatalogActiveFilters,
   CourseCatalogQuickFilters,
@@ -30,7 +31,7 @@ import { describeSaleBundle } from '@/lib/sale/sale-offer';
 
 const bundleMocks = vi.hoisted(() => ({
   bundle: null as PublishedBundleDetail | null,
-  ownedCourseIds: new Set<string>(),
+  ownedCourseIds: [] as string[],
   session: null as { user: { id: string; name?: string | null; email?: string | null; role?: string } } | null,
 }));
 
@@ -60,7 +61,6 @@ vi.mock('@/lib/bundles/bundle-detail', async () => {
   return {
     ...actual,
     getPublishedBundleDetail: async () => bundleMocks.bundle,
-    readOwnedBundleCourseIds: async () => bundleMocks.ownedCourseIds,
   };
 });
 
@@ -147,7 +147,7 @@ function makeBundleFixture(overrides: { secondLessonCount?: number } = {}): Publ
 
 beforeEach(() => {
   bundleMocks.bundle = null;
-  bundleMocks.ownedCourseIds = new Set();
+  bundleMocks.ownedCourseIds = [];
   bundleMocks.session = null;
 });
 
@@ -377,12 +377,14 @@ describe('W2.3a Visual Restraint Rule #1, HomeReviews, CourseFit, hero tags, and
     cleanup();
 
     const { container: rowContainer } = render(
-      <BundleCourseRow
-        course={bundleFacts.courses[0]!}
-        description="พื้นฐานเว็บ"
-        thumbnailUrl={null}
-        position={1}
-      />,
+      <BundleOwnershipProvider bundleId="bundle-1" courses={bundleFacts.courses} bundleFormatted="฿2,990">
+        <BundleCourseRow
+          course={bundleFacts.courses[0]!}
+          description="พื้นฐานเว็บ"
+          thumbnailUrl={null}
+          position={1}
+        />
+      </BundleOwnershipProvider>,
     );
     const indexBadge = within(rowContainer).getByText('01');
     expect(indexBadge.className).toContain('bg-navy/85');
@@ -461,12 +463,13 @@ describe('W2.3a Visual Restraint Rule #1, HomeReviews, CourseFit, hero tags, and
     const fixture = makeBundleFixture();
     bundleMocks.bundle = fixture;
     bundleMocks.session = { user: { id: 'learner-1', name: 'Learner', email: 'learner@example.com', role: 'student' } };
-    bundleMocks.ownedCourseIds = new Set(['c1', 'c2']);
+    bundleMocks.ownedCourseIds = ['c1', 'c2'];
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ ownedCourseIds: bundleMocks.ownedCourseIds })));
 
     const completedPage = await BundleDetailPage({ params: Promise.resolve({ slug: 'web-pack' }) });
     render(completedPage);
 
-    const completedAside = screen.getByRole('complementary', { name: 'สถานะสิทธิ์เรียนชุดคอร์ส' });
+    const completedAside = await screen.findByRole('complementary', { name: 'สถานะสิทธิ์เรียนชุดคอร์ส' });
     expect(within(completedAside).getByText('คุณมีสิทธิ์เรียนชุดนี้ครบแล้ว')).toBeTruthy();
     expect(within(completedAside).getByRole('link', { name: 'ไปการเรียนของฉัน' }).getAttribute('href')).toBe('/dashboard');
     expect(within(completedAside).queryByText('฿2,990')).toBeNull();
@@ -474,11 +477,12 @@ describe('W2.3a Visual Restraint Rule #1, HomeReviews, CourseFit, hero tags, and
 
     cleanup();
 
-    bundleMocks.ownedCourseIds = new Set();
+    bundleMocks.ownedCourseIds = [];
     const unownedPage = await BundleDetailPage({ params: Promise.resolve({ slug: 'web-pack' }) });
     render(unownedPage);
 
     const purchaseAside = screen.getByRole('complementary', { name: 'สรุปและการลงทะเบียนชุดคอร์ส' });
+    expect(await within(purchaseAside).findByRole('button', { name: /ซื้อชุดคอร์ส/ })).toBeTruthy();
     expect(within(purchaseAside).getByText('฿2,990')).toBeTruthy();
     expect(within(purchaseAside).getByText(/ตรวจสอบคอร์สและยอดชำระก่อนยืนยัน/)).toBeTruthy();
   });

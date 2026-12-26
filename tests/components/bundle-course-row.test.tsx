@@ -1,10 +1,23 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import type { ComponentProps } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 
 import BundleCourseRow from '@/components/bundle/BundleCourseRow';
+import { BundleOwnershipProvider } from '@/components/bundle/BundleOwnership';
 import { deriveBundleDecisionFacts } from '@/lib/commerce/bundle-decision-facts';
 
+// These rows are what everyone gets in the cached page; bundle-ownership.test.tsx covers what a member owns.
+vi.mock('@/lib/auth-client', () => ({ useSession: () => ({ data: null, status: 'unauthenticated' }) }));
+
 const NOW = new Date('2026-09-02T05:00:00.000Z');
+
+function Row(props: ComponentProps<typeof BundleCourseRow>) {
+  return (
+    <BundleOwnershipProvider bundleId="bundle-1" courses={[props.course]} bundleFormatted="฿1,500">
+      <BundleCourseRow {...props} />
+    </BundleOwnershipProvider>
+  );
+}
 
 function includedCourse(overrides: {
   lessonCount?: number;
@@ -25,7 +38,6 @@ function includedCourse(overrides: {
       freePreviewCount: 2,
       instructor: { name: 'Miler' },
       verifiedReview: { average: 4.8, count: 24 },
-      owned: true,
     }],
   }, { now: NOW });
 
@@ -38,8 +50,8 @@ function includedCourse(overrides: {
 describe('BundleCourseRow', () => {
   it('gives a course without a cover the generated artwork instead of an empty box', () => {
     const { course } = includedCourse();
-    const withoutCover = renderToStaticMarkup(<BundleCourseRow course={course} description={null} thumbnailUrl={null} position={1} />);
-    const withCover = renderToStaticMarkup(<BundleCourseRow course={course} description={null} thumbnailUrl={'cdn.example.test/typescript.jpg'} position={1} />);
+    const withoutCover = renderToStaticMarkup(<Row course={course} description={null} thumbnailUrl={null} position={1} />);
+    const withCover = renderToStaticMarkup(<Row course={course} description={null} thumbnailUrl={'cdn.example.test/typescript.jpg'} position={1} />);
 
     // The generated artwork prints the course title on the cover; a real cover is an image instead.
     const artworkTitle = `>${course.title}</strong>`;
@@ -52,7 +64,7 @@ describe('BundleCourseRow', () => {
   it('renders the included Course state and evidence from decision facts', () => {
     const { course } = includedCourse();
     const html = renderToStaticMarkup(
-      <BundleCourseRow
+      <Row
         course={course}
         description={'เรียนจากพื้นฐานจนทำโปรเจกต์จริง'}
         thumbnailUrl={'cdn.example.test/typescript.jpg'}
@@ -61,7 +73,7 @@ describe('BundleCourseRow', () => {
     );
 
     expect(html).toContain('พร้อมเรียน');
-    expect(html).toContain('มีสิทธิ์เรียนแล้ว');
+    expect(html).not.toContain('มีสิทธิ์เรียนแล้ว');
     expect(html).toContain('6 บทเรียน');
     expect(html).toContain('1 ชม. 31 นาที');
     expect(html).toContain('ทดลองเรียน 2 บท');
@@ -81,7 +93,7 @@ describe('BundleCourseRow', () => {
     const { course } = includedCourse();
     const original = 'https://milerdev.b-cdn.net/courses/typescript.png';
     const html = renderToStaticMarkup(
-      <BundleCourseRow course={course} description={null} thumbnailUrl={original} position={1} />,
+      <Row course={course} description={null} thumbnailUrl={original} position={1} />,
     );
 
     expect(html).toContain(`src="/_next/image?url=${encodeURIComponent(original)}`);
@@ -103,7 +115,7 @@ describe('BundleCourseRow', () => {
     }, { now: NOW });
 
     const html = renderToStaticMarkup(
-      <BundleCourseRow
+      <Row
         course={facts.courses[0]!}
         description={null}
         thumbnailUrl={null}

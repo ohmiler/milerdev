@@ -2,7 +2,7 @@
 // show: the bundle page and the sale page (ADR 0023). Read-only: buying goes through the bundle checkout.
 import 'server-only';
 
-import { and, asc, avg, count, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, avg, count, eq, isNull, sql } from 'drizzle-orm';
 
 import { requirePublishedBundleCourses } from '@/lib/commerce/bundle-commerce';
 import { deriveBundleDecisionFacts } from '@/lib/commerce/bundle-decision-facts';
@@ -94,7 +94,7 @@ export type PublishedBundleDetail = NonNullable<Awaited<ReturnType<typeof getPub
 
 export function deriveBundleDetailFacts(
   bundle: PublishedBundleDetail,
-  options: { now: Date; ownedCourseIds?: ReadonlySet<string> },
+  options: { now: Date },
 ) {
   return deriveBundleDecisionFacts({
     slug: bundle.slug,
@@ -124,21 +124,22 @@ export function deriveBundleDetailFacts(
             count: Number(course.courseReviewCount),
           }
         : null,
-      owned: options.ownedCourseIds?.has(course.courseId) ?? false,
     })),
   }, { now: options.now });
 }
 
-/** The bundle's courses this member already has, so the price and actions account for them. */
-export async function readOwnedBundleCourseIds(userId: string, courseIds: readonly string[]): Promise<Set<string>> {
-  if (courseIds.length === 0) return new Set();
-  const enrollmentRows = await db
+/**
+ * The bundle's courses this member already has. The cached product pages ask for it from the browser
+ * (ADR 0029); the order review checks again on the server before any payment.
+ */
+export async function readOwnedBundleCourseIds(userId: string, bundleId: string): Promise<string[]> {
+  const rows = await db
     .select({ courseId: enrollments.courseId })
     .from(enrollments)
-    .where(and(
-      eq(enrollments.userId, userId),
-      inArray(enrollments.courseId, [...courseIds]),
-      isNull(enrollments.revokedAt),
-    ));
-  return new Set(enrollmentRows.map((enrollment) => enrollment.courseId));
+    .innerJoin(bundleCourses, and(
+      eq(bundleCourses.courseId, enrollments.courseId),
+      eq(bundleCourses.bundleId, bundleId),
+    ))
+    .where(and(eq(enrollments.userId, userId), isNull(enrollments.revokedAt)));
+  return rows.map((row) => row.courseId);
 }

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ArrowRight, Check } from 'lucide-react';
 
-import BundleEnrollButton from '@/components/bundle/BundleEnrollButton';
+import { BundleBuyButton, BundleOwnershipProvider } from '@/components/bundle/BundleOwnership';
 import CourseArtwork from '@/components/course/CourseArtwork';
 import CourseCoverImage from '@/components/course/CourseCoverImage';
 import SectionHeader from '@/components/layout/SectionHeader';
@@ -104,12 +104,19 @@ export default function SalePack({
               ))}
             </ul>
             <div className="flex flex-col gap-4 [&_[data-slot=empty]]:border-border [&_[data-slot=empty]]:bg-card [&_[data-slot=empty]]:p-6 [&_[data-slot=empty]]:text-card-foreground">
-              <BundleEnrollButton
+              <BundleOwnershipProvider
                 bundleId={bundle.id}
-                bundleSlug={bundle.slug}
-                decisionFacts={{ price: decisionFacts.price, ownership: decisionFacts.ownership, actions: decisionFacts.actions }}
-                size="lg"
-              />
+                courses={decisionFacts.courses.map(({ id, title, slug }) => ({ id, title, slug }))}
+                bundleFormatted={decisionFacts.price.bundleFormatted}
+              >
+                <BundleBuyButton
+                  bundleId={bundle.id}
+                  bundleSlug={bundle.slug}
+                  price={decisionFacts.price}
+                  actions={decisionFacts.actions}
+                  size="lg"
+                />
+              </BundleOwnershipProvider>
             </div>
             <p className="text-center text-sm text-navy-muted-foreground text-balance">จ่ายด้วยบัตรหรือ PromptPay · ได้เรียนทันทีหลังชำระสำเร็จ</p>
           </div>

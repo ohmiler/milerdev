@@ -1,6 +1,6 @@
 # ADR 0023: A shareable sale page at /sale
 
-- Status: Accepted (the owner approved the mockup on 2026-12-01 and asked for it to be built).
+- Status: Accepted (the owner approved the mockup on 2026-12-01 and asked for it to be built). Amended on 2026-12-27 by [ADR 0029](0029-cache-the-sale-and-bundle-pages.md): the page is cached for 15 minutes, and what a member owns is asked for in the browser.
 - Date: 2026-12-01
 - Decision owners: MilerDev owner and engineering
 - Scope: The new `/sale` page, its share image, and the promotion bar's link

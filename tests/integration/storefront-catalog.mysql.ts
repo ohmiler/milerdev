@@ -1,17 +1,19 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomBytes } from 'node:crypto';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
-import { bundleCourses, bundles, courses } from '@/lib/db/schema';
+import { bundleCourses, bundles, courses, enrollments, users } from '@/lib/db/schema';
 
 let db: typeof import('@/lib/db').db;
 let coursesRoute: typeof import('@/app/api/courses/route');
 let catalogSql: typeof import('@/lib/courses/catalog-sql');
 let publishedBundles: typeof import('@/lib/bundles/published-bundles');
+let bundleDetail: typeof import('@/lib/bundles/bundle-detail');
 
 const suffix = randomBytes(6).toString('hex');
 const tag = `catalog-sql-${suffix}`;
 const createdCourseIds: string[] = [];
 const createdBundleIds: string[] = [];
+const createdUserIds: string[] = [];
 
 async function seedCourse(values: {
   key: string;
@@ -68,6 +70,7 @@ beforeAll(async () => {
   coursesRoute = await import('@/app/api/courses/route');
   catalogSql = await import('@/lib/courses/catalog-sql');
   publishedBundles = await import('@/lib/bundles/published-bundles');
+  bundleDetail = await import('@/lib/bundles/bundle-detail');
   await db.run(sql`SELECT 1`);
 
   const past = new Date(Date.now() - 86_400_000 * 7);
@@ -85,6 +88,10 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (!db) return;
+  if (createdUserIds.length) {
+    await db.delete(enrollments).where(inArray(enrollments.userId, createdUserIds));
+    await db.delete(users).where(inArray(users.id, createdUserIds));
+  }
   if (createdBundleIds.length) {
     await db.delete(bundles).where(inArray(bundles.id, createdBundleIds));
   }
@@ -181,5 +188,27 @@ describe('Course catalog numeric price filtering & sorting on real SQLite/D1', (
       .filter((slug) => slug.startsWith(`${tag}-bundle-`));
 
     expect(ownSlugs).toEqual([`${tag}-bundle-valid`]);
+  });
+
+  it('lists only this member\'s active courses of this bundle', async () => {
+    const inBundle = await seedCourse({ key: 'own-active', price: '590.00' });
+    const revoked = await seedCourse({ key: 'own-revoked', price: '590.00' });
+    const othersOnly = await seedCourse({ key: 'own-others', price: '590.00' });
+    const outside = await seedCourse({ key: 'own-outside', price: '590.00' });
+    const bundleId = await seedBundle({ key: 'ownership', courseIds: [inBundle, revoked, othersOnly] });
+    const [member, other] = [`u-${suffix}-member`, `u-${suffix}-other`];
+    for (const id of [member, other]) {
+      await db.insert(users).values({ id, name: id, email: `${id}@example.test` });
+      createdUserIds.push(id);
+    }
+    await db.insert(enrollments).values([
+      { id: `e-${suffix}-1`, userId: member, courseId: inBundle },
+      { id: `e-${suffix}-2`, userId: member, courseId: revoked, revokedAt: new Date() },
+      { id: `e-${suffix}-3`, userId: member, courseId: outside },
+      { id: `e-${suffix}-4`, userId: other, courseId: othersOnly },
+    ]);
+
+    expect(await bundleDetail.readOwnedBundleCourseIds(member, bundleId)).toEqual([inBundle]);
+    expect(await bundleDetail.readOwnedBundleCourseIds(member, 'no-such-bundle')).toEqual([]);
   });
 });

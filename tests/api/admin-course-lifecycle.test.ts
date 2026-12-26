@@ -93,6 +93,8 @@ describe('Admin course lifecycle API', () => {
             ['/'],
             ['/courses'],
             ['/courses/course-a'],
+            ['/sale'],
+            ['/bundles/[slug]', 'layout'],
             ['/sitemap.xml'],
         ]);
     });

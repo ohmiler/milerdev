@@ -14,6 +14,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Spinner } from '@/components/ui/spinner';
+import type { OwnershipCheck } from '@/components/bundle/BundleOwnership';
 import { deadlineSignal } from '@/lib/deadline-signal';
 import type { BundleDecisionFacts } from '@/lib/commerce/bundle-decision-facts';
 
@@ -25,6 +26,11 @@ interface BundleEnrollButtonProps {
   bundleId: string;
   bundleSlug: string;
   decisionFacts: Pick<BundleDecisionFacts, 'price' | 'ownership' | 'actions'>;
+  /** Whether `decisionFacts.ownership` is known yet for this member. */
+  ownershipCheck?: OwnershipCheck;
+  onRetryOwnership?: () => void;
+  /** Called once the server has granted every course of the bundle. */
+  onEnrolled?: () => void;
   // The sale page uses the large button.
   size?: 'default' | 'lg';
 }
@@ -35,12 +41,20 @@ export const BUNDLE_PAYMENT_CONTRACT = {
   slipEndpoint: '/api/bundles/slip/verify', slipFields: { file: 'slip', paymentId: 'paymentId' },
 } as const;
 
-export default function BundleEnrollButton({ bundleId, bundleSlug, decisionFacts, size = 'default' }: BundleEnrollButtonProps) {
+export default function BundleEnrollButton({
+  bundleId,
+  bundleSlug,
+  decisionFacts,
+  ownershipCheck = 'ready',
+  onRetryOwnership,
+  onEnrolled,
+  size = 'default',
+}: BundleEnrollButtonProps) {
   const router = useRouter();
   const sessionResult = useSession();
   const session = sessionResult?.data;
   const sessionStatus = sessionResult?.status ?? (session ? 'authenticated' : 'unauthenticated');
-  const checkingSession = sessionStatus === 'loading';
+  const checking = sessionStatus === 'loading' || ownershipCheck === 'checking';
   const [loading, setLoading] = useState(false);
   const [enrolled, setEnrolled] = useState(false);
   const [open, setOpen] = useState(false);
@@ -64,17 +78,24 @@ export default function BundleEnrollButton({ bundleId, bundleSlug, decisionFacts
     && decisionFacts.actions.acquisition.kind !== 'unavailable';
 
   // Back from signing in after pressing buy: open the order review instead of asking for a second press.
-  // It opens once the page has painted; a cancelled frame leaves the intent for the effect that stays.
+  // It waits for what the buyer already owns, then opens once the page has painted; a cancelled frame leaves
+  // the intent for the effect that stays.
   useEffect(() => {
-    if (!sessionUserId) return;
+    if (!sessionUserId || ownershipCheck !== 'ready') return;
     const frame = window.requestAnimationFrame(() => {
       if (takeBuyIntent({ type: 'bundle', id: bundleId }) && canBuy) openCheckout();
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [sessionUserId, bundleId, canBuy, openCheckout]);
+  }, [sessionUserId, ownershipCheck, bundleId, canBuy, openCheckout]);
+
+  const markEnrolled = () => {
+    setEnrolled(true);
+    onEnrolled?.();
+    router.refresh();
+  };
 
   const handleEnroll = async () => {
-    if (checkingSession) return;
+    if (checking) return;
     if (!session) {
       if (!decisionFacts.price.isFree) rememberBuyIntent({ type: 'bundle', id: bundleId });
       router.push(`/login?callbackUrl=/bundles/${bundleSlug}`);
@@ -91,7 +112,7 @@ export default function BundleEnrollButton({ bundleId, bundleSlug, decisionFacts
         signal: deadlineSignal(CHECKOUT_REQUEST_TIMEOUT_MS),
       });
       const data = await response.json();
-      if (response.ok) { setEnrolled(true); router.refresh(); }
+      if (response.ok) markEnrolled();
       else setError(data.error || 'ไม่สามารถลงทะเบียนเรียนได้');
     } catch { setError('ไม่สามารถเชื่อมต่อได้ กรุณาลองใหม่'); }
     finally { setLoading(false); }
@@ -104,15 +125,16 @@ export default function BundleEnrollButton({ bundleId, bundleSlug, decisionFacts
   if (decisionFacts.actions.acquisition.kind === 'unavailable') {
     return <div className="flex flex-col gap-4">{disclosure}<Empty className="border"><EmptyHeader><EmptyMedia variant="icon"><CircleAlert aria-hidden="true" /></EmptyMedia><EmptyTitle>ชุดคอร์สนี้กำลังเตรียมเนื้อหา</EmptyTitle><EmptyDescription>จะเปิดให้ลงทะเบียนเรียนเมื่อทุกคอร์สในชุดมีบทเรียนพร้อมแล้ว</EmptyDescription></EmptyHeader></Empty></div>;
   }
-  if (sessionStatus === 'error') {
-    return <AccessCheckFailed retryRef={triggerRef} size={size} onRetry={() => void sessionResult.update()} />;
+  if (sessionStatus === 'error' || ownershipCheck === 'failed') {
+    const retry = sessionStatus === 'error' ? () => void sessionResult.update() : () => onRetryOwnership?.();
+    return <AccessCheckFailed retryRef={triggerRef} size={size} onRetry={retry} />;
   }
   return (
     <>
       {disclosure}
-      <Button ref={triggerRef} type="button" size={size} onClick={handleEnroll} disabled={checkingSession || loading} className="w-full tabular-nums" aria-busy={checkingSession || loading}>{checkingSession ? <><Spinner data-icon="inline-start" aria-hidden="true" />กำลังตรวจสอบ…</> : loading ? <><Spinner data-icon="inline-start" aria-hidden="true" />กำลังดำเนินการ…</> : decisionFacts.actions.acquisition.label}</Button>
+      <Button ref={triggerRef} type="button" size={size} onClick={handleEnroll} disabled={checking || loading} className="w-full tabular-nums" aria-busy={checking || loading}>{checking ? <><Spinner data-icon="inline-start" aria-hidden="true" />กำลังตรวจสอบ…</> : loading ? <><Spinner data-icon="inline-start" aria-hidden="true" />กำลังดำเนินการ…</> : decisionFacts.actions.acquisition.label}</Button>
       {open || hasOpenedCheckout ? (
-        <CheckoutDialog key={`${checkoutUserId ?? 'guest'}:${bundleId}`} open={open} onClose={() => setOpen(false)} target={{ type: 'bundle', id: bundleId }} returnFocusRef={triggerRef} onEnrolled={() => { setEnrolled(true); router.refresh(); }} />
+        <CheckoutDialog key={`${checkoutUserId ?? 'guest'}:${bundleId}`} open={open} onClose={() => setOpen(false)} target={{ type: 'bundle', id: bundleId }} returnFocusRef={triggerRef} onEnrolled={markEnrolled} />
       ) : null}
       <Modal isOpen={Boolean(error)} onClose={() => setError(null)} returnFocusRef={triggerRef} type="error" title="เกิดข้อผิดพลาด">{error}</Modal>
     </>

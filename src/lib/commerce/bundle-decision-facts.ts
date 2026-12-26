@@ -1,3 +1,4 @@
+import { deriveBundleOwnership, type BundleOwnership } from '@/lib/bundles/bundle-ownership';
 import {
   deriveCourseDecisionFacts,
   type CourseDecisionFacts,
@@ -80,12 +81,7 @@ export type BundleDecisionFacts = {
       hasActiveDiscount: boolean;
     };
   }>;
-  ownership: {
-    status: 'none' | 'partial' | 'complete';
-    ownedCount: number;
-    ownedCourses: Array<{ id: string; title: string; slug: string }>;
-    disclosure: string | null;
-  };
+  ownership: BundleOwnership;
   actions: {
     discovery: LinkedBundleActionDescriptor;
     acquisition: BundleAcquisitionActionDescriptor;
@@ -222,14 +218,6 @@ export function deriveBundleDecisionFacts(
   const readiness = courses.length > 0 && courses.every((course) => course.readiness === 'ready')
     ? 'ready'
     : 'preparing';
-  const ownedCourses = courses
-    .filter((course) => course.owned)
-    .map(({ id, title, slug }) => ({ id, title, slug }));
-  const ownershipStatus = ownedCourses.length === 0
-    ? 'none'
-    : ownedCourses.length === courses.length
-      ? 'complete'
-      : 'partial';
   const bundleFormatted = thbFormatter.format(bundlePrice);
   const acquisition = readiness === 'preparing'
     ? { kind: 'unavailable', label: 'ยังไม่เปิดให้ลงทะเบียนเรียน', href: null } as const
@@ -262,14 +250,11 @@ export function deriveBundleDecisionFacts(
       ),
     },
     courses,
-    ownership: {
-      status: ownershipStatus,
-      ownedCount: ownedCourses.length,
-      ownedCourses,
-      disclosure: ownershipStatus === 'partial'
-        ? `คุณมีสิทธิ์เรียนแล้ว ${ownedCourses.length} จาก ${courses.length} คอร์ส (${ownedCourses.map((course) => course.title).join(', ')}) ราคาชุดไม่หักมูลค่าคอร์สที่มีอยู่ ยอดยังเป็น ${bundleFormatted}`
-        : null,
-    },
+    ownership: deriveBundleOwnership(
+      courses,
+      new Set(courses.filter((course) => course.owned).map((course) => course.id)),
+      bundleFormatted,
+    ),
     actions: {
       discovery: {
         kind: 'view-details',
