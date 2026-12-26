@@ -130,7 +130,7 @@ export default function HomeCourseCard({
           {evidence.freePreviewCount > 0 && freeLessonHref ? (
             <Link
               href={freeLessonHref}
-              aria-label={`ดูบทเรียนฟรี ${evidence.freePreviewCount} บทของ ${title}`}
+              aria-label={`ดูฟรี ${evidence.freePreviewCount} บท จาก ${title}`}
               className="relative z-10 inline-flex min-h-11 items-center justify-center rounded-lg px-1 font-semibold text-link underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:max-lg:flex-1 md:max-lg:basis-full"
             >
               ดูฟรี {evidence.freePreviewCount} บท

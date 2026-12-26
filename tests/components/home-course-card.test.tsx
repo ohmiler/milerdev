@@ -37,7 +37,7 @@ describe('Home course card', () => {
     render(<HomeCourseCard {...course} decisionFacts={facts()} freeLessonHref={FREE_LESSON} />);
 
     expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/courses/html-css-masterful', FREE_LESSON]);
-    expect(screen.getByRole('link', { name: 'ดูบทเรียนฟรี 5 บทของ HTML CSS Masterful' }).textContent).toBe('ดูฟรี 5 บท');
+    expect(screen.getByRole('link', { name: 'ดูฟรี 5 บท จาก HTML CSS Masterful' }).textContent).toBe('ดูฟรี 5 บท');
   });
 
   it('shows one plain price without a promotion, and no free lesson when the course has none', () => {
