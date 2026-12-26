@@ -78,7 +78,8 @@ export default function HomeBundleOffer({
           <div
             key={course.id}
             className={cn(
-              'relative h-24 overflow-hidden rounded-xl bg-navy-raised md:h-35',
+              // The covers' own shape: a fixed height would cut the course's name off a wide tile.
+              'relative aspect-video overflow-hidden rounded-xl bg-navy-raised',
               tiles.length === 3 && index === 0 && 'col-span-2',
             )}
           >

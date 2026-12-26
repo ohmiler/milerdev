@@ -37,6 +37,17 @@ describe('Home bundle offer', () => {
     expect(screen.getByRole('link', { name: 'ดูชุดคอร์สนี้' }).getAttribute('href')).toBe('/bundles/ultimate-pack');
   });
 
+  it('pictures the courses with their uploaded covers', () => {
+    const covers = new Map<string, string | null>(COURSES.map(([slug]) => [slug, `https://milerdev.b-cdn.net/courses/${slug}.webp`]));
+    const { container } = render(
+      <HomeBundleOffer bundle={bundle} covers={covers} coversEveryCourse shownSlugs={new Set()} />,
+    );
+
+    const pictures = [...container.querySelectorAll('img')].map((image) => decodeURIComponent(image.getAttribute('src') ?? ''));
+    expect(pictures).toHaveLength(COURSES.length);
+    COURSES.forEach(([slug], index) => expect(pictures[index]).toContain(`/courses/${slug}.webp`));
+  });
+
   it('does not claim every course, or list a long set of names, when that is not so', () => {
     render(offer(false, []));
 

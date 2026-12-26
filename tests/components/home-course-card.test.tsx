@@ -56,6 +56,15 @@ describe('Home course card', () => {
     expect(screen.getByText('ฟรี')).toBeTruthy();
   });
 
+  it('shows the cover uploaded for the course, the same one its own page shows', () => {
+    const cover = 'https://milerdev.b-cdn.net/courses/html-css.webp';
+    const { container, rerender } = render(<HomeCourseCard {...course} thumbnailUrl={cover} decisionFacts={facts()} />);
+    expect(decodeURIComponent(container.querySelector('img')?.getAttribute('src') ?? '')).toContain(cover);
+
+    rerender(<HomeCourseCard {...course} thumbnailUrl={null} decisionFacts={facts()} />);
+    expect(container.querySelector('img')).toBeNull();
+  });
+
   it('describes a course Home does not know with its own outcomes, then its description', () => {
     const other = { ...course, title: 'TypeScript', slug: 'typescript' };
     const { rerender } = render(<HomeCourseCard {...other} decisionFacts={facts({ slug: 'typescript' })} outcomes={['อ่าน type เป็น', 'แก้ error ได้']} />);
