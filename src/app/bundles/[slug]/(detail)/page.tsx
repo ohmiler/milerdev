@@ -1,32 +1,33 @@
-import PaymentCancellationNotice from '@/components/checkout/PaymentCancellationNotice';
+import { Suspense } from 'react';
 import MainContent from '@/components/layout/MainContent';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { CircleCheck } from 'lucide-react';
 import BundleCourseRow from '@/components/bundle/BundleCourseRow';
 import BundleEvidenceSummary from '@/components/bundle/BundleEvidenceSummary';
-import BundleEnrollButton from '@/components/bundle/BundleEnrollButton';
-import MobileActionBar from '@/components/layout/MobileActionBar';
-import BundlePriceSummary from '@/components/bundle/BundlePriceSummary';
+import { BundleOwnershipProvider } from '@/components/bundle/BundleOwnership';
+import BundlePageNotices from '@/components/bundle/BundlePageNotices';
+import BundlePurchasePanel, { BundlePurchaseBar } from '@/components/bundle/BundlePurchasePanel';
+import PromotionEndRefresh from '@/components/promotion/PromotionEndRefresh';
 import Footer from '@/components/layout/Footer';
 import Navbar from '@/components/layout/Navbar';
 import { getSitePromotion } from '@/lib/courses/site-promotion';
 import NavigationBreadcrumbs from '@/components/layout/NavigationBreadcrumbs';
 import SectionHeader from '@/components/layout/SectionHeader';
-import { auth } from '@/lib/auth';
-import { toNavbarSession } from '@/lib/navigation-model';
-import { deriveBundleDetailFacts, readOwnedBundleCourseIds } from '@/lib/bundles/bundle-detail';
+import { deriveBundleDetailFacts } from '@/lib/bundles/bundle-detail';
 import { getExcerpt } from '@/lib/security/sanitize';
 import { absoluteUrl, DEFAULT_OG_IMAGE, resolveAbsoluteImageUrl, serializeJsonLd, SITE_URL } from '@/lib/content/seo';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { readBundleDetail } from './lookup';
 
-export const dynamic = 'force-dynamic';
+// ADR 0029: cached like the course pages, and purged by admin edits to courses, bundles, tags and reviews.
+export const revalidate = 900;
+
+// Each bundle page is made on its first visit, so the build reads no database.
+export async function generateStaticParams() {
+  return [];
+}
 
 interface Props {
-  searchParams?: Promise<{ payment?: string | string[] }>;
   params: Promise<{ slug: string }>;
 }
 
@@ -63,19 +64,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function BundleDetailPage({ params, searchParams }: Props) {
+export default async function BundleDetailPage({ params }: Props) {
   const { slug } = await params;
-  const cancelled = (await searchParams)?.payment === 'cancelled';
   const [bundle, promotion] = await Promise.all([readBundleDetail(slug), getSitePromotion()]);
 
   if (!bundle) notFound();
 
-  const session = await auth();
-  const ownedCourseIds = session?.user
-    ? await readOwnedBundleCourseIds(session.user.id, bundle.courses.map((course) => course.courseId))
-    : new Set<string>();
-  const decisionFacts = deriveBundleDetailFacts(bundle, { now: new Date(), ownedCourseIds });
-  const isComplete = decisionFacts.ownership.status === 'complete';
+  const decisionFacts = deriveBundleDetailFacts(bundle, { now: new Date() });
+  const offer = { price: decisionFacts.price, actions: decisionFacts.actions };
   const courseContentById = new Map(bundle.courses.map((course) => [course.courseId, course]));
   const bundleDescription = bundle.description
     ? getExcerpt(bundle.description, 160)
@@ -118,9 +114,17 @@ export default async function BundleDetailPage({ params, searchParams }: Props) 
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(productJsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbJsonLd) }} />
-      <Navbar promotion={promotion} initialSession={toNavbarSession(session)} />
+      <Navbar promotion={promotion} />
+      {promotion?.endsAt ? <PromotionEndRefresh endsAt={promotion.endsAt} /> : null}
+      <BundleOwnershipProvider
+        bundleId={bundle.id}
+        courses={decisionFacts.courses.map((course) => ({ id: course.id, title: course.title, slug: course.slug }))}
+        bundleFormatted={decisionFacts.price.bundleFormatted}
+      >
         <MainContent className="min-h-screen bg-background text-foreground">
-          {cancelled ? <PaymentCancellationNotice /> : null}
+          <Suspense fallback={null}>
+            <BundlePageNotices />
+          </Suspense>
         <header className="border-b bg-background [background-image:radial-gradient(ellipse_at_80%_0%,color-mix(in_srgb,var(--color-accent-soft)_70%,transparent),transparent_55%)]">
           <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
             <NavigationBreadcrumbs
@@ -179,79 +183,19 @@ export default async function BundleDetailPage({ params, searchParams }: Props) 
               </ol>
             </div>
 
-            <aside
-              id="bundle-action"
-              className="scroll-mt-24 lg:sticky lg:top-24 lg:self-start"
-              aria-label={isComplete ? 'สถานะสิทธิ์เรียนชุดคอร์ส' : 'สรุปและการลงทะเบียนชุดคอร์ส'}
-            >
-              <Card className="border-border/80 shadow-[var(--academy-shadow-card)]">
-                <CardHeader className="border-b border-border/60 pb-4">
-                  <CardTitle className="text-xl font-semibold">
-                    {isComplete ? 'สิทธิ์เรียนชุดคอร์สนี้' : 'เริ่มเส้นทางนี้'}
-                  </CardTitle>
-                </CardHeader>
-
-                <CardContent className="flex flex-col gap-5 pt-5">
-                  {isComplete ? (
-                    <Alert variant="success">
-                      <CircleCheck aria-hidden="true" />
-                      <AlertTitle>คุณมีสิทธิ์เรียนชุดนี้ครบแล้ว</AlertTitle>
-                      <AlertDescription>
-                        เข้าเรียนได้ทั้ง {decisionFacts.evidence.courseCount} คอร์สในบัญชีของคุณ และรับใบรับรองเมื่อเรียนจบแต่ละคอร์ส
-                      </AlertDescription>
-                    </Alert>
-                  ) : (
-                    <BundlePriceSummary price={decisionFacts.price} />
-                  )}
-
-                  <dl className="divide-y divide-border/60 text-sm tabular-nums [&_div]:flex [&_div]:justify-between [&_div]:gap-4 [&_div]:py-2.5 [&_div:first-child]:pt-0 [&_div:last-child]:pb-0 [&_dt]:text-muted-foreground [&_dd]:font-medium">
-                    <div><dt>คอร์สทั้งหมด</dt><dd>{decisionFacts.evidence.courseCount} คอร์ส</dd></div>
-                    <div><dt>เนื้อหาทั้งหมด</dt><dd>{decisionFacts.evidence.totalLessons} บทเรียน</dd></div>
-                    <div><dt>ใบรับรอง</dt><dd>ทุกคอร์ส</dd></div>
-                    <div><dt>การเข้าถึง</dt><dd>ตลอดชีพ</dd></div>
-                  </dl>
-
-                  <BundleEnrollButton
-                    bundleId={bundle.id}
-                    bundleSlug={bundle.slug}
-                    decisionFacts={{
-                      price: decisionFacts.price,
-                      ownership: decisionFacts.ownership,
-                      actions: decisionFacts.actions,
-                    }}
-                  />
-                </CardContent>
-                {!isComplete ? (
-                  <CardFooter className="border-t border-border/60 pt-4">
-                    <p className="text-center text-caption leading-5 text-muted-foreground text-balance">
-                      ตรวจสอบคอร์สและยอดชำระก่อนยืนยัน ระบบจะเปิดสิทธิ์หลังการชำระเงินได้รับการตรวจสอบแล้ว
-                    </p>
-                  </CardFooter>
-                ) : null}
-              </Card>
-            </aside>
+            <BundlePurchasePanel
+              bundleId={bundle.id}
+              bundleSlug={bundle.slug}
+              offer={offer}
+              courseCount={decisionFacts.evidence.courseCount}
+              totalLessons={decisionFacts.evidence.totalLessons}
+            />
           </div>
         </section>
         </MainContent>
-      <Footer />
-      {decisionFacts.ownership.status === 'complete' ? (
-        <MobileActionBar
-          targetId="bundle-action"
-          summary="คุณมีสิทธิ์เรียนชุดนี้แล้ว"
-          actionLabel={decisionFacts.actions.complete.label}
-          href={decisionFacts.actions.complete.href}
-          hiddenFrom="lg"
-        />
-      ) : decisionFacts.actions.acquisition.kind !== 'unavailable' ? (
-        <MobileActionBar
-          targetId="bundle-action"
-          summary={decisionFacts.price.isFree ? 'ฟรี' : decisionFacts.price.bundleFormatted}
-          hint={decisionFacts.price.comparison.label}
-          actionLabel={decisionFacts.actions.acquisition.label}
-          href="#bundle-action"
-          hiddenFrom="lg"
-        />
-      ) : null}
+        <Footer />
+        <BundlePurchaseBar offer={offer} />
+      </BundleOwnershipProvider>
     </>
   );
 }

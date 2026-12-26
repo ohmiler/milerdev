@@ -54,6 +54,9 @@ function json(method: string, body: unknown) {
   return new Request('http://localhost/api/admin', { method, body: JSON.stringify(body) });
 }
 
+/** The cached pages that sell courses: the sale page and every bundle page (ADR 0029). */
+const OFFER_PAGES = ['/sale', '/bundles/[slug]'];
+
 function revalidated(): string[] {
   return mocks.revalidatePath.mock.calls.map(([path]) => path as string);
 }
@@ -70,7 +73,7 @@ describe('admin content edits purge cached public pages', () => {
     const params = { params: Promise.resolve({ id: 't1' }) };
 
     function expectTagPagesPurged() {
-      expect(revalidated()).toEqual(expect.arrayContaining(['/courses', '/courses/[slug]']));
+      expect(revalidated()).toEqual(expect.arrayContaining(['/courses', '/courses/[slug]', ...OFFER_PAGES]));
       expect(mocks.revalidateTag).toHaveBeenCalledWith('courses-catalog', { expire: 0 });
     }
 
@@ -98,7 +101,7 @@ describe('admin content edits purge cached public pages', () => {
     it('purges the course pages after hiding or deleting a review', async () => {
       mocks.selectResults.push([review], [{ slug: 'course-a-slug' }]);
       expect((await updateReview(json('PUT', { isHidden: true }), params)).status).toBe(200);
-      expect(revalidated()).toContain('/courses/course-a-slug');
+      expect(revalidated()).toEqual(expect.arrayContaining(['/courses/course-a-slug', ...OFFER_PAGES]));
 
       vi.clearAllMocks();
       mocks.selectResults.push([review], [{ slug: 'course-a-slug' }]);
@@ -124,7 +127,7 @@ describe('admin content edits purge cached public pages', () => {
       );
 
       expect(response.status).toBe(200);
-      expect(revalidated()).toContain('/courses');
+      expect(revalidated()).toEqual(expect.arrayContaining(['/courses', ...OFFER_PAGES]));
     });
   });
 });
