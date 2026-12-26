@@ -28,7 +28,7 @@
 | Log และ alert | บางส่วน | log redacted และมี label แยก route + เปิด `observability: { enabled: true }` ใน `cloudflare.config.ts`; ยังไม่มี uptime monitor ภายนอก | เจ้าของสมัคร uptime monitor ภายนอกที่ยิง `/api/health` |
 | Backup และการกู้คืน | บางส่วน | D1 Time Travel เปิดอยู่เสมอ ย้อนได้ถึงระดับนาทีภายใน 7 วัน (Workers Free) หรือ 30 วัน (Workers Paid) ([Cloudflare](https://developers.cloudflare.com/d1/reference/time-travel/)); 2026-12-26 คัดลอก D1 ทั้งฐานออกมาเป็นไฟล์ SQLite และตรวจ `integrity_check` ผ่าน; ยังไม่เคยซ้อมย้อนฐานจริง และยังไม่มีสำเนานอก Cloudflare ตามรอบเวลา | เจ้าของตัดสินใจเรื่องสำเนาตามรอบเวลา |
 | Dependency และช่องโหว่ | บางส่วน | `.github/dependabot.yml` เปิด PR อัปเดต npm และ GitHub Actions เดือนละครั้ง และข้าม Stripe รุ่น minor กับ patch (#304, 2026-11-30); secret scanning และ push protection เปิดแล้ว ส่วน Dependabot alerts และ security updates ยังปิด (อ่านจาก GitHub API 2026-11-16) | เจ้าของเปิด Dependabot alerts และ security updates ใน Settings |
-| ป้องกัน branch ที่ deploy | ยังไม่มี | `master` มี branch protection แต่ `production` ไม่มี จึง force-push หรือลบได้ (อ่านจาก GitHub API 2026-11-16) | เจ้าของเปิด protection ของ `production`: ห้าม force-push และห้ามลบ |
+| ป้องกัน branch ที่ deploy | มีแล้ว | branch protection ของ `production` (2026-12-26) ห้าม force-push ห้ามลบ และรับเฉพาะ commit ที่ `CI passed` สำเร็จแล้ว บังคับกับ admin ด้วย; fast-forward จาก `master` ตาม AGENTS.md ยังทำได้ตามปกติ | - |
 | ผู้ตรวจ (review) งานเสี่ยงสูง | บางส่วน | ไม่บังคับ approval; [CODEOWNERS](../../.github/CODEOWNERS) ระบุ path เสี่ยงสูงที่ต้องให้เจ้าของ merge (tier C) | - |
 | Secrets | มีแล้ว | Infisical + กฎห้ามอ่าน `.env` | - |
 | เลขบัญชีสำรองในหน้าจ่ายเงิน | บางส่วน | `deploy-cloudflare.yml` ส่ง `NEXT_PUBLIC_BANK_NAME`, `NEXT_PUBLIC_BANK_ACCOUNT` และ `NEXT_PUBLIC_BANK_ACCOUNT_NAME` จาก variables ของ GitHub environment `production` เข้าไปตอน build; เป็นค่าสาธารณะ (อยู่ใน JavaScript และ log ของ workflow) และตั้งเป็น Worker secret ไม่ได้ผล; ไม่ตั้งเลย deploy จะเตือน ตั้งไม่ครบสามค่า deploy จะหยุดก่อน build | เจ้าของตั้งค่าทั้งสาม โดยใช้บัญชีเดียวกับที่ SlipOK ตรวจ |
@@ -48,8 +48,7 @@
 1. สมัคร uptime monitor ภายนอกที่ยิง `/api/health`
 2. ตัดสินใจเรื่องสำเนา D1 นอก Cloudflare ตามรอบเวลา และซ้อมกู้คืนหนึ่งครั้งบนฐานที่ไม่ใช่ production
 3. เปิด Dependabot alerts และ security updates ใน GitHub Settings (secret scanning เปิดแล้ว)
-4. เปิด branch protection ของ `production`: ห้าม force-push และห้ามลบ
-5. ตัดสินใจ: จะมี staging หรือไม่
+4. ตัดสินใจ: จะมี staging หรือไม่
 
 ทำแล้ว 2026-10-08: `CI passed` เป็น required check, ปิด "Require branches to be up to date before merging" และเปิด "Automatically delete head branches"
 
@@ -59,4 +58,4 @@
 
 ทำแล้ว 2026-12-20: ย้ายไป Cloudflare Workers (`vinext`) + D1 (`drizzle-d1/`), สลับ `build:vinext` ก่อน D1 migration พร้อม `environment: production` และ branch guard ใน `deploy-cloudflare.yml`, และลบ trigger Railway เก่าออกจาก `production-smoke.yml`
 
-ทำแล้ว 2026-12-26: เลิกใช้ Railway (ADR 0027) หลังสำรองฐาน MySQL เดิมและเทียบกับ D1 แล้ว; ลบ environment ของ Railway และ secret `PRODUCTION_DATABASE_URL` ออกจาก GitHub
+ทำแล้ว 2026-12-26: เลิกใช้ Railway (ADR 0027) หลังสำรองฐาน MySQL เดิมและเทียบกับ D1 แล้ว; ลบ environment ของ Railway และ secret `PRODUCTION_DATABASE_URL` ออกจาก GitHub; เปิด branch protection ของ `production`
