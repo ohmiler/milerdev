@@ -5,12 +5,12 @@ import Link from 'next/link';
 import { ArrowRight, Download, Printer, Share2 } from 'lucide-react';
 import { absoluteUrl } from '@/lib/content/seo';
 import { formatThaiDate } from '@/lib/format';
+import Wordmark from '@/components/brand/Wordmark';
 import styles from './CertificateArtifact.module.css';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 
-const LOGO_PATH = '/milerdev-logo-transparent.png';
 const CERTIFICATE_EXPORT_WIDTH = 1200;
 
 interface CertificateData {
@@ -29,22 +29,6 @@ function nameLength(name: string): CSSProperties {
   return { '--name-length': Math.max(1, name.length) } as CSSProperties;
 }
 
-async function localAssetToDataUrl(path: string): Promise<string> {
-  try {
-    const response = await fetch(path);
-    if (!response.ok) return path;
-    const blob = await response.blob();
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : path);
-      reader.onerror = reject;
-      reader.readAsDataURL(blob);
-    });
-  } catch {
-    return path;
-  }
-}
-
 export default function CertificateCard({
   cert,
   verificationUrl: providedVerificationUrl,
@@ -53,7 +37,6 @@ export default function CertificateCard({
   verificationUrl?: string;
 }) {
   const downloadBusy = useRef(false);
-  const logoDataUrlRef = useRef<string | null>(null);
   const verificationUrl = providedVerificationUrl ?? absoluteUrl(`/certificate/${cert.certificateCode}`);
   const cardRef = useRef<HTMLDivElement>(null);
   const [downloading, setDownloading] = useState(false);
@@ -71,25 +54,14 @@ export default function CertificateCard({
 
     let exportHost: HTMLDivElement | null = null;
     try {
-      const [{ toPng }, logoDataUrl] = await Promise.all([
+      const [{ toPng }] = await Promise.all([
         import('html-to-image'),
-        logoDataUrlRef.current
-          ? Promise.resolve(logoDataUrlRef.current)
-          : localAssetToDataUrl(LOGO_PATH),
         document.fonts?.ready ?? Promise.resolve(),
       ]);
-      if (logoDataUrl.startsWith('data:')) {
-        logoDataUrlRef.current = logoDataUrl;
-      }
 
       const clone = cardRef.current.cloneNode(true) as HTMLDivElement;
       clone.classList.add(styles.certificateExport);
       clone.querySelector('#certificate-document-title')?.removeAttribute('id');
-
-      const clonedLogo = clone.querySelector('img');
-      if (clonedLogo && logoDataUrl.startsWith('data:')) {
-        clonedLogo.src = logoDataUrl;
-      }
 
       exportHost = document.createElement('div');
       exportHost.setAttribute('aria-hidden', 'true');
@@ -104,8 +76,12 @@ export default function CertificateCard({
       exportHost.appendChild(clone);
       document.body.appendChild(exportHost);
 
-      if (clonedLogo && typeof clonedLogo.decode === 'function') {
-        await clonedLogo.decode().catch(() => undefined);
+      // html-to-image copies what is inside an SVG without its class styles and fixes `currentColor` at the root's
+      // colour, so the cyan half of the wordmark would come out white. Write each part's own colours on it.
+      for (const part of clone.querySelectorAll<SVGElement>('svg *')) {
+        const { fill, stroke } = getComputedStyle(part);
+        part.style.fill = fill;
+        part.style.stroke = stroke;
       }
 
       const measuredHeight = Math.ceil(clone.getBoundingClientRect().height) || clone.offsetHeight;
@@ -168,9 +144,9 @@ export default function CertificateCard({
         {isRevoked && <div className={styles.revokedWatermark}>REVOKED / เพิกถอนแล้ว</div>}
 
         <header className={styles.certificateMasthead}>
-          <div className={styles.certificateBrand}>
-            <img src={LOGO_PATH} alt="MilerDev" width={34} height={34} />
-            <span>MilerDev Learning</span>
+          <div className={styles.certificateBrand} role="img" aria-label="MilerDev Learning">
+            <Wordmark className={styles.certificateWordmark} />
+            <span aria-hidden="true">Learning</span>
           </div>
           <div className={styles.certificateMastheadRow}>
             <div className={styles.certificateHeading}>
