@@ -2,32 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { DEMO_COURSES, DEMO_VIDEOS } from '../../scripts/demo-courses/catalog';
 import { buildDemoRows, demoLessonHtml } from '../../scripts/demo-courses/rows';
-import { assertLocalDemoTarget } from '../../scripts/demo-courses/target';
 
 const rows = buildDemoRows(new Date('2026-10-06T00:00:00Z'));
-
-describe('demo course seed target', () => {
-  it.each([
-    'mysql://root@localhost:3306/milerdev',
-    'mysql://root:pw@127.0.0.1/milerdev',
-    'mysql://root@[::1]:3307/milerdev',
-  ])('accepts a database on this machine: %s', (url) => {
-    expect(() => assertLocalDemoTarget(url, 'development')).not.toThrow();
-  });
-
-  it.each([
-    ['a remote host', 'mysql://user:pw@db.example.com:3306/milerdev'],
-    ['a host that only starts with localhost', 'mysql://user@localhost.example.com/milerdev'],
-    ['a non-MySQL URL', 'postgres://user@localhost/milerdev'],
-    ['a missing URL', undefined],
-  ])('refuses %s', (_, url) => {
-    expect(() => assertLocalDemoTarget(url, 'development')).toThrow();
-  });
-
-  it('refuses NODE_ENV=production even on localhost', () => {
-    expect(() => assertLocalDemoTarget('mysql://root@localhost/milerdev', 'production')).toThrow();
-  });
-});
 
 describe('demo course rows', () => {
   const allIds = [

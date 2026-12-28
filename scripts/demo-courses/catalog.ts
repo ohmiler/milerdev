@@ -1,5 +1,5 @@
 // Demo catalog for local development: realistic Thai courses that exercise sections,
-// free previews, promotions, quizzes, reviews and a bundle. Local only (see target.ts).
+// free previews, promotions, quizzes, reviews and a bundle. Local only.
 //
 // Lesson videos are public videos from the MilerDev YouTube channel (the channel linked in
 // the site footer), played through YouTube's own embed. Each one was checked on 2026-10-06

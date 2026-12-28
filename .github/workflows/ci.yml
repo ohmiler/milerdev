@@ -85,7 +85,6 @@ jobs:
         run: npm run build
         env:
           # Dummy env vars for build (not actual secrets)
-          DATABASE_URL: mysql://user:pass@localhost:3306/db
           AUTH_SECRET: build-secret-placeholder
           NEXTAUTH_URL: http://localhost:3000
           SLIPOK_API_KEY: placeholder
