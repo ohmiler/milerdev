@@ -368,7 +368,7 @@ describe('PromptPay slip receiver and transfer time', () => {
     const response = await POST(slipRequest('payment-1'));
 
     expect(response.status).toBe(400);
-    expect((await response.json()).error).toBe('สลิปนี้โอนไว้นานก่อนสร้างรายการชำระเงิน กรุณาใช้สลิปของรายการนี้');
+    expect((await response.json()).error).toBe('สลิปนี้โอนไว้นานก่อนสร้างรายการนี้ ระบบยืนยันเองไม่ได้ อย่าโอนซ้ำ กรุณาติดต่อทีมงานพร้อมเลขอ้างอิง');
     expect(releasePromptPayIntent).toHaveBeenCalledWith('payment-1');
     expect(fulfillPromptPayIntent).not.toHaveBeenCalled();
     provider.mockRestore();
@@ -473,18 +473,12 @@ describe('PromptPay slip receiver and transfer time', () => {
     provider.mockRestore();
   });
 
-  it('accepts a slip sent long after the 30 minutes, for a transfer made close to the attempt', async () => {
-    claimed('payment-1', minutesAgo(6 * 60));
-    const provider = slipOk(paidNow({ transTimestamp: minutesAgo(5 * 60 + 10).toISOString() }));
-
-    const { POST } = await import('@/app/api/bundles/slip/verify/route');
-    expect((await POST(slipRequest('payment-1'))).status).toBe(200);
-    provider.mockRestore();
-  });
-
-  it('refuses a transfer made hours after the attempt, and never tells the buyer to pay again', async () => {
-    claimed('payment-1', minutesAgo(6 * 60));
-    const provider = slipOk(paidNow({ transTimestamp: minutesAgo(1).toISOString() }));
+  it.each([
+    ['too_late', 6 * 60, 1],
+    ['too_old', 5, 3 * 60],
+  ] as const)('refuses a %s transfer and never tells the buyer to pay again', async (problem, attemptAge, transferAge) => {
+    claimed('payment-1', minutesAgo(attemptAge));
+    const provider = slipOk(paidNow({ transTimestamp: minutesAgo(transferAge).toISOString() }));
 
     const { POST } = await import('@/app/api/bundles/slip/verify/route');
     const response = await POST(slipRequest('payment-1'));
@@ -492,7 +486,7 @@ describe('PromptPay slip receiver and transfer time', () => {
     expect(response.status).toBe(400);
     expect((await response.json()).error).toMatch(/อย่าโอนซ้ำ.*ติดต่อ/);
     expect(fulfillPromptPayIntent).not.toHaveBeenCalled();
-    expect(logEvent).toHaveBeenCalledWith('commerce.promptpay.slip_refused.time_too_late', 'warn');
+    expect(logEvent).toHaveBeenCalledWith(`commerce.promptpay.slip_refused.time_${problem}`, 'warn');
     provider.mockRestore();
   });
 
@@ -513,6 +507,20 @@ describe('PromptPay slip receiver and transfer time', () => {
     expect(error).not.toContain('การโอนเงินใหม่');
     expect(logEvent).toHaveBeenCalledTimes(1);
     expect(logEvent).toHaveBeenCalledWith(`commerce.promptpay.slip_refused.slipok_${code}`, level);
+    provider.mockRestore();
+  });
+
+  it.each([
+    [{ success: false, code: 812345678 }, 'slipok_unknown_code'],
+    [{ success: false }, 'slipok_unknown_code'],
+  ])('never copies an unexpected provider value into the log: %j', async (body, reason) => {
+    claimed();
+    const provider = slipOk(body);
+
+    const { POST } = await import('@/app/api/bundles/slip/verify/route');
+    await POST(slipRequest('payment-1'));
+
+    expect(logEvent).toHaveBeenCalledWith(`commerce.promptpay.slip_refused.${reason}`, 'error');
     provider.mockRestore();
   });
 

@@ -59,6 +59,12 @@ function logRefusal(reason: string, level: 'warn' | 'error' = 'warn') {
   logEvent(`commerce.promptpay.slip_refused.${reason}`, level);
 }
 
+function logSlipOkRefusal(code: number | undefined) {
+  // The code comes from outside, so only one that looks like a SlipOK code is copied into the log.
+  if (code === undefined || !Number.isInteger(code) || code < 1000 || code > 1999) logRefusal('slipok_unknown_code', 'error');
+  else logRefusal(`slipok_${code}`, SLIPOK_ACCOUNT_CODES.has(code) ? 'error' : 'warn');
+}
+
 function mapSlipOkErrorMessage(code: number | undefined): string {
   if (code !== undefined && SLIPOK_ACCOUNT_CODES.has(code)) return SLIPOK_ACCOUNT_ERROR;
   if (typeof code === 'number' && code in SLIPOK_ERROR_MESSAGES) {
@@ -76,7 +82,7 @@ interface SlipReceiver {
 
 const slipTimeErrors: Record<SlipTimeProblem, string> = {
   unknown_time: 'ไม่สามารถอ่านเวลาโอนจากสลิปได้ กรุณาลองใหม่หรือติดต่อทีมงาน',
-  too_old: 'สลิปนี้โอนไว้นานก่อนสร้างรายการชำระเงิน กรุณาใช้สลิปของรายการนี้',
+  too_old: 'สลิปนี้โอนไว้นานก่อนสร้างรายการนี้ ระบบยืนยันเองไม่ได้ อย่าโอนซ้ำ กรุณาติดต่อทีมงานพร้อมเลขอ้างอิง',
   too_late: 'สลิปนี้โอนหลังรายการหมดเวลาไปนาน ระบบยืนยันเองไม่ได้ อย่าโอนซ้ำ กรุณาติดต่อทีมงานพร้อมเลขอ้างอิง',
   in_future: 'เวลาโอนในสลิปไม่ถูกต้อง กรุณาติดต่อทีมงาน',
 };
@@ -181,6 +187,7 @@ export async function handlePromptPaySlip(
     const slipFile = formData.get('slip');
     const paymentId = formData.get('paymentId');
     if (!(slipFile instanceof File) || typeof paymentId !== 'string' || !paymentId) {
+      logRefusal('missing_fields');
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
     if (!allowedTypes.has(slipFile.type)) {
@@ -289,8 +296,7 @@ export async function handlePromptPaySlip(
           ? slipResult.data.code
           : undefined;
       if (slipResult.success) logRefusal(amountMismatch ? 'amount_mismatch' : 'no_reference');
-      else if (providerCode === undefined) logRefusal('slipok_no_code', 'error');
-      else logRefusal(`slipok_${providerCode}`, SLIPOK_ACCOUNT_CODES.has(providerCode) ? 'error' : 'warn');
+      else logSlipOkRefusal(providerCode);
       return NextResponse.json({
         success: false,
         error: providerCode === SLIPOK_WRONG_RECEIVER

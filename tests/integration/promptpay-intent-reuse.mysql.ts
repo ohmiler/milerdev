@@ -113,7 +113,7 @@ describe('buying the same product again with PromptPay', () => {
         expect(new Set([first, sameCourseOtherBuyer, otherCourseSameBuyer].map(({ body }) => body.paymentId)).size).toBe(3);
     });
 
-    it('starts a new attempt at the new price, and the old one stops asking for a slip', async () => {
+    it('starts a new attempt at the new price, and the old one still takes the slip of money already sent', async () => {
         const userId = await seedBuyer();
         const courseId = await seedCourse();
         const first = await buy(userId, { courseId });
@@ -125,9 +125,11 @@ describe('buying the same product again with PromptPay', () => {
         expect(second).toMatchObject({ status: 201, body: { amount: 790, resumed: false } });
         const records = await loadPaymentRecords(userId);
         expect(records.map(({ id: paymentId, canSubmitSlip }) => [paymentId, canSubmitSlip])).toEqual([
-            [second.body.paymentId, true], [first.body.paymentId, false],
+            [second.body.paymentId, true], [first.body.paymentId, true],
         ]);
-        expect(records[1].presentation.payment.description).not.toContain('แนบสลิป');
+        expect(records[1].presentation.payment.description).toContain('แนบสลิปในรายการนี้');
+        await expect(claimPromptPayIntent({ paymentId: first.body.paymentId, userId, targetType: 'course' }))
+            .resolves.toMatchObject({ status: 'claimed', amount: 990 });
     });
 
     it('starts a new attempt when the open one is about to expire', async () => {

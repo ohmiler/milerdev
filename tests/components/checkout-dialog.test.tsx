@@ -261,6 +261,31 @@ describe.each(['course', 'bundle'] as const)('%s order review and payment', (typ
     expect((fetchMock.mock.calls[2][1].body as FormData).get('paymentId')).toBe('attempt-1');
   });
 
+  it('offers the team right away when a slip is refused, while the attempt is still open', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response({ review: review(type) })).mockResolvedValueOnce(response(intent, 201)).mockResolvedValueOnce(response({ error: 'สลิปนี้เคยส่งตรวจแล้ว อย่าโอนซ้ำ กรุณาติดต่อทีมงานพร้อมเลขอ้างอิง' }, 400)));
+    const user = userEvent.setup(); mount(type);
+    await user.click(await screen.findByRole('button', { name: /PromptPay/ }));
+    await user.upload(await screen.findByLabelText('แนบสลิปการโอนเงิน'), new File(['test'], 'test.png', { type: 'image/png' }));
+    expect(screen.queryByRole('link', { name: 'ติดต่อพร้อมเลขอ้างอิง' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' }));
+    expect((await screen.findByRole('link', { name: 'ติดต่อพร้อมเลขอ้างอิง' })).getAttribute('href')).toContain('ref=attempt-1');
+  });
+
+  it('does not ask for a slip while an expired attempt is being checked or was already taken', async () => {
+    const verification = deferred();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response({ review: review(type) })).mockResolvedValueOnce(response({ ...intent, expiresAt: '2020-01-01T00:00:00.000Z' }, 201)).mockReturnValueOnce(verification.promise)
+      .mockResolvedValueOnce(response({ canSubmitSlip: false, presentation: { payment: { state: 'verifying', heading: 'กำลังตรวจสอบการชำระเงิน', description: 'ระบบรับรายการไว้แล้ว' } } })));
+    const user = userEvent.setup(); mount(type);
+    await user.click(await screen.findByRole('button', { name: /PromptPay/ }));
+    await user.upload(await screen.findByLabelText('แนบสลิปการโอนเงิน'), new File(['test'], 'test.png', { type: 'image/png' }));
+    await user.click(screen.getByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' }));
+    expect(screen.queryByText('รายการพร้อมเพย์หมดเวลาแล้ว')).toBeNull();
+    await act(async () => verification.resolve(response({ error: 'timeout' }, 503)));
+    await user.click(screen.getByRole('button', { name: 'ตรวจสถานะอีกครั้ง' }));
+    expect(await screen.findByText('กำลังตรวจสอบการชำระเงิน')).toBeTruthy();
+    expect(screen.queryByText('รายการพร้อมเพย์หมดเวลาแล้ว')).toBeNull();
+  });
+
   it('says what is missing when the buyer presses verify without a slip', async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(response({ review: review(type) })).mockResolvedValueOnce(response(intent, 201));
     vi.stubGlobal('fetch', fetchMock);

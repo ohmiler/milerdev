@@ -1,4 +1,4 @@
-/** How long the buyer may pay an attempt: its QR and price are good for this long. */
+/** How long the buyer is shown how to pay an attempt. Then its QR is taken down. */
 export const PROMPTPAY_INTENT_TTL_MS = 30 * 60 * 1000;
 
 /**

@@ -418,6 +418,8 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
   };
   const pending = busy || verifying;
   const isExpired = expired;
+  // Not while a slip is being checked or after the server took it: the notice asks for a slip.
+  const showExpiredNotice = isExpired && !verifying && (!presentation || presentation.payment.state === 'pending');
   const showRecoveryActions = verifying || isUncertain || isExpired || hasSubmittedSlip;
   const canChangeMethod = Boolean(intent) && !resumePaymentId && !verifying && !isUncertain && !slipFile && !isExpired && !hasSubmittedSlip && !busy;
   const bankName = process.env.NEXT_PUBLIC_BANK_NAME?.trim() || 'กสิกรไทย (KBank)';
@@ -568,10 +570,10 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
               <span className="sr-only" role="status" aria-live="polite">
                 {copiedField === 'amount' ? 'คัดลอกยอดเงินแล้ว' : copiedField === 'reference' ? 'คัดลอกเลขอ้างอิงแล้ว' : copiedField === 'account' ? 'คัดลอกเลขบัญชีแล้ว' : ''}
               </span>
-              {isExpired ? <Alert><AlertTitle>{EXPIRED_HEADING}</AlertTitle><AlertDescription>{isUncertain
+              {showExpiredNotice ? <Alert><AlertTitle>{EXPIRED_HEADING}</AlertTitle><AlertDescription>{isUncertain
                 ? 'หากโอนเงินแล้วอย่าชำระซ้ำ กรุณาติดต่อพร้อมเลขอ้างอิงเพื่อตรวจสอบรายการ'
                 : `หากโอนเงินแล้ว แนบสลิปด้านล่างได้เลย อย่าโอนซ้ำ หากยังไม่ได้โอน อย่าใช้ QR เดิม ให้${resumePaymentId ? 'เริ่มรายการใหม่จากหน้าสินค้า' : 'โหลดหน้านี้ใหม่แล้วเริ่มรายการใหม่'}`}</AlertDescription></Alert> : null}
-              {presentation && !(isExpired && presentation.payment.heading === EXPIRED_HEADING) ? <Alert><AlertTitle>{presentation.payment.heading}</AlertTitle><AlertDescription>{presentation.payment.description}</AlertDescription></Alert> : null}
+              {presentation && !(showExpiredNotice && presentation.payment.heading === EXPIRED_HEADING) ? <Alert><AlertTitle>{presentation.payment.heading}</AlertTitle><AlertDescription>{presentation.payment.description}</AlertDescription></Alert> : null}
               {verifying ? (
                 <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Spinner aria-hidden="true" />
@@ -682,7 +684,7 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
               {showRecoveryActions ? (
                 <Button type="button" variant="outline" disabled={pending} onClick={checkAttempt}>ตรวจสถานะอีกครั้ง</Button>
               ) : null}
-              {(isExpired || isUncertain) ? <Button asChild variant="outline"><Link href={contactSupportHref}>ติดต่อพร้อมเลขอ้างอิง</Link></Button> : null}
+              {(isExpired || isUncertain || (hasSubmittedSlip && error)) ? <Button asChild variant="outline"><Link href={contactSupportHref}>ติดต่อพร้อมเลขอ้างอิง</Link></Button> : null}
             </>
           ) : (
             <>
