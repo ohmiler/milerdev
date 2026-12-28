@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import {
   createAuthReturnHref,
-  resolveSafeAuthRedirect,
   resolveSafeAuthReturn,
 } from '@/lib/auth/safe-auth-return';
 
@@ -68,29 +67,6 @@ describe('SafeReturnIntent', () => {
   it('revalidates values when carrying the intent to another auth entry page', () => {
     expect(createAuthReturnHref('/register', '//evil.example/course')).toBe(
       '/register?callbackUrl=%2Fdashboard',
-    );
-  });
-
-  it('revalidates Auth.js redirects and returns an absolute same-origin URL', () => {
-    const baseUrl = 'https://milerdev.tech';
-
-    expect(resolveSafeAuthRedirect('/courses/typescript?coupon=secret', baseUrl)).toBe(
-      'https://milerdev.tech/courses/typescript',
-    );
-    expect(resolveSafeAuthRedirect('https://milerdev.tech/bundles/full-stack#buy', baseUrl)).toBe(
-      'https://milerdev.tech/bundles/full-stack',
-    );
-    expect(resolveSafeAuthRedirect('https://evil.example/courses/typescript', baseUrl)).toBe(
-      'https://milerdev.tech/dashboard',
-    );
-    expect(resolveSafeAuthRedirect('https://milerdev.tech/api/payments', baseUrl)).toBe(
-      'https://milerdev.tech/dashboard',
-    );
-    expect(resolveSafeAuthRedirect('https://milerdev.tech/courses\\typescript', baseUrl)).toBe(
-      'https://milerdev.tech/dashboard',
-    );
-    expect(resolveSafeAuthRedirect('https://milerdev.tech/courses\ttypescript', baseUrl)).toBe(
-      'https://milerdev.tech/dashboard',
     );
   });
 });

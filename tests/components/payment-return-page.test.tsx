@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import PaymentReturnPage from '@/components/proof/PaymentReturnPage';
-import { createAuthReturnHref, resolveSafeAuthRedirect } from '@/lib/auth/safe-auth-return';
+import { createAuthReturnHref } from '@/lib/auth/safe-auth-return';
 import { paymentRecord } from '../fixtures/payment-record';
 const mocks = vi.hoisted(() => ({ member: vi.fn(), load: vi.fn(), redirect: vi.fn(), start: vi.fn() }));
 vi.mock('@/lib/auth/member-access', () => ({ requireMember: mocks.member }));
@@ -12,7 +12,6 @@ it.each(['course', 'bundle'] as const)('preserves the exact %s return through ca
   await expect(PaymentReturnPage({ type, params: Promise.resolve({ slug: 'thai' }), searchParams: Promise.resolve({ session_id: 'cs_test_original' }) })).rejects.toThrow('redirect');
   expect(mocks.redirect).toHaveBeenCalledWith(path);
   expect(createAuthReturnHref('/login', path)).toContain(encodeURIComponent(path));
-  expect(resolveSafeAuthRedirect(path, 'https://example.test')).toBe(`https://example.test${path}`);
   expect(mocks.load).not.toHaveBeenCalled();
   mocks.member.mockRejectedValue(new Error('login'));
   await expect(PaymentReturnPage({ type, params: Promise.resolve({ slug: 'thai', sessionId: 'cs_test_original' }) })).rejects.toThrow('login');

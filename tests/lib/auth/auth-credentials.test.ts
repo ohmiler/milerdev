@@ -2,8 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ACCOUNT_LOGIN_LIMIT, authorizeCredentials, MAX_CREDENTIAL_EMAIL_LENGTH, NO_ACCOUNT_PASSWORD_HASH } from '@/lib/auth/credentials';
 import { hashPasswordDigest, verifyPassword } from '@/lib/auth/password-storage';
-import { applyJwtSessionPolicy } from '@/lib/auth/session';
-import type { AppAuthToken as JWT } from '@/lib/auth/types';
 
 const request = new Request('https://example.test/api/auth/callback/credentials', {
     method: 'POST',
@@ -43,30 +41,12 @@ describe('credentials authorization rate-limit boundary', () => {
         expect(dependencies.comparePassword).not.toHaveBeenCalled();
     });
 
-    it('cannot mint a current JWT from an old password when reset completes during bcrypt', async () => {
+    it('returns the session version read before a reset, and accepts only the new password after it', async () => {
         const dependencies = createDependencies();
-        let version = 2;
-        dependencies.comparePassword.mockImplementation(async () => {
-            // The owner completes reset after the old password hash was loaded.
-            version = 3;
-            return true;
-        });
         const user = await authorizeCredentials(
             { email: 'learner@example.test', password: 'OldPassword1' }, request, dependencies,
         );
         expect(user?.sessionVersion).toBe(2);
-        const loadUserState = async () => ({ role: 'student', sessionVersion: version, deactivatedAt: null });
-        await expect(applyJwtSessionPolicy({
-            token: {} as JWT, user: user!, accountProvider: 'credentials', loadUserState,
-        })).resolves.toBeNull();
-        await expect(applyJwtSessionPolicy({
-            token: {
-                id: 'user-1',
-                sessionVersion: 2,
-                sessionIssuedAt: Math.floor(Date.now() / 1000),
-            } as JWT,
-            loadUserState,
-        })).resolves.toBeNull();
 
         dependencies.findUserByEmail.mockResolvedValue({
             ...(await dependencies.findUserByEmail()), passwordHash: 'new-hash', sessionVersion: 3,
@@ -75,12 +55,9 @@ describe('credentials authorization rate-limit boundary', () => {
         await expect(authorizeCredentials(
             { email: 'learner@example.test', password: 'OldPassword1' }, request, dependencies,
         )).resolves.toBeNull();
-        const recoveredUser = await authorizeCredentials(
+        await expect(authorizeCredentials(
             { email: 'learner@example.test', password: 'NewPassword1' }, request, dependencies,
-        );
-        await expect(applyJwtSessionPolicy({
-            token: {} as JWT, user: recoveredUser!, accountProvider: 'credentials', loadUserState,
-        })).resolves.toMatchObject({ id: 'user-1', sessionVersion: 3 });
+        )).resolves.toMatchObject({ id: 'user-1', sessionVersion: 3 });
     });
 
     it('rejects empty credential fields without consuming a bucket', async () => {

@@ -93,27 +93,3 @@ export function createAuthReturnHref(entryPath: AuthEntryPath, value: unknown): 
   const { pathname } = resolveSafeAuthReturn(value);
   return `${entryPath}?callbackUrl=${encodeURIComponent(pathname)}`;
 }
-
-export function resolveSafeAuthRedirect(url: unknown, baseUrl: string): string {
-  let base: URL;
-  try {
-    base = new URL(baseUrl);
-  } catch {
-    return DEFAULT_AUTH_RETURN_PATH;
-  }
-
-  let candidate = url;
-  if (typeof url === 'string' && UNSAFE_AUTH_RETURN_CHARACTERS.test(url)) {
-    candidate = undefined;
-  } else if (typeof url === 'string' && !url.startsWith('/')) {
-    try {
-      const absoluteUrl = new URL(url);
-      candidate = absoluteUrl.origin === base.origin ? absoluteUrl.pathname : undefined;
-    } catch {
-      candidate = undefined;
-    }
-  }
-
-  const { pathname } = resolveSafeAuthReturn(candidate);
-  return new URL(pathname, base.origin).toString();
-}
