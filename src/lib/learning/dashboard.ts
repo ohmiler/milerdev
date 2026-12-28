@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { and, count, eq, inArray, isNull } from 'drizzle-orm';
+import { and, count, eq, isNull } from 'drizzle-orm';
 
 import { db } from '@/lib/db';
 import {
@@ -43,7 +43,15 @@ export type DashboardLearning = {
 
 const databaseDashboardLearningStore: DashboardLearningStore = {
   async read(memberId, options) {
-    const [enrollmentRows, [certificateCount], [paymentCount]] = await Promise.all([
+    const activeEnrollments = and(
+      eq(enrollments.userId, memberId),
+      isNull(enrollments.revokedAt),
+      options?.courseId ? eq(enrollments.courseId, options.courseId) : undefined,
+    );
+    // One wait for everything: the lessons and progress find their courses through the member's own
+    // enrollments, instead of waiting for the list of courses first. A Worker can have six
+    // database reads open at once, and the dashboard adds one more next to these five.
+    const [enrollmentRows, lessonRows, progressRows, certificateRows, [paymentCount]] = await Promise.all([
       db
         .select({
           courseId: courses.id,
@@ -55,32 +63,7 @@ const databaseDashboardLearningStore: DashboardLearningStore = {
         })
         .from(enrollments)
         .innerJoin(courses, eq(enrollments.courseId, courses.id))
-        .where(options?.courseId
-          ? and(eq(enrollments.userId, memberId), eq(enrollments.courseId, options.courseId), isNull(enrollments.revokedAt))
-          : and(eq(enrollments.userId, memberId), isNull(enrollments.revokedAt))),
-      db
-        .select({ count: count() })
-        .from(certificates)
-        .where(and(
-          eq(certificates.userId, memberId),
-          isNull(certificates.revokedAt),
-        )),
-      db
-        .select({ count: count() })
-        .from(payments)
-        .where(eq(payments.userId, memberId)),
-    ]);
-
-    if (enrollmentRows.length === 0) {
-      return {
-        enrollments: [],
-        activeCertificateCount: certificateCount?.count ?? 0,
-        paymentCount: paymentCount?.count ?? 0,
-      };
-    }
-
-    const courseIds = enrollmentRows.map((row) => row.courseId);
-    const [lessonRows, progressRows, certificateRows] = await Promise.all([
+        .where(activeEnrollments),
       db
         .select({
           id: lessons.id,
@@ -89,7 +72,8 @@ const databaseDashboardLearningStore: DashboardLearningStore = {
           orderIndex: lessons.orderIndex,
         })
         .from(lessons)
-        .where(inArray(lessons.courseId, courseIds)),
+        .innerJoin(enrollments, eq(lessons.courseId, enrollments.courseId))
+        .where(activeEnrollments),
       db
         .select({
           courseId: lessons.courseId,
@@ -100,21 +84,21 @@ const databaseDashboardLearningStore: DashboardLearningStore = {
         })
         .from(lessonProgress)
         .innerJoin(lessons, eq(lessonProgress.lessonId, lessons.id))
-        .where(and(
-          eq(lessonProgress.userId, memberId),
-          inArray(lessons.courseId, courseIds),
-        )),
+        .innerJoin(enrollments, eq(lessons.courseId, enrollments.courseId))
+        .where(and(eq(lessonProgress.userId, memberId), activeEnrollments)),
       db
         .select({
           courseId: certificates.courseId,
           revokedAt: certificates.revokedAt,
         })
         .from(certificates)
-        .where(and(
-          eq(certificates.userId, memberId),
-          inArray(certificates.courseId, courseIds),
-        )),
+        .where(eq(certificates.userId, memberId)),
+      db
+        .select({ count: count() })
+        .from(payments)
+        .where(eq(payments.userId, memberId)),
     ]);
+    const activeCertificateCount = certificateRows.filter((row) => row.revokedAt === null).length;
 
     const lessonsByCourse = new Map<string, typeof lessonRows>();
     for (const lesson of lessonRows) {
@@ -154,7 +138,7 @@ const databaseDashboardLearningStore: DashboardLearningStore = {
         progress: progressByCourse.get(row.courseId) ?? [],
         certificate: certificateByCourse.get(row.courseId) ?? null,
       })),
-      activeCertificateCount: certificateCount?.count ?? 0,
+      activeCertificateCount,
       paymentCount: paymentCount?.count ?? 0,
     };
   },

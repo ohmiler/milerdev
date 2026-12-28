@@ -491,22 +491,17 @@ describe('W2.2 /courses/[slug]/learn access-denied redirect behavior', () => {
     courseRow: { id: string; slug: string; title: string; status: string } | null,
     enrollmentRow: { id: string } | null,
   ) {
-    const selectMock = vi.mocked(db.select);
-    selectMock
-      .mockReturnValueOnce({
-        from: vi.fn().mockReturnValue({
-          where: vi.fn().mockReturnValue({
-            limit: vi.fn().mockResolvedValue(courseRow ? [courseRow] : []),
-          }),
-        }),
-      } as never)
-      .mockReturnValueOnce({
-        from: vi.fn().mockReturnValue({
-          where: vi.fn().mockReturnValue({
-            limit: vi.fn().mockResolvedValue(enrollmentRow ? [enrollmentRow] : []),
-          }),
-        }),
-      } as never);
+    // The page reads the course with the member's enrollment, the lesson order and their progress together.
+    const rows = (result: unknown[]) => {
+      const query = Object.assign(Promise.resolve(result), {
+        from: () => query, leftJoin: () => query, innerJoin: () => query, where: () => query, orderBy: () => query, limit: () => query,
+      });
+      return query as never;
+    };
+    vi.mocked(db.select)
+      .mockReturnValueOnce(rows(courseRow ? [{ ...courseRow, enrollmentId: enrollmentRow?.id ?? null }] : []))
+      .mockReturnValueOnce(rows([]))
+      .mockReturnValueOnce(rows([]));
   }
 
   it('redirects an unenrolled signed-in member on a published course to /courses/[slug]?access=denied', async () => {

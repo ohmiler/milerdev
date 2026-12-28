@@ -21,8 +21,8 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic';
 
 async function getAccount(userId: string) {
-  const [user] = await db
-    .select({
+  const [[user], [enrollmentStats], [google]] = await Promise.all([
+    db.select({
       id: users.id,
       name: users.name,
       email: users.email,
@@ -31,15 +31,13 @@ async function getAccount(userId: string) {
       createdAt: users.createdAt,
       hasPassword: sql<number>`${users.passwordHash} is not null`,
     })
-    .from(users)
-    .where(eq(users.id, userId))
-    .limit(1);
-  if (!user) return null;
-
-  const [[enrollmentStats], [google]] = await Promise.all([
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1),
     db.select({ count: count() }).from(enrollments).where(and(eq(enrollments.userId, userId), isNull(enrollments.revokedAt))),
     db.select({ count: count() }).from(accounts).where(and(eq(accounts.userId, userId), eq(accounts.provider, 'google'))),
   ]);
+  if (!user) return null;
 
   return {
     ...user,

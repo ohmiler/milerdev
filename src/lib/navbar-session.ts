@@ -10,8 +10,8 @@ import { toNavbarSession } from '@/lib/navigation-model';
  */
 export async function readNavbarSession(): Promise<Session | null | undefined> {
   try {
-    const { auth } = await import('@/lib/auth');
-    return toNavbarSession(await auth());
+    const { getRequestSession } = await import('@/lib/auth/request-session');
+    return toNavbarSession(await getRequestSession());
   } catch {
     return undefined;
   }
