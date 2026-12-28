@@ -74,14 +74,16 @@ export default async function Image() {
               </div>
               <div style={{ display: 'flex', fontSize: 26, fontWeight: 600, color: MUTED_ON_NAVY }}>milerdev.com/sale</div>
             </div>
-            {shownCovers.length > 0 ? (
+            {shownCovers.length > 0 || offer ? (
               <div style={{ display: 'flex', flex: 0.95, position: 'relative', paddingTop: 22 }}>
                 <div style={{ display: 'flex', flexDirection: 'column', width: '100%', gap: 14, background: theme.navyRaised, borderRadius: 28, padding: '34px 20px 22px' }}>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
-                    {shownCovers.map((cover) => (
-                      <img key={cover} src={cover} alt="" width={214} height={120} style={{ borderRadius: 14, objectFit: 'cover' }} />
-                    ))}
-                  </div>
+                  {shownCovers.length > 0 ? (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
+                      {shownCovers.map((cover) => (
+                        <img key={cover} src={cover} alt="" width={214} height={120} style={{ borderRadius: 14, objectFit: 'cover' }} />
+                      ))}
+                    </div>
+                  ) : null}
                   <div style={{ display: 'flex', flexDirection: 'column' }}>
                     <div style={{ display: 'flex', fontSize: 18, fontWeight: 600, color: MUTED_ON_NAVY }}>{packLine}</div>
                     {offer ? (

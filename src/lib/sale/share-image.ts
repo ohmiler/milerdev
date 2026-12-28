@@ -12,10 +12,28 @@ const OG_IMAGE_CACHE_MAX_ENTRIES = 16;
 const MAX_FONT_CSS_BYTES = 64 * 1024;
 const MAX_FONT_FILE_BYTES = 2 * 1024 * 1024;
 
-// Uploaded covers can be several megabytes. The renderer embeds images in an SVG that libvips refuses past
-// about 10 MB ("Buffer size limit exceeded"), so each cover goes through the site's image optimizer first.
+// Uploaded covers can be several megabytes, and are WebP, which the renderer draws as nothing. Each one is made
+// small and turned into JPEG or PNG first: by Cloudflare Images on Workers, by the Next.js optimizer on Node.js.
 const COVER_WIDTH = 384;
+const COVER_QUALITY = 75;
 export const MAX_COVER_BYTES = 1_500_000;
+export const MAX_COVER_SOURCE_BYTES = 10 * 1024 * 1024;
+
+/** The bindings from cloudflare.config.ts these pictures use. `worker/index.ts` sets them; Node.js has none. */
+type WorkerServices = {
+  ASSETS?: { fetch(input: string, init?: RequestInit): Promise<Response> };
+  IMAGES?: {
+    input(stream: ReadableStream<Uint8Array>): {
+      transform(options: { width: number }): {
+        output(options: { format: 'image/jpeg'; quality: number }): Promise<{ response(): Response }>;
+      };
+    };
+  };
+};
+
+function workerServices(): WorkerServices {
+  return (globalThis as typeof globalThis & { __cloudflareEnv?: WorkerServices }).__cloudflareEnv ?? {};
+}
 
 interface CacheEntry<T> {
   value: T;
@@ -206,30 +224,23 @@ function parseTrustedOrigin(rawUrl: string | undefined): string | null {
   }
 }
 
-/**
- * Where to fetch a cover for the share image: strictly limited to local `/` paths and trusted
- * Bunny CDN (`BUNNY_CDN_URL` / `BUNNY_CDN_HOSTNAME`) or `lh3.googleusercontent.com` hosts via the
- * site's image optimizer so server-side fetch never hits arbitrary or internal hosts.
- */
-export function shareImageCoverUrl(
-  value: string,
-  origin: string = SITE_URL,
-  bunnyEnv: string | BunnyHostEnv | undefined = {
-    BUNNY_CDN_URL: process.env.BUNNY_CDN_URL,
-    BUNNY_CDN_HOSTNAME: process.env.BUNNY_CDN_HOSTNAME,
-  },
-): string | null {
-  const safeOrigin = parseTrustedOrigin(origin);
-  if (!safeOrigin) return null;
+function currentBunnyEnv(): BunnyHostEnv {
+  return { BUNNY_CDN_URL: process.env.BUNNY_CDN_URL, BUNNY_CDN_HOSTNAME: process.env.BUNNY_CDN_HOSTNAME };
+}
 
+/**
+ * The cover's own address, strictly limited to local `/` paths and trusted Bunny CDN (`BUNNY_CDN_URL` /
+ * `BUNNY_CDN_HOSTNAME`) or `lh3.googleusercontent.com` hosts, so server-side fetch never hits arbitrary or
+ * internal hosts.
+ */
+function trustedCoverSource(
+  value: string,
+  bunnyEnv: string | BunnyHostEnv | undefined,
+): { src: string; optimized: boolean } | null {
   const cover = resolveCoverImage(value);
   if (!cover) return null;
 
-  if (cover.src.startsWith('/')) {
-    return cover.optimized
-      ? `${safeOrigin}/_next/image?url=${encodeURIComponent(cover.src)}&w=${COVER_WIDTH}&q=75`
-      : `${safeOrigin}${cover.src}`;
-  }
+  if (cover.src.startsWith('/')) return { src: cover.src, optimized: cover.optimized };
 
   let parsedCover: URL;
   try {
@@ -255,20 +266,56 @@ export function shareImageCoverUrl(
 
   if (!isTrustedHost) return null;
 
-  return `${safeOrigin}/_next/image?url=${encodeURIComponent(parsedCover.toString())}&w=${COVER_WIDTH}&q=75`;
+  return { src: parsedCover.toString(), optimized: true };
+}
+
+/** Where Node.js fetches a cover for the share image: a trusted source, through the site's image optimizer. */
+export function shareImageCoverUrl(
+  value: string,
+  origin: string = SITE_URL,
+  bunnyEnv: string | BunnyHostEnv | undefined = currentBunnyEnv(),
+): string | null {
+  const safeOrigin = parseTrustedOrigin(origin);
+  if (!safeOrigin) return null;
+
+  const source = trustedCoverSource(value, bunnyEnv);
+  if (!source) return null;
+
+  return source.optimized
+    ? `${safeOrigin}/_next/image?url=${encodeURIComponent(source.src)}&w=${COVER_WIDTH}&q=${COVER_QUALITY}`
+    : `${safeOrigin}${source.src}`;
 }
 
 /** An image the renderer can embed: fetched once, small, and inlined, so one bad cover cannot break the picture. */
 export async function toImageDataUri(value: string): Promise<string> {
+  const { IMAGES } = workerServices();
+  if (IMAGES) return convertCoverOnWorker(value, IMAGES);
+
   const url = shareImageCoverUrl(value);
   if (!url) throw new Error('Cover has no allowed address');
 
-  return fetchImageDataUri(url, 'Cover');
+  return readImageDataUri(await fetchImage(url), 'Cover');
+}
+
+/** The Worker's `/_next/image` answers 400 for a cover on the CDN, so the cover is fetched and converted here. */
+async function convertCoverOnWorker(value: string, images: NonNullable<WorkerServices['IMAGES']>): Promise<string> {
+  const source = trustedCoverSource(value, currentBunnyEnv());
+  if (!source) throw new Error('Cover has no allowed address');
+
+  const original = await fetchImage(source.src.startsWith('/') ? `${SITE_URL}${source.src}` : source.src);
+  if (!original.ok) throw new Error(`Cover failed: ${original.status}`);
+
+  const bytes = await readResponseBytesWithLimit(original, MAX_COVER_SOURCE_BYTES, 'Cover source');
+  const converted = await images
+    .input(new Blob([new Uint8Array(bytes)]).stream())
+    .transform({ width: COVER_WIDTH })
+    .output({ format: 'image/jpeg', quality: COVER_QUALITY });
+  return readImageDataUri(converted.response(), 'Cover');
 }
 
 /**
- * Fetches a local static image asset from the site origin without resizing it through `/_next/image`,
- * avoiding runtime filesystem reads so OG routes work on Cloudflare Workers as well as Node.js.
+ * A static image of the site, at its own size: no runtime filesystem reads, so OG routes work on Cloudflare
+ * Workers as well as Node.js.
  */
 export async function toStaticAssetDataUri(pathname: string, origin: string = SITE_URL): Promise<string> {
   const safeOrigin = parseTrustedOrigin(origin);
@@ -283,16 +330,25 @@ export async function toStaticAssetDataUri(pathname: string, origin: string = SI
     throw new Error('Static asset path is not allowed');
   }
 
-  return fetchImageDataUri(`${safeOrigin}${pathname}`, 'Static asset');
+  return readImageDataUri(await fetchImage(`${safeOrigin}${pathname}`), 'Static asset');
 }
 
-async function fetchImageDataUri(url: string, label: string): Promise<string> {
-  // PNG, JPEG or GIF only: the optimizer would otherwise answer with WebP or AVIF, which the renderer cannot read.
-  const response = await fetch(url, {
+/**
+ * On Workers a file of the site itself comes from the assets binding: a request from the live Worker to its own
+ * domain fails, which left the share pictures without photos.
+ */
+async function fetchImage(url: string): Promise<Response> {
+  const { ASSETS } = workerServices();
+  const init: RequestInit = {
+    // PNG, JPEG or GIF only: the optimizer would otherwise answer with WebP or AVIF, which the renderer cannot read.
     headers: { Accept: 'image/png,image/jpeg,image/gif' },
     redirect: 'error',
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-  });
+  };
+  return ASSETS && new URL(url).origin === new URL(SITE_URL).origin ? ASSETS.fetch(url, init) : fetch(url, init);
+}
+
+async function readImageDataUri(response: Response, label: string): Promise<string> {
   if (!response.ok) throw new Error(`${label} failed: ${response.status}`);
 
   const type = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
