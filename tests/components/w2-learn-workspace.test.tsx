@@ -462,7 +462,7 @@ describe('W2.2 LessonList, LearningCurriculum, LearningNavbar, and EmptyCourseWo
     expect(divider?.className).toContain('sm:block');
   });
 
-  it('renders the real MilerDev logo and text-h2 heading in EmptyCourseWorkspace', () => {
+  it('renders the MilerDev wordmark and text-h2 heading in EmptyCourseWorkspace', () => {
     const { container } = render(
       <EmptyCourseWorkspace
         courseTitle="TypeScript Pro"
@@ -471,8 +471,9 @@ describe('W2.2 LessonList, LearningCurriculum, LearningNavbar, and EmptyCourseWo
       />,
     );
 
-    const logo = container.querySelector('img[src="/milerdev-logo-transparent.png"]');
-    expect(logo).toBeTruthy();
+    const brand = screen.getByRole('link', { name: 'MilerDev' });
+    expect(brand.getAttribute('href')).toBe('/dashboard');
+    expect(brand.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
     expect(container.textContent).not.toContain('MD');
 
     const heading = screen.getByRole('heading', { level: 1, name: 'คอร์สนี้ยังไม่มีบทเรียนที่เปิดให้เรียน' });

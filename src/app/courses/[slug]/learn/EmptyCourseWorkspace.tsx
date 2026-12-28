@@ -1,6 +1,6 @@
+import Wordmark from '@/components/brand/Wordmark';
 import MainContent from '@/components/layout/MainContent';
 import SkipToMainContent from '@/components/layout/SkipToMainContent';
-import Image from 'next/image';
 import Link from 'next/link';
 import { BookOpen, CircleCheck } from 'lucide-react';
 
@@ -33,17 +33,11 @@ export default function EmptyCourseWorkspace({
       <header className="border-b bg-background text-foreground">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
           <Link
-            className="flex items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="flex min-h-8 items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             href="/dashboard"
           >
-            <Image
-              src="/milerdev-logo-transparent.png"
-              alt=""
-              width={32}
-              height={32}
-              className="size-8 object-contain"
-            />
-            <span className="font-heading text-sm font-semibold" translate="no">MilerDev</span>
+            <Wordmark className="h-4.5" />
+            <span className="sr-only" translate="no">MilerDev</span>
           </Link>
           <strong className="hidden max-w-md truncate text-sm md:block">{courseTitle}</strong>
           <Button asChild variant="secondary">

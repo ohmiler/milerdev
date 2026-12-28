@@ -1,6 +1,6 @@
 import MainContent from '@/components/layout/MainContent';
 import type { ReactNode } from 'react';
-import Image from 'next/image';
+import Wordmark from '@/components/brand/Wordmark';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
@@ -47,7 +47,7 @@ export default function AuthShell({
             <aside className="order-2 lg:order-1" aria-labelledby={contextTitleId}>
               <Card className="h-full justify-center border-0 bg-navy py-0 text-navy-foreground shadow-[var(--academy-shadow-card)] [background-image:radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--color-accent)_16%,transparent),transparent_58%)]">
                 <CardHeader className="gap-6 p-7 pb-0 sm:p-10 sm:pb-0">
-                  <div className="flex items-center gap-3"><Image src="/milerdev-logo-transparent.png" alt="" width={44} height={44} /><span className="font-heading text-lg font-semibold"><span translate="no">MilerDev</span> Learning</span></div>
+                  <div className="flex items-center gap-3"><Wordmark className="h-6" /><span className="sr-only" translate="no">MilerDev</span></div>
                   <div>
                     <h2 id={contextTitleId} className="font-heading text-3xl font-medium leading-snug text-navy-foreground sm:text-4xl">{contextTitle}</h2>
                     <CardDescription className="mt-4 text-base leading-7 text-navy-muted-foreground">{contextDescription}</CardDescription>

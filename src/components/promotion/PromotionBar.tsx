@@ -23,10 +23,10 @@ export default function PromotionBar({ promotion }: { promotion: SitePromotion }
   if (ended) return null;
 
   return (
-    <aside aria-label="โปรโมชั่น" className="bg-navy text-navy-foreground">
+    <aside aria-label="โปรโมชั่น" className="border-b border-navy-border bg-navy text-navy-foreground">
       <Link
         href="/sale"
-        className="container flex min-h-11 flex-wrap items-center justify-center gap-x-2 gap-y-1 py-2 text-center text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:gap-x-3"
+        className="container flex min-h-11 flex-wrap items-center justify-center gap-x-2 gap-y-1 py-2 text-center text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-link-inverse sm:gap-x-3"
       >
         <strong className="font-semibold text-promo-inverse">{promotion.label}</strong>
         {endsAt ? <span>ถึง {formatPromotionEnd(endsAt)}</span> : null}

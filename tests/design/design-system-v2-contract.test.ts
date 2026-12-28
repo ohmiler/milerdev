@@ -70,7 +70,7 @@ describe('MilerDev Design System v2 guardrails (ADR 0024)', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('keeps generated CourseArtwork covers on the unified Deep Obsidian Navy studio base', () => {
+  it('keeps generated CourseArtwork covers on the shared dark studio base', () => {
     const artwork = readSource('src/components/course/CourseArtwork.tsx');
 
     expect(artwork).toContain('bg-navy');

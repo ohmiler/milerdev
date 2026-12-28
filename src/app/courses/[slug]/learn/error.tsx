@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ArrowLeft, CircleAlert, RotateCcw } from 'lucide-react';
+import Wordmark from '@/components/brand/Wordmark';
 import MainContent from '@/components/layout/MainContent';
 import SkipToMainContent from '@/components/layout/SkipToMainContent';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -38,17 +38,10 @@ export default function LearnError({
         <div className="flex h-full items-center gap-3 px-4 sm:px-5">
           <Link
             href="/"
-            className="flex items-center gap-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="flex min-h-8 items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             aria-label="MilerDev หน้าแรก"
           >
-            <Image
-              src="/milerdev-logo-transparent.png"
-              alt=""
-              width={32}
-              height={32}
-              className="size-8 object-contain"
-            />
-            <span className="font-heading text-sm font-semibold" translate="no">MilerDev</span>
+            <Wordmark className="h-4.5" />
           </Link>
           <div className="mx-1 h-6 w-px bg-border" aria-hidden="true" />
           <p className="min-w-0 flex-1 truncate text-sm font-semibold">พื้นที่การเรียน</p>

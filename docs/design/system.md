@@ -15,9 +15,10 @@ All `.tsx` surfaces must use semantic Tailwind tokens defined in `src/app/global
 | --- | --- | --- | --- |
 | Primary CTA | `--primary` / `--primary-foreground` | `#0062cc` / `#ffffff` | **5.80:1** — Sole conversion CTA fill (`ดูคอร์สทั้งหมด`, `ซื้อคอร์สนี้`, `ซื้อชุดคอร์ส`) |
 | Primary Hover / Pressed | `--color-primary-hover` / `--color-primary-pressed` | `#0050a8` / `#004088` | **7.85:1** / **10.1:1** with white text |
-| Brand Accent | `--accent` (`--color-accent`) | `#00abff` | Exact MilerDev cyan reserved for radial glows, progress rails, and dark-navy highlights (never white text on `#00abff`) |
+| Brand Accent | `--accent` (`--color-accent`) | `#00abff` | Exact MilerDev cyan reserved for radial glows, progress rails, and highlights on dark surfaces (never white text on `#00abff`) |
+| Wordmark Cyan | `--brand-cyan` | `#00abff` | "DE>" in `Wordmark` and the rule under the current navigation link; the same value in both themes |
 | Interactive Link | `--link` | `#005cc5` | **6.39:1** on `#ffffff`, **6.00:1** on `#f6f8fb` — Inline links, eyebrows, step labels |
-| Inverse Link | `--link-inverse` | `#38bdf8` | **9.45:1** on `#0b1526` — Links, checkmarks, and accent metadata on Navy surfaces |
+| Inverse Link | `--link-inverse` | `#38bdf8` | **9.41:1** on `#05070b` — Links, checkmarks, and accent metadata on dark surfaces |
 | Secondary Tint | `--secondary` / `--secondary-foreground` | `#eff6ff` / `#0055b8` | **6.65:1** — Secondary buttons, soft pills, selected nav items |
 
 ### Neutral Surface Ladder (3 Light Tiers + 1 Deep Editorial Dark)
@@ -26,15 +27,19 @@ All `.tsx` surfaces must use semantic Tailwind tokens defined in `src/app/global
 | Surface 0 (Canvas) | `--background` | `#ffffff` | Primary page canvas across every public and learner route |
 | Surface 1 (Subtle Band) | `--muted` | `#f6f8fb` | Alternating section bands, quiet callout wells, `/admin` shell canvas, subtle strips (avoid ad-hoc `bg-muted/20..50` opacity drift outside primitives) |
 | Surface 2 (Elevated Card) | `--card` + `--border` | `#ffffff` + `#e2e8f0` | Cards, dialogs, sticky panels paired with hairline border and multi-layer shadow |
-| Surface Inverse (Dark Editorial) | `--navy` / `--navy-raised` | `#0b1526` / `#13223b` | Studio proof, bundle showcase, closing CTA, and `CourseArtwork` studio base |
+| Surface Inverse (Dark Editorial) | `--navy` / `--navy-raised` | `#05070b` / `#10161f` | Promotion bar, navigation, footer, studio proof, bundle showcase, closing CTA, and `CourseArtwork` studio base (ADR 0030) |
 
-### Semantic Navy Surface Tokens
-Dark editorial surfaces (`bg-navy` / `bg-navy-raised`) pair with dedicated semantic tokens so pages never scatter raw `text-white` or `bg-white/*` utilities:
-- `--navy-foreground`: Primary high-contrast ink on `--navy` (`#ffffff`, `>= 17:1`)
-- `--navy-muted-foreground`: Secondary readable ink on `--navy` (`>= 4.5:1`)
-- `--navy-border`: Restrained hairline border on dark navy panels and cards
-- `--link-inverse`: Accent links, icons, and highlights on navy (`#38bdf8`, `9.45:1`)
-- `--promo-inverse`: The running promotion's name in the promotion bar (`#ffc24a`, `11.4:1`)
+### Semantic Dark Surface Tokens
+The tokens keep the name `navy` from before ADR 0030; the value is the brand banner's black. Dark surfaces (`bg-navy` / `bg-navy-raised`) pair with dedicated semantic tokens so pages never scatter raw `text-white` or `bg-white/*` utilities:
+- `--navy-foreground`: Primary high-contrast ink on `--navy` (`#ffffff`, `20.16:1`)
+- `--navy-muted-foreground`: Secondary readable ink on `--navy` (`#cbd5e1`, `13.58:1`)
+- `--navy-border`: Restrained hairline border on dark panels, cards and bars
+- `--link-inverse`: Accent links, icons, and highlights on dark surfaces (`#38bdf8`, `9.41:1`)
+- `--promo-inverse`: The running promotion's name in the promotion bar (`#ffc24a`, `12.54:1`)
+
+### Brand Bars & Wordmark (ADR 0030)
+- `PublicNavigationBar` and `Footer` are `bg-navy` with `data-theme="dark"`, which re-binds the shared tokens for everything inside them. Portalled menus stay light.
+- `Wordmark` (`src/components/brand/Wordmark.tsx`) is the only brand mark in the app's own screens. Set its height; put it in ink on light surfaces and white on dark ones. The round PNG icon is for the favicon, certificates, emails and structured data.
 
 ### Home Accents
 - `--portrait` (`#cfe9ff`): the panel behind the founder's cut-out portrait
@@ -123,5 +128,5 @@ Every fixed, sticky, and portal layer follows one predictable vertical stack:
 ## 5. Visual Restraint Rules
 
 1. **One primary blue per viewport:** Reserve `bg-primary` (`#0062cc`) for the page's primary conversion or learning action. Secondary navbar actions (`สมัครสมาชิก`) use high-contrast ink (`bg-foreground text-background`).
-2. **Restrained Studio Course Artwork:** Courses without custom thumbnails share the same Deep Obsidian Navy (`#0b1526`) studio base with a restrained topic glow, pill, and accent rule (AI violet, React/Next sky, JS/TS amber, Git emerald, Web rose, Core cyan).
+2. **Restrained Studio Course Artwork:** Courses without custom thumbnails share the same brand-black (`--navy`) studio base with a restrained topic glow, pill, and accent rule (AI violet, React/Next sky, JS/TS amber, Git emerald, Web rose, Core cyan).
 3. **Contract Enforcement:** Every token and primitive invariant is checked automatically under `tests/design/` (`brand-color-contract`, `no-raw-colors-contract`, `min-text-size-contract`, `public-type-scale-contract`, `home-spacing-contract`, `course-cover-transition-contract`, and `design-system-v2-contract`) alongside `tests/components/admin-operations-ui.test.tsx`.
