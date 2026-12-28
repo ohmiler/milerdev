@@ -2,7 +2,9 @@
 
 Canonical visual specification for MilerDev across all non-admin surfaces (public storefront, learning workspace, learner account, authentication, and public certificate verification) and the shared semantic foundation inherited by `/admin` operations.
 
-See [ADR 0024](../adr/0024-design-system-v2.md), [ADR 0007](../adr/0007-brand-aligned-admin-operations-ui.md), and [ADR 0025](../adr/0025-lean-system-refactor.md) for rationale and architectural decisions.
+See [ADR 0024](../adr/0024-design-system-v2.md), [ADR 0007](../adr/0007-brand-aligned-admin-operations-ui.md), [ADR 0025](../adr/0025-lean-system-refactor.md), [ADR 0030](../adr/0030-dark-brand-shell.md) and [ADR 0031](../adr/0031-home-hero-moves.md) for rationale and architectural decisions.
+
+Changing a page? Start with [Page Patterns](#6-page-patterns): it says how each group of pages opens, what stays white and which button to use. Sections 1 to 5 hold the parts.
 
 ---
 
@@ -132,6 +134,55 @@ Every fixed, sticky, and portal layer follows one predictable vertical stack:
 
 ## 5. Visual Restraint Rules
 
-1. **One primary blue per viewport:** Reserve `bg-primary` (`#0062cc`) for the page's primary conversion or learning action. Secondary navbar actions (`สมัครสมาชิก`) use high-contrast ink (`bg-foreground text-background`).
+1. **One main action per viewport:** Reserve `bg-primary` (`#0062cc`) on light surfaces, and `Button variant="brand"` on dark ones, for the page's primary conversion or learning action. Secondary navbar actions (`สมัครสมาชิก`) use high-contrast ink (`bg-foreground text-background`).
 2. **Restrained Studio Course Artwork:** Courses without custom thumbnails share the same brand-black (`--navy`) studio base with a restrained topic glow, pill, and accent rule (AI violet, React/Next sky, JS/TS amber, Git emerald, Web rose, Core cyan).
 3. **Contract Enforcement:** Every token and primitive invariant is checked automatically under `tests/design/` (`brand-color-contract`, `no-raw-colors-contract`, `min-text-size-contract`, `public-type-scale-contract`, `home-spacing-contract`, `course-cover-transition-contract`, and `design-system-v2-contract`) alongside `tests/components/admin-operations-ui.test.tsx`.
+
+---
+
+## 6. Page Patterns
+
+The site opens dark and reads light (ADR 0030). The black bars and footer are on every public page already; this section says what happens between them. The owner approved the groups on 2026-12-28; a page they did not name was placed by the rule under the table.
+
+### The Groups
+| Group | Pages | Opening | Content | Main action | Motion |
+| --- | --- | --- | --- | --- | --- |
+| **Home** | `/` | Black, moving light | White and `--muted`; closing band black | `brand` on black | Hero and closing band only |
+| **Selling** | `/courses/[slug]`, `/sale`, `/bundles/[slug]` | Black, still light | White and `--muted` | `brand` in the opening, blue on white | None |
+| **Information** | `/courses`, `/about`, `/contact`, `/faq`, `/hostinger`, `/terms`, `/privacy`, `/certificate/[code]` | White | White and `--muted` | Blue | None |
+| **Using** | Login, register and password pages, checkout and payment results, lessons, dashboard, profile, settings | White, as plain as possible | White | Blue | None |
+| **Admin** | `/admin` | As section 4 | As section 4 | As section 4 | None |
+
+"Motion" means decoration that moves by itself. Hover, focus, menus, loading states and video are not motion in this sense.
+
+A new page takes the group of the job it does for the visitor: deciding to buy, finding something out, or doing something. When it does two jobs, it takes the plainer group.
+
+### What Is Done
+| Page | State |
+| --- | --- |
+| Home, bars, footer | Done (ADR 0030, 0031) |
+| `/courses/[slug]` | Opens white. First to change: visitors decide to buy here |
+| `/sale`, `/bundles/[slug]` | Open white. Change after the course page, to match it. The dark panels on `/sale` and in `CourseBundleOffer` still use the blue button; they move to `brand` with their page |
+| Certificates, emails | Still in the old navy and the round icon. They need their own go-ahead |
+| Information, using and admin pages | Nothing to change |
+
+Update this table in the PR that changes a page.
+
+### The Dark Opening (selling pages)
+1. **Ground.** `bg-navy text-navy-foreground` across the full width, starting right under the navigation bar with no white between them.
+2. **Still light.** One soft light per opening, made from `--brand-cyan` at 30% or less, as on `HomeBundleOffer`: `radial-gradient(ellipse at bottom left, color-mix(in srgb, var(--brand-cyan) 30%, transparent), transparent 60%)`. No waves, no WebGL, no gradient on text: those belong to Home.
+3. **What goes in it.** The title (`text-h1`, or `text-display` on `/sale`), one lead, the facts that help someone decide, and the cover or preview video. Secondary text uses `--navy-muted-foreground`, links `--link-inverse`.
+4. **What stays on white.** The card with the price and the pay button, forms, the curriculum, reviews and every long text. The purchase card may overlap the opening, but the card itself stays white.
+5. **One main action.** `brand` on black, `hero` or `default` on white, `inverseOutline` for the second action on black, `inverse` (white) for a link that leaves the buying path, such as the YouTube channel. When the white purchase card is in view with its blue button, the opening has no `brand` button beside it.
+6. **Headings stay Thai** in Anuphan. Montserrat is for the Home slogan only.
+7. **One shared component.** None exists yet. The first page that changes creates it in `src/components/layout/`, and the others use it instead of copying its classes.
+
+### Dark Panels on White Pages
+A white page may hold up to two dark panels, to show a bundle, proof or a way to get help (`bg-navy` with the card's radius, as on `/courses` and `/faq`). They use the same light and buttons as the dark opening. Two dark panels never touch, and a panel keeps light ground between itself and the footer, unless it runs the full width as the page's closing band.
+
+### Before You Change a Page
+1. Find its group above and follow that row. If the page needs something the row does not allow, ask the owner and record the decision in an ADR first.
+2. Use the tokens and components in sections 1 to 3. A new token or variant comes with a line in this guide.
+3. Keep the owner's real covers, photos and words. Say plainly when a design replaces one.
+4. Check text on dark or lit ground: at least 4.5:1, or 3:1 for text from 24px (19px in bold). Measure the brightest point behind the text, not the average.
+5. Look at it at 1440, 768, 390 and 320 wide, and take before and after pictures at phone and desktop width.

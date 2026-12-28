@@ -1,6 +1,6 @@
 # ADR 0030: The site opens dark and reads light
 
-- Status: Accepted (the owner shared a new brand banner, approved the mockup and asked for it to be built on 2026-12-28)
+- Status: Accepted (the owner shared a new brand banner, approved the mockup and asked for it to be built on 2026-12-28). Extended the same day: the owner approved which groups of pages also open dark; see "Page Patterns" in [the design guide](../design/system.md#6-page-patterns)
 - Date: 2026-12-28
 - Decision owners: MilerDev owner and engineering
 - Scope: The brand mark and every dark surface: the promotion bar, navigation, footer, dark sections and generated course covers
