@@ -104,7 +104,7 @@ export default function SalePack({
                 <li key={item} className="flex items-start gap-2.5"><Check className="mt-0.5 size-4 shrink-0 text-link" aria-hidden="true" />{item}</li>
               ))}
             </ul>
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-4 [&_[data-slot=empty]]:p-6">
               <BundleOwnershipProvider
                 bundleId={bundle.id}
                 courses={decisionFacts.courses.map(({ id, title, slug }) => ({ id, title, slug }))}
