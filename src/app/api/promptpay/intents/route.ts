@@ -280,7 +280,10 @@ export async function GET(request: Request) {
     const result = await loadPromptPayPresentation(session.user.id, parsed.data);
     if (!result) return NextResponse.json({ error: 'ไม่พบรายการ' }, { status: 404 });
     let promptpayQr: string | null = null;
-    if (result.canSubmitSlip && result.presentation.quote?.amountDue) {
+    // An attempt takes a slip for longer than it may be paid, so the QR stops at the earlier of the two.
+    const expiresAt = result.presentation.attempt?.expiresAt;
+    const canStillPay = expiresAt != null && new Date(expiresAt).getTime() > Date.now();
+    if (result.canSubmitSlip && canStillPay && result.presentation.quote?.amountDue) {
       const amountDue = Number(result.presentation.quote.amountDue);
       if (Number.isFinite(amountDue) && amountDue > 0) {
         promptpayQr = await createPromptPayQr(amountDue).catch((error: unknown) => {

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   SLIP_FUTURE_TOLERANCE_MS,
   SLIP_MAX_AGE_BEFORE_INTENT_MS,
+  SLIP_MAX_DELAY_AFTER_INTENT_MS,
   slipTimeProblem,
   slipTransferredAt,
 } from '@/lib/commerce/promptpay-slip-time';
@@ -58,6 +59,13 @@ describe('slipTimeProblem', () => {
   it('rejects a transfer later than now beyond the clock tolerance', () => {
     expect(slipTimeProblem(new Date(now.getTime() + SLIP_FUTURE_TOLERANCE_MS), intentCreatedAt, now)).toBeNull();
     expect(slipTimeProblem(new Date(now.getTime() + SLIP_FUTURE_TOLERANCE_MS + 1), intentCreatedAt, now)).toBe('in_future');
+  });
+
+  it('accepts a transfer up to two hours after the intent, for example one a second person had to approve', () => {
+    const nextDay = new Date(intentCreatedAt.getTime() + 20 * 60 * 60 * 1000);
+    expect(SLIP_MAX_DELAY_AFTER_INTENT_MS).toBe(2 * 60 * 60 * 1000);
+    expect(slipTimeProblem(at(SLIP_MAX_DELAY_AFTER_INTENT_MS), intentCreatedAt, nextDay)).toBeNull();
+    expect(slipTimeProblem(at(SLIP_MAX_DELAY_AFTER_INTENT_MS + 1), intentCreatedAt, nextDay)).toBe('too_late');
   });
 
   it('cannot judge a slip without both times', () => {

@@ -50,20 +50,30 @@ describe('owner-scoped payment recovery records', () => {
     expect(record.canSubmitSlip).toBe(false);
     if (status === 'completed') expect(record.presentation.payment.state).toBe('completed-access-pending');
   });
-  it('never resumes an expired attempt or offers a duplicate payment', async () => {
+  it('keeps taking the slip of an attempt whose 30 minutes ran out', async () => {
+    setup([{ ...attempt, createdAt: new Date(Date.now() - 45 * 60 * 1000) }]);
+    const [record] = await loadPaymentRecords('member-1');
+    expect(record).toMatchObject({
+      canSubmitSlip: true,
+      presentation: { recovery: { kind: 'resume' }, payment: { label: 'รายการหมดเวลา', preventDuplicatePayment: true } },
+    });
+    expect(record.presentation.payment.description).toContain('แนบสลิป');
+  });
+  it('never resumes an attempt too old for a slip or offers a duplicate payment', async () => {
     setup([{ ...attempt, createdAt: new Date('2000-01-01') }]);
     expect((await loadPaymentRecords('member-1'))[0]).toMatchObject({ canSubmitSlip: false, presentation: { recovery: { kind: 'contact' }, payment: { preventDuplicatePayment: true } } });
   });
-  it('suppresses older pending and failed retry prompts when another same-product attempt is active', async () => {
-    setup([{ ...attempt, id: 'new' }, attempt, { ...attempt, id: 'failed', status: 'failed' }]);
-    const records = await loadPaymentRecords('member-1');
-    expect(records.map((record) => record.canSubmitSlip)).toEqual([true, false, false]);
-    expect(records[2].presentation.recovery.kind).toBe('contact');
+  it.each(['promptpay', 'stripe'])('still takes the slip of a paid attempt after the buyer opened a newer %s one', async (method) => {
+    setup([{ ...attempt, id: 'new', method }, { ...attempt, createdAt: new Date(Date.now() - 3 * 60 * 60 * 1000) }, { ...attempt, id: 'failed', status: 'failed' }]);
+    const [, paid, failed] = await loadPaymentRecords('member-1');
+    expect(paid).toMatchObject({ canSubmitSlip: true, presentation: { recovery: { kind: 'resume' }, payment: { label: 'มีรายการใหม่กว่า', preventDuplicatePayment: true } } });
+    expect(paid.presentation.payment.description).toMatch(/อย่าชำระซ้ำ.*แนบสลิป/);
+    expect(failed.presentation.recovery.kind).toBe('contact');
   });
-  it('does not tell the buyer to attach a slip to an attempt that no longer takes one', async () => {
-    setup([{ ...attempt, id: 'new' }, attempt]);
-    const [latest, older] = await loadPaymentRecords('member-1');
-    expect(latest.presentation.payment.label).toBe('รอแนบสลิป');
+  it.each(['verifying', 'completed'])('does not tell the buyer to attach a slip to an attempt replaced by a %s one', async (status) => {
+    setup([{ ...attempt, id: 'new', status }, attempt]);
+    const [, older] = await loadPaymentRecords('member-1');
+    expect(older.canSubmitSlip).toBe(false);
     expect(older.presentation.payment).toMatchObject({ state: 'pending', label: 'มีรายการอื่นอยู่แล้ว', preventDuplicatePayment: true });
     expect(older.presentation.payment.description).toContain('อย่าชำระซ้ำ');
     expect(older.presentation.payment.description).not.toContain('แนบสลิป');

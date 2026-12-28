@@ -305,6 +305,20 @@ describe('PromptPay intent creation boundary', () => {
     expect(inserted).toHaveLength(0);
   });
 
+  it('does not hand out the QR again once the time to pay is over, even while the slip is still taken', async () => {
+    vi.stubEnv('PROMPTPAY_ID', '0812345678');
+    const quote = { amountDue: '990.00', amountFormatted: '฿990.00', currency: 'THB' };
+    vi.mocked(loadPromptPayPresentation)
+      .mockResolvedValueOnce({ canSubmitSlip: true, presentation: { quote, attempt: { expiresAt: new Date(Date.now() + 60_000).toISOString() } } } as never)
+      .mockResolvedValueOnce({ canSubmitSlip: true, presentation: { quote, attempt: { expiresAt: new Date(Date.now() - 60_000).toISOString() } } } as never);
+
+    const { GET } = await import('@/app/api/promptpay/intents/route');
+    const read = async () => (await GET(new Request('http://localhost/api/promptpay/intents?paymentId=pay-1'))).json();
+
+    await expect(read()).resolves.toMatchObject({ canSubmitSlip: true, promptpayQr: expect.stringMatching(/^data:image/) });
+    await expect(read()).resolves.toMatchObject({ canSubmitSlip: true, promptpayQr: null });
+  });
+
   it('includes deterministic promptpayQr on GET only when the attempt can still submit a slip', async () => {
     vi.stubEnv('PROMPTPAY_ID', '0812345678');
     vi.mocked(loadPromptPayPresentation)
@@ -312,12 +326,14 @@ describe('PromptPay intent creation boundary', () => {
         canSubmitSlip: true,
         presentation: {
           quote: { amountDue: '990.00', amountFormatted: '฿990.00', currency: 'THB' },
+          attempt: { expiresAt: new Date(Date.now() + 60_000).toISOString() },
         },
       } as never)
       .mockResolvedValueOnce({
         canSubmitSlip: false,
         presentation: {
           quote: { amountDue: '990.00', amountFormatted: '฿990.00', currency: 'THB' },
+          attempt: { expiresAt: new Date(Date.now() + 60_000).toISOString() },
         },
       } as never);
 

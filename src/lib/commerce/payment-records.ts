@@ -62,12 +62,17 @@ export async function loadPaymentRecords(userId: string): Promise<PaymentRecord[
       // An empty/deleted bundle never implies access readiness.
       access: { enrolledCount: courseIds.filter((courseId) => ownedIds.has(courseId)).length, totalCount: Math.max(1, courseIds.length) },
     }, { now });
-    const conflictingAttempt = (attempt.courseId !== null || attempt.bundleId !== null)
+    const hasSameProductAttempt = (matches: (other: (typeof rows)[number], otherIndex: number) => boolean) =>
+      (attempt.courseId !== null || attempt.bundleId !== null)
       && rows.some((other, otherIndex) => other.id !== attempt.id
-        && other.courseId === attempt.courseId && other.bundleId === attempt.bundleId
-        && (other.status === 'completed' || other.status === 'verifying' || (other.status === 'pending' && otherIndex < index)));
+        && other.courseId === attempt.courseId && other.bundleId === attempt.bundleId && matches(other, otherIndex));
+    const settledElsewhere = hasSameProductAttempt((other) => other.status === 'completed' || other.status === 'verifying');
+    const conflictingAttempt = settledElsewhere
+      || hasSameProductAttempt((other, otherIndex) => other.status === 'pending' && otherIndex < index);
     let canSubmitSlip = false;
-    if (presentation.attempt && courseIds.length && presentation.access.state !== 'ready' && !conflictingAttempt) {
+    if (presentation.attempt && courseIds.length && presentation.access.state !== 'ready' && !settledElsewhere) {
+      // A newer attempt that is only pending does not block this one: the buyer may have paid this one and then
+      // pressed buy again, and only this one matches the amount and time of their transfer.
       try {
         canSubmitSlip = assertPromptPayIntentClaim(attempt, { userId, targetType: type, now }).status === 'claimable';
       } catch { /* Only a currently eligible, owner-checked PromptPay attempt may resume. */ }
@@ -89,7 +94,7 @@ export async function loadPaymentRecords(userId: string): Promise<PaymentRecord[
       presentation.recovery = contact;
     }
     // Another attempt took over, so this one no longer takes a slip. Do not tell the buyer to attach one here.
-    if (attempt.status === 'pending' && attempt.method === 'promptpay' && conflictingAttempt) {
+    if (attempt.status === 'pending' && attempt.method === 'promptpay' && conflictingAttempt && !canSubmitSlip) {
       presentation.payment = {
         ...presentation.payment,
         label: 'มีรายการอื่นอยู่แล้ว',
@@ -99,6 +104,19 @@ export async function loadPaymentRecords(userId: string): Promise<PaymentRecord[
       };
     }
     if (canSubmitSlip) {
+      const expiresAt = presentation.attempt?.expiresAt;
+      if (expiresAt && new Date(expiresAt) <= now) {
+        presentation.payment.description = 'หากโอนเงินแล้วอย่าชำระซ้ำ แนบสลิปในรายการนี้ได้เลย หากยังไม่ได้โอน ให้เริ่มรายการใหม่จากหน้าสินค้า';
+      }
+      if (conflictingAttempt) {
+        presentation.payment = {
+          ...presentation.payment,
+          label: 'มีรายการใหม่กว่า',
+          heading: 'คุณเปิดรายการใหม่ของสินค้านี้ไว้แล้ว',
+          description: 'หากโอนเงินให้รายการนี้แล้ว อย่าชำระซ้ำ แนบสลิปในรายการนี้ได้เลย',
+          preventDuplicatePayment: true,
+        };
+      }
       presentation.recovery = { kind: 'resume', label: 'แนบสลิปในรายการเดิม', href: `/dashboard/payments/${encodeURIComponent(attempt.id)}` };
     }
     return { id: attempt.id, presentation, canSubmitSlip };

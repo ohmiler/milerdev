@@ -1,4 +1,12 @@
+/** How long the buyer is shown how to pay an attempt. Then its QR is taken down. */
 export const PROMPTPAY_INTENT_TTL_MS = 30 * 60 * 1000;
+
+/**
+ * How long an attempt still takes a slip. It outlives the time to pay, because money may already have left the
+ * buyer's bank when the 30 minutes end. When the transfer itself was made is checked against the slip
+ * (see promptpay-slip-time.ts), so the longer window here does not keep an old price open for a day.
+ */
+export const PROMPTPAY_SLIP_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 /**
  * An open attempt is handed back only while the buyer still has time to transfer and return with the slip.
@@ -84,7 +92,7 @@ export function assertPromptPayIntentClaim(
 
   if (
     !payment.createdAt
-    || now.getTime() - payment.createdAt.getTime() >= PROMPTPAY_INTENT_TTL_MS
+    || now.getTime() - payment.createdAt.getTime() >= PROMPTPAY_SLIP_WINDOW_MS
     || payment.createdAt.getTime() > now.getTime()
   ) {
     fail('PAYMENT_INTENT_EXPIRED');
