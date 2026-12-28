@@ -1,11 +1,12 @@
+/* Brand black above white paper (docs/design/system.md, section 6). The light is still, low and to the right. */
 .certificateDocument {
   position: relative;
   overflow: hidden;
-  border: 1px solid #d5e0ec;
+  border: 1px solid var(--border);
   border-radius: 16px;
   background: #fff;
-  color: #0b1526;
-  box-shadow: 0 24px 64px -24px rgba(11, 21, 38, 0.16);
+  color: var(--foreground);
+  box-shadow: 0 24px 64px -24px color-mix(in srgb, var(--navy) 16%, transparent);
 }
 
 .certificateMasthead {
@@ -18,11 +19,10 @@
   overflow: hidden;
   padding: 32px 38px 36px;
   background:
-    radial-gradient(ellipse 68% 90% at 88% 12%, rgba(0, 171, 255, 0.24), transparent 62%),
-    radial-gradient(ellipse 46% 70% at 12% 100%, rgba(0, 98, 204, 0.28), transparent 65%),
-    linear-gradient(135deg, #0b1526 0%, #0f203d 58%, #0b1526 100%);
-  border-bottom: 3px solid #00abff;
-  color: #fff;
+    radial-gradient(ellipse 58% 120% at 84% 108%, color-mix(in srgb, var(--brand-cyan) 30%, transparent), transparent 70%),
+    var(--navy);
+  border-bottom: 3px solid var(--brand-cyan);
+  color: var(--navy-foreground);
 }
 
 .certificateBrand,
@@ -35,20 +35,20 @@
 
 .certificateBrand {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 0.875rem;
-  font-weight: 700;
-  letter-spacing: 0.01em;
+  align-items: baseline;
+  gap: 12px;
+  color: var(--navy-foreground);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1;
 }
 
-.certificateBrand img {
-  width: 34px;
-  height: 34px;
-  padding: 3px;
-  border-radius: 8px;
-  object-fit: contain;
-  background: #fff;
+.certificateBrand span {
+  color: var(--navy-muted-foreground);
+}
+
+.certificateBrand .certificateWordmark {
+  height: 24px;
 }
 
 .certificateMastheadRow {
@@ -65,7 +65,7 @@
 
 .certificateHeading p {
   margin: 0 0 6px;
-  color: #7dd3fc;
+  color: var(--link-inverse);
   font: 700 0.8125rem/1.4 var(--font-code);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -75,14 +75,14 @@
   display: block;
   max-width: 22ch;
   margin: 0;
-  color: #fff;
+  font-family: var(--font-display);
   font-size: clamp(1.45rem, 3vw, 2.3rem);
   line-height: 1.28;
   letter-spacing: -0.02em;
 }
 
 .certificateSerial {
-  color: rgba(255, 255, 255, 0.85);
+  color: var(--navy-muted-foreground);
   font: 700 0.8125rem/1.4 var(--font-code);
   letter-spacing: 0.08em;
   overflow-wrap: anywhere;
@@ -95,13 +95,12 @@
 
 .certificateIntro {
   margin: 0 0 8px;
-  color: #475569;
+  color: var(--muted-foreground);
   font-size: 0.875rem;
 }
 
 .certificateBody h2 {
   margin: 0 0 32px;
-  color: #0b1526;
   font-size: clamp(2rem, 5vw, 3.6rem);
   line-height: 1.4;
   letter-spacing: -0.03em;
@@ -112,7 +111,6 @@
 .certificateBody h3 {
   max-width: 28ch;
   margin: 0 auto 32px;
-  color: #1e293b;
   font-size: clamp(1.3rem, 3vw, 1.9rem);
   line-height: 1.5;
   text-wrap: balance;
@@ -124,7 +122,7 @@
   height: 3px;
   margin: 0 auto 32px;
   border-radius: 999px;
-  background: linear-gradient(90deg, #0062cc, #00abff);
+  background: var(--brand-cyan);
 }
 
 .certificateDetails {
@@ -132,26 +130,25 @@
   grid-template-columns: repeat(3, 1fr);
   max-width: 720px;
   margin: 0 auto;
-  border-top: 1px solid #d5e0ec;
-  border-left: 1px solid #d5e0ec;
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
 }
 
 .certificateDetails div {
   padding: 18px 14px;
-  border-right: 1px solid #d5e0ec;
-  border-bottom: 1px solid #d5e0ec;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
 }
 
 .certificateDetails dt {
   margin-bottom: 6px;
-  color: #475569;
+  color: var(--muted-foreground);
   font-size: 0.8125rem;
   line-height: 1.45;
 }
 
 .certificateDetails dd {
   margin: 0;
-  color: #0b1526;
   font-size: 0.875rem;
   font-weight: 700;
   line-height: 1.45;
@@ -162,8 +159,8 @@
   justify-content: space-between;
   gap: 24px;
   padding: 22px 36px;
-  border-top: 1px solid #d5e0ec;
-  background: #f6f8fb;
+  border-top: 1px solid var(--border);
+  background: var(--muted);
 }
 
 .certificateFooter > div {
@@ -176,26 +173,25 @@
 }
 
 .certificateFooter span {
-  color: #475569;
+  color: var(--muted-foreground);
   font: 700 0.8125rem/1.4 var(--font-code);
   letter-spacing: 0.06em;
 }
 
 .certificateFooter strong {
-  color: #0b1526;
   font: 700 0.875rem/1.45 var(--font-code);
   overflow-wrap: anywhere;
 }
 
 .certificateRevoked {
-  border-color: var(--color-error-strong, #be123c);
+  border-color: var(--color-error-strong);
 }
 
 .certificateRevoked .certificateMasthead {
   background:
-    radial-gradient(ellipse 68% 90% at 88% 12%, rgba(190, 18, 60, 0.24), transparent 62%),
-    linear-gradient(135deg, #1f1218 0%, #311520 58%, #1c1016 100%);
-  border-bottom-color: var(--color-error-strong, #be123c);
+    radial-gradient(ellipse 58% 120% at 84% 108%, color-mix(in srgb, var(--color-error-strong) 45%, transparent), transparent 70%),
+    var(--navy);
+  border-bottom-color: var(--color-error-strong);
 }
 
 .certificateRevoked .certificateHeading p {
@@ -203,7 +199,7 @@
 }
 
 .certificateRevoked .certificateRule {
-  background: var(--color-error-strong, #be123c);
+  background: var(--color-error-strong);
 }
 
 .certificateRevoked::after {
@@ -219,9 +215,9 @@
   position: relative;
   z-index: 6;
   padding: 12px 24px;
-  border-bottom: 2px solid var(--color-error-strong, #be123c);
-  background: var(--color-error-soft, #fff1f2);
-  color: var(--color-error-strong, #be123c);
+  border-bottom: 2px solid var(--color-error-strong);
+  background: var(--color-error-soft, var(--color-error-soft));
+  color: var(--color-error-strong);
   font: 700 clamp(0.875rem, 1.8vw, 1.0625rem)/1.5 var(--font-display);
   letter-spacing: 0.08em;
   text-align: center;
@@ -229,8 +225,8 @@
 
 .verificationNotice {
   padding: 20px 36px;
-  border-top: 1px solid #d5e0ec;
-  color: #334155;
+  border-top: 1px solid var(--border);
+  color: var(--muted-foreground);
   background: #fff;
   font-size: 0.8125rem;
   line-height: 1.6;
@@ -238,7 +234,7 @@
 }
 
 .verificationNotice a {
-  color: #0062cc;
+  color: var(--link);
   text-decoration: underline;
 }
 
@@ -298,6 +294,14 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 24px;
+}
+
+.certificateExport .certificateBrand .certificateWordmark {
+  height: 30px;
+}
+
+.certificateExport .certificateBrand span {
+  font-size: 1.25rem;
 }
 
 .certificateExport .certificateHeading strong {

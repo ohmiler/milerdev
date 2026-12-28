@@ -78,7 +78,7 @@ describe('W1.4 PasswordPolicyFeedback', () => {
   });
 });
 
-describe('W1.4 CertificateCard export, logo CLS prevention, and print actions', () => {
+describe('W1.4 CertificateCard export, wordmark, and print actions', () => {
   beforeEach(() => {
     mocks.toPng.mockReset();
   });
@@ -89,44 +89,31 @@ describe('W1.4 CertificateCard export, logo CLS prevention, and print actions', 
     vi.restoreAllMocks();
   });
 
-  it('renders logo with explicit 34x34 dimensions without eagerly fetching base64 on mount', () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal('fetch', fetchMock);
-
+  it('names the issuer with the drawn wordmark, which needs no image file', () => {
     render(<CertificateCard cert={sampleCert} />);
 
-    const logo = screen.getByAltText('MilerDev') as HTMLImageElement;
-    expect(logo.getAttribute('src')).toBe('/milerdev-logo-transparent.png');
-    expect(logo.getAttribute('width')).toBe('34');
-    expect(logo.getAttribute('height')).toBe('34');
-    expect(fetchMock).not.toHaveBeenCalled();
+    const brand = screen.getByRole('img', { name: 'MilerDev Learning' });
+    expect(brand.querySelector('svg')).not.toBeNull();
+    expect(screen.getByRole('document').querySelector('img')).toBeNull();
   });
 
-  it('dynamically imports html-to-image, exports a 1200px landscape clone with lazy base64 logo, and cleans up the DOM', async () => {
+  it('dynamically imports html-to-image, exports a 1200px landscape clone without fetching anything, and cleans up the DOM', async () => {
     let capturedNode: HTMLElement | null = null;
-    let capturedLogoSrc = '';
     mocks.toPng.mockImplementation(async (node: HTMLElement) => {
       capturedNode = node;
-      capturedLogoSrc = node.querySelector('img')?.getAttribute('src') ?? '';
       return 'data:image/png;base64,ZmFrZQ==';
     });
 
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      blob: async () => new Blob(['fake-png'], { type: 'image/png' }),
-    });
+    const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
     render(<CertificateCard cert={sampleCert} />);
-    expect(fetchMock).not.toHaveBeenCalled();
-
     fireEvent.click(screen.getByRole('button', { name: 'ดาวน์โหลด PNG' }));
 
     await screen.findByText('เตรียมไฟล์ใบรับรองสำหรับดาวน์โหลดแล้ว');
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith('/milerdev-logo-transparent.png');
+    expect(fetchMock).not.toHaveBeenCalled();
     expect(mocks.toPng).toHaveBeenCalledTimes(1);
     expect(mocks.toPng).toHaveBeenCalledWith(
       expect.any(HTMLElement),
@@ -139,14 +126,31 @@ describe('W1.4 CertificateCard export, logo CLS prevention, and print actions', 
     expect(capturedNode).not.toBeNull();
     expect(capturedNode).not.toBe(screen.getByRole('document'));
     expect((capturedNode as HTMLElement | null)?.className).toContain('certificateExport');
-    expect(capturedLogoSrc).toMatch(/^data:image\/png;base64,/);
     expect(document.body.contains(capturedNode)).toBe(false);
     expect(clickSpy).toHaveBeenCalledTimes(1);
+  });
 
-    // Second click reuses cached logo data URL without re-fetching.
+  it('hands the PNG export a wordmark that carries its own colours', async () => {
+    const sheet = document.createElement('style');
+    sheet.textContent = 'svg * { fill: rgb(0, 171, 255); stroke: rgb(1, 2, 3); }';
+    document.head.appendChild(sheet);
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    let partStyles: (string | null)[] = [];
+    mocks.toPng.mockImplementation(async (node: HTMLElement) => {
+      partStyles = [...node.querySelectorAll('svg *')].map((part) => part.getAttribute('style'));
+      return 'data:image/png;base64,ZmFrZQ==';
+    });
+
+    render(<CertificateCard cert={sampleCert} />);
     fireEvent.click(screen.getByRole('button', { name: 'ดาวน์โหลด PNG' }));
-    await waitFor(() => expect(mocks.toPng).toHaveBeenCalledTimes(2));
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    await waitFor(() => expect(mocks.toPng).toHaveBeenCalledTimes(1));
+    expect(partStyles.length).toBeGreaterThan(0);
+    for (const style of partStyles) {
+      expect(style).toContain('rgb(0, 171, 255)');
+      expect(style).toContain('rgb(1, 2, 3)');
+    }
+    sheet.remove();
   });
 
   it('cleans up offscreen export host even when PNG export fails', async () => {
@@ -155,7 +159,6 @@ describe('W1.4 CertificateCard export, logo CLS prevention, and print actions', 
       capturedNode = node;
       throw new Error('canvas blocked');
     });
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
 
     render(<CertificateCard cert={sampleCert} />);
     fireEvent.click(screen.getByRole('button', { name: 'ดาวน์โหลด PNG' }));

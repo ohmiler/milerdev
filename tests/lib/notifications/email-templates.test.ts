@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveSafeAuthReturn } from '@/lib/auth/safe-auth-return';
 
@@ -80,16 +82,35 @@ describe('Design System v2 transactional email templates', () => {
             const html = payload.html as string;
             const text = payload.text as string;
 
-            // Design System v2 header (Deep Obsidian Navy + Cyan accent)
-            expect(html).toContain('#0b1526');
+            // Header in the brand black with the cyan rule (docs/design/system.md)
+            expect(html).toContain('#05070b');
             expect(html).toContain('#00abff');
-            // Retired pre-v2 blue and random certificate purple must not return
+            // Retired navy, pre-v2 blue and random certificate purple must not return
+            expect(html).not.toContain('#0b1526');
             expect(html).not.toContain('#2563eb');
             expect(html).not.toContain('#7c3aed');
             // Preheader & plain-text fallback
             expect(html).toContain('&zwnj;&nbsp;');
             expect(text.trim().length).toBeGreaterThan(20);
         }
+    });
+
+    it('shows a wordmark picture that exists, at its own proportions, and reads as the name with pictures off', async () => {
+        const { sendEnrollmentEmail } = await import('@/lib/notifications/email');
+        await sendEnrollmentEmail({ email: 'buyer@example.test', name: 'สมชาย', courseName: 'React', courseSlug: 'react' });
+
+        const { html } = mocks.resendSend.mock.calls[0][0] as { html: string };
+        const pictures: string[] = html.match(/<img [^>]*>/g) ?? [];
+        expect(pictures).toHaveLength(1);
+        const attribute = (name: string) => pictures[0]?.match(new RegExp(` ${name}="([^"]*)"`))?.[1] ?? '';
+        expect(attribute('alt')).toBe('MilerDev');
+
+        const file = readFileSync(resolve(process.cwd(), `public${new URL(attribute('src')).pathname}`));
+        // PNG header: width and height are big-endian at bytes 16 and 20.
+        const [width, height] = [file.readUInt32BE(16), file.readUInt32BE(20)];
+        const shown = { width: Number(attribute('width')), height: Number(attribute('height')) };
+        expect(width / height).toBeCloseTo(shown.width / shown.height, 2);
+        expect(width).toBeGreaterThanOrEqual(shown.width * 2);
     });
 
     it('links payment confirmation directly to the printable receipt and formats fractional baht cleanly', async () => {

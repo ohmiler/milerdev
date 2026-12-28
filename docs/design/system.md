@@ -47,7 +47,7 @@ The tokens keep the name `navy` from before ADR 0030; the value is the brand ban
 
 ### Brand Bars & Wordmark (ADR 0030)
 - `PublicNavigationBar` and `Footer` are `bg-navy` with `data-theme="dark"`, which re-binds the shared tokens for everything inside them. Portalled menus stay light.
-- `Wordmark` (`src/components/brand/Wordmark.tsx`) is the only brand mark in the app's own screens. Set its height; put it in ink on light surfaces and white on dark ones. The round PNG icon is for the favicon, certificates, emails and structured data.
+- `Wordmark` (`src/components/brand/Wordmark.tsx`) is the only brand mark in the app's own screens. Set its height; put it in ink on light surfaces and white on dark ones. Emails show it as a picture (`public/images/brand/wordmark-on-black.png`), because mail apps drop SVG. The round PNG icon is for the favicon and structured data.
 
 ### Home Accents
 - `--star` (`#f5a300`): the star beside a written rating; decorative, never text
@@ -163,7 +163,7 @@ A new page takes the group of the job it does for the visitor: deciding to buy, 
 | Home, bars, footer | Done (ADR 0030, 0031) |
 | `/courses/[slug]`, `/bundles/[slug]` | Done: `DarkOpeningGround`, with the white purchase card across its lower edge |
 | `/sale` | Done: the covers sit in the opening; further down the bundle's courses are on a dark panel that holds a white card with the price and the pay button. The ended state is the opening alone |
-| Certificates, emails | Still in the old navy and the round icon. They need their own go-ahead |
+| Certificates, emails | Done: brand black with the wordmark on top, white paper below. A certificate has one still light in its masthead; an email has none, because mail apps drop gradients |
 | Information, using and admin pages | Nothing to change |
 
 Update this table in the PR that changes a page.

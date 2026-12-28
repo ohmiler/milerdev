@@ -25,7 +25,6 @@ describe('lazy runtime env reads in email notifications', () => {
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     SMTP_FROM: process.env.SMTP_FROM,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
-    SMTP_LOGO_URL: process.env.SMTP_LOGO_URL,
   };
 
   beforeEach(() => {
@@ -40,11 +39,10 @@ describe('lazy runtime env reads in email notifications', () => {
     }
   });
 
-  it('picks up runtime env changes after module import for sender, links, and logo URL', async () => {
+  it('picks up runtime env changes after module import for sender, links, and wordmark URL', async () => {
     process.env.RESEND_API_KEY = 're_runtime_injected_key';
     process.env.SMTP_FROM = 'MilerDev Runtime <hello@runtime.milerdev.test>';
     process.env.NEXT_PUBLIC_APP_URL = 'https://runtime.milerdev.test';
-    process.env.SMTP_LOGO_URL = 'https://cdn.runtime.milerdev.test/logo.png';
 
     const ok = await sendEnrollmentEmail({
       email: 'learner@example.test',
@@ -57,13 +55,12 @@ describe('lazy runtime env reads in email notifications', () => {
     expect(resendSend).toHaveBeenCalledTimes(1);
     const payload = resendSend.mock.calls[0]?.[0] as { from: string; html: string; text: string };
     expect(payload.from).toBe('MilerDev Runtime <hello@runtime.milerdev.test>');
-    expect(payload.html).toContain('https://cdn.runtime.milerdev.test/logo.png');
+    expect(payload.html).toContain('https://runtime.milerdev.test/images/brand/wordmark-on-black.png');
     expect(payload.html).toContain('https://runtime.milerdev.test/courses/workers-mastery/learn');
     expect(payload.text).toContain('https://runtime.milerdev.test/dashboard');
 
     // Mutate env again within the same process and verify subsequent calls reflect the new values.
     process.env.NEXT_PUBLIC_APP_URL = 'https://second.milerdev.test';
-    delete process.env.SMTP_LOGO_URL;
 
     await sendPaymentConfirmation({
       email: 'learner@example.test',
@@ -73,7 +70,7 @@ describe('lazy runtime env reads in email notifications', () => {
       paymentId: 'pay-99',
     });
     const secondPayload = resendSend.mock.calls[1]?.[0] as { html: string };
-    expect(secondPayload.html).toContain('https://second.milerdev.test/milerdev-logo-transparent.png');
+    expect(secondPayload.html).toContain('https://second.milerdev.test/images/brand/wordmark-on-black.png');
     expect(secondPayload.html).toContain('https://second.milerdev.test/dashboard/payments/pay-99');
 
     await sendCertificateEmail({
