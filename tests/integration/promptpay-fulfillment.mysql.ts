@@ -95,8 +95,16 @@ describe('PromptPay claim on real MySQL', () => {
         expect(await statusOf(a.paymentId)).toBe('pending');
     });
 
-    it('refuses an expired intent (30 minute window) and leaves it pending', async () => {
+    it('takes the slip of an attempt whose 30 minutes ran out', async () => {
         const a = await seedIntent({ createdAt: new Date(Date.now() - 31 * 60 * 1000) });
+
+        await expect(svc.claimPromptPayIntent({ paymentId: a.paymentId, userId: a.userId, targetType: 'course' }))
+            .resolves.toMatchObject({ status: 'claimed' });
+        expect(await statusOf(a.paymentId)).toBe('verifying');
+    });
+
+    it('refuses an intent more than a day old and leaves it pending', async () => {
+        const a = await seedIntent({ createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000) });
 
         await expect(svc.claimPromptPayIntent({ paymentId: a.paymentId, userId: a.userId, targetType: 'course' }))
             .rejects.toMatchObject({ code: 'PAYMENT_INTENT_EXPIRED' });

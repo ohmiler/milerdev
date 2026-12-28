@@ -99,6 +99,10 @@ export async function loadPaymentRecords(userId: string): Promise<PaymentRecord[
       };
     }
     if (canSubmitSlip) {
+      const expiresAt = presentation.attempt?.expiresAt;
+      if (expiresAt && new Date(expiresAt) <= now) {
+        presentation.payment.description = 'หากโอนเงินแล้วอย่าชำระซ้ำ แนบสลิปในรายการนี้ได้เลย หากยังไม่ได้โอน ให้เริ่มรายการใหม่จากหน้าสินค้า';
+      }
       presentation.recovery = { kind: 'resume', label: 'แนบสลิปในรายการเดิม', href: `/dashboard/payments/${encodeURIComponent(attempt.id)}` };
     }
     return { id: attempt.id, presentation, canSubmitSlip };

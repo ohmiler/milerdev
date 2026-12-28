@@ -7,7 +7,7 @@ import { authRateLimitUnavailableResponse, consumeAuthRateLimit } from '@/lib/au
 import { isDuplicateKeyError } from '@/lib/db/safe-insert';
 import { sendEnrollmentEmail, sendPaymentConfirmation } from '@/lib/notifications/email';
 import { runInBackground } from '@/lib/runtime/background';
-import { logError } from '@/lib/error-handler';
+import { logError, logEvent } from '@/lib/error-handler';
 import { decimalToMinorUnits } from '@/lib/commerce/payment-fulfillment';
 import {
   claimPromptPayIntent,
@@ -31,18 +31,36 @@ const SLIPOK_WRONG_RECEIVER = 1014;
 const WRONG_RECEIVER_ERROR = 'สลิปนี้ไม่ได้โอนเข้าบัญชีของ MilerDev กรุณาตรวจสอบบัญชีปลายทาง';
 const AMOUNT_MISMATCH_ERROR = 'ยอดเงินในสลิปไม่ตรงกับยอดที่ต้องชำระ กรุณาตรวจสอบสลิปหรือติดต่อทีมงาน';
 const GENERIC_SLIP_ERROR = 'ไม่สามารถตรวจสอบสลิปได้ กรุณาลองใหม่';
+// With log=true SlipOK remembers every slip it accepted, so a buyer whose slip we then refused gets 1012 on
+// the next try. They have paid: never ask them for a new transfer.
+const SLIP_ALREADY_SUBMITTED_ERROR = 'สลิปนี้เคยส่งตรวจแล้ว อย่าโอนซ้ำ กรุณาติดต่อทีมงานพร้อมเลขอ้างอิง';
+const SLIPOK_ACCOUNT_ERROR = 'ระบบตรวจสลิปขัดข้อง ไม่เกี่ยวกับสลิปของคุณ อย่าโอนซ้ำ กรุณาติดต่อทีมงานพร้อมเลขอ้างอิง';
+
+// Our SlipOK account, not the slip: wrong branch, wrong key, expired package, used-up quota, no package.
+// Every buyer fails until the owner fixes it.
+const SLIPOK_ACCOUNT_CODES: ReadonlySet<number> = new Set([1001, 1002, 1003, 1004, 1015]);
 
 const SLIPOK_ERROR_MESSAGES: Readonly<Record<number, string>> = {
   1007: 'ไม่สามารถอ่านข้อมูลสลิปได้ กรุณาตรวจสอบรูปสลิปให้ชัดเจนแล้วลองใหม่',
   1008: 'ไม่สามารถอ่านข้อมูลสลิปได้ กรุณาตรวจสอบรูปสลิปให้ชัดเจนแล้วลองใหม่',
   1009: 'ระบบธนาคารปลายทางขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้ง',
   1010: 'ธนาคารยังอยู่ระหว่างตรวจสอบรายการ กรุณารอสักครู่แล้วลองใหม่',
-  1012: 'สลิปนี้ถูกใช้งานไปแล้ว กรุณาใช้สลิปการโอนเงินใหม่',
+  1011: 'ไม่พบรายการโอนของสลิปนี้ในระบบธนาคาร หากโอนแล้วอย่าโอนซ้ำ กรุณาติดต่อทีมงานพร้อมเลขอ้างอิง',
+  1012: SLIP_ALREADY_SUBMITTED_ERROR,
   1013: AMOUNT_MISMATCH_ERROR,
   [SLIPOK_WRONG_RECEIVER]: WRONG_RECEIVER_ERROR,
 };
 
+/**
+ * Records why a slip was refused, as a fixed label only: no slip contents, reference or buyer.
+ * 'error' marks a failure on our side, or one that leaves the payment locked, that the owner must act on.
+ */
+function logRefusal(reason: string, level: 'warn' | 'error' = 'warn') {
+  logEvent(`commerce.promptpay.slip_refused.${reason}`, level);
+}
+
 function mapSlipOkErrorMessage(code: number | undefined): string {
+  if (code !== undefined && SLIPOK_ACCOUNT_CODES.has(code)) return SLIPOK_ACCOUNT_ERROR;
   if (typeof code === 'number' && code in SLIPOK_ERROR_MESSAGES) {
     return SLIPOK_ERROR_MESSAGES[code];
   }
@@ -59,6 +77,7 @@ interface SlipReceiver {
 const slipTimeErrors: Record<SlipTimeProblem, string> = {
   unknown_time: 'ไม่สามารถอ่านเวลาโอนจากสลิปได้ กรุณาลองใหม่หรือติดต่อทีมงาน',
   too_old: 'สลิปนี้โอนไว้นานก่อนสร้างรายการชำระเงิน กรุณาใช้สลิปของรายการนี้',
+  too_late: 'สลิปนี้โอนหลังรายการหมดเวลาไปนาน ระบบยืนยันเองไม่ได้ อย่าโอนซ้ำ กรุณาติดต่อทีมงานพร้อมเลขอ้างอิง',
   in_future: 'เวลาโอนในสลิปไม่ถูกต้อง กรุณาติดต่อทีมงาน',
 };
 
@@ -106,6 +125,16 @@ function matchesExpectedReceiver(receiver: SlipReceiver | undefined): boolean {
   return true;
 }
 
+function rateLimiterUnavailable() {
+  logRefusal('rate_limiter_unavailable', 'error');
+  return authRateLimitUnavailableResponse();
+}
+
+function tooManySlips(resetTime: number) {
+  logRefusal('rate_limited');
+  return rateLimitResponse(resetTime);
+}
+
 export async function handlePromptPaySlip(
   request: Request,
   targetType: 'course' | 'bundle',
@@ -120,29 +149,30 @@ export async function handlePromptPaySlip(
       identifier: session.user.id!,
       ...rateLimits.sensitive,
     }).catch(() => null);
-    if (!rateLimit) return authRateLimitUnavailableResponse();
-    if (!rateLimit.success) return rateLimitResponse(rateLimit.resetTime);
+    if (!rateLimit) return rateLimiterUnavailable();
+    if (!rateLimit.success) return tooManySlips(rateLimit.resetTime);
 
     const ipRateLimit = await consumeAuthRateLimit({
       namespace: 'slip-verify-ip',
       identifier: getClientThrottleKey(request),
       ...SLIP_VERIFY_IP_LIMIT,
     }).catch(() => null);
-    if (!ipRateLimit) return authRateLimitUnavailableResponse();
-    if (!ipRateLimit.success) return rateLimitResponse(ipRateLimit.resetTime);
+    if (!ipRateLimit) return rateLimiterUnavailable();
+    if (!ipRateLimit.success) return tooManySlips(ipRateLimit.resetTime);
 
     const dailyRateLimit = await consumeAuthRateLimit({
       namespace: 'slip-verify-daily',
       identifier: session.user.id!,
       ...SLIP_VERIFY_DAILY_LIMIT,
     }).catch(() => null);
-    if (!dailyRateLimit) return authRateLimitUnavailableResponse();
-    if (!dailyRateLimit.success) return rateLimitResponse(dailyRateLimit.resetTime);
+    if (!dailyRateLimit) return rateLimiterUnavailable();
+    if (!dailyRateLimit.success) return tooManySlips(dailyRateLimit.resetTime);
 
     const rawContentLength = request.headers.get('content-length')?.trim();
     if (rawContentLength !== undefined) {
       const contentLength = /^\d+$/.test(rawContentLength) ? Number(rawContentLength) : NaN;
       if (!Number.isSafeInteger(contentLength) || contentLength <= 0 || contentLength > MAX_SLIP_REQUEST_BYTES) {
+        logRefusal('file_too_large');
         return NextResponse.json({ error: 'ไฟล์ต้องมีขนาดไม่เกิน 5MB' }, { status: 413 });
       }
     }
@@ -154,13 +184,16 @@ export async function handlePromptPaySlip(
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
     if (!allowedTypes.has(slipFile.type)) {
+      logRefusal('file_type');
       return NextResponse.json({ error: 'รองรับเฉพาะไฟล์ JPG, PNG, WEBP เท่านั้น' }, { status: 400 });
     }
     if (slipFile.size > 5 * 1024 * 1024) {
+      logRefusal('file_too_large');
       return NextResponse.json({ error: 'ไฟล์ต้องมีขนาดไม่เกิน 5MB' }, { status: 400 });
     }
     const headerBytes = new Uint8Array(await slipFile.slice(0, 12).arrayBuffer());
     if (!matchesImageSignature(headerBytes, slipFile.type)) {
+      logRefusal('file_signature');
       return NextResponse.json(
         { error: 'ไฟล์ที่อัปโหลดไม่ใช่รูปภาพที่ถูกต้อง กรุณาใช้ไฟล์ JPG, PNG หรือ WEBP' },
         { status: 400 },
@@ -174,8 +207,8 @@ export async function handlePromptPaySlip(
       identifier: `${session.user.id}:${paymentId}`,
       ...SLIP_VERIFY_INTENT_LIMIT,
     }).catch(() => null);
-    if (!intentRateLimit) return authRateLimitUnavailableResponse();
-    if (!intentRateLimit.success) return rateLimitResponse(intentRateLimit.resetTime);
+    if (!intentRateLimit) return rateLimiterUnavailable();
+    if (!intentRateLimit.success) return tooManySlips(intentRateLimit.resetTime);
 
     const claim = await claimPromptPayIntent({
       paymentId,
@@ -222,12 +255,13 @@ export async function handlePromptPaySlip(
       );
       slipResult = await response.json();
     } catch (error) {
-      if (!(error instanceof DOMException && error.name === 'AbortError')) {
-        await releasePromptPayIntent(paymentId);
-      }
+      const timedOut = error instanceof DOMException && error.name === 'AbortError';
+      // SlipOK may still have accepted the slip, so a timeout keeps the payment locked for the owner to settle.
+      logRefusal(timedOut ? 'slipok_timeout' : 'slipok_unreachable', 'error');
+      if (!timedOut) await releasePromptPayIntent(paymentId);
       return NextResponse.json({
         success: false,
-        error: error instanceof DOMException && error.name === 'AbortError'
+        error: timedOut
           ? 'การตรวจสอบใช้เวลานานเกินไป ระบบจะเก็บรายการไว้เพื่อตรวจสอบ'
           : 'ไม่สามารถเชื่อมต่อระบบตรวจสอบสลิปได้ กรุณาลองใหม่',
       }, { status: 503 });
@@ -254,6 +288,9 @@ export async function handlePromptPaySlip(
         : typeof slipResult.data?.code === 'number'
           ? slipResult.data.code
           : undefined;
+      if (slipResult.success) logRefusal(amountMismatch ? 'amount_mismatch' : 'no_reference');
+      else if (providerCode === undefined) logRefusal('slipok_no_code', 'error');
+      else logRefusal(`slipok_${providerCode}`, SLIPOK_ACCOUNT_CODES.has(providerCode) ? 'error' : 'warn');
       return NextResponse.json({
         success: false,
         error: providerCode === SLIPOK_WRONG_RECEIVER
@@ -265,12 +302,14 @@ export async function handlePromptPaySlip(
     }
 
     if (!matchesExpectedReceiver(slipResult.data?.receiver)) {
+      logRefusal('wrong_receiver');
       await releasePromptPayIntent(paymentId);
       return NextResponse.json({ success: false, error: WRONG_RECEIVER_ERROR }, { status: 400 });
     }
 
     const timeProblem = slipTimeProblem(slipTransferredAt(slipResult.data), claim.payment.createdAt, new Date());
     if (timeProblem) {
+      logRefusal(`time_${timeProblem}`);
       await releasePromptPayIntent(paymentId);
       return NextResponse.json({ success: false, error: slipTimeErrors[timeProblem] }, { status: 400 });
     }
@@ -312,10 +351,12 @@ export async function handlePromptPaySlip(
     });
   } catch (error) {
     if (claimedPaymentId && isDuplicateKeyError(error)) {
+      logRefusal('duplicate_reference');
       await releasePromptPayIntent(claimedPaymentId);
-      return NextResponse.json({ success: false, error: 'Duplicate slip reference' }, { status: 400 });
+      return NextResponse.json({ success: false, error: SLIP_ALREADY_SUBMITTED_ERROR }, { status: 400 });
     }
     if (error instanceof PromptPayIntentError) {
+      logRefusal(error.code.toLowerCase());
       const status = error.code === 'PAYMENT_INTENT_EXPIRED' ? 410
         : error.code === 'PAYMENT_OWNER_MISMATCH' ? 404
           : 409;

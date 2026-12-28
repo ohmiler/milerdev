@@ -51,6 +51,19 @@ function formatCountdown(totalSeconds: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
+const EXPIRED_HEADING = 'รายการพร้อมเพย์หมดเวลาแล้ว';
+
+// After these answers the payment is still waiting for a slip, so the buyer may send one again.
+const SLIP_NOT_TAKEN_STATUSES = [400, 401, 413, 429];
+
+function slipRefusalMessage(status: number, data: { error?: unknown; retryAfter?: unknown }): string {
+  if (status === 429) {
+    const minutes = Math.max(1, Math.ceil(Number(data.retryAfter) / 60) || 1);
+    return `ส่งสลิปหลายครั้งเกินไป กรุณารออีก ${minutes} นาทีแล้วลองใหม่ ไม่ต้องโอนซ้ำ`;
+  }
+  return formatCheckoutErrorMessage(data.error, 'สลิปไม่ผ่านการตรวจสอบ กรุณาตรวจสอบสลิปเดิมและลองใหม่');
+}
+
 // On a phone the dialog is still scrolled down to the payment buttons when this appears above the QR.
 // Kept outside the component so that it runs once, not on every tick of the countdown.
 const showOnArrival = (notice: HTMLDivElement | null) => notice?.scrollIntoView?.({ block: 'nearest' });
@@ -316,7 +329,14 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
   };
 
   const verifySlip = async () => {
-    if (busyRef.current || !intent || !slipFile || isUncertain || expired || msUntilExpiry(intent.expiresAt) <= 0) return;
+    if (busyRef.current || !intent || isUncertain) return;
+    if (!slipFile) {
+      // On a phone the QR pushes the upload box off the screen while this button stays in view, so take the buyer to it.
+      setSlipError((current) => current ?? 'แนบรูปสลิปก่อน แล้วกดตรวจสอบอีกครั้ง');
+      fileRef.current?.focus();
+      fileRef.current?.parentElement?.scrollIntoView?.({ block: 'center' });
+      return;
+    }
     busyRef.current = true;
     setHasSubmittedSlip(true);
     setVerifying(true);
@@ -340,10 +360,12 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
         if (status.presentation.payment.state === 'completed-ready') finishPaidAttempt(intent.paymentId);
       } else {
         // Only a definite rejection permits resubmitting the same proof/attempt.
-        setUncertain(response.status !== 400);
-        setError(response.status === 400
-          ? formatCheckoutErrorMessage(data.error, 'สลิปไม่ผ่านการตรวจสอบ กรุณาตรวจสอบสลิปเดิมและลองใหม่')
-          : 'ผลการตรวจสอบยังไม่ยืนยัน อย่าชำระหรือส่งสลิปซ้ำ กรุณาตรวจสถานะอีกครั้ง');
+        const notTaken = SLIP_NOT_TAKEN_STATUSES.includes(response.status);
+        const unconfirmed = 'ผลการตรวจสอบยังไม่ยืนยัน อย่าชำระหรือส่งสลิปซ้ำ กรุณาตรวจสถานะอีกครั้ง';
+        setUncertain(!notTaken);
+        setError(notTaken
+          ? slipRefusalMessage(response.status, data)
+          : response.status === 410 ? formatCheckoutErrorMessage(data.error, unconfirmed) : unconfirmed);
       }
     } catch {
       setUncertain(true);
@@ -361,7 +383,8 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
     setSlipPreview(null);
     setSlipError(null);
     if (!file) return;
-    if (!CHECKOUT_CONTRACT.allowedSlipTypes.includes(file.type)) setSlipError('รองรับเฉพาะไฟล์ JPG, PNG, WEBP เท่านั้น');
+    if (file.type === 'application/pdf') setSlipError('แนบไฟล์ PDF ไม่ได้ ให้แคปหน้าจอสลิปแล้วแนบเป็นรูปแทน');
+    else if (!CHECKOUT_CONTRACT.allowedSlipTypes.includes(file.type)) setSlipError('รองรับเฉพาะไฟล์ JPG, PNG, WEBP เท่านั้น');
     else if (file.size > CHECKOUT_CONTRACT.maxSlipBytes) setSlipError('ไฟล์ต้องมีขนาดไม่เกิน 5MB');
     else {
       setSlipFile(file);
@@ -545,17 +568,19 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
               <span className="sr-only" role="status" aria-live="polite">
                 {copiedField === 'amount' ? 'คัดลอกยอดเงินแล้ว' : copiedField === 'reference' ? 'คัดลอกเลขอ้างอิงแล้ว' : copiedField === 'account' ? 'คัดลอกเลขบัญชีแล้ว' : ''}
               </span>
-              {isExpired ? <Alert><AlertTitle>รายการพร้อมเพย์หมดเวลาแล้ว</AlertTitle><AlertDescription>หากโอนเงินแล้วอย่าชำระซ้ำ กรุณาติดต่อพร้อมเลขอ้างอิงเพื่อตรวจสอบรายการ</AlertDescription></Alert> : null}
-              {presentation ? <Alert><AlertTitle>{presentation.payment.heading}</AlertTitle><AlertDescription>{presentation.payment.description}</AlertDescription></Alert> : null}
+              {isExpired ? <Alert><AlertTitle>{EXPIRED_HEADING}</AlertTitle><AlertDescription>{isUncertain
+                ? 'หากโอนเงินแล้วอย่าชำระซ้ำ กรุณาติดต่อพร้อมเลขอ้างอิงเพื่อตรวจสอบรายการ'
+                : `หากโอนเงินแล้ว แนบสลิปด้านล่างได้เลย อย่าโอนซ้ำ หากยังไม่ได้โอน อย่าใช้ QR เดิม ให้${resumePaymentId ? 'เริ่มรายการใหม่จากหน้าสินค้า' : 'โหลดหน้านี้ใหม่แล้วเริ่มรายการใหม่'}`}</AlertDescription></Alert> : null}
+              {presentation && !(isExpired && presentation.payment.heading === EXPIRED_HEADING) ? <Alert><AlertTitle>{presentation.payment.heading}</AlertTitle><AlertDescription>{presentation.payment.description}</AlertDescription></Alert> : null}
               {verifying ? (
                 <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Spinner aria-hidden="true" />
                   กำลังตรวจสอบสลิป กรุณารอผล อย่าชำระหรือส่งสลิปซ้ำ
                 </p>
               ) : null}
-              {!isExpired && !isUncertain ? (
+              {!isUncertain ? (
                 <>
-                  {resumePaymentId ? (
+                  {isExpired ? null : resumePaymentId ? (
                     intent.promptpayQr ? (
                       <div className="flex flex-col gap-3">
                         <Button
@@ -631,7 +656,7 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
                         {slipFile ? `เปลี่ยนรูปสลิป (${slipFile.name})` : 'แตะเพื่อเลือกรูปสลิป หรือลากไฟล์มาวาง'}
                       </span>
                       <span id={`${slipId}-hint`} className="text-caption text-muted-foreground">
-                        {intent.promptpayQr && (!resumePaymentId || showResumeQr) ? 'ใช้สลิปที่แอปธนาคารออกให้หลังโอน ไม่ใช่รูป QR ด้านบน' : 'ใช้สลิปที่แอปธนาคารออกให้หลังโอน'} · JPG, PNG, WEBP ไม่เกิน 5MB
+                        {intent.promptpayQr && !isExpired && (!resumePaymentId || showResumeQr) ? 'ใช้สลิปที่แอปธนาคารออกให้หลังโอน ไม่ใช่รูป QR ด้านบน' : 'ใช้สลิปที่แอปธนาคารออกให้หลังโอน'} · JPG, PNG, WEBP ไม่เกิน 5MB · ถ้าสลิปเป็น PDF ให้แคปหน้าจอแล้วแนบเป็นรูป
                       </span>
                       <input
                         ref={fileRef}
@@ -729,7 +754,7 @@ export default function CheckoutDialog({ open, onClose, target, returnFocusRef, 
       )}
     >
       <Button type="button" variant="outline" disabled={pending} onClick={close}>{intent ? 'ปิดและเก็บรายการไว้' : 'ยกเลิก'}</Button>
-      {intent && (!resumePaymentId || resumeChecked) && !isExpired && !isUncertain ? <Button type="button" disabled={pending || !slipFile} aria-busy={verifying} onClick={verifySlip}>{verifying ? <><Spinner data-icon="inline-start" aria-hidden="true" />กำลังตรวจสอบสลิป...</> : 'ตรวจสอบสลิปและยืนยัน'}</Button> : null}
+      {intent && (!resumePaymentId || resumeChecked) && !isUncertain ? <Button type="button" disabled={pending} aria-busy={verifying} onClick={verifySlip}>{verifying ? <><Spinner data-icon="inline-start" aria-hidden="true" />กำลังตรวจสอบสลิป...</> : 'ตรวจสอบสลิปและยืนยัน'}</Button> : null}
     </DialogShell>
   );
 }

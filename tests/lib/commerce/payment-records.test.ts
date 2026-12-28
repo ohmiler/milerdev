@@ -50,7 +50,16 @@ describe('owner-scoped payment recovery records', () => {
     expect(record.canSubmitSlip).toBe(false);
     if (status === 'completed') expect(record.presentation.payment.state).toBe('completed-access-pending');
   });
-  it('never resumes an expired attempt or offers a duplicate payment', async () => {
+  it('keeps taking the slip of an attempt whose 30 minutes ran out', async () => {
+    setup([{ ...attempt, createdAt: new Date(Date.now() - 45 * 60 * 1000) }]);
+    const [record] = await loadPaymentRecords('member-1');
+    expect(record).toMatchObject({
+      canSubmitSlip: true,
+      presentation: { recovery: { kind: 'resume' }, payment: { label: 'รายการหมดเวลา', preventDuplicatePayment: true } },
+    });
+    expect(record.presentation.payment.description).toContain('แนบสลิป');
+  });
+  it('never resumes an attempt too old for a slip or offers a duplicate payment', async () => {
     setup([{ ...attempt, createdAt: new Date('2000-01-01') }]);
     expect((await loadPaymentRecords('member-1'))[0]).toMatchObject({ canSubmitSlip: false, presentation: { recovery: { kind: 'contact' }, payment: { preventDuplicatePayment: true } } });
   });

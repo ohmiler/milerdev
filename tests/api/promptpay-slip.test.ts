@@ -14,7 +14,7 @@ vi.mock('@/lib/notifications/email', () => ({
   sendEnrollmentEmail: vi.fn(() => Promise.resolve()),
   sendPaymentConfirmation: vi.fn(() => Promise.resolve()),
 }));
-vi.mock('@/lib/error-handler', () => ({ logError: vi.fn() }));
+vi.mock('@/lib/error-handler', () => ({ logError: vi.fn(), logEvent: vi.fn() }));
 vi.mock('@/lib/commerce/promptpay-fulfillment', () => ({
   claimPromptPayIntent: vi.fn(),
   fulfillPromptPayIntent: vi.fn(),
@@ -23,7 +23,7 @@ vi.mock('@/lib/commerce/promptpay-fulfillment', () => ({
 
 import { auth } from '@/lib/auth';
 import { consumeAuthRateLimit } from '@/lib/auth/rate-limit';
-import { logError } from '@/lib/error-handler';
+import { logError, logEvent } from '@/lib/error-handler';
 import {
   claimPromptPayIntent,
   fulfillPromptPayIntent,
@@ -473,6 +473,76 @@ describe('PromptPay slip receiver and transfer time', () => {
     provider.mockRestore();
   });
 
+  it('accepts a slip sent long after the 30 minutes, for a transfer made close to the attempt', async () => {
+    claimed('payment-1', minutesAgo(6 * 60));
+    const provider = slipOk(paidNow({ transTimestamp: minutesAgo(5 * 60 + 10).toISOString() }));
+
+    const { POST } = await import('@/app/api/bundles/slip/verify/route');
+    expect((await POST(slipRequest('payment-1'))).status).toBe(200);
+    provider.mockRestore();
+  });
+
+  it('refuses a transfer made hours after the attempt, and never tells the buyer to pay again', async () => {
+    claimed('payment-1', minutesAgo(6 * 60));
+    const provider = slipOk(paidNow({ transTimestamp: minutesAgo(1).toISOString() }));
+
+    const { POST } = await import('@/app/api/bundles/slip/verify/route');
+    const response = await POST(slipRequest('payment-1'));
+
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toMatch(/อย่าโอนซ้ำ.*ติดต่อ/);
+    expect(fulfillPromptPayIntent).not.toHaveBeenCalled();
+    expect(logEvent).toHaveBeenCalledWith('commerce.promptpay.slip_refused.time_too_late', 'warn');
+    provider.mockRestore();
+  });
+
+  it.each([
+    [1002, 'error', /ไม่เกี่ยวกับสลิปของคุณ.*อย่าโอนซ้ำ.*ติดต่อ/],
+    [1003, 'error', /ไม่เกี่ยวกับสลิปของคุณ.*อย่าโอนซ้ำ.*ติดต่อ/],
+    [1004, 'error', /ไม่เกี่ยวกับสลิปของคุณ.*อย่าโอนซ้ำ.*ติดต่อ/],
+    [1011, 'warn', /อย่าโอนซ้ำ.*ติดต่อ/],
+    [1012, 'warn', /อย่าโอนซ้ำ.*ติดต่อ/],
+  ] as const)('logs SlipOK refusal %s and never asks for another transfer', async (code, level, message) => {
+    claimed();
+    const provider = slipOk({ success: false, code, message: 'raw provider text' });
+
+    const { POST } = await import('@/app/api/bundles/slip/verify/route');
+    const { error } = await (await POST(slipRequest('payment-1'))).json();
+
+    expect(error).toMatch(message);
+    expect(error).not.toContain('การโอนเงินใหม่');
+    expect(logEvent).toHaveBeenCalledTimes(1);
+    expect(logEvent).toHaveBeenCalledWith(`commerce.promptpay.slip_refused.slipok_${code}`, level);
+    provider.mockRestore();
+  });
+
+  it.each([
+    ['a timeout, which leaves the payment locked', () => Promise.reject(new DOMException('aborted', 'AbortError')), 'slipok_timeout', false],
+    ['an answer that is not JSON', async () => new Response('<html>', { status: 502 }), 'slipok_unreachable', true],
+  ] as const)('logs %s', async (_name, answer, reason, released) => {
+    claimed();
+    const provider = vi.spyOn(globalThis, 'fetch').mockImplementation(answer);
+
+    const { POST } = await import('@/app/api/bundles/slip/verify/route');
+
+    expect((await POST(slipRequest('payment-1'))).status).toBe(503);
+    expect(logEvent).toHaveBeenCalledWith(`commerce.promptpay.slip_refused.${reason}`, 'error');
+    expect(vi.mocked(releasePromptPayIntent).mock.calls.length > 0).toBe(released);
+    provider.mockRestore();
+  });
+
+  it('logs a refused attempt and a used-up try limit', async () => {
+    const { POST } = await import('@/app/api/bundles/slip/verify/route');
+
+    vi.mocked(claimPromptPayIntent).mockRejectedValueOnce(new PromptPayIntentError('PAYMENT_INTENT_EXPIRED'));
+    expect((await POST(slipRequest('payment-1'))).status).toBe(410);
+    expect(logEvent).toHaveBeenLastCalledWith('commerce.promptpay.slip_refused.payment_intent_expired', 'warn');
+
+    vi.mocked(consumeAuthRateLimit).mockResolvedValueOnce({ success: false, remaining: 0, resetTime: Date.now() + 60_000 });
+    expect((await POST(slipRequest('payment-1'))).status).toBe(429);
+    expect(logEvent).toHaveBeenLastCalledWith('commerce.promptpay.slip_refused.rate_limited', 'warn');
+  });
+
   it('maps upstream SlipOK errors to fixed Thai messages without leaking provider operational messages', async () => {
     claimed();
     const provider = slipOk({
@@ -486,7 +556,7 @@ describe('PromptPay slip receiver and transfer time', () => {
 
     expect(response.status).toBe(400);
     const body = await response.json();
-    expect(body.error).toBe('ไม่สามารถตรวจสอบสลิปได้ กรุณาลองใหม่');
+    expect(body.error).toBe('ระบบตรวจสลิปขัดข้อง ไม่เกี่ยวกับสลิปของคุณ อย่าโอนซ้ำ กรุณาติดต่อทีมงานพร้อมเลขอ้างอิง');
     expect(body.error).not.toContain('quota');
     expect(body.error).not.toContain('API key');
     expect(releasePromptPayIntent).toHaveBeenCalledWith('payment-1');

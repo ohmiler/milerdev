@@ -202,7 +202,9 @@ describe.each(['course', 'bundle'] as const)('%s order review and payment', (typ
     expect(await screen.findByText('รองรับเฉพาะไฟล์ JPG, PNG, WEBP เท่านั้น')).toBeTruthy();
     await user.upload(input, new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'large.png', { type: 'image/png' }));
     expect(input.getAttribute('aria-invalid')).toBe('true');
-    expect((screen.getByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' }) as HTMLButtonElement).disabled).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' }));
+    expect(screen.getByText('ไฟล์ต้องมีขนาดไม่เกิน 5MB')).toBeTruthy();
+    expect(fetch).toHaveBeenCalledTimes(2);
     await user.upload(input, new File(['test'], 'test.png', { type: 'image/png' }));
     await user.click(screen.getByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' }));
     expect(input.disabled).toBe(true);
@@ -242,13 +244,60 @@ describe.each(['course', 'bundle'] as const)('%s order review and payment', (typ
     expect(screen.getByRole('button', { name: 'ตรวจสอบรายการอีกครั้ง' })).toBeTruthy();
   });
 
-  it('shows expired attempts without a second transfer prompt', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response({ review: review(type) })).mockResolvedValueOnce(response({ ...intent, expiresAt: '2020-01-01T00:00:00.000Z' }, 201)));
+  it('takes the slip of an expired attempt without showing how to transfer again', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(response({ review: review(type) }))
+      .mockResolvedValueOnce(response({ ...intent, expiresAt: '2020-01-01T00:00:00.000Z', promptpayQr: 'data:image/png;base64,UVI=' }, 201))
+      .mockResolvedValueOnce(response({ success: true })).mockResolvedValueOnce(response(completed));
+    vi.stubGlobal('fetch', fetchMock);
     const user = userEvent.setup(); mount(type);
     await user.click(await screen.findByRole('button', { name: /PromptPay/ }));
     expect(await screen.findByText('รายการพร้อมเพย์หมดเวลาแล้ว')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' })).toBeNull();
     expect(screen.queryByText('เลขบัญชี')).toBeNull();
+    expect(screen.queryByRole('img', { name: /QR พร้อมเพย์/ })).toBeNull();
+    expect(screen.queryByText(/ไม่ใช่รูป QR ด้านบน/)).toBeNull();
+    await user.upload(screen.getByLabelText('แนบสลิปการโอนเงิน'), new File(['test'], 'test.png', { type: 'image/png' }));
+    await user.click(screen.getByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' }));
+    await waitFor(() => expect(navigation.push).toHaveBeenCalledWith('/dashboard/payments/attempt-1'));
+    expect((fetchMock.mock.calls[2][1].body as FormData).get('paymentId')).toBe('attempt-1');
+  });
+
+  it('says what is missing when the buyer presses verify without a slip', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(response({ review: review(type) })).mockResolvedValueOnce(response(intent, 201));
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup({ applyAccept: false }); mount(type);
+    await user.click(await screen.findByRole('button', { name: /PromptPay/ }));
+    await user.click(await screen.findByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' }));
+    expect(screen.getByText('แนบรูปสลิปก่อน แล้วกดตรวจสอบอีกครั้ง')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByLabelText('แนบสลิปการโอนเงิน'));
+    await user.upload(screen.getByLabelText('แนบสลิปการโอนเงิน'), new File(['%PDF'], 'slip.pdf', { type: 'application/pdf' }));
+    expect(screen.getByText('แนบไฟล์ PDF ไม่ได้ ให้แคปหน้าจอสลิปแล้วแนบเป็นรูปแทน')).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    [401, { error: 'Unauthorized' }, 'กรุณาเข้าสู่ระบบก่อนดำเนินการ'],
+    [413, { error: 'ไฟล์ต้องมีขนาดไม่เกิน 5MB' }, 'ไฟล์ต้องมีขนาดไม่เกิน 5MB'],
+    [429, { error: 'Too many requests. Please try again later.', retryAfter: 601 }, 'ส่งสลิปหลายครั้งเกินไป กรุณารออีก 11 นาทีแล้วลองใหม่ ไม่ต้องโอนซ้ำ'],
+  ] as const)('keeps the slip and says why when the server answers %s before touching the payment', async (status, answer, message) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response({ review: review(type) })).mockResolvedValueOnce(response(intent, 201)).mockResolvedValueOnce(response(answer, status)));
+    const user = userEvent.setup(); mount(type);
+    await user.click(await screen.findByRole('button', { name: /PromptPay/ }));
+    await user.upload(await screen.findByLabelText('แนบสลิปการโอนเงิน'), new File(['test'], 'test.png', { type: 'image/png' }));
+    await user.click(screen.getByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' }));
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByRole('img', { name: 'สลิปที่เลือก' })).toBeTruthy();
+  });
+
+  it('sends the buyer to the team when the attempt is too old for a slip', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response({ review: review(type) })).mockResolvedValueOnce(response(intent, 201)).mockResolvedValueOnce(response({ error: 'PAYMENT_INTENT_EXPIRED' }, 410)));
+    const user = userEvent.setup(); mount(type);
+    await user.click(await screen.findByRole('button', { name: /PromptPay/ }));
+    await user.upload(await screen.findByLabelText('แนบสลิปการโอนเงิน'), new File(['test'], 'test.png', { type: 'image/png' }));
+    await user.click(screen.getByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' }));
+    expect(await screen.findByText('รายการนี้เลยเวลารับสลิปแล้ว อย่าโอนซ้ำ กรุณาติดต่อทีมงานพร้อมเลขอ้างอิง')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'ติดต่อพร้อมเลขอ้างอิง' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'ตรวจสอบสลิปและยืนยัน' })).toBeNull();
   });
 });
 
@@ -326,6 +375,16 @@ describe.each(['course', 'bundle'] as const)('%s history resumption', (type) => 
     await user.click(toggle);
     expect((await screen.findByRole('img', { name: /QR พร้อมเพย์/ })).getAttribute('src')).toBe(qr);
     expect(screen.getByText(/หากโอนเงินแล้วให้ข้ามไปแนบสลิปด้านล่าง อย่าโอนซ้ำ/)).toBeTruthy();
+  });
+  it('takes the slip of an expired attempt from history, says so once and offers no QR', async () => {
+    const expired = paymentRecord({ method: 'promptpay', status: 'pending', createdAt: new Date(Date.now() - 45 * 60 * 1000), ...(type === 'bundle' ? { bundleId: 'bundle-1', courseId: null } : {}) });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response({ ...expired, canSubmitSlip: true, promptpayQr: null })));
+    mountResume();
+    expect(await screen.findByLabelText('แนบสลิปการโอนเงิน')).toBeTruthy();
+    expect(screen.getAllByText('รายการพร้อมเพย์หมดเวลาแล้ว')).toHaveLength(1);
+    expect(screen.getByText(/เริ่มรายการใหม่จากหน้าสินค้า/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /ดู QR พร้อมเพย์/ })).toBeNull();
+    expect(screen.queryByText('เลขบัญชี')).toBeNull();
   });
   it.each(['verifying', 'completed'] as const)('does not expose slip upload if fresh status is %s', async (state) => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(status(false, state)))); mountResume();

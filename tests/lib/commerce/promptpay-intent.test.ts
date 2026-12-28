@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   PROMPTPAY_INTENT_TTL_MS,
+  PROMPTPAY_SLIP_WINDOW_MS,
   assertPromptPayIntentClaim,
+  canReusePromptPayIntent,
 } from '@/lib/commerce/promptpay-intent';
 
 const now = new Date('2026-07-25T00:30:00.000Z');
@@ -32,13 +34,21 @@ describe('PromptPay intent claim contract', () => {
     { patch: { method: 'stripe' as const }, code: 'PAYMENT_METHOD_MISMATCH' },
     { patch: { bundleId: 'bundle-1', courseId: null }, code: 'PAYMENT_TARGET_MISMATCH' },
     { patch: { status: 'failed' as const }, code: 'PAYMENT_STATUS_FAILED' },
-    { patch: { createdAt: new Date(now.getTime() - PROMPTPAY_INTENT_TTL_MS) }, code: 'PAYMENT_INTENT_EXPIRED' },
+    { patch: { createdAt: new Date(now.getTime() - PROMPTPAY_SLIP_WINDOW_MS) }, code: 'PAYMENT_INTENT_EXPIRED' },
   ])('rejects altered, foreign, invalid, or expired intent: $code', ({ patch, code }) => {
     expect(() => assertPromptPayIntentClaim({ ...pendingIntent, ...patch }, {
       userId: 'student-1',
       targetType: 'course',
       now,
     })).toThrowError(expect.objectContaining({ code }));
+  });
+
+  it('still takes the slip after the 30 minutes to pay are over, but is not handed out to pay again', () => {
+    const expired = { ...pendingIntent, createdAt: new Date(now.getTime() - PROMPTPAY_INTENT_TTL_MS - 60_000) };
+
+    expect(assertPromptPayIntentClaim(expired, { userId: 'student-1', targetType: 'course', now }))
+      .toEqual({ status: 'claimable', amount: 990 });
+    expect(canReusePromptPayIntent(expired, { userId: 'student-1', targetType: 'course', amount: 990, now })).toBe(false);
   });
 
   it('treats an owner retry of a completed intent as already fulfilled', () => {
