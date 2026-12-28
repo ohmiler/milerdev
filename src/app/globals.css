@@ -115,16 +115,19 @@
   --primary-pressed: var(--color-primary-pressed);
   /* Text and link color: harmonized with #0062cc primary (6.39:1 on white, 6.00:1 on #f6f8fb). */
   --link: #005cc5;
-  /* Links and accent text on deep obsidian navy panels (9.45:1 on #0b1526). */
+  /* The brand cyan of the wordmark, the same on light and dark surfaces. */
+  --brand-cyan: #00abff;
+  /* Links and accent text on dark panels (9.41:1 on #05070b). */
   --link-inverse: #38bdf8;
-  /* Deep obsidian navy for dark editorial sections and course artwork base. */
-  --navy: #0b1526;
-  --navy-raised: #13223b;
+  /* The brand banner's black (ADR 0030) for the navigation, footer, dark sections and course artwork base.
+     The token keeps its older name. */
+  --navy: #05070b;
+  --navy-raised: #10161f;
   /* Crisp ink and hairline borders on --navy / --navy-raised (>= 10:1 foregrounds). */
   --navy-foreground: #ffffff;
   --navy-muted-foreground: #cbd5e1;
   --navy-border: rgba(255, 255, 255, 0.12);
-  /* The running promotion's name on navy (11.4:1 on #0b1526). */
+  /* The running promotion's name on navy (12.54:1 on #05070b). */
   --promo-inverse: #ffc24a;
   /* Rating stars beside a number that already says the rating; decorative, never text. */
   --star: #f5a300;

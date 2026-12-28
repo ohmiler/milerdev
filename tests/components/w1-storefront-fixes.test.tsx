@@ -438,7 +438,7 @@ describe('W1.2 storefront visual and layout fixes', () => {
   });
 
   describe('MobileActionBar footer clearance and placement', () => {
-    it('uses bg-muted bottom clearance and places MobileActionBar after Footer on all 4 pages', async () => {
+    it('matches the footer in its bottom clearance and places MobileActionBar after Footer on all 4 pages', async () => {
       const { container } = render(
         <MobileActionBar
           targetId="course-action"
@@ -451,7 +451,7 @@ describe('W1.2 storefront visual and layout fixes', () => {
 
       const spacer = container.querySelector('[aria-hidden="true"]') as HTMLElement;
       expect(spacer.className).toContain('h-24');
-      expect(spacer.className).toContain('bg-muted');
+      expect(spacer.className).toContain('bg-navy');
       expect(spacer.className).toContain('lg:hidden');
 
       const bar = container.querySelector('section[aria-label="ทางลัดไปส่วนสมัครเรียน"]') as HTMLElement;

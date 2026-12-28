@@ -207,15 +207,19 @@ describe('MilerDev brand color contract', () => {
     expect(readSource('src/components/bundle/BundleCard.tsx')).toContain("'discount'");
   });
 
-  it('uses the brand navy for dark editorial sections with readable text', () => {
+  // ADR 0030: the banner's black, under the token's older name, for the bars, the footer and dark sections.
+  it('uses the brand black for dark surfaces with readable text', () => {
     const globals = readSource('src/app/globals.css');
     const proof = readSource('src/components/home/StudioProofSection.tsx');
     const home = readSource('src/app/page.tsx');
 
-    expect(globals).toContain('--navy: #0b1526;');
+    expect(globals).toContain('--navy: #05070b;');
     expect(globals).toContain('--color-navy: var(--navy);');
-    expect(contrastRatio('#ffffff', '#0b1526')).toBeGreaterThanOrEqual(7);
-    expect(contrastRatio('#aebbc5', '#0b1526')).toBeGreaterThanOrEqual(4.5);
+    for (const surface of ['#05070b', '#10161f']) {
+      for (const text of ['#ffffff', '#cbd5e1', '#9aa8b5', '#38bdf8', '#ffc24a']) {
+        expect(contrastRatio(text, surface), `${text} on ${surface}`).toBeGreaterThanOrEqual(7);
+      }
+    }
     expect(proof).toContain('bg-navy py-16');
     expect(proof).not.toContain('bg-foreground');
     expect(home).toContain('rounded-2xl bg-navy px-6');

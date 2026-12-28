@@ -2,12 +2,12 @@
 
 import { useRef, useState } from 'react';
 import type { AppSession as Session } from '@/lib/auth/types';
-import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSession } from '@/lib/auth-client';
 import { BookOpen, Menu } from 'lucide-react';
 
+import Wordmark from '@/components/brand/Wordmark';
 import { Button } from '@/components/ui/button';
 import {
     Sheet,
@@ -24,6 +24,9 @@ import { NAV_LINKS } from './navigation-config';
 import ReloadAccountButton from './ReloadAccountButton';
 import SkipToMainContent from './SkipToMainContent';
 import UserNavigationMenus from './UserNavigationMenus';
+
+/** Links on the black bar: white text, with a cyan rule under the page being read. */
+const BAR_LINK = 'h-11 text-base font-medium text-foreground hover:border-transparent hover:bg-navy-foreground/10 hover:text-foreground aria-[current=page]:rounded-none aria-[current=page]:bg-transparent aria-[current=page]:text-foreground aria-[current=page]:shadow-[inset_0_-2px_0_var(--brand-cyan)] aria-[current=location]:rounded-none aria-[current=location]:bg-transparent aria-[current=location]:text-foreground aria-[current=location]:shadow-[inset_0_-2px_0_var(--brand-cyan)]';
 
 interface PublicNavigationBarProps {
     initialSession?: Session | null;
@@ -64,7 +67,8 @@ export default function PublicNavigationBar({
         <>
             {includeSkipLink ? <SkipToMainContent /> : null}
             <header
-                className="sticky top-0 z-40 border-b border-border/70 bg-background/95 text-foreground shadow-sm backdrop-blur-md supports-[backdrop-filter]:bg-background/80"
+                className="sticky top-0 z-40 border-b border-navy-border bg-navy text-foreground"
+                data-theme="dark"
                 data-surface="public"
             >
                 <nav
@@ -73,30 +77,18 @@ export default function PublicNavigationBar({
                 >
                     <Link
                         href="/"
-                        className="group flex min-h-11 shrink-0 items-center gap-2.5 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                        className="-mx-1.5 flex min-h-11 shrink-0 items-center rounded-lg px-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-navy"
                         aria-label="MilerDev หน้าแรก"
                         aria-current={pathname === '/' ? 'page' : undefined}
                     >
-                        <Image
-                            src="/milerdev-logo-transparent.png"
-                            alt=""
-                            width={36}
-                            height={36}
-                            className="size-9 object-contain"
-                        />
-                        <span
-                            className="font-heading text-xl font-bold tracking-tight transition-colors group-hover:text-link motion-reduce:transition-none"
-                            translate="no"
-                        >
-                            MilerDev
-                        </span>
+                        <Wordmark />
                     </Link>
 
                     <div className="ml-auto hidden flex-wrap items-center gap-1 lg:flex">
                         {NAV_LINKS.map((destination) => {
                             const state = getNavigationState(pathname, destination);
                             return (
-                                <Button key={destination.href} asChild variant="navigation" size="sm" className="h-11 text-base font-medium text-foreground">
+                                <Button key={destination.href} asChild variant="navigation" size="sm" className={BAR_LINK}>
                                     <Link href={destination.href} aria-current={state.ariaCurrent}>
                                         {destination.label}
                                     </Link>
@@ -113,7 +105,7 @@ export default function PublicNavigationBar({
                             </div>
                         ) : session ? (
                             <>
-                                <Button asChild variant="navigation" size="sm">
+                                <Button asChild variant="navigation" size="sm" className={BAR_LINK}>
                                     <Link href={learning.href} aria-current={learningState.ariaCurrent}>
                                         <BookOpen data-icon="inline-start" aria-hidden="true" />
                                         {learning.label}
@@ -130,7 +122,7 @@ export default function PublicNavigationBar({
                             <ReloadAccountButton onReload={() => void sessionResult.update()} />
                         ) : (
                             <>
-                                <Button asChild variant="ghost" className="px-4 text-base font-medium">
+                                <Button asChild variant="ghost" className="px-4 text-base font-medium hover:bg-navy-foreground/10 hover:text-foreground">
                                     <Link href={LOGIN_NAVIGATION.href}>{LOGIN_NAVIGATION.label}</Link>
                                 </Button>
                                 <Button asChild variant="ink" className="text-base">
@@ -162,15 +154,9 @@ export default function PublicNavigationBar({
                             }}
                         >
                             <SheetHeader className="border-b py-5 pr-14 pl-6">
-                                <SheetTitle className="flex items-center gap-2.5 text-left">
-                                    <Image
-                                        src="/milerdev-logo-transparent.png"
-                                        alt=""
-                                        width={32}
-                                        height={32}
-                                        className="size-8 object-contain"
-                                    />
-                                    <span translate="no">MilerDev</span>
+                                <SheetTitle className="flex min-h-8 items-center text-left">
+                                    <Wordmark className="h-5" />
+                                    <span className="sr-only" translate="no">MilerDev</span>
                                 </SheetTitle>
                                 <SheetDescription className="text-left">
                                     เลือกหน้าที่ต้องการ หรือเข้าสู่พื้นที่เรียนของคุณ

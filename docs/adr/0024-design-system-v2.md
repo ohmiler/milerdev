@@ -1,5 +1,6 @@
 # ADR 0024: MilerDev Design System v2 (Crisp Precision Studio)
 
+- Amended on 2026-12-28 by [ADR 0030](0030-dark-brand-shell.md), which changes the dark tier to the brand black
 - Status: Accepted
 - Date: 2026-12-02
 - Decision owners: MilerDev owner and engineering

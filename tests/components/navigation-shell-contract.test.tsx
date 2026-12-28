@@ -50,7 +50,8 @@ describe('canonical navigation shell contracts', () => {
 
     expect(html.match(new RegExp('href="/courses/sample-course"', 'g'))).toHaveLength(1);
     expect(html.match(/data-learning-control="course-exit"/g)).toHaveLength(1);
-    expect(html).toContain('milerdev-logo-transparent.png');
+    // The drawn wordmark (ADR 0030), named by the link around it, not a letter placeholder.
+    expect(html).toMatch(/<a[^>]*aria-label="MilerDev หน้าแรก"[^>]*><svg[^>]*aria-hidden="true"/);
     expect(html).not.toContain('>MD<');
   });
 });

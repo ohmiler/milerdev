@@ -71,7 +71,8 @@ export default function MobileActionBar({
 
   return (
     <>
-      <div aria-hidden="true" className={cn('h-24 bg-muted', hideClass)} />
+      {/* Room for the bar under the footer, in the footer's colour. */}
+      <div aria-hidden="true" className={cn('h-24 bg-navy', hideClass)} />
       <section
         aria-label={ariaLabel}
         aria-hidden={!visible}
