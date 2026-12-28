@@ -428,7 +428,7 @@ describe('W2.3a Visual Restraint Rule #1, HomeReviews, CourseFit, hero tags, and
     expect(scrollBy.mock.calls[1][0].left).toBeLessThan(0);
   });
 
-  it('separates odd CourseFit outcomes from a dedicated balanced 2-column dark navy row', () => {
+  it('separates odd CourseFit outcomes from a dedicated balanced 2-column row', () => {
     render(
       <CourseFit
         content={{

@@ -14,9 +14,10 @@ export default function CoursePageNotices() {
   }
 
   return (
-    <>
+    // The notices sit between the black bar and the page's black opening.
+    <div className="bg-navy">
       {cancelled ? <PaymentCancellationNotice /> : null}
       {accessDenied ? <CourseAccessDeniedNotice /> : null}
-    </>
+    </div>
   );
 }

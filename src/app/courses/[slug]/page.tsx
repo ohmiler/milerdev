@@ -1,4 +1,5 @@
 import CoursePageNotices from '@/components/course/CoursePageNotices';
+import DarkOpeningGround from '@/components/layout/DarkOpeningGround';
 import MainContent from '@/components/layout/MainContent';
 import { cache, Suspense, ViewTransition } from 'react';
 import Link from 'next/link';
@@ -366,15 +367,17 @@ export default async function CourseDetailPage({ params }: Props) {
       <Navbar promotion={promotion} />
 
       <CourseDetailProvider>
-          <MainContent className="min-h-screen bg-background text-foreground">
+          <MainContent className="min-h-screen overflow-x-clip bg-background text-foreground">
           <Suspense fallback={null}>
             <CoursePageNotices />
           </Suspense>
 
-          {/* ADR 0022: the course on white with the purchase card beside it; on a phone the cover leads. */}
+          {/* The opening is black behind the title and facts, and behind the cover on a phone, where it leads. The
+              white purchase card crosses its lower edge from lg (docs/design/system.md, "Page Patterns"). */}
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-x-16">
-              <header className="flex min-w-0 flex-col items-start gap-6 pt-6 pb-8 lg:col-start-1 lg:row-start-1 lg:py-10">
+              <DarkOpeningGround className="col-span-full row-span-2 row-start-1 lg:row-span-1 lg:row-start-1" />
+              <header data-theme="dark" className="col-start-1 row-start-2 flex min-w-0 flex-col items-start gap-6 pt-6 pb-8 text-navy-foreground lg:row-start-1 lg:py-10">
                 <NavigationBreadcrumbs
                   className="hidden sm:block"
                   items={[
@@ -386,16 +389,16 @@ export default async function CourseDetailPage({ params }: Props) {
 
                 <h1 className="max-w-3xl text-h1 font-semibold text-balance">{course.title}</h1>
                 {lead && (
-                  <p className="-mt-2 max-w-2xl text-lead text-muted-foreground text-pretty">{lead}</p>
+                  <p className="-mt-2 max-w-2xl text-lead text-navy-muted-foreground text-pretty">{lead}</p>
                 )}
                 {course.tags.length > 0 ? (
                   <ul aria-label="หัวข้อของคอร์ส" className="-mt-2 flex flex-wrap gap-2">
                     {course.tags.map((tag) => (
                       <li key={tag.id}>
-                        <Badge asChild variant="secondary" className="h-auto min-h-11 px-3.5 text-sm font-medium sm:min-h-9 sm:px-3 sm:text-caption">
+                        <Badge asChild variant="outline" className="h-auto min-h-11 bg-transparent px-3.5 text-sm font-medium sm:min-h-9 sm:px-3 sm:text-caption">
                           <Link
                             href={`/courses?tag=${encodeURIComponent(tag.slug)}`}
-                            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-navy"
                           >
                             {displayTopicName(tag.name)}
                           </Link>
@@ -411,14 +414,14 @@ export default async function CourseDetailPage({ params }: Props) {
                     className={cn('grid w-full gap-px overflow-hidden rounded-2xl border bg-border', FACT_GRID_COLUMNS[factCount])}
                   >
                     {facts.map(({ key, icon: Icon, value, label }) => (
-                      <li key={key} className="flex flex-col gap-0.5 bg-background px-4 py-4 sm:px-5">
+                      <li key={key} className="flex flex-col gap-0.5 bg-navy-raised px-4 py-4 sm:px-5">
                         <Icon className="mb-1.5 size-[1.125rem] text-link" aria-hidden="true" />
                         <strong className="font-heading text-xl font-semibold tabular-nums">{value}</strong>
-                        <span className="text-sm text-muted-foreground">{label}</span>
+                        <span className="text-sm text-navy-muted-foreground">{label}</span>
                       </li>
                     ))}
                     {verifiedReview && (
-                      <li className="bg-background">
+                      <li className="bg-navy-raised">
                         <a href="#course-reviews" className="flex h-full flex-col gap-0.5 px-4 py-4 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-5">
                           <span className="mb-1.5 flex gap-0.5" aria-hidden="true">
                             {[1, 2, 3, 4, 5].map((star) => {
@@ -426,21 +429,21 @@ export default async function CourseDetailPage({ params }: Props) {
                               return (
                                 <Star
                                   key={star}
-                                  className={cn('size-4', filled ? 'fill-current text-warning' : 'text-muted-foreground/50')}
+                                  className={cn('size-4', filled ? 'fill-current text-star' : 'text-muted-foreground/50')}
                                   fill={filled ? 'currentColor' : 'none'}
                                 />
                               );
                             })}
                           </span>
                           <strong className="font-heading text-xl font-semibold tabular-nums">{verifiedReview.average.toFixed(1)}</strong>
-                          <span className="text-sm text-muted-foreground">จาก {verifiedReview.count} รีวิวที่ยืนยันแล้ว</span>
+                          <span className="text-sm text-navy-muted-foreground">จาก {verifiedReview.count} รีวิวที่ยืนยันแล้ว</span>
                         </a>
                       </li>
                     )}
                   </ul>
                 )}
 
-                <a href="#course-instructor" className="inline-flex items-center gap-3.5 rounded-full pr-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+                <a href="#course-instructor" className="inline-flex items-center gap-3.5 rounded-full pr-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-navy">
                   {(() => {
                     if (teacher.founder) {
                       return <Image src={FOUNDER.photo} alt="" width={48} height={48} className="size-12 shrink-0 rounded-full object-cover object-[50%_30%]" />;
@@ -457,7 +460,7 @@ export default async function CourseDetailPage({ params }: Props) {
                       />
                     );
                   })()}
-                  <span className="grid text-sm leading-snug text-muted-foreground">
+                  <span className="grid text-sm leading-snug text-navy-muted-foreground">
                     <span>สอนโดย <strong className="font-semibold text-foreground wrap-anywhere">{teacher.name}</strong></span>
                     {teacher.line ? <span>{teacher.line}</span> : null}
                   </span>
@@ -466,8 +469,8 @@ export default async function CourseDetailPage({ params }: Props) {
 
               {/* Keep display: contents on a plain layout wrapper so the <aside> landmark always retains its box. */}
               <div className="contents lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:block lg:py-10">
-                <Card className="gap-0 border-border/80 py-0 max-lg:contents lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:overscroll-contain lg:shadow-[var(--academy-shadow-card)]">
-                  <div className="relative order-first mt-5 overflow-hidden rounded-2xl bg-muted sm:mt-8 lg:order-none lg:mt-0 lg:shrink-0 lg:rounded-none">
+                <Card className="gap-0 border-0 py-0 ring-1 ring-navy-border max-lg:contents lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:overscroll-contain lg:shadow-[var(--academy-shadow-card)]">
+                  <div className="relative col-start-1 row-start-1 mt-5 overflow-hidden rounded-2xl bg-navy-raised max-lg:ring-1 max-lg:ring-navy-border sm:mt-8 lg:mt-0 lg:shrink-0 lg:rounded-none">
                     <ViewTransition name={courseCoverTransitionName(course.slug)} share="morph" default="none">
                       <CourseCoverImage
                         cover={cover}
@@ -499,7 +502,7 @@ export default async function CourseDetailPage({ params }: Props) {
                       />
                     )}
                   </div>
-                  <aside aria-label="ตัวอย่างและการลงทะเบียนเรียน" className="max-lg:space-y-3 lg:shrink-0">
+                  <aside aria-label="ตัวอย่างและการลงทะเบียนเรียน" className="max-lg:space-y-3 max-lg:pt-8 lg:shrink-0">
                     <CardContent id="course-action" className="scroll-mt-28 rounded-2xl bg-card p-6 max-lg:border lg:rounded-none">
                       <CourseDetailClient
                         courseId={course.id}

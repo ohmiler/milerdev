@@ -31,7 +31,8 @@ export function splitOutcome(outcome: string): { title: string; detail: string |
 /**
  * What a learner gets, who the course suits and what to know first, as an admin wrote them
  * (ADR 0005, Phase 2; laid out as tiles by ADR 0022). Outcomes sit in their own light grid above a
- * dedicated balanced dark navy row for audience & prerequisites so odd outcome counts never checkerboard.
+ * row of two bordered tiles for audience & prerequisites, so odd outcome counts never checkerboard. Both stay
+ * light: the page opens black, and dark panels never touch (docs/design/system.md, "Page Patterns").
  * A group without content is left out rather than filled in.
  */
 export default function CourseFit({ content }: { content: CourseFitContent }) {
@@ -39,7 +40,7 @@ export default function CourseFit({ content }: { content: CourseFitContent }) {
   const hasOutcomes = Boolean(learningOutcomes?.length);
   const hasTargetAudience = Boolean(targetAudience?.length);
   const showPrerequisites = Boolean(prerequisites?.length || prerequisiteCourse);
-  const hasNavyRow = hasTargetAudience || showPrerequisites;
+  const hasFitRow = hasTargetAudience || showPrerequisites;
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -60,29 +61,29 @@ export default function CourseFit({ content }: { content: CourseFitContent }) {
         </ul>
       ) : null}
 
-      {hasNavyRow ? (
+      {hasFitRow ? (
         <ul
           aria-label="ความเหมาะสมและพื้นฐานก่อนเรียน"
           className={cn('grid gap-3.5', hasTargetAudience && showPrerequisites ? 'sm:grid-cols-2' : 'grid-cols-1')}
         >
           {hasTargetAudience ? (
-            <li className="rounded-2xl bg-navy p-5 leading-7 text-navy-foreground">
+            <li className="rounded-2xl border bg-card p-5 leading-7">
               <h3 className="font-heading text-base font-semibold">เหมาะกับ</h3>
-              <ul className="mt-2 grid list-disc gap-1.5 pl-5 text-navy-muted-foreground marker:text-link-inverse">
+              <ul className="mt-2 grid list-disc gap-1.5 pl-5 text-muted-foreground marker:text-link">
                 {targetAudience!.map((item) => <li key={item}>{item}</li>)}
               </ul>
             </li>
           ) : null}
           {showPrerequisites ? (
-            <li className="rounded-2xl bg-navy p-5 leading-7 text-navy-foreground">
+            <li className="rounded-2xl border bg-card p-5 leading-7">
               <h3 className="font-heading text-base font-semibold">ควรรู้ก่อนเรียน</h3>
               {prerequisites?.length ? (
-                <ul className="mt-2 grid list-disc gap-1.5 pl-5 text-navy-muted-foreground marker:text-link-inverse">
+                <ul className="mt-2 grid list-disc gap-1.5 pl-5 text-muted-foreground marker:text-link">
                   {prerequisites.map((item) => <li key={item}>{item}</li>)}
                 </ul>
               ) : null}
               {prerequisiteCourse ? (
-                <Link href={`/courses/${prerequisiteCourse.slug}`} className="mt-2 inline-flex items-center gap-1.5 rounded-sm font-semibold text-link-inverse hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-navy">
+                <Link href={`/courses/${prerequisiteCourse.slug}`} className="mt-2 inline-flex items-center gap-1.5 rounded-sm font-semibold text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
                   ยังไม่พร้อม เริ่มที่ {prerequisiteCourse.title}
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>

@@ -4,6 +4,7 @@
 - Date: 2026-12-01
 - Decision owners: MilerDev owner and engineering
 - Scope: The public course page, `/courses/[slug]`
+- Amended: 2026-12-28. The opening is black (ADR 0030 and "Page Patterns" in [the design guide](../design/system.md#6-page-patterns)); the owner chose it from two drawn options. The order and content below stay as they are.
 - Keeps: ADR 0005's decision journey and its rule that an empty admin field is left out rather than filled in; ADR 0020's type; ADR 0021's white ground and navy for emphasis.
 - Mockup: https://claude.ai/artifact/RVfwDDGhrtB7zdMWMZMrA9 (private to the owner)
 
@@ -15,10 +16,10 @@ The course page carried a gradient hero with a truncated description, a small pu
 
 ### Order
 
-1. **Hero (white)**, beside the purchase card from `lg`: breadcrumbs (hidden on a phone), the title, the lead (`summary`, else the description excerpt, as ADR 0005 says), up to four facts in a grid (lessons, length, free previews, verified rating), and who teaches. "N บทแรก" is said only when the free previews are the course's first lessons.
+1. **Hero** (black since 2026-12-28), beside the purchase card from `lg`: breadcrumbs (hidden on a phone), the title, the lead (`summary`, else the description excerpt, as ADR 0005 says), up to four facts in a grid (lessons, length, free previews, verified rating), and who teaches. "N บทแรก" is said only when the free previews are the course's first lessons.
 2. **Purchase card**, sticky beside the hero and the first section only: the cover with the preview video, the price with the regular price struck and the discount, the time left in the promotion, the buy button, "ดูบทเรียนแรกฟรี" (now shown even when there is a preview video), how to pay, what the course includes, and a line offering the bundle that holds the course. On a phone the cover leads the page and the card follows the facts; the card's frame uses `display: contents` below `lg` so one cover serves both layouts and keeps its view-transition name.
 3. **Table of contents**: plain in-page links with counts. It no longer sticks to the top, because the sections below are full width and the purchase card stops beside the first one.
-4. **What you will learn**: the admin's `learning_outcomes` as tiles; "Title: detail" shows the title in bold. Who the course suits and what to know first are navy tiles. Without any of these the course description stands here, as before.
+4. **What you will learn**: the admin's `learning_outcomes` as tiles; "Title: detail" shows the title in bold. Who the course suits and what to know first are bordered light tiles (navy until 2026-12-28). Without any of these the course description stands here, as before.
 5. **Projects** (full width from here on): every section an admin titles "Workshop …" becomes a project card with its lesson count, length and lesson titles.
 6. **Curriculum**: sections become chapters in an accordion, the first open, each with its lesson count and length; a long chapter shows its first eight lessons. A course without sections keeps the flat list. Lesson lengths read as clocks (1:09).
 7. **Instructor**: the instructor assigned in admin; a course with none shows the founder, who teaches every course today, with the same words, photo and channel numbers as Home and About.
