@@ -382,6 +382,8 @@ export const authServer = betterAuth({
         useSecureCookies: shouldUseSecureAuthCookies(),
         database: {
             generateId: () => createId(),
+            // Reads the session and its user in one query instead of two, one after the other.
+            joins: true,
         },
     },
     plugins: [credentialsSigninPlugin],

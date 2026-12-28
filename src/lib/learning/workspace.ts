@@ -41,7 +41,7 @@ export type LearningWorkspaceStore = {
     lessonId: string,
     accessMode: 'enrolled' | 'free_preview',
   ): Promise<CurrentLessonFact | null>;
-  hasEnrollment(memberId: string, courseId: string): Promise<boolean>;
+  hasEnrollment(memberId: string, courseSlug: string): Promise<boolean>;
   readCurriculum(courseId: string): Promise<CurriculumFact[]>;
   readProgress(memberId: string, courseId: string): Promise<ProgressFact[]>;
 };
@@ -118,13 +118,14 @@ const databaseStore: LearningWorkspaceStore = {
       .limit(1);
     return lesson ?? null;
   },
-  async hasEnrollment(memberId, courseId) {
+  async hasEnrollment(memberId, courseSlug) {
     const [enrollment] = await db
       .select({ id: enrollments.id })
       .from(enrollments)
+      .innerJoin(courses, eq(enrollments.courseId, courses.id))
       .where(and(
         eq(enrollments.userId, memberId),
-        eq(enrollments.courseId, courseId),
+        eq(courses.slug, courseSlug),
         isNull(enrollments.revokedAt),
       ))
       .limit(1);
@@ -173,17 +174,17 @@ export async function getLearningWorkspaceProjection(
   input: { memberId: string | null; courseSlug: string; lessonId: string },
   store: LearningWorkspaceStore = databaseStore,
 ): Promise<LearningWorkspaceProjection> {
-  const [course, lessonAccess] = await Promise.all([
+  // Every fact the access decision needs is read together; the lesson itself, the curriculum and the
+  // member's progress are read only after that decision.
+  const [course, lessonAccess, isEnrolled] = await Promise.all([
     store.readCourse(input.courseSlug),
     store.readLessonAccess(input.lessonId),
+    input.memberId ? store.hasEnrollment(input.memberId, input.courseSlug) : Promise.resolve(false),
   ]);
   if (!course || !lessonAccess || lessonAccess.courseId !== course.id) {
     return { kind: 'not_found' };
   }
 
-  const isEnrolled = input.memberId
-    ? await store.hasEnrollment(input.memberId, course.id)
-    : false;
   if (!isEnrolled) {
     // Free previews are public only while the course is: a draft or archived course is not
     // shown to visitors at all. Enrolled learners keep access to an archived course.

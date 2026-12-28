@@ -35,30 +35,30 @@ type CourseAccessResult =
   };
 
 async function getCourseWithAccess(slug: string, userId: string): Promise<CourseAccessResult> {
-  const [course] = await db
-    .select({ id: courses.id, slug: courses.slug, title: courses.title, status: courses.status })
-    .from(courses)
-    .where(eq(courses.slug, slug))
-    .limit(1);
-
-  if (!course) return { kind: 'not_found' };
-
-  const [enrollment] = await db
-    .select({ id: enrollments.id })
-    .from(enrollments)
-    .where(and(eq(enrollments.userId, userId), eq(enrollments.courseId, course.id), isNull(enrollments.revokedAt)))
-    .limit(1);
-
-  if (!enrollment) {
-    if (course.status !== 'published') return { kind: 'not_found' };
-    return { kind: 'access_denied', courseSlug: course.slug };
-  }
-
-  const [courseLessons, courseProgress] = await Promise.all([
+  // One wait instead of three: the lesson order and the member's own progress are read next to the
+  // access check and dropped when it fails.
+  const [[course], courseLessons, courseProgress] = await Promise.all([
+    db
+      .select({
+        id: courses.id,
+        slug: courses.slug,
+        title: courses.title,
+        status: courses.status,
+        enrollmentId: enrollments.id,
+      })
+      .from(courses)
+      .leftJoin(enrollments, and(
+        eq(enrollments.courseId, courses.id),
+        eq(enrollments.userId, userId),
+        isNull(enrollments.revokedAt),
+      ))
+      .where(eq(courses.slug, slug))
+      .limit(1),
     db
       .select({ id: lessons.id, orderIndex: lessons.orderIndex })
       .from(lessons)
-      .where(eq(lessons.courseId, course.id))
+      .innerJoin(courses, eq(lessons.courseId, courses.id))
+      .where(eq(courses.slug, slug))
       .orderBy(asc(lessons.orderIndex)),
     db
       .select({
@@ -69,8 +69,15 @@ async function getCourseWithAccess(slug: string, userId: string): Promise<Course
       })
       .from(lessonProgress)
       .innerJoin(lessons, eq(lessonProgress.lessonId, lessons.id))
-      .where(and(eq(lessonProgress.userId, userId), eq(lessons.courseId, course.id))),
+      .innerJoin(courses, eq(lessons.courseId, courses.id))
+      .where(and(eq(lessonProgress.userId, userId), eq(courses.slug, slug))),
   ]);
+
+  if (!course) return { kind: 'not_found' };
+  if (!course.enrollmentId) {
+    if (course.status !== 'published') return { kind: 'not_found' };
+    return { kind: 'access_denied', courseSlug: course.slug };
+  }
 
   return {
     kind: 'ready',
