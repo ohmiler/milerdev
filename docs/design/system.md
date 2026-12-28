@@ -47,7 +47,8 @@ The tokens keep the name `navy` from before ADR 0030; the value is the brand ban
 
 ### Brand Bars & Wordmark (ADR 0030)
 - `PublicNavigationBar` and `Footer` are `bg-navy` with `data-theme="dark"`, which re-binds the shared tokens for everything inside them. Portalled menus stay light.
-- `Wordmark` (`src/components/brand/Wordmark.tsx`) is the only brand mark in the app's own screens. Set its height; put it in ink on light surfaces and white on dark ones. Emails show it as a picture (`public/images/brand/wordmark-on-black.png`), because mail apps drop SVG. The round PNG icon is for the favicon and structured data.
+- `Wordmark` (`src/components/brand/Wordmark.tsx`) is the only brand mark in the app's own screens. Set its height; put it in ink on light surfaces and white on dark ones. Emails show it as a picture (`public/images/brand/wordmark-on-black.png`), because mail apps drop SVG. The drawn share pictures use `ShareWordmark`, whose renderer has no classes. The round PNG icon is for the favicon and structured data.
+- The default share picture (`public/images/brand/share-picture.jpg`, `DEFAULT_OG_IMAGE`) is the Home hero, still: black, the wordmark, "Build Beyond Code.", Home's sentence and the founder. Facebook and LINE keep a picture by its address, so give a redrawn one a new file name.
 
 ### Home Accents
 - `--star` (`#f5a300`): the star beside a written rating; decorative, never text
@@ -164,6 +165,7 @@ A new page takes the group of the job it does for the visitor: deciding to buy, 
 | `/courses/[slug]`, `/bundles/[slug]` | Done: `DarkOpeningGround`, with the white purchase card across its lower edge |
 | `/sale` | Done: the covers sit in the opening; further down the bundle's courses are on a dark panel that holds a white card with the price and the pay button. The ended state is the opening alone |
 | Certificates, emails | Done: brand black with the wordmark on top, white paper below. A certificate has one still light in its masthead; an email has none, because mail apps drop gradients |
+| Share pictures | Done: the default one, `/sale` and `/hostinger` carry the wordmark |
 | Information, using and admin pages | Nothing to change |
 
 Update this table in the PR that changes a page.
