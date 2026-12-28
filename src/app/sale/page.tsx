@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { SALE_FAQ_ITEMS, type FAQItem } from '@/app/faq/faq-data';
 import CourseCard from '@/components/course/CourseCard';
 import CourseFAQ from '@/components/course/CourseFAQ';
+import DarkOpeningGround from '@/components/layout/DarkOpeningGround';
 import Footer from '@/components/layout/Footer';
 import MainContent from '@/components/layout/MainContent';
 import MobileActionBar from '@/components/layout/MobileActionBar';
@@ -87,14 +88,17 @@ export default async function SalePage() {
     return (
       <>
         <Navbar promotion={null} />
-        <MainContent className="bg-background text-foreground [background-image:radial-gradient(ellipse_at_50%_0%,color-mix(in_srgb,var(--color-accent-soft)_65%,transparent),transparent_55%)]">
-          <section aria-labelledby="sale-ended-title" className="mx-auto flex max-w-2xl flex-col items-center gap-5 px-5 py-24 text-center sm:py-32">
-            <Badge variant="secondary" className="font-medium">โปรโมชันสิ้นสุดแล้ว</Badge>
-            <h1 id="sale-ended-title" className="text-h1 font-semibold text-balance">โปรโมชันนี้จบแล้ว</h1>
-            <p className="text-lead text-muted-foreground text-pretty">ขอบคุณที่สนใจ ดูคอร์สทั้งหมดในราคาปัจจุบัน และดูบทเรียนทดลองได้ฟรีก่อนตัดสินใจ</p>
-            <div className="mt-2 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">
-              <Button asChild size="hero" variant="hero"><Link href="/courses">ดูคอร์สทั้งหมด<ArrowRight data-icon="inline-end" aria-hidden="true" /></Link></Button>
-              <Button asChild size="hero" variant="heroOutline"><Link href="/courses?preview=free"><PlayCircle data-icon="inline-start" aria-hidden="true" />ดูบทเรียนทดลองฟรี</Link></Button>
+        <MainContent className="overflow-x-clip bg-background text-foreground">
+          <section aria-labelledby="sale-ended-title" className="mx-auto grid max-w-2xl px-5 text-navy-foreground">
+            <DarkOpeningGround className="col-start-1 row-start-1" />
+            <div data-theme="dark" className="col-start-1 row-start-1 flex flex-col items-center gap-5 py-24 text-center sm:py-32">
+              <Badge variant="secondary" className="font-medium">โปรโมชันสิ้นสุดแล้ว</Badge>
+              <h1 id="sale-ended-title" className="text-h1 font-semibold text-balance">โปรโมชันนี้จบแล้ว</h1>
+              <p className="text-lead text-navy-muted-foreground text-pretty">ขอบคุณที่สนใจ ดูคอร์สทั้งหมดในราคาปัจจุบัน และดูบทเรียนทดลองได้ฟรีก่อนตัดสินใจ</p>
+              <div className="mt-2 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">
+                <Button asChild size="hero" variant="brand"><Link href="/courses">ดูคอร์สทั้งหมด<ArrowRight data-icon="inline-end" aria-hidden="true" /></Link></Button>
+                <Button asChild size="hero" variant="inverseOutline"><Link href="/courses?preview=free"><PlayCircle data-icon="inline-start" aria-hidden="true" />ดูบทเรียนทดลองฟรี</Link></Button>
+              </div>
             </div>
           </section>
         </MainContent>
@@ -154,7 +158,7 @@ export default async function SalePage() {
       {/* Already on /sale, so omit the top PromotionBar that links back to /sale. */}
       <Navbar promotion={null} />
       {promotion.endsAt ? <PromotionEndRefresh endsAt={promotion.endsAt} /> : null}
-      <MainContent className="bg-background text-foreground">
+      <MainContent className="overflow-x-clip bg-background text-foreground">
         <SaleHero
           name={name}
           label={promotion.label}
@@ -224,10 +228,10 @@ export default async function SalePage() {
               <h2 id="sale-final-title" className="text-h2 font-semibold text-balance">
                 {promotion.endsAt ? `โปรจบ ${formatSaleEnd(promotion.endsAt).replace(/ \d{4} /, ' ')}` : name}
               </h2>
-              {promotion.endsAt ? <SaleCountdown endsAt={promotion.endsAt} tone="inverse" /> : null}
+              {promotion.endsAt ? <SaleCountdown endsAt={promotion.endsAt} /> : null}
             </div>
             <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-              {offer ? <Button asChild size="hero" variant="hero"><a href="#pack">ซื้อชุดคอร์ส {offer.priceFormatted}</a></Button> : null}
+              {offer ? <Button asChild size="hero" variant="brand"><a href="#pack">ซื้อชุดคอร์ส {offer.priceFormatted}</a></Button> : null}
               <Button asChild size="hero" variant="inverseOutline">
                 <a href="#courses">ดูคอร์สเดี่ยว</a>
               </Button>

@@ -12,9 +12,10 @@ const UNITS = [
 
 /**
  * The time left in the sale on the visitor's clock (ADR 0023). It shows dashes until mounted, so the server
- * and the browser never disagree about "now"; once the end passes it says so and stops ticking.
+ * and the browser never disagree about "now"; once the end passes it says so and stops ticking. It sits on black
+ * only: the opening and the closing band.
  */
-export default function SaleCountdown({ endsAt, tone = 'default' }: { endsAt: string; tone?: 'default' | 'inverse' }) {
+export default function SaleCountdown({ endsAt }: { endsAt: string }) {
   const end = Date.parse(endsAt);
   const now = useCountdownNow(endsAt, { alwaysEverySecond: true });
 
@@ -25,7 +26,7 @@ export default function SaleCountdown({ endsAt, tone = 'default' }: { endsAt: st
 
   return (
     <div className="flex flex-wrap items-center gap-3.5">
-      <span className={tone === 'inverse' ? 'font-heading font-semibold text-navy-muted-foreground' : 'font-heading font-semibold text-muted-foreground'}>โปรจบใน</span>
+      <span className="font-heading font-semibold text-navy-muted-foreground">โปรจบใน</span>
       {/* Read once as a sentence; the ticking digits are not announced. */}
       <p className="sr-only">
         {left ? `เหลือเวลา ${left.days} วัน ${left.hours} ชั่วโมง ${left.minutes} นาที` : 'กำลังนับเวลาที่เหลือ'}
@@ -34,9 +35,7 @@ export default function SaleCountdown({ endsAt, tone = 'default' }: { endsAt: st
         {UNITS.map(({ key, label }) => (
           <li
             key={key}
-            className={tone === 'inverse'
-              ? 'flex min-w-0 flex-1 flex-col items-center rounded-2xl bg-background/10 px-3 pt-2 pb-1.5 leading-none sm:min-w-19 sm:flex-none'
-              : 'flex min-w-0 flex-1 flex-col items-center rounded-2xl bg-navy px-3 pt-2 pb-1.5 leading-none text-navy-foreground sm:min-w-19 sm:flex-none'}
+            className="flex min-w-0 flex-1 flex-col items-center rounded-2xl bg-navy-foreground/10 px-3 pt-2 pb-1.5 leading-none text-navy-foreground sm:min-w-19 sm:flex-none"
           >
             <span className="font-heading text-2xl font-bold tabular-nums sm:text-3xl">
               {left ? String(left[key]).padStart(2, '0') : '--'}

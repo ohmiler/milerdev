@@ -13,7 +13,8 @@ import { formatCourseDuration } from '@/lib/courses/duration';
 import type { SaleBundleOffer } from '@/lib/sale/sale-offer';
 
 /**
- * The bundle on offer, its courses and what it saves, with the bundle checkout itself (ADR 0023). The buy
+ * The bundle on offer, its courses and what it saves, with the bundle checkout itself (ADR 0023). The courses
+ * are on a dark panel; the price and the buy button are on a white card in it, as on every selling page. The buy
  * button is the bundle page's own, so ownership, pricing and payment stay in one place.
  */
 export default function SalePack({
@@ -80,15 +81,15 @@ export default function SalePack({
               })}
             </ol>
           </div>
-          <div id="sale-pack-action" className="flex flex-col justify-center gap-4.5 bg-navy-raised p-6 sm:p-10">
+          <div id="sale-pack-action" className="m-3 flex flex-col justify-center gap-4.5 rounded-xl bg-card p-5 text-card-foreground sm:m-4 sm:p-8">
             <ul aria-label="เทียบราคา" className="grid gap-2.5 tabular-nums">
               {offer.savingsRegularFormatted ? (
-                <li className="flex justify-between gap-3 text-navy-muted-foreground"><span>ราคาปกติ {offer.courseCount} คอร์ส</span><s>{offer.separateRegularFormatted}</s></li>
+                <li className="flex justify-between gap-3 text-muted-foreground"><span>ราคาปกติ {offer.courseCount} คอร์ส</span><s>{offer.separateRegularFormatted}</s></li>
               ) : null}
               {offer.separateCurrentFormatted !== offer.separateRegularFormatted ? (
-                <li className="flex justify-between gap-3 text-navy-muted-foreground"><span>ซื้อแยกช่วงโปร</span><s>{offer.separateCurrentFormatted}</s></li>
+                <li className="flex justify-between gap-3 text-muted-foreground"><span>ซื้อแยกช่วงโปร</span><s>{offer.separateCurrentFormatted}</s></li>
               ) : null}
-              <li className="flex items-baseline justify-between gap-3 border-t border-navy-border pt-3">
+              <li className="flex items-baseline justify-between gap-3 border-t pt-3">
                 <span>ราคาแพ็ก</span>
                 <strong className="font-heading text-5xl leading-none font-bold">{offer.priceFormatted}</strong>
               </li>
@@ -98,12 +99,12 @@ export default function SalePack({
                 ถูกกว่าซื้อแยกช่วงโปรอีก {offer.savingsTodayFormatted}
               </p>
             ) : null}
-            <ul className="grid gap-2 text-sm text-navy-muted-foreground">
+            <ul className="grid gap-2 text-sm text-muted-foreground">
               {['ชำระครั้งเดียว เรียนได้ตลอดชีพ', 'ใบรับรองเมื่อเรียนครบแต่ละคอร์ส', 'ดูบทเรียนทดลองของทุกคอร์สได้ฟรีก่อนซื้อ'].map((item) => (
-                <li key={item} className="flex items-start gap-2.5"><Check className="mt-0.5 size-4 shrink-0 text-link-inverse" aria-hidden="true" />{item}</li>
+                <li key={item} className="flex items-start gap-2.5"><Check className="mt-0.5 size-4 shrink-0 text-link" aria-hidden="true" />{item}</li>
               ))}
             </ul>
-            <div className="flex flex-col gap-4 [&_[data-slot=empty]]:border-border [&_[data-slot=empty]]:bg-card [&_[data-slot=empty]]:p-6 [&_[data-slot=empty]]:text-card-foreground">
+            <div className="flex flex-col gap-4 [&_[data-slot=empty]]:p-6">
               <BundleOwnershipProvider
                 bundleId={bundle.id}
                 courses={decisionFacts.courses.map(({ id, title, slug }) => ({ id, title, slug }))}
@@ -118,7 +119,7 @@ export default function SalePack({
                 />
               </BundleOwnershipProvider>
             </div>
-            <p className="text-center text-sm text-navy-muted-foreground text-balance">จ่ายด้วยบัตรหรือ PromptPay · ได้เรียนทันทีหลังชำระสำเร็จ</p>
+            <p className="text-center text-sm text-muted-foreground text-balance">จ่ายด้วยบัตรหรือ PromptPay · ได้เรียนทันทีหลังชำระสำเร็จ</p>
           </div>
         </div>
       </div>

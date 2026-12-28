@@ -99,26 +99,22 @@ describe('share image font', () => {
 });
 
 describe('share image colours', () => {
-  it('takes the page, text, navy, discount and link colours from the theme tokens in globals.css', async () => {
+  it('takes the navy, promotion and link colours from the theme tokens in globals.css', async () => {
     const { readFileSync } = await import('node:fs');
     const colors = parseThemeColors(readFileSync('src/app/globals.css', 'utf8'));
 
     expect(colors).toEqual(SHARE_IMAGE_THEME_COLORS);
     expect(colors).toEqual({
-      background: '#ffffff',
-      ink: '#0f172a',
-      muted: '#475569',
       navy: '#05070b',
       navyRaised: '#10161f',
-      discount: '#c2410c',
-      discountOnNavy: '#fdba74',
+      promoOnNavy: '#ffc24a',
       linkOnNavy: '#38bdf8',
     });
   });
 
   it('refuses a theme without the tokens it needs', () => {
-    expect(() => parseThemeColors('--navy: #000000;')).toThrow('--discount');
-    expect(() => parseThemeColors('--discount: #111111; --discount: #222222; --color-background: #ffffff;')).toThrow('--color-text-primary');
+    expect(() => parseThemeColors('--navy: #000000;')).toThrow('--navy-raised');
+    expect(() => parseThemeColors('--navy: #000000; --navy-raised: #111111;')).toThrow('--promo-inverse');
   });
 });
 

@@ -131,9 +131,9 @@ describe('W1.2 storefront visual and layout fixes', () => {
     });
   });
 
-  describe('Accurate rating stars and SaleHero typography/shadow tokens', () => {
-    it('fills only stars matching Math.round(averageRating) in SaleHero and uses text-display + --academy-shadow-card', () => {
-      const { container } = render(
+  describe('Accurate rating stars and SaleHero typography', () => {
+    it('fills only stars matching Math.round(averageRating) in SaleHero and uses text-display', () => {
+      render(
         <SaleHero
           name="โปรเดือนธันวาคม"
           label="ลด 50% ทุกคอร์ส"
@@ -154,7 +154,6 @@ describe('W1.2 storefront visual and layout fixes', () => {
 
       const heading = screen.getByRole('heading', { level: 1 });
       expect(heading.className).toContain('text-display');
-      expect(container.innerHTML).toContain('shadow-[var(--academy-shadow-card)]');
     });
 
     it('fills all 5 stars when averageRating rounds to 5 and wires accurate stars on the course page', () => {
@@ -183,7 +182,7 @@ describe('W1.2 storefront visual and layout fixes', () => {
   });
 
   describe('SalePack unavailable state WCAG AA surface contrast', () => {
-    it('wraps the unavailable Empty state inside bg-navy-raised with opaque light card tokens', () => {
+    it('shows the unavailable Empty state on the light card, never on the dark panel around it', () => {
       const decisionFacts = deriveBundleDecisionFacts(
         {
           slug: 'frontend-pack',
@@ -257,9 +256,9 @@ describe('W1.2 storefront visual and layout fixes', () => {
       expect(screen.getByText('ชุดคอร์สนี้กำลังเตรียมเนื้อหา')).toBeTruthy();
       const empty = container.querySelector('[data-slot="empty"]') as HTMLElement;
       expect(empty).toBeTruthy();
-      const contrastWrapper = empty.closest('[class*="[&_[data-slot=empty]]:bg-card"]') as HTMLElement | null;
-      expect(contrastWrapper).not.toBeNull();
-      expect(contrastWrapper!.className).toContain('[&_[data-slot=empty]]:text-card-foreground');
+      const surface = empty.closest('[class*="bg-"]') as HTMLElement | null;
+      expect(surface?.id).toBe('sale-pack-action');
+      expect([...surface!.classList]).toEqual(expect.arrayContaining(['bg-card', 'text-card-foreground']));
     });
   });
 

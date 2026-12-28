@@ -351,14 +351,10 @@ export async function getCachedOgImageResponse(
 }
 
 export type ShareImageColors = {
-  background: string;
-  ink: string;
-  muted: string;
   navy: string;
   navyRaised: string;
-  discount: string;
-  /** The dark theme's discount colour, readable on navy. */
-  discountOnNavy: string;
+  /** The running promotion's colour, readable on navy. */
+  promoOnNavy: string;
   linkOnNavy: string;
 };
 
@@ -367,13 +363,9 @@ export type ShareImageColors = {
  * the filesystem at runtime. Verified against `parseThemeColors(globals.css)` in unit tests.
  */
 export const SHARE_IMAGE_THEME_COLORS: ShareImageColors = {
-  background: '#ffffff',
-  ink: '#0f172a',
-  muted: '#475569',
   navy: '#05070b',
   navyRaised: '#10161f',
-  discount: '#c2410c',
-  discountOnNavy: '#fdba74',
+  promoOnNavy: '#ffc24a',
   linkOnNavy: '#38bdf8',
 };
 
@@ -382,22 +374,15 @@ export const SHARE_IMAGE_THEME_COLORS: ShareImageColors = {
  * reading the tokens keeps the picture in step with the site. Throws when a token is missing.
  */
 export function parseThemeColors(css: string): ShareImageColors {
-  const values = (name: string) => [...css.matchAll(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6});`, 'g'))].map((match) => match[1]);
   const first = (name: string) => {
-    const value = values(name)[0];
+    const value = css.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6});`))?.[1];
     if (!value) throw new Error(`Theme token --${name} not found`);
     return value;
   };
-  const discounts = values('discount');
-  if (discounts.length < 2) throw new Error('Theme token --discount needs a light and a dark value');
   return {
-    background: first('color-background'),
-    ink: first('color-text-primary'),
-    muted: first('color-text-secondary'),
     navy: first('navy'),
     navyRaised: first('navy-raised'),
-    discount: discounts[0],
-    discountOnNavy: discounts[1],
+    promoOnNavy: first('promo-inverse'),
     linkOnNavy: first('link-inverse'),
   };
 }

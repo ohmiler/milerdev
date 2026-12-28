@@ -37,7 +37,7 @@ The tokens keep the name `navy` from before ADR 0030; the value is the brand ban
 - `--navy-muted-foreground`: Secondary readable ink on `--navy` (`#cbd5e1`, `13.58:1`)
 - `--navy-border`: Restrained hairline border on dark panels, cards and bars
 - `--link-inverse`: Accent links, icons, and highlights on dark surfaces (`#38bdf8`, `9.41:1`)
-- `--promo-inverse`: The running promotion's name in the promotion bar (`#ffc24a`, `12.54:1`)
+- `--promo-inverse`: The running promotion on black: its name in the promotion bar, and the discount and saving in the `/sale` opening (`#ffc24a`, `12.54:1`; the same colour as a fill takes `--navy` ink)
 
 ### Main Action on Black (ADR 0031)
 - `Button variant="brand"`: `--brand-cyan` (`#00abff`) with `--brand-ink` (`#00121f`), **7.47:1**. Only on dark surfaces; on white the main action stays `--primary`.
@@ -161,8 +161,8 @@ A new page takes the group of the job it does for the visitor: deciding to buy, 
 | Page | State |
 | --- | --- |
 | Home, bars, footer | Done (ADR 0030, 0031) |
-| `/courses/[slug]` | Done: `DarkOpeningGround`, with the white purchase card across its lower edge |
-| `/sale`, `/bundles/[slug]` | Open white. Next, to match the course page. The dark panels on `/sale` still use the blue button; they move to `brand` with the page |
+| `/courses/[slug]`, `/bundles/[slug]` | Done: `DarkOpeningGround`, with the white purchase card across its lower edge |
+| `/sale` | Done: the covers sit in the opening; further down the bundle's courses are on a dark panel that holds a white card with the price and the pay button. The ended state is the opening alone |
 | Certificates, emails | Still in the old navy and the round icon. They need their own go-ahead |
 | Information, using and admin pages | Nothing to change |
 
@@ -178,7 +178,7 @@ Update this table in the PR that changes a page.
 7. **One shared component.** `DarkOpeningGround` (`src/components/layout/`) draws the ground and the light. Put it in the page's grid behind the opening, give `<main>` `overflow-x-clip`, and put the text in an element with `data-theme="dark"`, so links, chips, borders and focus rings change with it. The page's `loading.tsx` opens the same way.
 
 ### Dark Panels on White Pages
-A white page may hold up to two dark panels, to show a bundle, proof or a way to get help (`bg-navy` with the card's radius, as on `/courses` and `/faq`). They use the same buttons as the dark opening, and one soft light in a corner. Two dark panels never touch, and a panel keeps light ground between itself and the footer, unless it runs the full width as the page's closing band.
+A white page may hold up to two dark panels, to show a bundle, proof or a way to get help (`bg-navy` with the card's radius, as on `/courses` and `/faq`). They use the same buttons as the dark opening, and one soft light in a corner. A panel that sells something on the spot puts the price and the pay button on a white card inside it, with the blue button. Two dark panels never touch, and a panel keeps light ground between itself and the footer, unless it runs the full width as the page's closing band.
 
 ### Before You Change a Page
 1. Find its group above and follow that row. If the page needs something the row does not allow, ask the owner and record the decision in an ADR first.
