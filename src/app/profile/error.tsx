@@ -4,6 +4,8 @@ import { useEffect } from 'react';
 import Link from 'next/link';
 import { CircleAlert, RotateCcw } from 'lucide-react';
 import LearnerAccountShell from '@/components/account/LearnerAccountShell';
+import PageUpdating from '@/components/status/PageUpdating';
+import { useMissingFileRecovery } from '@/components/status/useMissingFileRecovery';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 
@@ -17,6 +19,10 @@ export default function ProfileError({
   useEffect(() => {
     console.error('Profile route error:', error);
   }, [error]);
+
+  const { recovering, retry: handleRetry } = useMissingFileRecovery(error, retry);
+
+  if (recovering) return <PageUpdating />;
 
   return (
     <LearnerAccountShell
@@ -33,7 +39,7 @@ export default function ProfileError({
             รายละเอียดทางเทคนิคถูกบันทึกไว้สำหรับการตรวจสอบและไม่แสดงบนหน้านี้
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
-            <Button type="button" onClick={() => retry()}>
+            <Button type="button" onClick={handleRetry}>
               <RotateCcw data-icon="inline-start" aria-hidden="true" />
               ลองใหม่อีกครั้ง
             </Button>

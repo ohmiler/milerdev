@@ -4,7 +4,9 @@ import { useEffect } from 'react';
 import Link from 'next/link';
 import { RotateCcw } from 'lucide-react';
 import SkipToMainContent from '@/components/layout/SkipToMainContent';
+import PageUpdating from '@/components/status/PageUpdating';
 import StatusSurface from '@/components/status/StatusSurface';
+import { useMissingFileRecovery } from '@/components/status/useMissingFileRecovery';
 import { Button } from '@/components/ui/button';
 
 export default function Error({
@@ -20,13 +22,15 @@ export default function Error({
     console.error('Application error:', error);
   }, [error]);
 
-  const handleRetry = () => {
+  const { recovering, retry: handleRetry } = useMissingFileRecovery(error, () => {
     if (retry) {
       retry();
       return;
     }
     reset?.();
-  };
+  });
+
+  if (recovering) return <PageUpdating />;
 
   return (
     <>
