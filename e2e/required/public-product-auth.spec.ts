@@ -126,7 +126,7 @@ test('homepage section order, FAQ accordion, static public pages, and retired UR
   }
   const network = await installRequiredE2EProviderMocks(page, appBaseUrl);
 
-  // Homepage ADR 0021 section order and keyboard-accessible FAQ accordion
+  // Homepage section order (ADR 0021, 0031) and keyboard-accessible FAQ accordion
   const HOME_SECTION_ORDER = [
     'hero',
     'partners',
@@ -136,6 +136,7 @@ test('homepage section order, FAQ accordion, static public pages, and retired UR
     'reviews',
     'sponsor',
     'faq',
+    'closing',
   ] as const;
   const OPTIONAL_SECTIONS = new Set(['lesson-preview', 'reviews']);
 

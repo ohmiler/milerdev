@@ -4,12 +4,13 @@ import { cn } from '@/lib/utils';
 
 /**
  * `default` everywhere; Home sets its sections one step larger and bold, with `panel` for a heading inside a
- * navy panel and `card` for the small sponsor card (ADR 0028).
+ * dark panel, `closing` for its last band (ADR 0031) and `card` for the small sponsor card (ADR 0028).
  */
 const HEADING_SIZE = {
   default: 'text-h2 font-semibold',
   section: 'text-section font-bold',
   panel: 'text-h2 font-bold',
+  closing: 'text-display font-bold',
   card: 'text-2xl leading-snug font-bold sm:text-3xl sm:leading-snug',
 } as const;
 
@@ -21,7 +22,7 @@ interface SectionHeaderProps {
   description?: ReactNode;
   /** One action that belongs to the whole section, placed beside the heading from `sm` up. */
   action?: ReactNode;
-  /** `inverse` on navy surfaces. */
+  /** `inverse` on dark surfaces. */
   tone?: 'default' | 'inverse';
   size?: keyof typeof HEADING_SIZE;
   className?: string;

@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   getBundles: vi.fn(),
 }));
 
+vi.mock('next/font/google', () => ({ Montserrat: () => ({ className: 'slogan-font' }) }));
 vi.mock('@/lib/error-handler', () => ({ logError: mocks.logError }));
 vi.mock('@/lib/db', () => ({ db: { select: mocks.dbSelect } }));
 vi.mock('@/lib/home/free-lesson', async (importOriginal) => {

@@ -18,7 +18,7 @@ describe('Home hero actions', () => {
   it('opens the free lesson it is given for a visitor, with the catalogue as the primary action', () => {
     render(<HomeHeroActions forVisitor freeLessonHref={FREE_LESSON} />);
 
-    expect(screen.getByRole('link', { name: 'ดูคอร์สทั้งหมด' }).getAttribute('data-variant')).toBe('hero');
+    expect(screen.getByRole('link', { name: 'ดูคอร์สทั้งหมด' }).getAttribute('data-variant')).toBe('brand');
     expect(screen.getByRole('link', { name: 'ดูบทเรียนจริงฟรี' }).getAttribute('href')).toBe(FREE_LESSON);
   });
 
@@ -46,7 +46,7 @@ describe('Home hero actions', () => {
   it('does not pitch a free lesson or the numbers to a learner, and leaves the primary action to the continue bar', () => {
     render(<HomeHeroActions forVisitor={false} freeLessonHref={null} rating={{ averageRating: 5, reviewCount: 13 }} />);
 
-    expect(screen.getByRole('link', { name: 'ดูคอร์สทั้งหมด' }).getAttribute('data-variant')).toBe('heroOutline');
+    expect(screen.getByRole('link', { name: 'ดูคอร์สทั้งหมด' }).getAttribute('data-variant')).toBe('inverseOutline');
     expect(screen.queryByRole('link', { name: 'ดูบทเรียนจริงฟรี' })).toBeNull();
     expect(stats()).toEqual([]);
   });

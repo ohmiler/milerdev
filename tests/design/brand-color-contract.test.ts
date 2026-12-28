@@ -211,7 +211,6 @@ describe('MilerDev brand color contract', () => {
   it('uses the brand black for dark surfaces with readable text', () => {
     const globals = readSource('src/app/globals.css');
     const proof = readSource('src/components/home/StudioProofSection.tsx');
-    const home = readSource('src/app/page.tsx');
 
     expect(globals).toContain('--navy: #05070b;');
     expect(globals).toContain('--color-navy: var(--navy);');
@@ -222,6 +221,18 @@ describe('MilerDev brand color contract', () => {
     }
     expect(proof).toContain('bg-navy py-16');
     expect(proof).not.toContain('bg-foreground');
-    expect(home).toContain('rounded-2xl bg-navy px-6');
+    expect(readSource('src/components/home/scene/MotionScene.tsx')).toContain('bg-navy text-navy-foreground');
+  });
+
+  it('puts dark ink on the brand cyan, the main action on black', () => {
+    const globals = readSource('src/app/globals.css');
+
+    expect(globals).toContain('--brand-cyan: #00abff;');
+    expect(globals).toContain('--brand-ink: #00121f;');
+    expect(readSource('src/components/ui/button.tsx')).toContain('bg-brand-cyan text-brand-ink hover:bg-link-inverse');
+    expect(contrastRatio('#00121f', '#00abff')).toBeGreaterThanOrEqual(7);
+    expect(contrastRatio('#00121f', '#38bdf8')).toBeGreaterThanOrEqual(7);
+    // The button itself against the band it stands on.
+    expect(contrastRatio('#00abff', '#05070b')).toBeGreaterThanOrEqual(3);
   });
 });

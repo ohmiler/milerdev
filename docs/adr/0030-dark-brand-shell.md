@@ -26,4 +26,4 @@ An all-dark site was drawn as well. It was rejected: course descriptions, lesson
 - The primary button on light surfaces stays `#0062cc`: white text on the brand cyan is 2.5:1.
 - The round icon stays in places that need a square or a file: the favicon, certificates, emails and structured data. Certificates and emails keep the older navy until they are redrawn.
 - The share images follow the tokens and turn black with the site.
-- The Home hero keeps its white layout until its own change ships.
+- The Home hero follows in [ADR 0031](0031-home-hero-moves.md).

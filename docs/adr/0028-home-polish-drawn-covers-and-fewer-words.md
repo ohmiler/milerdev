@@ -1,6 +1,6 @@
 # ADR 0028: Home keeps its shape, with drawn covers, larger headings and fewer words
 
-- Status: Accepted (the owner chose "keep the current look, polish it" over a cyan rebrand, then approved the mockup, on 2026-12-26). Amended on 2026-12-27: the owner asked for the real covers on Home, so decision 2 is withdrawn (see Amendment). Amended on 2026-12-28 by [ADR 0030](0030-dark-brand-shell.md): the shared bars are black
+- Status: Accepted (the owner chose "keep the current look, polish it" over a cyan rebrand, then approved the mockup, on 2026-12-26). Amended on 2026-12-27: the owner asked for the real covers on Home, so decision 2 is withdrawn (see Amendment). Amended on 2026-12-28 by [ADR 0030](0030-dark-brand-shell.md): the shared bars are black, and by [ADR 0031](0031-home-hero-moves.md): the hero and the closing call to action
 - Date: 2026-12-26
 - Decision owners: MilerDev owner and engineering
 - Scope: Public Home page, plus two parts it shares with every public page: the navigation bar and the promotion bar

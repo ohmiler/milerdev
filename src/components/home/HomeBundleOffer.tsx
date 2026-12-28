@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
 const MAX_NAMED_EXTRAS = 2;
 
 /**
- * A bundle at the end of the learning path (ADR 0021, 0028), on navy, priced against buying its courses
+ * A bundle at the end of the learning path (ADR 0021, 0028), on black, priced against buying its courses
  * separately today and at their regular prices. `covers` maps a course slug to its uploaded cover, from the
  * courses Home already read; `coversEveryCourse` says whether it holds every published course;
  * `shownSlugs` are the courses that already have a card above, so the offer names only the others.
@@ -42,7 +42,7 @@ export default function HomeBundleOffer({
     <Card
       role="group"
       aria-labelledby="home-bundle-title"
-      className="grid gap-0 rounded-3xl border-0 bg-navy py-0 text-base text-navy-foreground shadow-none lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] xl:grid-cols-[minmax(0,1fr)_32.5rem]"
+      className="grid gap-0 rounded-3xl border-0 bg-navy py-0 text-base text-navy-foreground shadow-none [background-image:radial-gradient(ellipse_at_bottom_left,color-mix(in_srgb,var(--brand-cyan)_30%,transparent),transparent_60%)] lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] xl:grid-cols-[minmax(0,1fr)_32.5rem]"
     >
       <div className="flex flex-col items-start justify-center px-5 py-6.5 md:px-8 lg:py-9 xl:pl-11">
         <h3 id="home-bundle-title" className="text-2xl leading-snug font-bold text-balance md:text-3xl">
@@ -62,7 +62,7 @@ export default function HomeBundleOffer({
           {showRegular ? <span className="text-navy-muted-foreground">ปกติ <s>{price.separateRegularFormatted}</s></span> : null}
           <span className="text-navy-muted-foreground">ซื้อแยกวันนี้ {price.separateCurrentFormatted}</span>
         </div>
-        <Button asChild size="hero" variant="hero" className="mt-4 w-full md:w-auto">
+        <Button asChild size="hero" variant="brand" className="mt-4 w-full md:w-auto">
           <Link href={decisionFacts.actions.discovery.href}>ดูชุดคอร์สนี้</Link>
         </Button>
       </div>

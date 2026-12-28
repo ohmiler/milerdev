@@ -35,7 +35,7 @@ describe('Returning-learner Home CTA hierarchy and non-shifting drawer placement
     vi.unstubAllGlobals();
   });
 
-  it('demotes the Home hero catalog CTA to heroOutline when ContinueLearningBar activates so only one primary blue CTA appears', async () => {
+  it('demotes the Home hero catalog CTA to an outline when ContinueLearningBar activates so only one filled CTA appears', async () => {
     sessionState.data = { user: { id: 'learner-1', name: 'Miler' } };
     sessionState.status = 'authenticated';
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
@@ -54,7 +54,7 @@ describe('Returning-learner Home CTA hierarchy and non-shifting drawer placement
     expect(resumeLink.getAttribute('data-variant')).toBe('default');
 
     await waitFor(() => {
-      expect(screen.getByRole('link', { name: 'ดูคอร์สทั้งหมด' }).getAttribute('data-variant')).toBe('heroOutline');
+      expect(screen.getByRole('link', { name: 'ดูคอร์สทั้งหมด' }).getAttribute('data-variant')).toBe('inverseOutline');
     });
   });
 
@@ -76,7 +76,7 @@ describe('Returning-learner Home CTA hierarchy and non-shifting drawer placement
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole('link', { name: 'เรียนต่อ' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'ดูคอร์สทั้งหมด' }).getAttribute('data-variant')).toBe('hero');
+    expect(screen.getByRole('link', { name: 'ดูคอร์สทั้งหมด' }).getAttribute('data-variant')).toBe('brand');
   });
 
   it('renders MobileContinueCard after account and primary navigation lists so drawer links never shift mid-tap', async () => {
