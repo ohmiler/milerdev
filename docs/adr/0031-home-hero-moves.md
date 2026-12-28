@@ -29,10 +29,11 @@ The new brand banner sells more than code: "Build Beyond Code.", with the AI too
 | Pointer parallax, floating icons, the closing heading | GSAP | Both sections |
 | The entrance | CSS, starting with the first paint | Hero |
 
-- **The page never waits for motion.** The server sends the finished picture. The script that moves it, GSAP and the shader load after the page, in their own files. The portrait is visible from the first paint.
+- **The page never waits for motion.** The server sends the finished picture. The script that moves it (3.4 KB compressed, shader included) and GSAP (27 KB) load after the page, in their own files. The portrait is visible from the first paint.
 - **The entrance is CSS, not GSAP.** GSAP arrives after the first paint, so it would have to hide text a visitor is already reading.
-- **Plain WebGL, not three.js.** The same scene in three.js adds about 135 KB of compressed script; the shader file is a few KB.
-- **It rests** when the section is off screen, the tab is hidden, or the visitor presses the pause button that each scene carries (WCAG 2.2.2). One press stops both scenes. With reduced motion everything is still, and GSAP and the shader are not loaded.
+- **Plain WebGL, not three.js.** The same scene in three.js adds about 135 KB of compressed script.
+- **It rests** when the section is off screen, the tab is hidden, or the visitor presses the pause button that each scene carries (WCAG 2.2.2). One press stops both scenes. With reduced motion everything is still: GSAP is not loaded and the shader never starts.
+- **Text stays readable.** From 768px up a shade and a mask thin the light and the wave lines behind the text. The lines need it most: where they cross they add up to one bright knot, which took the slogan down to 1.4:1 before the mask. Measured over the moving light, the lowest text is now 5.1:1.
 - **It gives up when it is too heavy.** A browser that would draw WebGL on the processor never starts the shader, and one that needs more than 40 ms for most of the first 120 frames drops it. The drifting lights remain.
 
 ## Consequences
