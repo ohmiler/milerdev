@@ -43,3 +43,4 @@ The bar above the navigation links to `/sale` ("ดูโปร") instead of the
 
 - The share image reads its colours from the theme tokens in `globals.css` at startup, because the renderer has no CSS variables; it fails to start if a token it needs is renamed (a unit test reads the same tokens).
 - The share image needs Google Fonts at render time. If the font cannot load, the image fails and shared links show no picture until the next render.
+- Covers are converted to JPEG when the picture is drawn (ADR 0026). If a cover cannot be fetched or converted, the picture keeps the price panel and leaves that cover out.

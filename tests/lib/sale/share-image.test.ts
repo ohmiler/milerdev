@@ -7,6 +7,7 @@ import {
   isTrustedGoogleFontUrl,
   loadGoogleFont,
   MAX_COVER_BYTES,
+  MAX_COVER_SOURCE_BYTES,
   parseThemeColors,
   readFontFileUrl,
   SHARE_IMAGE_THEME_COLORS,
@@ -284,6 +285,86 @@ describe('share image covers', () => {
     await expect(toStaticAssetDataUri('//evil.example/a.jpg', 'https://milerdev.com')).rejects.toThrow('Static asset path');
     await expect(toStaticAssetDataUri('/sponsors/../secret.jpg', 'https://milerdev.com')).rejects.toThrow('Static asset path');
     await expect(toStaticAssetDataUri('/sponsors/bg.jpg?x=1', 'https://milerdev.com')).rejects.toThrow('Static asset path');
+  });
+});
+
+describe('share image files on Cloudflare Workers', () => {
+  const CDN_COVER = 'https://milerdev.b-cdn.net/courses/html.webp';
+  const webp = new Uint8Array([0x52, 0x49, 0x46, 0x46]);
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
+  const jpegDataUri = `data:image/jpeg;base64,${Buffer.from(jpeg).toString('base64')}`;
+  const imageResponse = (bytes: Uint8Array<ArrayBuffer>, type: string) => new Response(bytes, { status: 200, headers: { 'content-type': type } });
+
+  /** The bindings worker/index.ts puts on the global, with a converter that records what it was asked for. */
+  function stubWorker(convert: () => Promise<Response> = async () => imageResponse(jpeg, 'image/jpeg')) {
+    const received: { bytes: number[]; transform?: unknown; output?: unknown } = { bytes: [] };
+    const assetsFetch = vi.fn<(url: string) => Promise<Response>>(async () => imageResponse(jpeg, 'image/jpeg'));
+    const siteFetch = vi.fn<(url: string) => Promise<Response>>(async () => imageResponse(webp, 'image/webp'));
+    vi.stubGlobal('fetch', siteFetch);
+    vi.stubGlobal('__cloudflareEnv', {
+      ASSETS: { fetch: assetsFetch },
+      IMAGES: {
+        input: (stream: ReadableStream<Uint8Array>) => ({
+          transform: (transform: unknown) => ({
+            output: async (output: unknown) => {
+              received.bytes = [...new Uint8Array(await new Response(stream as ReadableStream<Uint8Array<ArrayBuffer>>).arrayBuffer())];
+              Object.assign(received, { transform, output });
+              const response = await convert();
+              return { response: () => response };
+            },
+          }),
+        }),
+      },
+    });
+    return { received, assetsFetch, siteFetch };
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('fetches a WebP cover from the CDN itself and turns it into a small JPEG', async () => {
+    const { received, assetsFetch, siteFetch } = stubWorker();
+
+    await expect(toImageDataUri(CDN_COVER)).resolves.toBe(jpegDataUri);
+
+    expect(siteFetch.mock.calls.map(([url]) => url)).toEqual([CDN_COVER]);
+    expect(assetsFetch).not.toHaveBeenCalled();
+    expect(received).toEqual({ bytes: [...webp], transform: { width: 384 }, output: { format: 'image/jpeg', quality: 75 } });
+  });
+
+  it('reads files of the site from the assets binding, never by calling its own domain', async () => {
+    const { assetsFetch, siteFetch } = stubWorker();
+
+    await expect(toStaticAssetDataUri('/sponsors/hostinger/share-background.jpg')).resolves.toBe(jpegDataUri);
+    await expect(toImageDataUri('/images/cover.png')).resolves.toBe(jpegDataUri);
+
+    expect(assetsFetch.mock.calls.map(([url]) => new URL(url).pathname)).toEqual([
+      '/sponsors/hostinger/share-background.jpg',
+      '/images/cover.png',
+    ]);
+    expect(siteFetch).not.toHaveBeenCalled();
+  });
+
+  it('still refuses a cover on a host that is not allowed, before any request', async () => {
+    const { assetsFetch, siteFetch } = stubWorker();
+
+    await expect(toImageDataUri('https://169.254.169.254/latest/meta-data')).rejects.toThrow('Cover has no allowed address');
+    expect(siteFetch).not.toHaveBeenCalled();
+    expect(assetsFetch).not.toHaveBeenCalled();
+  });
+
+  it('refuses a cover that is too large to convert, is missing, or that the converter cannot read', async () => {
+    const { siteFetch, received } = stubWorker(async () => { throw new Error('IMAGES_TRANSFORM_ERROR 9422'); });
+
+    siteFetch.mockResolvedValueOnce(new Response(webp, { status: 200, headers: { 'content-length': String(MAX_COVER_SOURCE_BYTES + 1) } }));
+    await expect(toImageDataUri(CDN_COVER)).rejects.toThrow('Cover source too large');
+
+    siteFetch.mockResolvedValueOnce(new Response('gone', { status: 404 }));
+    await expect(toImageDataUri(CDN_COVER)).rejects.toThrow('Cover failed: 404');
+    expect(received.transform).toBeUndefined();
+
+    await expect(toImageDataUri(CDN_COVER)).rejects.toThrow('9422');
   });
 });
 

@@ -12,6 +12,8 @@ MilerDev previously ran its Next.js App Router application on Railway alongside 
 1. **Runtime (`vinext` + `@cloudflare/vite-plugin` + `cf` CLI):**
    - Serve the Next.js App Router application on Cloudflare Workers with Workers Static Assets (`cloudflare.config.ts`, `vite.config.ts`, `worker/index.ts`).
    - Use Cloudflare KV (`VINEXT_KV_CACHE`) via `kvDataAdapter()` for ISR caching.
+   - Use Cloudflare Images (`IMAGES`, added on 2026-12-29) only to turn covers into JPEG for the share pictures, whose renderer cannot read WebP. The free plan covers 5,000 different pictures a month and answers an error past that instead of charging. Site images are not resized by it.
+   - Read the site's own files on the server through the `ASSETS` binding, not by a request to `milerdev.com`: that request failed on the live Worker while the same build worked on a local machine.
    - Disable `workers.dev` and `previewUrls` in production; bind `milerdev.com` and `www.milerdev.com` as Custom Domains.
 2. **Database (Cloudflare Hyperdrive → Railway MySQL), superseded by ADR 0027:**
    - Connect `mysql2` + Drizzle to Railway MySQL through Cloudflare Hyperdrive (`HYPERDRIVE` binding) with **query caching disabled** (`caching.disabled = true`) so payments, enrollments, and auth state are always read fresh.

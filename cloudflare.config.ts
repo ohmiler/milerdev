@@ -28,6 +28,9 @@ export default defineConfig({
       ASSETS: bindings.assets(),
       DB: bindings.d1({ id: d1DatabaseId }),
       VINEXT_KV_CACHE: bindings.kv({ id: kvCacheId }),
+      // Turns WebP covers into JPEG for the share pictures (src/lib/sale/share-image.ts). On the free plan 5,000
+      // different pictures a month cost nothing, and past that it answers an error instead of charging.
+      IMAGES: bindings.images(),
     },
   }),
 });
