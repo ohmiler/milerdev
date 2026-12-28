@@ -58,7 +58,7 @@ export default function CourseBundleOffer({
             </span>
           </div>
         </div>
-        <Button asChild size="lg" variant="hero" className="mt-2">
+        <Button asChild size="lg" variant="brand" className="mt-2">
           <Link href={decisionFacts.actions.discovery.href}>
             ดูชุดคอร์สนี้
             <ArrowRight data-icon="inline-end" aria-hidden="true" />

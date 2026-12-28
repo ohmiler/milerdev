@@ -161,8 +161,8 @@ A new page takes the group of the job it does for the visitor: deciding to buy, 
 | Page | State |
 | --- | --- |
 | Home, bars, footer | Done (ADR 0030, 0031) |
-| `/courses/[slug]` | Opens white. First to change: visitors decide to buy here |
-| `/sale`, `/bundles/[slug]` | Open white. Change after the course page, to match it. The dark panels on `/sale` and in `CourseBundleOffer` still use the blue button; they move to `brand` with their page |
+| `/courses/[slug]` | Done: `DarkOpeningGround`, with the white purchase card across its lower edge |
+| `/sale`, `/bundles/[slug]` | Open white. Next, to match the course page. The dark panels on `/sale` still use the blue button; they move to `brand` with the page |
 | Certificates, emails | Still in the old navy and the round icon. They need their own go-ahead |
 | Information, using and admin pages | Nothing to change |
 
@@ -170,15 +170,15 @@ Update this table in the PR that changes a page.
 
 ### The Dark Opening (selling pages)
 1. **Ground.** `bg-navy text-navy-foreground` across the full width, starting right under the navigation bar with no white between them.
-2. **Still light.** One soft light per opening, made from `--brand-cyan` at 30% or less, as on `HomeBundleOffer`: `radial-gradient(ellipse at bottom left, color-mix(in srgb, var(--brand-cyan) 30%, transparent), transparent 60%)`. No waves, no WebGL, no gradient on text: those belong to Home.
+2. **Still light.** One soft light per opening, made from `--brand-cyan` at 30% or less, low and behind the purchase card, so it stays off the title. No waves, no WebGL, no gradient on text: those belong to Home.
 3. **What goes in it.** The title (`text-h1`, or `text-display` on `/sale`), one lead, the facts that help someone decide, and the cover or preview video. Secondary text uses `--navy-muted-foreground`, links `--link-inverse`.
 4. **What stays on white.** The card with the price and the pay button, forms, the curriculum, reviews and every long text. The purchase card may overlap the opening, but the card itself stays white.
 5. **One main action.** `brand` on black, `hero` or `default` on white, `inverseOutline` for the second action on black, `inverse` (white) for a link that leaves the buying path, such as the YouTube channel. When the white purchase card is in view with its blue button, the opening has no `brand` button beside it.
 6. **Headings stay Thai** in Anuphan. Montserrat is for the Home slogan only.
-7. **One shared component.** None exists yet. The first page that changes creates it in `src/components/layout/`, and the others use it instead of copying its classes.
+7. **One shared component.** `DarkOpeningGround` (`src/components/layout/`) draws the ground and the light. Put it in the page's grid behind the opening, give `<main>` `overflow-x-clip`, and put the text in an element with `data-theme="dark"`, so links, chips, borders and focus rings change with it. The page's `loading.tsx` opens the same way.
 
 ### Dark Panels on White Pages
-A white page may hold up to two dark panels, to show a bundle, proof or a way to get help (`bg-navy` with the card's radius, as on `/courses` and `/faq`). They use the same light and buttons as the dark opening. Two dark panels never touch, and a panel keeps light ground between itself and the footer, unless it runs the full width as the page's closing band.
+A white page may hold up to two dark panels, to show a bundle, proof or a way to get help (`bg-navy` with the card's radius, as on `/courses` and `/faq`). They use the same buttons as the dark opening, and one soft light in a corner. Two dark panels never touch, and a panel keeps light ground between itself and the footer, unless it runs the full width as the page's closing band.
 
 ### Before You Change a Page
 1. Find its group above and follow that row. If the page needs something the row does not allow, ask the owner and record the decision in an ADR first.
