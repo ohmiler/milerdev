@@ -5,7 +5,7 @@ import SessionProvider from "@/components/providers/SessionProvider";
 import ThemeSurface from "@/components/theme/ThemeSurface";
 import { Toaster } from "@/components/ui/sonner";
 
-import { buildSiteJsonLd, serializeJsonLd, SITE_URL } from "@/lib/content/seo";
+import { buildSiteJsonLd, DEFAULT_OG_IMAGE, serializeJsonLd, SITE_URL } from "@/lib/content/seo";
 import { parseBunnyHostname } from "@/lib/media/bunny-hosts";
 
 const BUNNY_CDN_ORIGIN = `https://${parseBunnyHostname(process.env.BUNNY_CDN_URL) ?? 'milerdev.b-cdn.net'}`;
@@ -56,18 +56,13 @@ export const metadata: Metadata = {
     siteName: 'MilerDev',
     title: 'คอร์สเขียนโปรแกรมออนไลน์ภาษาไทย | MilerDev',
     description: siteDescription,
-    images: [{
-      url: '/og-image.png',
-      width: 1200,
-      height: 630,
-      alt: 'MilerDev คอร์สเขียนโปรแกรมออนไลน์ภาษาไทย',
-    }],
+    images: [DEFAULT_OG_IMAGE],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'คอร์สเขียนโปรแกรมออนไลน์ภาษาไทย | MilerDev',
     description: siteDescription,
-    images: ['/og-image.png'],
+    images: [DEFAULT_OG_IMAGE.url],
   },
   robots: {
     index: true,

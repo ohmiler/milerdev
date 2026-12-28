@@ -19,11 +19,12 @@ export function getSiteUrl(rawUrl = process.env.NEXT_PUBLIC_APP_URL): string {
 
 export const SITE_URL = getSiteUrl();
 
+// Facebook and LINE keep a picture by its address, so a redrawn one needs a new file name to be seen.
 export const DEFAULT_OG_IMAGE = {
-  url: '/og-image.png',
+  url: '/images/brand/share-picture.jpg',
   width: 1200,
   height: 630,
-  alt: 'MilerDev คอร์สเขียนโปรแกรมออนไลน์ภาษาไทย',
+  alt: 'MilerDev เรียนรู้เทคโนโลยี สร้างซอฟต์แวร์ และต่อยอดสู่ธุรกิจในยุค AI',
 };
 
 export interface PublicMetadataOptions {

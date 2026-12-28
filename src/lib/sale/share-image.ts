@@ -411,7 +411,8 @@ export type ShareImageColors = {
   navyRaised: string;
   /** The running promotion's colour, readable on navy. */
   promoOnNavy: string;
-  linkOnNavy: string;
+  /** "DE>" in the wordmark. */
+  brandCyan: string;
 };
 
 /**
@@ -422,7 +423,7 @@ export const SHARE_IMAGE_THEME_COLORS: ShareImageColors = {
   navy: '#05070b',
   navyRaised: '#10161f',
   promoOnNavy: '#ffc24a',
-  linkOnNavy: '#38bdf8',
+  brandCyan: '#00abff',
 };
 
 /**
@@ -439,6 +440,6 @@ export function parseThemeColors(css: string): ShareImageColors {
     navy: first('navy'),
     navyRaised: first('navy-raised'),
     promoOnNavy: first('promo-inverse'),
-    linkOnNavy: first('link-inverse'),
+    brandCyan: first('brand-cyan'),
   };
 }

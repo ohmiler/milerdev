@@ -100,7 +100,7 @@ describe('share image font', () => {
 });
 
 describe('share image colours', () => {
-  it('takes the navy, promotion and link colours from the theme tokens in globals.css', async () => {
+  it('takes the navy, promotion and wordmark colours from the theme tokens in globals.css', async () => {
     const { readFileSync } = await import('node:fs');
     const colors = parseThemeColors(readFileSync('src/app/globals.css', 'utf8'));
 
@@ -109,7 +109,7 @@ describe('share image colours', () => {
       navy: '#05070b',
       navyRaised: '#10161f',
       promoOnNavy: '#ffc24a',
-      linkOnNavy: '#38bdf8',
+      brandCyan: '#00abff',
     });
   });
 
