@@ -123,7 +123,6 @@
   color: var(--hljs-keyword);
 }
 .tiptap pre .hljs-string,
-.tiptap pre .hljs-template-string,
 .tiptap pre .hljs-template-variable {
   color: var(--hljs-string);
 }
