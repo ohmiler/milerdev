@@ -34,6 +34,7 @@ Check what you changed before you open a PR: affected tests, lint and `tsc` for 
 - Never grant enrollment before verified payment or explicit admin intent.
 - Drizzle query builders (`drizzle-orm/d1` / SQLite). Avoid interactive `BEGIN`/`COMMIT` transactions and MySQL-only syntax (`FOR UPDATE`, `DATE_FORMAT`); prefer atomic `INSERT ... ON CONFLICT DO UPDATE` or `db.batch([...])`. Money is a decimal string in THB.
 - Log server errors with `logError(error, { action: '<area>.<name>_failed' })`.
+- Before you change how a page looks, read `docs/design/system.md`, starting with "Page Patterns", and follow the row for that page's group.
 - Thai copy stays UTF-8.
 - Migrations: edit `src/lib/db/schema.ts`, run `npm run db:generate`, review the SQL in `drizzle-d1/`, commit both in a PR of their own. Add before you remove (expand, then contract). Destructive changes need the owner's approval.
 
