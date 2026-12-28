@@ -37,12 +37,17 @@ The tokens keep the name `navy` from before ADR 0030; the value is the brand ban
 - `--link-inverse`: Accent links, icons, and highlights on dark surfaces (`#38bdf8`, `9.41:1`)
 - `--promo-inverse`: The running promotion's name in the promotion bar (`#ffc24a`, `12.54:1`)
 
+### Main Action on Black (ADR 0031)
+- `Button variant="brand"`: `--brand-cyan` (`#00abff`) with `--brand-ink` (`#00121f`), **7.47:1**. Only on dark surfaces; on white the main action stays `--primary`.
+
+### Moving Scenes (ADR 0031)
+- `MotionScene` (`src/components/home/scene/`) holds the light, waves and pause button of the Home hero and closing band. Its markup is finished without script, and it rests off screen, when paused and with reduced motion. Do not animate other sections.
+
 ### Brand Bars & Wordmark (ADR 0030)
 - `PublicNavigationBar` and `Footer` are `bg-navy` with `data-theme="dark"`, which re-binds the shared tokens for everything inside them. Portalled menus stay light.
 - `Wordmark` (`src/components/brand/Wordmark.tsx`) is the only brand mark in the app's own screens. Set its height; put it in ink on light surfaces and white on dark ones. The round PNG icon is for the favicon, certificates, emails and structured data.
 
 ### Home Accents
-- `--portrait` (`#cfe9ff`): the panel behind the founder's cut-out portrait
 - `--star` (`#f5a300`): the star beside a written rating; decorative, never text
 
 ### Ink & Semantic Status
@@ -66,7 +71,7 @@ Loaded via `next/font/google` in `src/app/layout.tsx` with three targeted font f
 - **Code & Identifiers (`--font-code` / `font-mono`):** `JetBrains Mono` (`400`, `500`, `preload: false`, loaded on demand)
 
 ### Type Scale Utilities (`@theme inline`)
-- `text-hero` (`--type-hero`: `clamp(2rem, 10.4vw, 3.25rem)`, from `48rem` `clamp(2.375rem, 5.35vw, 4.8125rem)`, line-height `1.22`) — Home hero `h1` only
+- `text-hero` (`--type-hero`: `clamp(2.5rem, 12.8vw, 3.75rem)`, from `48rem` `clamp(3.375rem, 7.36vw, 6.625rem)`, line-height `1.06`) — the Home slogan only, in Montserrat; Latin letters, never Thai
 - `text-display` (`--text-display`: `clamp(2.25rem, 1.35rem + 2.6vw, 3.5rem)`, line-height `1.22`) — Campaign landing hero
 - `text-h1` (`--text-h1`: `clamp(2.125rem, 1.55rem + 1.8vw, 3rem)`, line-height `1.22`, weight `font-semibold`) — Page titles
 - `text-section` (`--type-section`: `clamp(1.75rem, 1.15rem + 2.1vw, 3rem)`, line-height `1.3`, weight `font-bold`) — Home section headings via `SectionHeader` `size="section"` ([ADR 0028](../adr/0028-home-polish-drawn-covers-and-fewer-words.md))

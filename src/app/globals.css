@@ -67,9 +67,9 @@
      utilities. text-caption (13px) is the smallest text people read on non-admin pages.
      Headings grow with the viewport from a phone size to a desktop size, so they need no breakpoints.
      Thai stacks vowels and tone marks above and below the line, so no heading line height goes below 1.22. */
-  /* The Home hero title: two short lines that fill a phone's width (33px at 320, 41px at 390). From 768px,
-     where the photo stands beside it, it follows the column instead (41px at 768, 77px from 1440 up). */
-  --type-hero: clamp(2rem, 10.4vw, 3.25rem);
+  /* The Home slogan "Build / Beyond Code.", in Latin letters only (ADR 0031): it fills a phone's width (41px at
+     320, 50px at 390) and stands beside the portrait from 768px (54px there, 106px from 1440 up). */
+  --type-hero: clamp(2.5rem, 12.8vw, 3.75rem);
   /* A landing hero title such as /hostinger: stays strictly larger than --type-h1 across viewports. */
   --type-display: clamp(2.25rem, 1.35rem + 2.6vw, 3.5rem);
   --type-h1: clamp(2.125rem, 1.55rem + 1.8vw, 3rem);
@@ -80,6 +80,8 @@
   --type-lead: 1.125rem;
   --type-body: 1rem;
   --type-caption: 0.8125rem;
+  /* Latin only: the slogan has no marks above or below its line. Thai headings use --leading-display. */
+  --leading-slogan: 1.06;
   --leading-display: 1.22;
   --leading-heading: 1.3;
   --leading-thai: 1.75;
@@ -117,6 +119,8 @@
   --link: #005cc5;
   /* The brand cyan of the wordmark, the same on light and dark surfaces. */
   --brand-cyan: #00abff;
+  /* Ink on the brand cyan (7.47:1). */
+  --brand-ink: #00121f;
   /* Links and accent text on dark panels (9.41:1 on #05070b). */
   --link-inverse: #38bdf8;
   /* The brand banner's black (ADR 0030) for the navigation, footer, dark sections and course artwork base.
@@ -131,8 +135,6 @@
   --promo-inverse: #ffc24a;
   /* Rating stars beside a number that already says the rating; decorative, never text. */
   --star: #f5a300;
-  /* The pale blue behind the founder's cut-out portrait on Home (ADR 0028). */
-  --portrait: #cfe9ff;
   /* Topic hues for tags and categories: soft fill + dark text, each pair >= 4.5:1. */
   --hue-orange-bg: #fff1e3; --hue-orange-fg: #9a4a00;
   --hue-violet-bg: #efeaff; --hue-violet-fg: #5b3fd0;
@@ -162,7 +164,7 @@
 
 @media (min-width: 48rem) {
   :root {
-    --type-hero: clamp(2.375rem, 5.35vw, 4.8125rem);
+    --type-hero: clamp(3.375rem, 7.36vw, 6.625rem);
   }
 }
 
@@ -747,7 +749,7 @@
 
 @theme inline {
   --text-hero: var(--type-hero);
-  --text-hero--line-height: var(--leading-display);
+  --text-hero--line-height: var(--leading-slogan);
   --text-display: var(--type-display);
   --text-display--line-height: var(--leading-display);
   --text-h1: var(--type-h1);
@@ -792,6 +794,8 @@
   --color-link-inverse: var(--link-inverse);
   --color-discount: var(--discount);
   --color-discount-foreground: var(--discount-foreground);
+  --color-brand-cyan: var(--brand-cyan);
+  --color-brand-ink: var(--brand-ink);
   --color-navy: var(--navy);
   --color-navy-raised: var(--navy-raised);
   --color-navy-foreground: var(--navy-foreground);
@@ -799,7 +803,6 @@
   --color-navy-border: var(--navy-border);
   --color-promo-inverse: var(--promo-inverse);
   --color-star: var(--star);
-  --color-portrait: var(--portrait);
   --color-hue-orange-bg: var(--hue-orange-bg);
   --color-hue-orange-fg: var(--hue-orange-fg);
   --color-hue-violet-bg: var(--hue-violet-bg);

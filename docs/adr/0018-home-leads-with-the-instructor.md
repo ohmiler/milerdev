@@ -1,6 +1,6 @@
 # ADR 0018: Home leads with the instructor and shows courses second
 
-- Status: Accepted (the owner chose direction A on 2026-11-30)
+- Status: Accepted (the owner chose direction A on 2026-11-30). Amended on 2026-12-28 by [ADR 0031](0031-home-hero-moves.md): the hero moves
 - Date: 2026-11-30
 - Decision owners: MilerDev product and engineering
 - Scope: Public Home page only

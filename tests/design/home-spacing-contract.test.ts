@@ -23,15 +23,17 @@ describe('Home spacing foundation', () => {
     expect(containerRule).not.toMatch(/padding\s*:/);
   });
 
-  // ADR 0021: hero, partners, courses, lesson-preview (only with a free lesson), studio-proof,
-  // reviews (only with verified reviews), sponsor, faq (with the closing call to action).
+  // ADR 0021, 0031: hero, partners, courses, lesson-preview (only with a free lesson), studio-proof,
+  // reviews (only with verified reviews), sponsor, faq, closing.
   it('marks the approved Home sections for rendered spacing checks', () => {
     const home = readSource('src/app/page.tsx');
 
-    for (const section of ['hero', 'courses', 'faq']) {
+    for (const section of ['courses', 'faq']) {
       expect(home).toContain(`data-home-section="${section}"`);
     }
     for (const [path, section] of [
+      ['src/components/home/HomeHero.tsx', 'hero'],
+      ['src/components/home/HomeClosing.tsx', 'closing'],
       ['src/components/home/HomePartners.tsx', 'partners'],
       ['src/components/home/HomeLessonPreview.tsx', 'lesson-preview'],
       ['src/components/home/StudioProofSection.tsx', 'studio-proof'],
@@ -43,6 +45,8 @@ describe('Home spacing foundation', () => {
     expect(home).toContain('lessonPreview ? <HomeLessonPreview');
     expect(home).toContain('reviews.length > 0 ? <HomeReviews');
     expect(home).toContain('<HomeSponsor');
+    expect(home).toContain('<HomeHero>');
+    expect(home).toContain('<HomeClosing');
   });
 
   it('exposes the type scale as utilities instead of one-off sizes', () => {
@@ -53,7 +57,8 @@ describe('Home spacing foundation', () => {
       expect(theme).toContain(`--text-${step}: var(--type-${step});`);
       expect(globals).toMatch(new RegExp(`--type-${step}: [^;]+;`));
     }
-    // Thai stacks marks above and below the line: headings never get a line height under 1.22.
+    // Thai stacks marks above and below the line: headings never get a line height under 1.22. The Latin-only
+    // slogan has a token of its own.
     expect(globals).toContain('--leading-display: 1.22;');
     expect(readSource('src/components/layout/SectionHeader.tsx')).toContain('text-h2');
   });
@@ -65,12 +70,13 @@ describe('Home spacing foundation', () => {
       'src/components/home/StudioProofSection.tsx',
       'src/components/home/HomeReviews.tsx',
       'src/components/home/HomeSponsor.tsx',
+      'src/components/home/HomeClosing.tsx',
     ]) {
       const source = readSource(path);
       expect(source, path).toContain('<SectionHeader');
       expect(source, path).not.toMatch(/<h2\b/);
       expect(source, path).not.toMatch(/\btext-\[(?:clamp|\d)/);
     }
-    expect(readSource('src/app/page.tsx')).toContain('className="text-hero font-bold"');
+    expect(readSource('src/components/home/HomeHero.tsx')).toContain("'text-hero font-bold");
   });
 });

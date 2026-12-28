@@ -36,14 +36,13 @@ export const STUDIO_PHOTOS = [
   },
 ] as const;
 
-// Home (ADR 0028): the founder facing the camera, the way channel viewers know him, cut out of the studio
-// photo (`FOUNDER.photo`) to stand on a plain panel; the instructor section shows a workshop, a panel talk
-// and the studio. Each photo appears once on the page.
+// Home (ADR 0031): the founder with his laptop, cut out to stand in the hero's light, as on the brand banner; the
+// instructor section shows a workshop, a panel talk and the studio. Each photo appears once on the page.
 export const HOME_HERO_PHOTO = {
-  src: '/images/home/founder-cutout.webp',
-  alt: `จารย์โอม ${FOUNDER.name} ผู้สอนของ MilerDev`,
-  width: 1200,
-  height: 1432,
+  src: '/images/home/founder-laptop.webp',
+  alt: `จารย์โอม ${FOUNDER.name} ผู้สอนของ MilerDev ถือแล็ปท็อป`,
+  width: 842,
+  height: 1387,
 } as const;
 
 // The founder on stage, beside the instructor's story on a course page.

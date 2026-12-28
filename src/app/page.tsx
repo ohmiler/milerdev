@@ -11,18 +11,17 @@ export const metadata: Metadata = {
   },
 };
 
-import Image from 'next/image';
 import Link from 'next/link';
-import { PlayCircle } from 'lucide-react';
 import { and, avg, count, desc, eq, sql } from 'drizzle-orm';
 
 import { HOME_FAQ_ITEMS } from '@/app/faq/faq-data';
-import { YouTubeIcon } from '@/components/content/SocialIcons';
 import HomeBundleOffer from '@/components/home/HomeBundleOffer';
+import HomeClosing from '@/components/home/HomeClosing';
 import HomeContinueLearningSlot, { HomeContinueLearningProvider } from '@/components/home/HomeContinueLearningSlot';
 import HomeCourseCard from '@/components/home/HomeCourseCard';
 import HomeCourseRow from '@/components/home/HomeCourseRow';
 import HomeFAQ from '@/components/home/HomeFAQ';
+import HomeHero from '@/components/home/HomeHero';
 import HomeHeroActions, { HOME_HERO_ACTIONS_ID } from '@/components/home/HomeHeroActions';
 import HomeLessonPreview from '@/components/home/HomeLessonPreview';
 import HomePartners from '@/components/home/HomePartners';
@@ -41,7 +40,6 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from '@/components/ui/empty';
-import { HOME_HERO_PHOTO } from '@/lib/content/founder';
 import { db } from '@/lib/db';
 import { courses, courseTags, lessons, reviews, tags, users } from '@/lib/db/schema';
 import { deriveCourseDecisionFacts } from '@/lib/commerce/course-decision-facts';
@@ -62,17 +60,6 @@ import { cn } from '@/lib/utils';
 const PUBLISHED_COURSE_LIMIT = 24;
 // A card shows at most two of a course's own learning outcomes when Home has no sentence for it.
 const CARD_OUTCOMES = 2;
-
-function FinalCtaFreeLessonButton({ href }: { href: string }) {
-  return (
-    <Button asChild size="hero" variant="inverseOutline">
-      <Link href={href}>
-        <PlayCircle data-icon="inline-start" aria-hidden="true" />
-        ดูบทเรียนแรกฟรี
-      </Link>
-    </Button>
-  );
-}
 
 async function getPublishedCourses() {
   const lessonStatsSq = db
@@ -255,53 +242,14 @@ export default async function HomePage() {
 
       <MainContent className="overflow-x-clip bg-background text-foreground">
         <HomeContinueLearningProvider>
-        {/* ADR 0021, 0028: the founder facing the camera beside the offer on white, still, with the channel's numbers. */}
-        <section
-          data-home-section="hero"
-          className="bg-background text-foreground"
-          aria-labelledby="home-hero-title"
-        >
-          <div className="container grid items-center gap-4.5 pt-4 pb-9 md:grid-cols-[minmax(0,1fr)_40%] md:gap-8 md:pt-6 md:pb-13 xl:grid-cols-[minmax(0,1fr)_31.25rem] xl:gap-16 xl:pb-15">
-            {/* The cut-out stands on the panel's bottom edge: head and shoulders on a phone, to the waist beside the text. */}
-            <div className="relative h-59 overflow-hidden rounded-3xl bg-portrait md:order-last md:h-110 xl:h-145">
-              <Image
-                src={HOME_HERO_PHOTO.src}
-                alt={HOME_HERO_PHOTO.alt}
-                width={HOME_HERO_PHOTO.width}
-                height={HOME_HERO_PHOTO.height}
-                preload
-                fetchPriority="high"
-                sizes="(min-width: 1280px) 492px, (min-width: 768px) 374px, 290px"
-                className="absolute -bottom-31 left-1/2 h-auto w-72.5 max-w-none -translate-x-1/2 md:-bottom-6.5 md:w-93.5 xl:w-123"
-              />
-            </div>
-            <div className="flex min-w-0 flex-col items-start">
-              <p className="mb-1 flex items-center gap-2.5 font-medium text-muted-foreground md:mb-2.5">
-                <span className="text-destructive [&_svg]:size-5"><YouTubeIcon /></span>
-                จารย์โอม ช่อง YouTube MilerDev
-              </p>
-              {/* Each line is a phrase that never breaks mid-way: Thai has no spaces between words to wrap on.
-                  On the narrowest phones the first line keeps "เรียนเขียนโค้ด" intact and only wraps before "& AI". */}
-              <h1 id="home-hero-title" className="text-hero font-bold">
-                <span className="block md:whitespace-nowrap">
-                  <span className="whitespace-nowrap">เรียนเขียนโค้ด</span>{' '}
-                  <span className="whitespace-nowrap">&amp;&nbsp;AI</span>
-                </span>{' '}
-                <span className="block text-link">กับจารย์โอม</span>
-              </h1>
-              <p className="mt-2 max-w-xl text-lead text-pretty text-muted-foreground md:mt-4.5 xl:text-xl xl:leading-9">
-                คอร์สเรียนที่จะพาคุณเรียนรู้จากพื้นฐานทีละขั้น เข้าใจหลักการ จนถึงสามารถเอาไปต่อยอดใช้งานได้จริง
-              </p>
-
-              <HomeHeroActions
-                forVisitor={true}
-                freeLessonHref={featuredLessonHref}
-                onSale={promotion !== null}
-                rating={reviewSummary}
-              />
-            </div>
-          </div>
-        </section>
+        <HomeHero>
+          <HomeHeroActions
+            forVisitor={true}
+            freeLessonHref={featuredLessonHref}
+            onSale={promotion !== null}
+            rating={reviewSummary}
+          />
+        </HomeHero>
 
         <HomeContinueLearningSlot />
         </HomeContinueLearningProvider>
@@ -438,37 +386,17 @@ export default async function HomePage() {
           className="bg-muted py-16 sm:py-20 lg:py-24"
           aria-labelledby="home-faq-title"
         >
-          <div className="container grid items-start gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-14">
-            <div className="min-w-0">
-              <SectionHeader
-                id="home-faq-title"
-                size="section"
-                title="คำถามที่คนถามบ่อย"
-              />
-              <div className="mt-2 sm:mt-5"><HomeFAQ items={HOME_FAQ_ITEMS} /></div>
-            </div>
-
-            <div className="flex flex-col items-start gap-6.5 rounded-2xl bg-navy px-6 py-8 text-navy-foreground sm:rounded-3xl sm:px-11 sm:py-11 lg:sticky lg:top-24">
-              <SectionHeader
-                id="home-final-cta-title"
-                size="panel"
-                tone="inverse"
-                title="เริ่มจากบทแรกวันนี้"
-                description={bundleOffer
-                  ? `ดูบทเรียนฟรีก่อน แล้วค่อยเลือกคอร์สแรก หรือเรียนครบทั้งเส้นทางในราคา ${bundleOffer.decisionFacts.price.bundleFormatted}`
-                  : 'ดูบทเรียนฟรีก่อน แล้วค่อยเลือกคอร์สแรกที่ใช่'}
-              />
-              <div className="grid w-full gap-3">
-                <Button asChild size="hero" variant="hero">
-                  <Link href="/courses">{promotion ? 'ดูคอร์สลดราคา' : 'ดูคอร์สทั้งหมด'}</Link>
-                </Button>
-                {firstFreeLessonHref ? (
-                  <FinalCtaFreeLessonButton href={firstFreeLessonHref} />
-                ) : null}
-              </div>
-            </div>
+          <div className="container grid items-start gap-2 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
+            <SectionHeader id="home-faq-title" size="section" title="คำถามที่คนถามบ่อย" />
+            <div className="min-w-0"><HomeFAQ items={HOME_FAQ_ITEMS} /></div>
           </div>
         </section>
+
+        <HomeClosing
+          bundlePriceFormatted={bundleOffer?.decisionFacts.price.bundleFormatted ?? null}
+          freeLessonHref={firstFreeLessonHref}
+          onSale={promotion !== null}
+        />
       </MainContent>
 
       <Footer />
