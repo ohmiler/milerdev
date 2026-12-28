@@ -14,7 +14,10 @@ export default defineConfig({
     domains: ["milerdev.com", "www.milerdev.com"],
     workersDev: false,
     previewUrls: false,
-    placement: { mode: "smart" },
+    // Run where the visitor connects (Bangkok for most learners). "smart" sent every request to
+    // Tokyo, files under public/ and /_next/static/ included, and made each one about 1 s slower.
+    // Measure from Thailand before changing this (ADR 0026, Consequences).
+    placement: { mode: "off" },
     observability: { enabled: true },
     assets: {
       htmlHandling: "none",
