@@ -10,7 +10,6 @@ import { neverAnswers, waitMs } from '../fixtures/silent-server';
 const mocks = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), update: vi.fn(), member: true, status: undefined as 'loading' | 'authenticated' | 'unauthenticated' | 'error' | undefined }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }) }));
 vi.mock('@/lib/auth-client', () => ({ useSession: () => ({ data: mocks.member ? { user: { id: 'member-1' } } : null, status: mocks.status, update: mocks.update }) }));
-vi.mock('@/components/analytics/analytics-client', () => ({ trackClientAnalyticsEvent: vi.fn() }));
 const facts = (price = 2490) => deriveBundleDecisionFacts({ slug: 'full-stack', price, courses: [{ id: 'course-1', title: 'TypeScript', slug: 'typescript', orderIndex: 0, regularPrice: 3500, lessonCount: 1 }] }, { now: new Date() });
 const response = (body: unknown) => ({ ok: true, json: async () => body }) as Response;
 beforeEach(() => { vi.clearAllMocks(); mocks.member = true; mocks.status = undefined; window.localStorage.clear(); });

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-    getProcessedDocContent,
     highlightCodeBlocks,
     sanitizeRichContent,
 } from '@/lib/security/sanitize';
@@ -127,7 +126,7 @@ describe('rich content processing', () => {
         expect(rich).not.toContain('text-red-500');
         expect(rich).not.toContain('bg-black');
 
-        // Round-trip: admin saves TipTap HTML through sanitizeRichContent -> learner renders through prepareLessonContent & getProcessedDocContent
+        // Round-trip: admin saves TipTap HTML through sanitizeRichContent -> learner renders through prepareLessonContent
         const saved = sanitizeRichContent('<pre class="evil-pre"><code class="language-ts evil-code">function greet() { return 42; }</code></pre>');
         expect(saved).toContain('<pre><code class="language-ts">');
         expect(saved).not.toContain('evil-pre');
@@ -138,10 +137,5 @@ describe('rich content processing', () => {
         expect(renderedLesson).toContain('hljs-keyword');
         expect(renderedLesson).toContain('hljs-title function_');
         expect(renderedLesson).toContain('hljs-number');
-
-        const renderedDoc = getProcessedDocContent(saved);
-        expect(renderedDoc).toContain('<pre data-language="ts"><code>');
-        expect(renderedDoc).toContain('hljs-keyword');
-        expect(renderedDoc).toContain('hljs-title function_');
     });
 });

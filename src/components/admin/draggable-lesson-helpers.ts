@@ -67,15 +67,6 @@ export function filterLessons(lessons: Lesson[], search: string, filter: LessonF
   });
 }
 
-export function reorderLessonIds(lessons: Lesson[], activeId: string, overId: string) {
-  const oldIndex = lessons.findIndex((lesson) => lesson.id === activeId);
-  const newIndex = lessons.findIndex((lesson) => lesson.id === overId);
-  if (oldIndex < 0 || newIndex < 0 || oldIndex === newIndex) {
-    return lessons.map((lesson) => lesson.id);
-  }
-  return arrayMove(lessons, oldIndex, newIndex).map((lesson) => lesson.id);
-}
-
 /** Moves a lesson one slot up or down within its current section or unsectioned block. */
 export function moveLessonWithinBlock(
   structure: CourseStructure,

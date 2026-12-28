@@ -19,8 +19,6 @@ import {
     PUBLIC_NAVIGATION,
 } from '@/lib/navigation-model';
 
-export type NavigationIcon = LucideIcon;
-
 const publicIcons: Record<(typeof PUBLIC_NAVIGATION)[number]['key'], LucideIcon> = {
     courses: BookOpen,
     about: Info,

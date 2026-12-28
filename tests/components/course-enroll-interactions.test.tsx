@@ -9,7 +9,6 @@ import { neverAnswers, waitMs } from '../fixtures/silent-server';
 const mocks = vi.hoisted(() => ({ push: vi.fn(), member: true, sessionFailed: false, update: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock('@/lib/auth-client', () => ({ useSession: () => ({ data: mocks.member ? { user: { id: 'member-1' } } : null, status: mocks.sessionFailed ? 'error' : mocks.member ? 'authenticated' : 'unauthenticated', update: mocks.update }) }));
-vi.mock('@/components/analytics/analytics-client', () => ({ trackClientAnalyticsEvent: vi.fn() }));
 const response = (body: unknown, ok = true, status = ok ? 200 : 500) => ({ ok, status, json: async () => body }) as Response;
 beforeEach(() => { vi.clearAllMocks(); mocks.member = true; mocks.sessionFailed = false; window.localStorage.clear(); });
 const courseReview = { review: {

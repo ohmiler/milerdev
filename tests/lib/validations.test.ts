@@ -4,7 +4,6 @@ import {
     updateCourseSchema,
     updateUserSchema,
     createTagSchema,
-    createLessonSchema,
     parseStrictThbPrice,
     validateBody,
 } from '@/lib/validations/admin';
@@ -201,25 +200,6 @@ describe('Admin Validation Schemas', () => {
             if (result.success) {
                 expect(result.data.name).toBe('React');
             }
-        });
-    });
-
-    describe('createLessonSchema', () => {
-        it('should accept valid lesson', () => {
-            const result = createLessonSchema.safeParse({
-                title: 'Introduction to React',
-                content: 'Learn the basics',
-                isFreePreview: true,
-            });
-            expect(result.success).toBe(true);
-        });
-
-        it('should reject negative orderIndex', () => {
-            const result = createLessonSchema.safeParse({
-                title: 'Test',
-                orderIndex: -1,
-            });
-            expect(result.success).toBe(false);
         });
     });
 

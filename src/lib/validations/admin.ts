@@ -156,18 +156,6 @@ export const adminCourseLifecycleSchema = z.discriminatedUnion('action', [
     }).strict(),
 ]);
 
-// Lesson validation
-export const createLessonSchema = z.object({
-    title: z.string().min(1, 'กรุณาระบุชื่อบทเรียน').max(255),
-    content: z.string().max(100000).optional().nullable(),
-    videoUrl: z.string().max(2000).optional().nullable().or(z.literal('')),
-    videoDuration: z.union([z.string(), z.number()]).optional(),
-    orderIndex: z.number().int().min(0).optional(),
-    isFreePreview: z.boolean().optional(),
-});
-
-export const updateLessonSchema = createLessonSchema.partial();
-
 // Course structure validation
 const courseRowIdSchema = z.string().min(1).max(36);
 

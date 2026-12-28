@@ -203,12 +203,6 @@ function getCachedProcessedHtml(cacheKey: string, compute: () => string): string
     return value;
 }
 
-export function getProcessedDocContent(html: string): string {
-    return getCachedProcessedHtml(`doc:${html}`, () =>
-        sanitizeRichContent(highlightCodeBlocks(html))
-    );
-}
-
 export function getSanitizedRichContentCached(html: string): string {
     return getCachedProcessedHtml(`rich:${html}`, () => sanitizeRichContent(html));
 }

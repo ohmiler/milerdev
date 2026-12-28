@@ -8,7 +8,6 @@ vi.mock('@/lib/auth-client', () => ({ useSession: () => ({ data: null }) }));
 vi.mock('next/link', () => ({
   default: ({ children, href, ...rest }: { children: React.ReactNode; href: string }) => <a href={href} {...rest}>{children}</a>,
 }));
-vi.mock('@/components/analytics/LearningWorkspaceAnalytics', () => ({ default: () => null }));
 vi.mock('@/components/course/LearningCurriculum', () => ({ default: () => null }));
 vi.mock('@/components/course/LearningNavbar', () => ({
   default: ({

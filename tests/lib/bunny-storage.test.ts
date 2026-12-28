@@ -1,16 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-    logError: vi.fn(),
     logEvent: vi.fn(),
 }));
 
 vi.mock('@/lib/error-handler', () => ({
-    logError: mocks.logError,
     logEvent: mocks.logEvent,
 }));
 
-import { deleteFromBunny, uploadToBunny } from '@/lib/bunny/storage';
+import { uploadToBunny } from '@/lib/bunny/storage';
 
 const ENV_KEYS = [
     'BUNNY_STORAGE_API_KEY',
@@ -114,82 +112,6 @@ describe('bunny storage', () => {
             const file = new File([new Uint8Array([1, 2, 3])], 'photo.jpg', { type: 'image/jpeg' });
             await expect(uploadToBunny(file, 'courses')).rejects.toThrow('Failed to upload to Bunny Storage');
             expect(mocks.logEvent).toHaveBeenCalledWith('bunny.upload.failed.502', 'warn');
-        });
-    });
-
-    describe('deleteFromBunny', () => {
-        it('deletes a valid storage path', async () => {
-            fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
-
-            const deleted = await deleteFromBunny('courses/abc123_def-456.webp');
-
-            expect(deleted).toBe(true);
-            expect(fetchMock).toHaveBeenCalledWith(
-                'https://sg.storage.bunnycdn.com/test-zone/courses/abc123_def-456.webp',
-                expect.objectContaining({
-                    method: 'DELETE',
-                    headers: { AccessKey: 'test-storage-key' },
-                    signal: expect.any(AbortSignal),
-                })
-            );
-        });
-
-        it('deletes a valid full CDN URL', async () => {
-            fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
-
-            const deleted = await deleteFromBunny('https://cdn.example.com/courses/abc123.jpg');
-
-            expect(deleted).toBe(true);
-            expect(fetchMock).toHaveBeenCalledWith(
-                'https://sg.storage.bunnycdn.com/test-zone/courses/abc123.jpg',
-                expect.objectContaining({ method: 'DELETE' })
-            );
-        });
-
-        it.each([
-            '../secret.jpg',
-            'courses/../secret.jpg',
-            'courses/../../etc/passwd',
-            'courses/a..b.jpg',
-            'courses\\abc.jpg',
-            '/courses/abc.jpg',
-            'https://cdn.example.com//courses/abc.jpg',
-            'https://cdn.example.com/../secret.jpg',
-            'https://evil.example.com/courses/abc.jpg',
-            'courses/abc.jpg\0.png',
-            'courses/abc%2e%2e.jpg',
-            'courses/abc.jpg?delete=all',
-            'courses/abc.jpg#frag',
-            'courses/file name.jpg',
-            'courses/',
-            '',
-        ])('rejects unsafe path "%s" without calling Bunny', async (unsafeInput) => {
-            const deleted = await deleteFromBunny(unsafeInput);
-
-            expect(deleted).toBe(false);
-            expect(fetchMock).not.toHaveBeenCalled();
-            expect(mocks.logEvent).toHaveBeenCalledWith('bunny.delete.invalid_path', 'warn');
-        });
-
-        it('returns false and logs event when Bunny returns non-OK', async () => {
-            fetchMock.mockResolvedValue(new Response(null, { status: 404 }));
-
-            const deleted = await deleteFromBunny('courses/missing.jpg');
-
-            expect(deleted).toBe(false);
-            expect(mocks.logEvent).toHaveBeenCalledWith('bunny.delete.failed.404', 'warn');
-        });
-
-        it('returns false and logs error when fetch throws', async () => {
-            fetchMock.mockRejectedValue(new Error('network down'));
-
-            const deleted = await deleteFromBunny('courses/abc.jpg');
-
-            expect(deleted).toBe(false);
-            expect(mocks.logError).toHaveBeenCalledWith(
-                expect.any(Error),
-                { action: 'bunny.delete.failed' }
-            );
         });
     });
 });

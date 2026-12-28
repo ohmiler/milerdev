@@ -7,7 +7,7 @@ import { Info, X } from 'lucide-react';
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 
-export default function PaymentCancellationNotice({ actionHref }: { actionHref?: string } = {}) {
+export default function PaymentCancellationNotice() {
   const router = useRouter();
   const [dismissed, setDismissed] = useState(false);
 
@@ -30,12 +30,6 @@ export default function PaymentCancellationNotice({ actionHref }: { actionHref?:
         <AlertDescription>
           <p>
             คุณกลับมายังสินค้าที่เลือกหลังยกเลิกหน้าชำระเงิน สามารถทบทวนรายการและเลือกวิธีชำระเงินใหม่ได้
-            {actionHref ? (
-              <>
-                {' '}
-                <a className="font-medium underline underline-offset-4" href={actionHref}>ไปยังส่วนชำระเงิน</a>
-              </>
-            ) : null}
           </p>
           <p>
             การกลับมาหน้านี้ยังไม่ยืนยันผลการชำระเงิน หากมีการหักเงินแล้ว อย่าชำระซ้ำ{' '}

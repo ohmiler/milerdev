@@ -1,5 +1,5 @@
 // Demo catalog for local development: realistic Thai courses that exercise sections,
-// free previews, promotions, quizzes, reviews and a bundle. Local only.
+// free previews, promotions, reviews and a bundle. Local only.
 //
 // Lesson videos are public videos from the MilerDev YouTube channel (the channel linked in
 // the site footer), played through YouTube's own embed. Each one was checked on 2026-10-06
@@ -57,11 +57,6 @@ export const DEMO_VIDEOS = {
 } as const satisfies Record<string, DemoVideo>;
 
 export type DemoVideoKey = keyof typeof DEMO_VIDEOS;
-export type DemoQuizQuestion = {
-  prompt: string;
-  options: { text: string; isCorrect: boolean }[];
-  explanation?: string;
-};
 export type DemoLesson = {
   key: string;
   title: string;
@@ -71,7 +66,6 @@ export type DemoLesson = {
   points: string[];
   code?: { language: string; source: string };
   exercise?: string;
-  quiz?: DemoQuizQuestion[];
 };
 export type DemoSection = { title: string; lessons: DemoLesson[] };
 export type DemoReview = { name: string; rating: number; comment: string; daysAgo: number };
@@ -87,12 +81,6 @@ export type DemoCourse = {
   sections: DemoSection[];
   reviews: DemoReview[];
 };
-
-const single = (prompt: string, correct: string, wrong: string[], explanation?: string): DemoQuizQuestion => ({
-  prompt,
-  options: [{ text: correct, isCorrect: true }, ...wrong.map((text) => ({ text, isCorrect: false }))],
-  explanation,
-});
 
 export const DEMO_COURSES: DemoCourse[] = [
   {
@@ -143,10 +131,6 @@ export const DEMO_COURSES: DemoCourse[] = [
               language: 'html',
               source: '<header>\n  <h1>สวัสดี ฉันชื่อมิน</h1>\n</header>\n<main>\n  <p>ฉันกำลังเรียนสร้างเว็บ</p>\n  <img src="me.jpg" alt="รูปโปรไฟล์ของมิน">\n</main>',
             },
-            quiz: [
-              single('แท็กใดเหมาะกับหัวข้อหลักของหน้า', '<h1>', ['<p>', '<title>', '<header>'], 'title แสดงบนแท็บเบราว์เซอร์ ส่วนหัวข้อหลักในหน้าใช้ h1'),
-              single('ทำไมแท็ก img ต้องมี alt', 'เพื่ออธิบายภาพให้ผู้ใช้โปรแกรมอ่านหน้าจอและกรณีภาพโหลดไม่ขึ้น', ['เพื่อให้ภาพโหลดเร็วขึ้น', 'เพื่อกำหนดขนาดภาพ']),
-            ],
           },
           {
             key: 'l4',
@@ -186,10 +170,6 @@ export const DEMO_COURSES: DemoCourse[] = [
             intro: 'Flexbox ช่วยจัดเรียงกล่องในแนวนอนหรือแนวตั้ง และจัดกึ่งกลางได้ง่าย',
             points: ['ใส่ display: flex ที่กล่องแม่', 'justify-content จัดตามแกนหลัก align-items จัดตามแกนรอง', 'gap กำหนดระยะห่างระหว่างลูก'],
             code: { language: 'css', source: '.card-list {\n  display: flex;\n  gap: 16px;\n  justify-content: space-between;\n}' },
-            quiz: [
-              single('ต้องใส่ display: flex ที่ส่วนไหน', 'กล่องแม่ที่ครอบรายการ', ['ทุกกล่องลูก', 'แท็ก body เท่านั้น']),
-              single('ถ้าต้องการเว้นระยะระหว่างกล่องลูกเท่า ๆ กัน ควรใช้ property ใด', 'gap', ['padding', 'line-height'], 'gap กำหนดช่องว่างระหว่างลูกโดยไม่เพิ่มระยะที่ขอบนอก'),
-            ],
           },
           {
             key: 'l8',
@@ -257,10 +237,6 @@ export const DEMO_COURSES: DemoCourse[] = [
             intro: 'ตัวแปรคือกล่องเก็บค่า เลือก const เป็นค่าเริ่มต้น และใช้ let เมื่อค่าต้องเปลี่ยน',
             points: ['let และ const มี block scope ส่วน var ไม่มี', 'ใช้ === เปรียบเทียบเพื่อไม่ให้แปลงชนิดข้อมูลโดยไม่ตั้งใจ', 'Template literal ใช้ backtick และ ${} แทรกค่า'],
             code: { language: 'js', source: 'const name = "มิน";\nlet score = 80;\nscore += 5;\nconsole.log(`${name} ได้ ${score} คะแนน`);' },
-            quiz: [
-              single('ควรใช้อะไรประกาศตัวแปรที่ค่าไม่เปลี่ยน', 'const', ['let', 'var']),
-              single('ผลของ 5 === "5" คืออะไร', 'false', ['true', 'error'], '=== เทียบทั้งค่าและชนิดข้อมูล number กับ string จึงไม่เท่ากัน'),
-            ],
           },
         ],
       },
@@ -290,10 +266,6 @@ export const DEMO_COURSES: DemoCourse[] = [
             intro: 'map, filter, find และ reduce แทนการเขียน for loop เกือบทั้งหมด และอ่านง่ายกว่า',
             points: ['map แปลงทุกค่า filter เลือกบางค่า find หาค่าแรกที่ตรง', 'ลบค่าซ้ำด้วย [...new Set(array)]', 'method ส่วนใหญ่คืน Array ใหม่ ไม่แก้ของเดิม'],
             code: { language: 'js', source: 'const prices = [120, 450, 90, 450];\nconst discounted = prices.map((p) => p * 0.9);\nconst cheap = prices.filter((p) => p < 200);\nconst unique = [...new Set(prices)]; // [120, 450, 90]' },
-            quiz: [
-              single('ต้องการเฉพาะสินค้าที่ราคาต่ำกว่า 200 ควรใช้ method ใด', 'filter', ['map', 'forEach']),
-              single('[...new Set([1, 1, 2])] ได้ผลอะไร', '[1, 2]', ['[1, 1, 2]', '{1, 2}']),
-            ],
           },
         ],
       },
@@ -315,10 +287,6 @@ export const DEMO_COURSES: DemoCourse[] = [
             intro: 'งานที่ต้องรอ เช่นดึงข้อมูลจากเซิร์ฟเวอร์ ไม่ควรทำให้หน้าเว็บค้าง',
             points: ['Promise แทนผลลัพธ์ที่จะได้ในอนาคต', 'await ใช้ได้ในฟังก์ชัน async', 'ครอบด้วย try/catch เพื่อจัดการข้อผิดพลาด'],
             code: { language: 'js', source: 'async function loadUsers() {\n  try {\n    const response = await fetch("/api/users");\n    return await response.json();\n  } catch (error) {\n    console.error("โหลดข้อมูลไม่สำเร็จ", error);\n    return [];\n  }\n}' },
-            quiz: [
-              single('ใช้ await ได้ที่ไหน', 'ภายในฟังก์ชันที่ประกาศด้วย async (หรือระดับบนสุดของ module)', ['ทุกที่ในไฟล์ script ปกติ', 'เฉพาะใน callback ของ setTimeout']),
-              single('ถ้า Promise ถูก reject ระหว่าง await จะจัดการอย่างไร', 'ครอบด้วย try/catch', ['ใช้ if (error)', 'ไม่ต้องจัดการ เบราว์เซอร์จะลองใหม่ให้'], 'ข้อผิดพลาดจาก await จะถูกโยนออกมาเหมือน throw จึงจับได้ด้วย catch'),
-            ],
           },
         ],
       },
@@ -398,10 +366,6 @@ export const DEMO_COURSES: DemoCourse[] = [
             intro: 'State คือข้อมูลที่เปลี่ยนได้และทำให้ Component render ใหม่',
             points: ['เรียก setter แทนการแก้ค่าโดยตรง', 'ถ้าค่าใหม่ขึ้นกับค่าเดิม ให้ส่งฟังก์ชันเข้า setter', 'state ที่เป็น object หรือ array ต้องสร้างค่าใหม่ ไม่แก้ของเดิม'],
             code: { language: 'jsx', source: 'const [count, setCount] = useState(0);\n<button onClick={() => setCount((c) => c + 1)}>\n  กดแล้ว {count} ครั้ง\n</button>' },
-            quiz: [
-              single('วิธีที่ถูกต้องในการเพิ่มค่า state count คืออะไร', 'setCount((c) => c + 1)', ['count = count + 1', 'count++']),
-              single('เมื่อเรียก setter ของ state จะเกิดอะไรขึ้น', 'React นัด render Component นั้นใหม่ด้วยค่าใหม่', ['หน้าเว็บโหลดใหม่ทั้งหน้า', 'ไม่มีอะไรเกิดจนกว่าจะเรียก render เอง']),
-            ],
           },
           {
             key: 'l5',
@@ -410,9 +374,6 @@ export const DEMO_COURSES: DemoCourse[] = [
             intro: 'ดึงข้อมูลจาก API ด้วย useEffect พร้อมแสดงสถานะกำลังโหลดและข้อผิดพลาดให้ผู้ใช้เห็น',
             points: ['ใส่ dependency array ให้ครบทุกค่าที่ effect ใช้', 'คืนฟังก์ชัน cleanup เพื่อยกเลิกคำขอที่ค้าง', 'แสดงสถานะ loading, error และไม่มีข้อมูลให้ครบ'],
             code: { language: 'jsx', source: 'useEffect(() => {\n  const controller = new AbortController();\n  fetch(`/api/courses?q=${query}`, { signal: controller.signal })\n    .then((res) => res.json())\n    .then(setCourses)\n    .catch(() => setError("โหลดคอร์สไม่สำเร็จ"));\n  return () => controller.abort();\n}, [query]);' },
-            quiz: [
-              single('useEffect ที่ไม่มี dependency array จะทำงานเมื่อใด', 'หลังทุกครั้งที่ Component render', ['ครั้งเดียวตอน mount', 'เฉพาะตอน unmount'], 'ถ้าต้องการให้ทำงานครั้งเดียวให้ส่ง [] และถ้าขึ้นกับค่าใดให้ใส่ค่านั้นใน array'),
-            ],
           },
         ],
       },
@@ -501,10 +462,6 @@ export const DEMO_COURSES: DemoCourse[] = [
             intro: 'ทุกโฟลเดอร์ใน app ที่มีไฟล์ page.tsx จะกลายเป็นหน้าเว็บหนึ่งหน้า',
             points: ['layout.tsx ครอบหน้าลูกและคงอยู่ระหว่างเปลี่ยนหน้า', 'โฟลเดอร์ [slug] คือ dynamic route', 'loading.tsx และ error.tsx จัดการสถานะรอและผิดพลาด'],
             code: { language: 'text', source: 'app/\n  layout.tsx        -> โครงร่างทุกหน้า\n  page.tsx          -> /\n  courses/\n    page.tsx        -> /courses\n    [slug]/page.tsx -> /courses/react-basics' },
-            quiz: [
-              single('ไฟล์ใดทำให้ /courses กลายเป็นหน้าที่เปิดได้', 'app/courses/page.tsx', ['app/courses/index.html', 'pages/courses.json']),
-              single('โฟลเดอร์ชื่อ [slug] ใช้ทำอะไร', 'รับค่าส่วนหนึ่งของ URL เป็นพารามิเตอร์', ['ซ่อนหน้าจาก Google', 'เก็บไฟล์รูปภาพ']),
-            ],
           },
           {
             key: 'l4',
@@ -512,10 +469,6 @@ export const DEMO_COURSES: DemoCourse[] = [
             video: 'useClient',
             intro: 'ค่าเริ่มต้นคือ Server Component ใส่ "use client" เฉพาะส่วนที่ต้องโต้ตอบกับผู้ใช้',
             points: ['Server Component อ่านฐานข้อมูลได้โดยตรงและไม่ส่ง JavaScript ไปที่เบราว์เซอร์', 'Client Component ใช้ state, effect และ event handler ได้', 'ห้ามส่ง secret ไปยัง Client Component'],
-            quiz: [
-              single('Component ใดใช้ useState ได้', 'Component ที่มี "use client" ที่บรรทัดแรก', ['ทุก Component ใน app', 'เฉพาะ layout.tsx']),
-              single('ทำไมไม่ควรอ่าน API key ใน Client Component', 'เพราะโค้ดและค่าจะถูกส่งไปให้ผู้ใช้เปิดดูได้', ['เพราะจะทำให้ build ช้า', 'เพราะ TypeScript ไม่รองรับ'], 'ค่าที่ใช้ใน Client Component ไปอยู่ในไฟล์ JavaScript ที่ส่งไปเบราว์เซอร์'),
-            ],
           },
         ],
       },
@@ -586,10 +539,6 @@ export const DEMO_COURSES: DemoCourse[] = [
             intro: 'คำสั่งชุดนี้ใช้ทุกวัน จำให้ขึ้นใจ',
             points: ['git add เลือกไฟล์เข้าสู่ staging', 'git commit บันทึกสิ่งที่อยู่ใน staging', 'ข้อความ commit ควรบอกว่าเปลี่ยนอะไรและทำไม'],
             code: { language: 'bash', source: 'git init\ngit add index.html\ngit commit -m "Add profile page"\ngit remote add origin https://github.com/you/profile.git\ngit push -u origin main' },
-            quiz: [
-              single('คำสั่งใดนำไฟล์เข้าสู่ staging area', 'git add', ['git commit', 'git push']),
-              single('ข้อความ commit ที่ดีควรเป็นแบบใด', 'บอกว่าเปลี่ยนอะไรและทำไม เช่น "Fix login redirect after signup"', ['"update"', '"แก้นิดหน่อย"']),
-            ],
           },
           {
             key: 'l3',
@@ -617,9 +566,6 @@ export const DEMO_COURSES: DemoCourse[] = [
             title: 'Pull Request และการรีวิวโค้ด',
             intro: 'Pull Request คือการขอให้ทีมตรวจและรวมโค้ดของเราเข้า main',
             points: ['อธิบายว่าเปลี่ยนอะไร ทดสอบอย่างไร และมีความเสี่ยงอะไร', 'PR เล็ก ๆ รีวิวง่ายและเร็วกว่า', 'ตอบทุกคอมเมนต์ แม้แค่บอกว่าแก้แล้ว'],
-            quiz: [
-              single('ข้อใดทำให้ Pull Request รีวิวง่ายที่สุด', 'แยกเป็น PR เล็กที่มีจุดประสงค์เดียว', ['รวมทุกงานของสัปดาห์ไว้ใน PR เดียว', 'ไม่ต้องเขียนคำอธิบาย']),
-            ],
           },
           {
             key: 'l6',
@@ -682,9 +628,6 @@ export const DEMO_COURSES: DemoCourse[] = [
             video: 'agentBestPractices',
             intro: 'อ่านทุกบรรทัดที่จะ merge เหมือนรีวิวโค้ดของเพื่อนร่วมทีม',
             points: ['ตรวจว่าโค้ดทำตามที่ขอจริง ไม่ทำเกิน', 'ระวังฟังก์ชันหรือ library ที่ไม่มีอยู่จริง', 'รันโค้ดดูผลด้วยตัวเองทุกครั้ง'],
-            quiz: [
-              single('AI เสนอให้ import ฟังก์ชันจาก library ที่คุณไม่รู้จัก ควรทำอย่างไร', 'ตรวจในเอกสารทางการว่ามีอยู่จริงและใช้ถูกวิธี', ['เชื่อได้เลยเพราะ AI รู้มากกว่า', 'ลบ import ออกแล้วหวังว่าจะทำงาน']),
-            ],
           },
           {
             key: 'l4',
@@ -700,10 +643,6 @@ export const DEMO_COURSES: DemoCourse[] = [
             video: 'webSecurity',
             intro: 'โค้ดจาก AI อาจทำงานได้แต่ไม่ปลอดภัย ตรวจจุดเสี่ยงเหล่านี้ทุกครั้ง',
             points: ['ตรวจสิทธิ์ผู้ใช้ฝั่งเซิร์ฟเวอร์เสมอ ไม่เชื่อค่าจาก client', 'ห้ามใส่ secret ในโค้ดหรือส่งไปฝั่ง client', 'validate ข้อมูลทุกอย่างที่รับจากผู้ใช้'],
-            quiz: [
-              single('ปุ่ม "ลบผู้ใช้" ซ่อนไว้สำหรับแอดมินในหน้าเว็บแล้ว ต้องตรวจสิทธิ์ที่ API อีกหรือไม่', 'ต้องตรวจ เพราะใครก็เรียก API ตรงได้', ['ไม่ต้อง เพราะผู้ใช้ทั่วไปไม่เห็นปุ่ม']),
-              single('ข้อใดไม่ควรทำกับ API key ของบริการชำระเงิน', 'ใส่ไว้ในโค้ด React เพื่อเรียกใช้ง่าย', ['เก็บไว้ฝั่งเซิร์ฟเวอร์เท่านั้น', 'จำกัดสิทธิ์ของ key ให้น้อยที่สุดที่ใช้งานได้']),
-            ],
           },
         ],
       },
