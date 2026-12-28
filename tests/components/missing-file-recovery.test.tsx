@@ -7,6 +7,7 @@ import AppError from '@/app/error';
 import { isMissingPageFile } from '@/lib/runtime/missing-page-file';
 
 const CHUNK = `${window.location.origin}/_next/static/chunks/gone.js`;
+const FINE = `${window.location.origin}/_next/static/chunks/fine.js`;
 const missing = () => new TypeError(`Failed to fetch dynamically imported module: ${CHUNK}`);
 
 const reload = vi.fn();
@@ -24,7 +25,7 @@ beforeEach(() => {
   });
   vi.stubGlobal('fetch', fetchMock);
   vi.stubGlobal('location', { ...window.location, origin: window.location.origin, reload });
-  vi.stubGlobal('performance', { ...performance, now: () => 0, getEntriesByType: () => [{ name: `${window.location.origin}/_next/static/chunks/fine.js` }, { name: 'https://example.com/_next/static/other.js' }] });
+  vi.stubGlobal('performance', { ...performance, now: () => 0, getEntriesByType: () => [{ name: FINE }, { name: 'https://example.com/_next/static/other.js' }] });
 });
 
 afterEach(() => {
@@ -61,7 +62,7 @@ describe('a page whose files were replaced by a deploy', () => {
     // Files that are fine are not downloaded again, and other sites are never asked.
     const fetchedFresh = fetchMock.mock.calls.filter(([, init]) => init.cache === 'reload').map(([url]) => url);
     expect(fetchedFresh).toEqual([CHUNK]);
-    expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith('https://example.com'))).toBe(false);
+    expect(new Set(fetchMock.mock.calls.map(([url]) => url))).toEqual(new Set([CHUNK, FINE]));
   });
 
   it('shows the error screen instead of reloading again and again', async () => {
