@@ -3,6 +3,9 @@
 import './globals.css';
 import { useEffect } from 'react';
 
+import PageUpdating from '@/components/status/PageUpdating';
+import { useMissingFileRecovery } from '@/components/status/useMissingFileRecovery';
+
 export default function GlobalError({
   error,
   retry,
@@ -16,7 +19,7 @@ export default function GlobalError({
     console.error('Global application error:', error);
   }, [error]);
 
-  const handleRetry = () => {
+  const { recovering, retry: handleRetry } = useMissingFileRecovery(error, () => {
     if (retry) {
       retry();
       return;
@@ -26,7 +29,7 @@ export default function GlobalError({
       return;
     }
     window.location.reload();
-  };
+  });
 
   return (
     <html lang="th">
@@ -37,6 +40,7 @@ export default function GlobalError({
         data-theme="light"
         className="flex min-h-screen items-center justify-center bg-background p-6 text-foreground antialiased"
       >
+        {recovering ? <PageUpdating /> : (
         <main className="w-full max-w-lg rounded-2xl border border-border bg-card p-8 shadow-sm">
           <p className="mb-2 text-sm font-semibold tracking-wider uppercase text-muted-foreground">
             ERR · MilerDev
@@ -67,6 +71,7 @@ export default function GlobalError({
             </a>
           </div>
         </main>
+        )}
       </body>
     </html>
   );

@@ -32,3 +32,4 @@ MilerDev previously ran its Next.js App Router application on Railway alongside 
 - `milerdev.com` is served directly from Cloudflare Edge (`BKK`) with ~35 ms Worker startup time.
 - Rollback is instantaneous via Cloudflare Worker Versions (code-only; forward-only migrations remain applied). The overlap window in which Railway could take the traffic back has ended (ADR 0027).
 - Repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are required in GitHub Actions for automated production deploys. `PRODUCTION_DATABASE_URL` is no longer used (ADR 0027).
+- A deploy replaces every file under `/_next/static/` at once, and the asset server marks even a missing one as immutable for a year. A page that was open during a deploy can therefore ask for a script that is gone. The error screens recognise this, fetch the file again past the browser's cache and reload once (`src/lib/runtime/missing-page-file.ts`, 2026-12-28).

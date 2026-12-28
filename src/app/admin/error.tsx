@@ -4,6 +4,8 @@ import { useEffect } from 'react';
 import Link from 'next/link';
 import { RotateCcw } from 'lucide-react';
 import { AdminErrorState } from '@/components/admin/ui/AdminOperations';
+import PageUpdating from '@/components/status/PageUpdating';
+import { useMissingFileRecovery } from '@/components/status/useMissingFileRecovery';
 import { Button } from '@/components/ui/button';
 
 // Keeps a failing admin page inside the admin layout, so the sidebar stays usable.
@@ -20,7 +22,7 @@ export default function AdminError({
     console.error('Admin page error:', error);
   }, [error]);
 
-  const handleRetry = () => {
+  const { recovering, retry: handleRetry } = useMissingFileRecovery(error, () => {
     if (retry) {
       retry();
       return;
@@ -30,7 +32,9 @@ export default function AdminError({
       return;
     }
     window.location.reload();
-  };
+  });
+
+  if (recovering) return <PageUpdating />;
 
   return (
     <AdminErrorState

@@ -7,6 +7,8 @@ import { ArrowLeft, CircleAlert, RotateCcw } from 'lucide-react';
 import Wordmark from '@/components/brand/Wordmark';
 import MainContent from '@/components/layout/MainContent';
 import SkipToMainContent from '@/components/layout/SkipToMainContent';
+import PageUpdating from '@/components/status/PageUpdating';
+import { useMissingFileRecovery } from '@/components/status/useMissingFileRecovery';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -26,6 +28,10 @@ export default function LearnError({
   useEffect(() => {
     console.error('Learning workspace error:', error);
   }, [error]);
+
+  const { recovering, retry: handleRetry } = useMissingFileRecovery(error, retry);
+
+  if (recovering) return <PageUpdating />;
 
   return (
     <div className="min-h-screen bg-muted text-foreground" data-theme="light" data-surface="learning">
@@ -73,7 +79,7 @@ export default function LearnError({
             </Alert>
 
             <div className="flex flex-wrap gap-3">
-              <Button type="button" onClick={() => retry()}>
+              <Button type="button" onClick={handleRetry}>
                 <RotateCcw data-icon="inline-start" aria-hidden="true" />
                 ลองโหลดบทเรียนอีกครั้ง
               </Button>
