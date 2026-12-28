@@ -1,3 +1,4 @@
+import DarkOpeningGround from '@/components/layout/DarkOpeningGround';
 import MainContent from '@/components/layout/MainContent';
 import Footer from '@/components/layout/Footer';
 import Navbar from '@/components/layout/Navbar';
@@ -92,69 +93,66 @@ export function BundleDetailSkeleton({ label = 'กำลังโหลดช�
   return (
     <>
       <Navbar />
-      <MainContent className="min-h-screen bg-background text-foreground" aria-busy="true" aria-label={label}>
+      <MainContent className="min-h-screen overflow-x-clip bg-background text-foreground" aria-busy="true" aria-label={label}>
         <p className="sr-only" role="status" aria-live="polite">{label}</p>
-        <div aria-hidden="true">
-          <header className="border-b bg-background">
-            <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-              <Skeleton className="mb-8 h-4 w-52" />
-              <div className="flex flex-col gap-8">
-                <div>
-                  <Skeleton className="h-6 w-36 rounded-full" />
-                  <Skeleton className="mt-4 h-12 w-[34rem] max-w-full" />
-                  <Skeleton className="mt-4 h-6 w-[30rem] max-w-full" />
-                </div>
-                <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border/80 bg-border lg:grid-cols-4">
-                  {[1, 2, 3, 4].map((item) => (
-                    <div key={item} className="flex flex-col gap-2 bg-card px-4 py-4 sm:px-5">
-                      <Skeleton className="size-5 rounded-md" />
-                      <Skeleton className="h-6 w-24" />
-                      <Skeleton className="h-4 w-16" />
-                    </div>
-                  ))}
-                </div>
+        <div aria-hidden="true" className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-x-16">
+            <DarkOpeningGround className="col-span-full row-start-1" />
+            <header data-theme="dark" className="col-start-1 row-start-1 flex min-w-0 flex-col items-start gap-6 pt-6 pb-10 lg:py-12">
+              <Skeleton className="h-4 w-52" />
+              <div className="w-full">
+                <Skeleton className="h-6 w-36 rounded-full" />
+                <Skeleton className="mt-4 h-12 w-[34rem] max-w-full" />
+                <Skeleton className="mt-4 h-6 w-[30rem] max-w-full" />
               </div>
-            </div>
-          </header>
+              <div className="grid w-full grid-cols-2 gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
+                {[1, 2, 3, 4].map((item) => (
+                  <div key={item} className="flex flex-col gap-2 bg-navy-raised px-4 py-4 sm:px-5">
+                    <Skeleton className="size-5 rounded-md" />
+                    <Skeleton className="h-6 w-24" />
+                    <Skeleton className="h-4 w-16" />
+                  </div>
+                ))}
+              </div>
+            </header>
 
-          <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-            <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_23rem]">
-              <div className="min-w-0">
-                <div className="mb-7 grid gap-2">
-                  <Skeleton className="h-9 w-64 max-w-full" />
-                  <Skeleton className="h-5 w-80 max-w-full" />
-                </div>
-                <div className="grid gap-5">
-                  {[1, 2, 3].map((item) => (
-                    <Card key={item} className="gap-0 overflow-hidden py-0">
-                      <div className="grid sm:grid-cols-[12rem_minmax(0,1fr)]">
-                        <Skeleton className="aspect-[16/9] w-full rounded-none sm:aspect-auto sm:min-h-52" />
-                        <div className="flex flex-col">
-                          <CardHeader className="gap-2 pt-5">
-                            <div className="flex gap-2">
-                              <Skeleton className="h-6 w-24 rounded-full" />
-                              <Skeleton className="h-6 w-28 rounded-full" />
-                            </div>
-                            <Skeleton className="h-6 w-3/4" />
-                            <Skeleton className="h-4 w-full" />
-                          </CardHeader>
-                          <CardContent className="mt-3 flex gap-4">
-                            <Skeleton className="h-4 w-20" />
-                            <Skeleton className="h-4 w-24" />
-                          </CardContent>
-                          <CardFooter className="mt-5 justify-between border-t py-5">
-                            <Skeleton className="h-5 w-28" />
-                            <Skeleton className="h-5 w-24" />
-                          </CardFooter>
-                        </div>
+            <section className="col-start-1 row-start-2 min-w-0 py-12 lg:py-16">
+              <div className="mb-7 grid gap-2">
+                <Skeleton className="h-9 w-64 max-w-full" />
+                <Skeleton className="h-5 w-80 max-w-full" />
+              </div>
+              <div className="grid gap-5">
+                {[1, 2, 3].map((item) => (
+                  <Card key={item} className="gap-0 overflow-hidden py-0">
+                    <div className="grid sm:grid-cols-[12rem_minmax(0,1fr)]">
+                      <Skeleton className="aspect-[16/9] w-full rounded-none sm:aspect-auto sm:min-h-52" />
+                      <div className="flex flex-col">
+                        <CardHeader className="gap-2 pt-5">
+                          <div className="flex gap-2">
+                            <Skeleton className="h-6 w-24 rounded-full" />
+                            <Skeleton className="h-6 w-28 rounded-full" />
+                          </div>
+                          <Skeleton className="h-6 w-3/4" />
+                          <Skeleton className="h-4 w-full" />
+                        </CardHeader>
+                        <CardContent className="mt-3 flex gap-4">
+                          <Skeleton className="h-4 w-20" />
+                          <Skeleton className="h-4 w-24" />
+                        </CardContent>
+                        <CardFooter className="mt-5 justify-between border-t py-5">
+                          <Skeleton className="h-5 w-28" />
+                          <Skeleton className="h-5 w-24" />
+                        </CardFooter>
                       </div>
-                    </Card>
-                  ))}
-                </div>
+                    </div>
+                  </Card>
+                ))}
               </div>
+            </section>
 
-              <aside className="lg:sticky lg:top-24 lg:self-start">
-                <Card className="border-border/80">
+            <div className="pb-12 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:py-12">
+              <aside className="lg:sticky lg:top-24">
+                <Card className="border-border/80 shadow-[var(--academy-shadow-card)] lg:border-0 lg:ring-1 lg:ring-navy-border">
                   <CardHeader className="border-b border-border/60 pb-4">
                     <Skeleton className="h-7 w-36" />
                   </CardHeader>
@@ -179,7 +177,7 @@ export function BundleDetailSkeleton({ label = 'กำลังโหลดช�
                 </Card>
               </aside>
             </div>
-          </section>
+          </div>
         </div>
       </MainContent>
       <Footer />

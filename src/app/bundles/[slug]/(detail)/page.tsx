@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import DarkOpeningGround from '@/components/layout/DarkOpeningGround';
 import MainContent from '@/components/layout/MainContent';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -121,77 +122,71 @@ export default async function BundleDetailPage({ params }: Props) {
         courses={decisionFacts.courses.map((course) => ({ id: course.id, title: course.title, slug: course.slug }))}
         bundleFormatted={decisionFacts.price.bundleFormatted}
       >
-        <MainContent className="min-h-screen bg-background text-foreground">
+        <MainContent className="min-h-screen overflow-x-clip bg-background text-foreground">
           <Suspense fallback={null}>
             <BundlePageNotices />
           </Suspense>
-        <header className="border-b bg-background [background-image:radial-gradient(ellipse_at_80%_0%,color-mix(in_srgb,var(--color-accent-soft)_70%,transparent),transparent_55%)]">
-          <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-            <NavigationBreadcrumbs
-              className="mb-8"
-              items={[
-                { href: '/', label: 'หน้าแรก' },
-                { href: '/courses', label: 'คอร์สทั้งหมด' },
-                { label: bundle.title },
-              ]}
-            />
+          {/* The opening is black behind the title and facts; from lg the white purchase card crosses its lower
+              edge, as on the course page (docs/design/system.md, "Page Patterns"). */}
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-x-16">
+              <DarkOpeningGround className="col-span-full row-start-1" />
+              <header data-theme="dark" className="col-start-1 row-start-1 flex min-w-0 flex-col items-start gap-6 pt-6 pb-10 text-navy-foreground lg:py-12">
+                <NavigationBreadcrumbs
+                  items={[
+                    { href: '/', label: 'หน้าแรก' },
+                    { href: '/courses', label: 'คอร์สทั้งหมด' },
+                    { label: bundle.title },
+                  ]}
+                />
+                <div>
+                  <Badge variant="secondary" className="font-medium">
+                    ชุดคอร์ส · {decisionFacts.evidence.courseCount} คอร์ส
+                  </Badge>
+                  <h1 className="mt-4 max-w-3xl text-h1 font-semibold text-balance">{bundle.title}</h1>
+                  {bundle.description ? (
+                    <p className="mt-4 max-w-2xl text-lead text-pretty text-navy-muted-foreground">{bundle.description}</p>
+                  ) : null}
+                </div>
+                <BundleEvidenceSummary evidence={decisionFacts.evidence} />
+              </header>
 
-            <div className={'flex flex-col gap-8'}>
-              <div>
-                <Badge variant={'secondary'} className="font-medium">
-                  ชุดคอร์ส · {decisionFacts.evidence.courseCount} คอร์ส
-                </Badge>
-                <h1 className={'mt-4 max-w-4xl text-h1 font-semibold text-balance'}>
-                  {bundle.title}
-                </h1>
-                {bundle.description ? (
-                  <p className={'mt-4 max-w-3xl text-lead text-pretty text-muted-foreground'}>
-                    {bundle.description}
-                  </p>
-                ) : null}
+              <section aria-labelledby="bundle-path-title" className="col-start-1 row-start-2 min-w-0 py-12 lg:py-16">
+                <SectionHeader
+                  id="bundle-path-title"
+                  title="เส้นทางการเรียนในชุดนี้"
+                  description="เรียงตามลำดับที่วางไว้ เปิดดูรายละเอียดแต่ละคอร์สได้ก่อนตัดสินใจ"
+                  className="mb-7"
+                />
+
+                <ol className="grid gap-5">
+                  {decisionFacts.courses.map((course, index) => {
+                    const courseContent = courseContentById.get(course.id);
+                    return (
+                      <li key={course.id}>
+                        <BundleCourseRow
+                          course={course}
+                          description={courseContent?.courseDescription ?? null}
+                          thumbnailUrl={courseContent?.courseThumbnail ?? null}
+                          position={index + 1}
+                        />
+                      </li>
+                    );
+                  })}
+                </ol>
+              </section>
+
+              <div className="pb-12 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:py-12">
+                <BundlePurchasePanel
+                  bundleId={bundle.id}
+                  bundleSlug={bundle.slug}
+                  offer={offer}
+                  courseCount={decisionFacts.evidence.courseCount}
+                  totalLessons={decisionFacts.evidence.totalLessons}
+                />
               </div>
-
-              <BundleEvidenceSummary evidence={decisionFacts.evidence} />
             </div>
           </div>
-        </header>
-
-        <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-          <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_23rem]">
-            <div className="min-w-0">
-              <SectionHeader
-                id="bundle-path-title"
-                title="เส้นทางการเรียนในชุดนี้"
-                description="เรียงตามลำดับที่วางไว้ เปิดดูรายละเอียดแต่ละคอร์สได้ก่อนตัดสินใจ"
-                className="mb-7"
-              />
-
-              <ol className="grid gap-5">
-                {decisionFacts.courses.map((course, index) => {
-                  const courseContent = courseContentById.get(course.id);
-                  return (
-                    <li key={course.id}>
-                      <BundleCourseRow
-                        course={course}
-                        description={courseContent?.courseDescription ?? null}
-                        thumbnailUrl={courseContent?.courseThumbnail ?? null}
-                        position={index + 1}
-                      />
-                    </li>
-                  );
-                })}
-              </ol>
-            </div>
-
-            <BundlePurchasePanel
-              bundleId={bundle.id}
-              bundleSlug={bundle.slug}
-              offer={offer}
-              courseCount={decisionFacts.evidence.courseCount}
-              totalLessons={decisionFacts.evidence.totalLessons}
-            />
-          </div>
-        </section>
         </MainContent>
         <Footer />
         <BundlePurchaseBar offer={offer} />

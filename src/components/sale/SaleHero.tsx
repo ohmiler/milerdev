@@ -3,6 +3,7 @@ import { ArrowRight, Award, Clock, Infinity as InfinityIcon, Star } from 'lucide
 
 import CourseArtwork from '@/components/course/CourseArtwork';
 import CourseCoverImage from '@/components/course/CourseCoverImage';
+import DarkOpeningGround from '@/components/layout/DarkOpeningGround';
 import SaleCountdown from '@/components/sale/SaleCountdown';
 import { Button } from '@/components/ui/button';
 import { resolveCoverImage } from '@/lib/courses/cover-image';
@@ -13,8 +14,8 @@ import { cn } from '@/lib/utils';
 export type SaleCover = { slug: string; title: string; thumbnailUrl: string | null };
 
 /**
- * The sale's first screen on white (ADR 0023): the discount, the bundle line, the time left and the two ways
- * to buy, beside the bundle's covers on navy.
+ * The sale's first screen on black (ADR 0023; docs/design/system.md, "The Dark Opening"): the discount, the
+ * bundle line, the time left and the two ways to buy, beside the bundle's covers. The light sits behind the covers.
  */
 export default function SaleHero({
   name,
@@ -39,30 +40,31 @@ export default function SaleHero({
   const shownCovers = covers.slice(0, 4);
 
   return (
-    <section aria-labelledby="sale-title" className="border-b bg-background [background-image:radial-gradient(ellipse_at_80%_0%,color-mix(in_srgb,var(--color-accent-soft)_70%,transparent),transparent_55%)]">
-      <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 pt-8 pb-11 sm:px-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-14 lg:px-8 lg:pt-16 lg:pb-18">
-        <div className="flex flex-col items-start gap-6">
-          <p className="inline-flex items-center gap-2 rounded-full bg-discount px-4 py-1.5 font-heading text-sm font-semibold text-discount-foreground">
+    <section aria-labelledby="sale-title" className="mx-auto max-w-7xl px-4 text-navy-foreground sm:px-6 lg:px-8">
+      <div className="grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-x-14">
+        <DarkOpeningGround className="col-span-full row-span-2 row-start-1 lg:row-span-1 lg:row-start-1" />
+        <div data-theme="dark" className="col-start-1 row-start-1 flex min-w-0 flex-col items-start gap-6 pt-8 pb-10 lg:self-center lg:pt-16 lg:pb-18">
+          <p className="inline-flex items-center gap-2 rounded-full border border-navy-border bg-navy-foreground/10 px-4 py-1.5 font-heading text-sm font-semibold text-promo-inverse">
             <Clock className="size-4" aria-hidden="true" />
             {name}{endsAt ? ` · ถึง ${formatPromotionEnd(endsAt)}` : null}
           </p>
           <h1 id="sale-title" className="font-heading text-display font-bold text-balance">
-            {before}<span className="text-discount">{highlight}</span>{rest}
+            {before}<span className="text-promo-inverse">{highlight}</span>{rest}
             {bundleLine ? <span className="mt-2.5 block text-h2 font-semibold">{bundleLine}</span> : null}
           </h1>
-          <p className="max-w-xl text-lead leading-8 text-muted-foreground text-pretty">{lead}</p>
+          <p className="max-w-xl text-lead leading-8 text-navy-muted-foreground text-pretty">{lead}</p>
           {endsAt ? <SaleCountdown endsAt={endsAt} /> : null}
           <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap">
             {bundle ? (
-              <Button asChild size="hero" variant="hero">
+              <Button asChild size="hero" variant="brand">
                 <a href="#pack">ซื้อแพ็ก {bundle.courseCount} คอร์ส {bundle.priceFormatted}<ArrowRight data-icon="inline-end" aria-hidden="true" /></a>
               </Button>
             ) : null}
-            <Button asChild size="hero" variant="heroOutline">
+            <Button asChild size="hero" variant="inverseOutline">
               <a href="#courses">ดูคอร์สเดี่ยว{highlight ? `${highlight.startsWith('ลด') ? '' : 'ลด '}${highlight}` : 'ลดราคา'}</a>
             </Button>
           </div>
-          <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
+          <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-navy-muted-foreground">
             {rating ? (
               <li className="inline-flex items-center gap-2">
                 <span className="flex gap-0.5" aria-hidden="true">
@@ -71,7 +73,7 @@ export default function SaleHero({
                     return (
                       <Star
                         key={star}
-                        className={cn('size-4', filled ? 'fill-current text-warning' : 'text-muted-foreground/50')}
+                        className={cn('size-4', filled ? 'fill-current text-star' : 'text-muted-foreground/50')}
                         fill={filled ? 'currentColor' : 'none'}
                       />
                     );
@@ -86,9 +88,9 @@ export default function SaleHero({
         </div>
 
         {shownCovers.length > 0 ? (
-          <div className="relative rounded-2xl bg-navy p-4 text-navy-foreground shadow-[var(--academy-shadow-card)] [background-image:radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--color-accent)_18%,transparent),transparent_58%)] sm:p-6">
+          <div className="relative col-start-1 row-start-2 mb-11 rounded-2xl border border-navy-border bg-navy-raised p-4 sm:p-6 lg:col-start-2 lg:row-start-1 lg:mt-16 lg:mb-18 lg:self-center">
             {bundle?.savingsRegularFormatted ? (
-              <p className="absolute -top-4 right-6 rounded-full bg-discount px-4.5 py-2 font-heading font-bold text-discount-foreground shadow-lg">
+              <p className="absolute -top-4 right-6 rounded-full bg-promo-inverse px-4.5 py-2 font-heading font-bold text-navy shadow-lg">
                 ประหยัด {bundle.savingsRegularFormatted}
               </p>
             ) : null}
@@ -103,8 +105,8 @@ export default function SaleHero({
                   <li
                     key={course.slug}
                     className={leadBento
-                      ? 'relative col-span-2 aspect-[21/9] overflow-hidden rounded-xl bg-navy-raised ring-1 ring-navy-border'
-                      : 'relative aspect-video overflow-hidden rounded-xl bg-navy-raised ring-1 ring-navy-border'}
+                      ? 'relative col-span-2 aspect-[21/9] overflow-hidden rounded-xl bg-navy ring-1 ring-navy-border'
+                      : 'relative aspect-video overflow-hidden rounded-xl bg-navy ring-1 ring-navy-border'}
                   >
                     <CourseCoverImage
                       cover={cover}

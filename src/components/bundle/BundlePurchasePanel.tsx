@@ -32,10 +32,10 @@ export default function BundlePurchasePanel({
   return (
     <aside
       id={PANEL_ID}
-      className="scroll-mt-24 lg:sticky lg:top-24 lg:self-start"
+      className="scroll-mt-24 lg:sticky lg:top-24"
       aria-label={isComplete ? 'สถานะสิทธิ์เรียนชุดคอร์ส' : 'สรุปและการลงทะเบียนชุดคอร์ส'}
     >
-      <Card className="border-border/80 shadow-[var(--academy-shadow-card)]">
+      <Card className="border-border/80 shadow-[var(--academy-shadow-card)] lg:border-0 lg:ring-1 lg:ring-navy-border">
         <CardHeader className="border-b border-border/60 pb-4">
           <CardTitle className="text-xl font-semibold">
             {isComplete ? 'สิทธิ์เรียนชุดคอร์สนี้' : 'เริ่มเส้นทางนี้'}

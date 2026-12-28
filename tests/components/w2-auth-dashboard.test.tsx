@@ -485,7 +485,7 @@ describe('W2.3b Dashboard, Certificates, Payments, Shell, and Error/Loading ergo
     const bundleLoadingHtml = renderToStaticMarkup(<BundleLoading />);
     const certificateLoadingHtml = renderToStaticMarkup(<CertificateLoading />);
     expect(bundleLoadingHtml).toContain('กำลังโหลดชุดคอร์ส');
-    expect(bundleLoadingHtml).toContain('lg:grid-cols-[minmax(0,1fr)_23rem]');
+    expect(bundleLoadingHtml).toContain('lg:grid-cols-[minmax(0,1fr)_24rem]');
     expect(certificateLoadingHtml).toContain('กำลังตรวจสอบใบรับรอง');
     expect(certificateLoadingHtml).toContain('lg:grid-cols-[minmax(0,1fr)_22rem]');
   });
