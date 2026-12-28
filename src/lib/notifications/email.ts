@@ -60,13 +60,17 @@ function getAppUrl(): string {
     return process.env.NEXT_PUBLIC_APP_URL || 'https://milerdev.com';
 }
 
-function getLogoUrl(): string {
-    return process.env.SMTP_LOGO_URL || `${getAppUrl()}/milerdev-logo-transparent.png`;
+// The site's `Wordmark` as a picture, because mail apps drop SVG. Its ground is the header's own black, so the white
+// letters stay readable when a mail app recolours the header. Mails already sent keep pointing at this address.
+function getWordmarkUrl(): string {
+    return `${getAppUrl()}/images/brand/wordmark-on-black.png`;
 }
 
-// MilerDev Design System v2 tokens (ADR 0024)
+// MilerDev Design System v2 tokens (docs/design/system.md): mail apps have no CSS variables.
 const COLORS = {
-    navy: '#0b1526',
+    navy: '#05070b',
+    onNavy: '#ffffff',
+    onNavyMuted: '#cbd5e1',
     cyan: '#00abff',
     primary: '#0062cc',
     link: '#005cc5',
@@ -75,7 +79,6 @@ const COLORS = {
     border: '#e2e8f0',
     ink: '#0f172a',
     secondary: '#475569',
-    muted: '#64748b',
     successInk: '#047857',
     successBg: '#ecfdf5',
     dangerCta: '#be123c',
@@ -115,7 +118,7 @@ function statusPill(text: string, color: string = COLORS.successInk, bg: string 
 // =====================
 function emailLayout(content: string, preheader?: string): string {
     const appUrl = getAppUrl();
-    const logoUrl = getLogoUrl();
+    const wordmarkUrl = getWordmarkUrl();
     const preheaderBlock = preheader
         ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:${COLORS.canvas};">${escapeHtml(preheader)}${'&zwnj;&nbsp;'.repeat(24)}</div>`
         : '';
@@ -134,10 +137,9 @@ function emailLayout(content: string, preheader?: string): string {
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;">
           <!-- Header -->
           <tr>
-            <td style="background:${COLORS.navy};border-top:4px solid ${COLORS.cyan};border-radius:16px 16px 0 0;padding:28px 24px;text-align:center;">
-              <img src="${logoUrl}" alt="MilerDev" width="44" height="44" style="display:inline-block;border-radius:12px;background:#ffffff;padding:6px;vertical-align:middle;" />
-              <div style="color:#ffffff;font-size:20px;font-weight:700;letter-spacing:-0.01em;margin-top:12px;">MilerDev</div>
-              <div style="color:#94a3b8;font-size:12px;margin-top:4px;">คอร์สเขียนโปรแกรมออนไลน์ภาษาไทย</div>
+            <td bgcolor="${COLORS.navy}" style="background:${COLORS.navy};border-bottom:3px solid ${COLORS.cyan};border-radius:16px 16px 0 0;padding:30px 24px 24px;text-align:center;">
+              <img src="${wordmarkUrl}" alt="MilerDev" width="180" height="26" style="display:inline-block;border:0;color:${COLORS.onNavy};font-size:20px;font-weight:700;line-height:26px;vertical-align:middle;" />
+              <div style="color:${COLORS.onNavyMuted};font-size:13px;line-height:1.5;margin-top:12px;">คอร์สเขียนโปรแกรมออนไลน์ภาษาไทย</div>
             </td>
           </tr>
           <!-- Body -->
@@ -148,14 +150,14 @@ function emailLayout(content: string, preheader?: string): string {
           </tr>
           <!-- Footer -->
           <tr>
-            <td style="text-align:center;padding:24px 16px 8px;color:${COLORS.muted};font-size:12px;line-height:1.6;">
+            <td style="text-align:center;padding:24px 16px 8px;color:${COLORS.secondary};font-size:13px;line-height:1.6;">
               <p style="margin:0 0 6px;">&copy; ${new Date().getFullYear()} MilerDev. All rights reserved.</p>
               <p style="margin:0;">
                 <a href="${appUrl}" style="color:${COLORS.link};text-decoration:none;font-weight:500;">milerdev.com</a>
                 &nbsp;&middot;&nbsp;
                 <a href="${appUrl}/contact" style="color:${COLORS.link};text-decoration:none;font-weight:500;">ติดต่อเรา</a>
                 &nbsp;&middot;&nbsp;
-                <a href="mailto:${CONTACT_EMAIL}" style="color:${COLORS.muted};text-decoration:none;">${CONTACT_EMAIL}</a>
+                <a href="mailto:${CONTACT_EMAIL}" style="color:${COLORS.secondary};text-decoration:none;">${CONTACT_EMAIL}</a>
               </p>
             </td>
           </tr>
@@ -294,7 +296,7 @@ export async function sendContactNotification({
       ])}
       <div style="color:${COLORS.ink};font-size:15px;line-height:1.75;white-space:pre-wrap;margin:16px 0;padding:16px;background:${COLORS.canvas};border-radius:10px;border:1px solid ${COLORS.border};">${escapeHtml(message)}</div>
       <div style="border-top:1px solid ${COLORS.border};padding-top:14px;margin-top:20px;">
-        <p style="color:${COLORS.muted};font-size:12px;margin:0;">IP: ${escapeHtml(clientIP)} &middot; ${escapeHtml(timestamp)}</p>
+        <p style="color:${COLORS.secondary};font-size:13px;margin:0;">IP: ${escapeHtml(clientIP)} &middot; ${escapeHtml(timestamp)}</p>
       </div>
     `,
         `ข้อความใหม่จาก ${name}: ${subject}`,
@@ -379,7 +381,7 @@ export async function sendEnrollmentEmail({
       <p style="text-align:center;margin:0 0 20px;">
         ${secondaryLink('ดูคอร์สทั้งหมดในแดชบอร์ด', dashboardUrl)}
       </p>
-      <p style="color:${COLORS.muted};font-size:13px;line-height:1.65;margin:16px 0 0;border-top:1px solid ${COLORS.border};padding-top:16px;">
+      <p style="color:${COLORS.secondary};font-size:13px;line-height:1.65;margin:16px 0 0;border-top:1px solid ${COLORS.border};padding-top:16px;">
         ความคืบหน้าของทุกบทเรียนจะถูกบันทึกไว้ในบัญชีของคุณอัตโนมัติ
       </p>
     `,
@@ -517,7 +519,7 @@ export async function sendPaymentConfirmation({
       <p style="text-align:center;margin:0 0 20px;">
         ${secondaryLink('ไปยังคอร์สของฉัน', dashboardUrl)}
       </p>
-      <p style="color:${COLORS.muted};font-size:13px;line-height:1.65;margin:16px 0 0;border-top:1px solid ${COLORS.border};padding-top:16px;">
+      <p style="color:${COLORS.secondary};font-size:13px;line-height:1.65;margin:16px 0 0;border-top:1px solid ${COLORS.border};padding-top:16px;">
         อีเมลนี้เป็นหลักฐานยืนยันการชำระเงิน กรุณาเก็บไว้หรือแจ้งหมายเลขอ้างอิงหากต้องการติดต่อทีมงาน
       </p>
     `,
@@ -565,7 +567,7 @@ export async function sendCertificateEmail({
       <div style="text-align:center;margin:28px 0 16px;">
         ${button('ดูและดาวน์โหลดใบรับรอง', certUrl)}
       </div>
-      <p style="color:${COLORS.muted};font-size:13px;line-height:1.65;margin:16px 0 0;border-top:1px solid ${COLORS.border};padding-top:16px;">
+      <p style="color:${COLORS.secondary};font-size:13px;line-height:1.65;margin:16px 0 0;border-top:1px solid ${COLORS.border};padding-top:16px;">
         คุณสามารถดาวน์โหลดใบรับรองเป็นไฟล์ภาพความละเอียดสูง หรือแชร์ลิงก์เพื่อให้ผู้ว่าจ้างตรวจสอบความถูกต้องได้ทันที
       </p>
     `,
