@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og';
 
+import ShareWordmark from '@/components/brand/ShareWordmark';
 import { HOSTINGER_COUPON } from '@/lib/content/hostinger';
 import { getCachedOgImageResponse, loadGoogleFont, SHARE_IMAGE_THEME_COLORS, toStaticAssetDataUri } from '@/lib/sale/share-image';
 
@@ -27,7 +28,7 @@ export default async function Image() {
     async () => {
       // The renderer drops a tone mark stacked on an upper vowel (the ้ of ขึ้น), so these words have none.
       const lines = ['เปิดเว็บของคุณ', 'กับ Hostinger'];
-      const text = ['MilerDev', 'สปอนเซอร์', ...lines, 'โค้ด', HOSTINGER_COUPON.code, 'ใช้กับ 12 หรือ 24 เดือน', 'milerdev.com/hostinger'].join(' ');
+      const text = ['สปอนเซอร์', ...lines, 'โค้ด', HOSTINGER_COUPON.code, 'ใช้กับ 12 หรือ 24 เดือน', 'milerdev.com/hostinger'].join(' ');
       const [semibold, bold, photo] = await Promise.all([
         loadGoogleFont('Anuphan', 600, text),
         loadGoogleFont('Anuphan', 700, text),
@@ -40,12 +41,7 @@ export default async function Image() {
             <img src={photo} alt="" width={1200} height={630} style={{ position: 'absolute', top: 0, left: 0 }} />
             <div style={{ position: 'absolute', top: 0, left: 0, width: 1200, height: 630, display: 'flex', backgroundImage: SCRIM }} />
             <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: '100%', padding: '52px 0 48px 64px', width: 520 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 30, fontWeight: 700 }}>
-                <div style={{ width: 44, height: 44, borderRadius: 12, background: theme.navy, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={theme.linkOnNavy} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M9 10l2 2 4-4" /></svg>
-                </div>
-                MilerDev
-              </div>
+              <ShareWordmark height={36} color={ON_PHOTO} accent={theme.brandCyan} />
               <div style={{ display: 'flex', flexDirection: 'column' }}>
                 <div style={{ display: 'flex' }}>
                   <div style={{ display: 'flex', border: `2px solid ${MUTED_ON_PHOTO}`, borderRadius: 999, padding: '4px 20px', fontSize: 24, fontWeight: 600 }}>สปอนเซอร์</div>

@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og';
 
+import ShareWordmark from '@/components/brand/ShareWordmark';
 import { formatPromotionEnd } from '@/lib/courses/promotion-display';
 import { logError } from '@/lib/error-handler';
 import { readSale } from '@/lib/sale/read-sale';
@@ -36,7 +37,7 @@ export default async function Image() {
       const packLine = offer ? `${offer.title} · ${offer.courseCount} คอร์ส` : footer;
       const savings = offer?.savingsRegularFormatted ? `ประหยัด ${offer.savingsRegularFormatted}` : null;
       const regular = offer?.savingsRegularFormatted ? offer.separateRegularFormatted : null;
-      const text = ['MilerDev', tag, label, bundleLine ?? '', packLine, offer?.priceFormatted ?? '', savings ?? '', 'ราคาปกติ', regular ?? '', 'milerdev.com/sale'].join(' ');
+      const text = [tag, label, bundleLine ?? '', packLine, offer?.priceFormatted ?? '', savings ?? '', 'ราคาปกติ', regular ?? '', 'milerdev.com/sale'].join(' ');
 
       const [semibold, bold, covers] = await Promise.all([
         loadGoogleFont('Anuphan', 600, text),
@@ -52,12 +53,7 @@ export default async function Image() {
         (
           <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', background: theme.navy, color: ON_NAVY, fontFamily: 'Anuphan', padding: '52px 56px 48px 64px', gap: 48 }}>
             <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: '100%', flex: 1.05 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 30, fontWeight: 700 }}>
-                <div style={{ width: 44, height: 44, borderRadius: 12, background: theme.navyRaised, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={theme.linkOnNavy} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M9 10l2 2 4-4" /></svg>
-                </div>
-                MilerDev
-              </div>
+              <ShareWordmark height={36} color={ON_NAVY} accent={theme.brandCyan} />
               <div style={{ display: 'flex', flexDirection: 'column' }}>
                 <div style={{ display: 'flex' }}>
                   <div style={{ display: 'flex', background: theme.promoOnNavy, color: theme.navy, borderRadius: 999, padding: '6px 22px', fontSize: 26, fontWeight: 600 }}>{tag}</div>
