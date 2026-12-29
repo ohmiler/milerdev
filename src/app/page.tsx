@@ -3,7 +3,8 @@ import { PHASE_PRODUCTION_BUILD } from 'next/constants';
 import MainContent from '@/components/layout/MainContent';
 
 // Cache public Home HTML in Cloudflare KV ISR (revalidated on admin course/bundle/tag/review edits).
-export const revalidate = 3600;
+// ADR 0029: no longer than PromotionEndRefresh keeps asking for a new page once a sale ends.
+export const revalidate = 900;
 
 export const metadata: Metadata = {
   alternates: {
@@ -32,6 +33,7 @@ import Footer from '@/components/layout/Footer';
 import MobileActionBar from '@/components/layout/MobileActionBar';
 import Navbar from '@/components/layout/Navbar';
 import SectionHeader from '@/components/layout/SectionHeader';
+import PromotionEndRefresh from '@/components/promotion/PromotionEndRefresh';
 import { Button } from '@/components/ui/button';
 import {
   Empty,
@@ -49,7 +51,7 @@ import { getPublishedHomeFreePreviewLessons, selectHomeFreeLessonPreview } from 
 import { pickHomeBundle } from '@/lib/home/bundle-offer';
 import { describeHomeCatalog } from '@/lib/home/catalog-facts';
 import { getPublishedBundles } from '@/lib/bundles/published-bundles';
-import { formatPromotionEnd } from '@/lib/courses/promotion-display';
+import { earliestPromotionEnd, formatPromotionEnd } from '@/lib/courses/promotion-display';
 import { getSitePromotion } from '@/lib/courses/site-promotion';
 import { displayTopicName } from '@/lib/courses/topic-name';
 import { getHomeReviewCarousel, getHomeReviewSummary } from '@/lib/home/proof';
@@ -185,7 +187,7 @@ export default async function HomePage() {
     getPublishedCourses().catch((error) => {
       // Allow static prerender during `next build` when no runtime DB is attached,
       // but propagate runtime D1 failures so ISR serves the last good cached HTML
-      // instead of caching an empty storefront for 1 hour.
+      // instead of caching an empty storefront.
       if (isBuildPhase) return [];
       logError(error, { action: 'home.courses_load_failed' });
       throw error;
@@ -235,10 +237,12 @@ export default async function HomePage() {
   const promotionLine = promotion
     ? `${promotion.label}${promotion.endsAt ? ` ถึง ${formatPromotionEnd(promotion.endsAt)}` : ''}`
     : null;
+  const saleEndsAt = earliestPromotionEnd(publishedCourses.map((course) => course.decisionFacts.promotion.endsAt));
 
   return (
     <>
       <Navbar promotion={promotion} />
+      {saleEndsAt ? <PromotionEndRefresh endsAt={saleEndsAt} /> : null}
 
       <MainContent className="overflow-x-clip bg-background text-foreground">
         <HomeContinueLearningProvider>

@@ -1,6 +1,6 @@
 # ADR 0029: The sale page and the bundle pages are cached
 
-- Status: Accepted
+- Status: Accepted. Amended on 2026-12-30: Home, the catalog and the course pages follow it too (see the end)
 - Date: 2026-12-27
 - Decision owners: MilerDev owner and engineering
 - Scope: `/sale`, `/bundles/[slug]`, and how both learn what a signed-in member already owns
@@ -32,3 +32,13 @@ A page that a promotion links to has to open every time.
 - A signed-in member who owns the whole bundle sees its price for a moment before their access.
 - A bundle page changed directly in the database, not through the admin, is up to 15 minutes old.
 - Other pages that are drawn for every visit (sign-in, catalog, checkout, lessons, dashboard) keep the same exposure. This ADR does not raise the Worker's limit; the plan and its CPU limit are the owner's to check in the Cloudflare dashboard.
+
+## Amendment, 2026-12-30: every page that shows a sale price
+
+Home and the catalog's data were kept for 1 hour and a course page for 6 hours, and none of them noticed the end of a sale. After a sale a course page could go on offering the sale price for hours, while the order review asked for the regular one.
+
+Home, `/courses` and `/courses/[slug]` now do what decisions 1 and 4 say: they are kept for 15 minutes and carry `PromotionEndRefresh`. They watch the first end among the prices they show (`earliestPromotionEnd`), also when another course has a sale with no end. A new page that shows a sale price has to do both; `tests/integration/promotion-end-pages.mysql.ts` holds the three to it.
+
+A sale that starts is not announced to an open page. It shows up to 15 minutes late, or on the second visit to a page nobody opened for longer.
+
+The cost is more work for the Worker: a page that is visited all day is made up to 96 times instead of 4 (course page) or 24 (Home), and each time writes two KV entries. All of these pages visited around the clock would write about 1,400 entries a day; Workers Free allows 1,000, Workers Paid a million a month. Check the KV writes in the Cloudflare dashboard if pages stop refreshing.
