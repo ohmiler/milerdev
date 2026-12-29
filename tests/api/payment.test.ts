@@ -20,7 +20,7 @@ vi.mock('@/lib/commerce/stripe', () => ({
             },
         },
         webhooks: {
-            constructEvent: vi.fn(),
+            constructEventAsync: vi.fn(),
         },
     },
 }));
@@ -423,13 +423,13 @@ describe('POST /api/stripe/webhook', () => {
     }
 
     it('should return 400 for invalid signature', async () => {
-        (mockedStripe.webhooks.constructEvent as ReturnType<typeof vi.fn>).mockImplementation(() => { throw new Error('Invalid sig'); });
+        (mockedStripe.webhooks.constructEventAsync as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('Invalid sig'));
         const res = await callWebhook('invalid');
         expect(res.status).toBe(400);
     });
 
     it('should process checkout.session.completed and create enrollment', async () => {
-        (mockedStripe.webhooks.constructEvent as ReturnType<typeof vi.fn>).mockReturnValue({
+        (mockedStripe.webhooks.constructEventAsync as ReturnType<typeof vi.fn>).mockResolvedValue({
             id: 'evt_course_completed',
             type: 'checkout.session.completed',
             data: {
@@ -454,7 +454,7 @@ describe('POST /api/stripe/webhook', () => {
     });
 
     function completedSessionWithPayerDetails(customerDetails: { email: string; name: string }) {
-        (mockedStripe.webhooks.constructEvent as ReturnType<typeof vi.fn>).mockReturnValue({
+        (mockedStripe.webhooks.constructEventAsync as ReturnType<typeof vi.fn>).mockResolvedValue({
             id: 'evt_course_payer_details',
             type: 'checkout.session.completed',
             data: {
@@ -505,7 +505,7 @@ describe('POST /api/stripe/webhook', () => {
     });
 
     it('should skip duplicate enrollment on webhook retry', async () => {
-        (mockedStripe.webhooks.constructEvent as ReturnType<typeof vi.fn>).mockReturnValue({
+        (mockedStripe.webhooks.constructEventAsync as ReturnType<typeof vi.fn>).mockResolvedValue({
             id: 'evt_course_retry',
             type: 'checkout.session.completed',
             data: {
@@ -529,7 +529,7 @@ describe('POST /api/stripe/webhook', () => {
     });
 
     it('should not fulfill checkout session unless Stripe marks it paid', async () => {
-        (mockedStripe.webhooks.constructEvent as ReturnType<typeof vi.fn>).mockReturnValue({
+        (mockedStripe.webhooks.constructEventAsync as ReturnType<typeof vi.fn>).mockResolvedValue({
             id: 'evt_unpaid',
             type: 'checkout.session.completed',
             data: {
@@ -552,7 +552,7 @@ describe('POST /api/stripe/webhook', () => {
     });
 
     it('should never restore access from a refunded Stripe payment', async () => {
-        (mockedStripe.webhooks.constructEvent as ReturnType<typeof vi.fn>).mockReturnValue({
+        (mockedStripe.webhooks.constructEventAsync as ReturnType<typeof vi.fn>).mockResolvedValue({
             id: 'evt_refunded_replay',
             type: 'checkout.session.completed',
             data: {
@@ -584,7 +584,7 @@ describe('POST /api/stripe/webhook', () => {
     });
 
     it('should require exact target metadata before entering fulfillment', async () => {
-        (mockedStripe.webhooks.constructEvent as ReturnType<typeof vi.fn>).mockReturnValue({
+        (mockedStripe.webhooks.constructEventAsync as ReturnType<typeof vi.fn>).mockResolvedValue({
             id: 'evt_missing_target',
             type: 'checkout.session.completed',
             data: {
@@ -616,7 +616,7 @@ describe('POST /api/stripe/webhook', () => {
     });
 
     it('should reject a Stripe session bound to a different payment owner', async () => {
-        (mockedStripe.webhooks.constructEvent as ReturnType<typeof vi.fn>).mockReturnValue({
+        (mockedStripe.webhooks.constructEventAsync as ReturnType<typeof vi.fn>).mockResolvedValue({
             id: 'evt_owner_mismatch',
             type: 'checkout.session.completed',
             data: {
@@ -641,7 +641,7 @@ describe('POST /api/stripe/webhook', () => {
     });
 
     it('should reject a Stripe amount that does not match the immutable attempt', async () => {
-        (mockedStripe.webhooks.constructEvent as ReturnType<typeof vi.fn>).mockReturnValue({
+        (mockedStripe.webhooks.constructEventAsync as ReturnType<typeof vi.fn>).mockResolvedValue({
             id: 'evt_amount_mismatch',
             type: 'checkout.session.completed',
             data: {
@@ -666,7 +666,7 @@ describe('POST /api/stripe/webhook', () => {
     });
 
     it('should repair entitlement idempotently without rewriting an already completed payment', async () => {
-        (mockedStripe.webhooks.constructEvent as ReturnType<typeof vi.fn>).mockReturnValue({
+        (mockedStripe.webhooks.constructEventAsync as ReturnType<typeof vi.fn>).mockResolvedValue({
             id: 'evt_completed_repair',
             type: 'checkout.session.completed',
             data: {
@@ -691,7 +691,7 @@ describe('POST /api/stripe/webhook', () => {
     });
 
     it('should return 500 and not mark completed when fulfillment transaction fails', async () => {
-        (mockedStripe.webhooks.constructEvent as ReturnType<typeof vi.fn>).mockReturnValue({
+        (mockedStripe.webhooks.constructEventAsync as ReturnType<typeof vi.fn>).mockResolvedValue({
             id: 'evt_transaction_failure',
             type: 'checkout.session.completed',
             data: {
@@ -717,7 +717,7 @@ describe('POST /api/stripe/webhook', () => {
     });
 
     it('should skip duplicate Stripe events without fulfilling again', async () => {
-        (mockedStripe.webhooks.constructEvent as ReturnType<typeof vi.fn>).mockReturnValue({
+        (mockedStripe.webhooks.constructEventAsync as ReturnType<typeof vi.fn>).mockResolvedValue({
             id: 'evt_123',
             type: 'checkout.session.completed',
             data: {
@@ -742,7 +742,7 @@ describe('POST /api/stripe/webhook', () => {
     });
 
     it('should handle missing metadata gracefully', async () => {
-        (mockedStripe.webhooks.constructEvent as ReturnType<typeof vi.fn>).mockReturnValue({
+        (mockedStripe.webhooks.constructEventAsync as ReturnType<typeof vi.fn>).mockResolvedValue({
             type: 'checkout.session.completed',
             data: {
                 object: { metadata: {}, payment_intent: 'pi_test' },

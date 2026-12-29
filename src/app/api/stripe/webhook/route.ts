@@ -22,7 +22,9 @@ export async function POST(request: Request) {
 
   let event: Stripe.Event;
   try {
-    event = stripe.webhooks.constructEvent(
+    // Keep this async: on Workers the Stripe SDK can only check a signature with Web Crypto, and the
+    // synchronous constructEvent throws there for every event, valid or not.
+    event = await stripe.webhooks.constructEventAsync(
       body,
       signature ?? '',
       process.env.STRIPE_WEBHOOK_SECRET!,

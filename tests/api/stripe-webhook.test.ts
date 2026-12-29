@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  constructEvent: vi.fn(),
+  constructEventAsync: vi.fn(),
   fulfillStripeCheckoutSession: vi.fn(),
   expireStripeCheckoutSession: vi.fn(),
   handleStripeChargeRefunded: vi.fn(),
@@ -20,7 +20,7 @@ vi.mock('next/headers', () => ({
 vi.mock('@/lib/commerce/stripe', () => ({
   stripe: {
     webhooks: {
-      constructEvent: mocks.constructEvent,
+      constructEventAsync: mocks.constructEventAsync,
     },
   },
 }));
@@ -65,9 +65,7 @@ describe('POST /api/stripe/webhook — refund & dispute routing', () => {
   });
 
   it('returns 400 and logs signature_invalid when Stripe signature verification fails', async () => {
-    mocks.constructEvent.mockImplementation(() => {
-      throw new Error('Bad signature');
-    });
+    mocks.constructEventAsync.mockRejectedValue(new Error('Bad signature'));
 
     const res = await POST(makeWebhookRequest('tampered'));
 
@@ -88,7 +86,7 @@ describe('POST /api/stripe/webhook — refund & dispute routing', () => {
     [{ status: 'already_handled' }, 'stripe.webhook.refund.already_handled', undefined],
   ] as const)('handles charge.refunded outcome %o with 200 and expected logEvent', async (handlerResult, expectedEvent, expectedLevel) => {
     const charge = { id: 'ch_1', amount: 99_000, amount_refunded: 99_000, refunded: true, payment_intent: 'pi_1' };
-    mocks.constructEvent.mockReturnValue({
+    mocks.constructEventAsync.mockResolvedValue({
       id: 'evt_refund_1',
       type: 'charge.refunded',
       data: { object: charge },
@@ -112,7 +110,7 @@ describe('POST /api/stripe/webhook — refund & dispute routing', () => {
   });
 
   it('returns 500 and logs stripe.webhook.refund_failed when refund handler throws', async () => {
-    mocks.constructEvent.mockReturnValue({
+    mocks.constructEventAsync.mockResolvedValue({
       id: 'evt_refund_err',
       type: 'charge.refunded',
       data: { object: { id: 'ch_1', payment_intent: 'pi_1' } },
@@ -135,7 +133,7 @@ describe('POST /api/stripe/webhook — refund & dispute routing', () => {
     [{ status: 'already_handled' }, 'stripe.webhook.dispute.already_handled', undefined],
   ] as const)('handles charge.dispute.created outcome %o with 200 and expected logEvent', async (handlerResult, expectedEvent, expectedLevel) => {
     const dispute = { id: 'dp_1', payment_intent: 'pi_1' };
-    mocks.constructEvent.mockReturnValue({
+    mocks.constructEventAsync.mockResolvedValue({
       id: 'evt_dispute_1',
       type: 'charge.dispute.created',
       data: { object: dispute },
@@ -159,7 +157,7 @@ describe('POST /api/stripe/webhook — refund & dispute routing', () => {
   });
 
   it('returns 500 and logs stripe.webhook.dispute_failed when dispute handler throws', async () => {
-    mocks.constructEvent.mockReturnValue({
+    mocks.constructEventAsync.mockResolvedValue({
       id: 'evt_dispute_err',
       type: 'charge.dispute.created',
       data: { object: { id: 'dp_1', payment_intent: 'pi_1' } },
@@ -175,7 +173,7 @@ describe('POST /api/stripe/webhook — refund & dispute routing', () => {
   });
 
   it('returns 500 for out-of-order charge.refunded arriving before fulfillment so Stripe retries', async () => {
-    mocks.constructEvent.mockReturnValue({
+    mocks.constructEventAsync.mockResolvedValue({
       id: 'evt_refund_early',
       type: 'charge.refunded',
       data: { object: { id: 'ch_1', payment_intent: 'pi_1', metadata: { paymentId: 'pay-1' } } },
@@ -192,7 +190,7 @@ describe('POST /api/stripe/webhook — refund & dispute routing', () => {
   });
 
   it('returns 500 for out-of-order charge.dispute.created arriving before fulfillment so Stripe retries', async () => {
-    mocks.constructEvent.mockReturnValue({
+    mocks.constructEventAsync.mockResolvedValue({
       id: 'evt_dispute_early',
       type: 'charge.dispute.created',
       data: { object: { id: 'dp_1', payment_intent: 'pi_1', metadata: { paymentId: 'pay-1' } } },
@@ -210,7 +208,7 @@ describe('POST /api/stripe/webhook — refund & dispute routing', () => {
 
   it('marks expired checkout sessions as failed via expireStripeCheckoutSession', async () => {
     const expiredSession = { id: 'cs_exp_1', metadata: { paymentId: 'pay-1' } };
-    mocks.constructEvent.mockReturnValue({
+    mocks.constructEventAsync.mockResolvedValue({
       id: 'evt_expired_1',
       type: 'checkout.session.expired',
       data: { object: expiredSession },
@@ -228,7 +226,7 @@ describe('POST /api/stripe/webhook — refund & dispute routing', () => {
   });
 
   it('returns 200 without invoking handlers for unrelated Stripe events', async () => {
-    mocks.constructEvent.mockReturnValue({
+    mocks.constructEventAsync.mockResolvedValue({
       id: 'evt_other',
       type: 'payment_intent.created',
       data: { object: {} },
