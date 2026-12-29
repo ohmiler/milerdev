@@ -601,7 +601,6 @@ export const certificatesRelations = relations(certificates, ({ one }) => ({
 // =====================
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
-export type Course = typeof courses.$inferSelect;
 export type NewCourse = typeof courses.$inferInsert;
 export type NewLesson = typeof lessons.$inferInsert;
 export type NewCourseSection = typeof courseSections.$inferInsert;
