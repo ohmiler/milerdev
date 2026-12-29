@@ -33,11 +33,20 @@ export function summarizeSitePromotion(facts: readonly CourseDecisionFacts[]): S
     : `คอร์สลดราคา สูงสุด ${maxDiscountPercent}%`;
 
   const ends = discounted.map((course) => course.promotion.endsAt);
-  const endsAt = ends.every((end): end is string => end !== null)
-    ? ends.reduce((earliest, end) => (Date.parse(end) < Date.parse(earliest) ? end : earliest))
-    : null;
+  const endsAt = ends.includes(null) ? null : earliestPromotionEnd(ends);
 
   return { label, maxDiscountPercent, endsAt };
+}
+
+/**
+ * The first of these end dates, or null when none of the promotions has one. For a page that has to notice when
+ * any price it shows ends; the summary above is null as soon as one promotion has no end.
+ */
+export function earliestPromotionEnd(ends: ReadonlyArray<string | null | undefined>): string | null {
+  return ends.reduce<string | null>(
+    (earliest, end) => (end && (earliest === null || Date.parse(end) < Date.parse(earliest)) ? end : earliest),
+    null,
+  );
 }
 
 /** "31 ธ.ค." in Thai time, the short form for bars and cards. */

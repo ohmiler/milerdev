@@ -7,6 +7,7 @@ import type { Metadata } from 'next';
 import Navbar from '@/components/layout/Navbar';
 import { getSitePromotion } from '@/lib/courses/site-promotion';
 import Footer from '@/components/layout/Footer';
+import PromotionEndRefresh from '@/components/promotion/PromotionEndRefresh';
 import { getPublishedBundles, type PublishedBundle } from '@/lib/bundles/published-bundles';
 import { COURSE_CATALOG_CACHE_TAG } from '@/lib/courses/revalidate';
 import BundleCard from '@/components/bundle/BundleCard';
@@ -38,7 +39,7 @@ import {
 } from '@/lib/courses/catalog-query';
 import { effectiveCoursePriceSql, escapeSqlLike } from '@/lib/courses/catalog-sql';
 import { buildCourseCatalogJsonLd, DEFAULT_OG_IMAGE, serializeJsonLd } from '@/lib/content/seo';
-import { formatPromotionEnd, type SitePromotion } from '@/lib/courses/promotion-display';
+import { earliestPromotionEnd, formatPromotionEnd, type SitePromotion } from '@/lib/courses/promotion-display';
 import { displayTopicName } from '@/lib/courses/topic-name';
 import { pickHomeBundle } from '@/lib/home/bundle-offer';
 import { describePathStep, HOME_LEARNING_PATH_SLUGS, planHomeCourses } from '@/lib/home/course-plan';
@@ -48,7 +49,8 @@ import { and, asc, avg, count, desc, eq, or, sql } from 'drizzle-orm';
 const CARD_OUTCOMES = 2;
 const DEFAULT_CATALOG_LIMIT = 12;
 // Revalidated on demand via COURSE_CATALOG_CACHE_TAG on admin course/bundle/tag/review edits.
-const DEFAULT_CATALOG_REVALIDATE_SECONDS = 3600;
+// ADR 0029: no longer than PromotionEndRefresh keeps asking for new prices once a sale ends.
+const DEFAULT_CATALOG_REVALIDATE_SECONDS = 900;
 
 type Props = {
   searchParams?: Promise<CourseCatalogQueryInput>;
@@ -605,6 +607,10 @@ export default async function CoursesPage({ searchParams }: Props) {
   const promotionLine = promotion
     ? `${promotion.label}${promotion.endsAt ? ` ถึง ${formatPromotionEnd(promotion.endsAt)}` : ''}`
     : null;
+  const saleEndsAt = earliestPromotionEnd([
+    promotion?.endsAt,
+    ...courseList.map((course) => course.decisionFacts.promotion.endsAt),
+  ]);
   const lead = [
     `คอร์สเขียนโค้ดภาษาไทย ${catalogTopics.publishedCount} คอร์ส`,
     promotionLine,
@@ -627,6 +633,7 @@ export default async function CoursesPage({ searchParams }: Props) {
         />
       ) : null}
       <Navbar promotion={promotion} />
+      {saleEndsAt ? <PromotionEndRefresh endsAt={saleEndsAt} /> : null}
       <MainContent className="bg-background">
         <section className="border-b bg-background" aria-labelledby="courses-catalog-title">
           <div className="container flex flex-col gap-4 py-6 sm:gap-5 sm:py-8 lg:py-10">

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { deriveCourseDecisionFacts, type CourseDecisionSource } from '@/lib/commerce/course-decision-facts';
-import { describeTimeLeft, formatPromotionEnd, summarizeSitePromotion } from '@/lib/courses/promotion-display';
+import { describeTimeLeft, earliestPromotionEnd, formatPromotionEnd, summarizeSitePromotion } from '@/lib/courses/promotion-display';
 
 const NOW = new Date('2026-12-01T10:00:00.000Z');
 // 31 Dec 2026 23:59 in Bangkok.
@@ -61,6 +61,14 @@ describe('site promotion summary', () => {
 });
 
 describe('promotion end and time left', () => {
+  it('finds the first end among promotions, also when some have none', () => {
+    const early = '2026-12-15T16:59:00.000Z';
+
+    expect(earliestPromotionEnd([null, END.toISOString(), undefined, early])).toBe(early);
+    expect(earliestPromotionEnd([null, undefined])).toBeNull();
+    expect(earliestPromotionEnd([])).toBeNull();
+  });
+
   it('prints the end date in Thai time, so 23:59 on the 31st is not the 1st', () => {
     expect(formatPromotionEnd(END.toISOString())).toBe('31 ธ.ค.');
   });

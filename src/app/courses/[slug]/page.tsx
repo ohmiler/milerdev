@@ -10,6 +10,8 @@ import type { Metadata } from 'next';
 import { BookOpen, CirclePlay, Clock, Star } from 'lucide-react';
 import Navbar from '@/components/layout/Navbar';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import PromotionEndRefresh from '@/components/promotion/PromotionEndRefresh';
+import { earliestPromotionEnd } from '@/lib/courses/promotion-display';
 import { getSitePromotion } from '@/lib/courses/site-promotion';
 import NavigationBreadcrumbs from '@/components/layout/NavigationBreadcrumbs';
 import Footer from '@/components/layout/Footer';
@@ -80,7 +82,8 @@ function buildCourseLead(summary: string | null, description: string | null): st
 }
 
 // Revalidated on demand via revalidateCoursePages on admin course/lesson/review edits.
-export const revalidate = 21600;
+// ADR 0029: no longer than PromotionEndRefresh keeps asking for a new page once a sale ends.
+export const revalidate = 900;
 
 // Enable on-demand ISR for course pages without querying MySQL during CI/container builds.
 export async function generateStaticParams() {
@@ -247,6 +250,7 @@ export default async function CourseDetailPage({ params }: Props) {
       : null,
   }, { now });
   const displayPrice = decisionFacts.price.effective;
+  const saleEndsAt = earliestPromotionEnd([decisionFacts.promotion.endsAt, promotion?.endsAt]);
   const courseReady = decisionFacts.readiness === 'ready';
   const instructorName = decisionFacts.evidence.instructorName;
   const verifiedReview = decisionFacts.evidence.verifiedReview;
@@ -365,6 +369,7 @@ export default async function CourseDetailPage({ params }: Props) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(courseJsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbJsonLd) }} />
       <Navbar promotion={promotion} />
+      {saleEndsAt ? <PromotionEndRefresh endsAt={saleEndsAt} /> : null}
 
       <CourseDetailProvider>
           <MainContent className="min-h-screen overflow-x-clip bg-background text-foreground">
