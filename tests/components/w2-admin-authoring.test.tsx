@@ -139,7 +139,6 @@ describe('W2.4b Course Edit dirty state, safer save, publish warning, and promo 
 
   it('evaluates promo pricing so discounts are never negative', () => {
     expect(evaluatePromoPricing('1000', '1200')).toEqual({
-      hasPromoInput: true,
       hasValidPromo: false,
       discountPercent: 0,
       error: 'ราคาโปรโมชั่นต้องน้อยกว่าราคาหลัก',
@@ -147,7 +146,6 @@ describe('W2.4b Course Edit dirty state, safer save, publish warning, and promo 
     expect(evaluatePromoPricing('1000', '1000').hasValidPromo).toBe(false);
     expect(evaluatePromoPricing('0', '500').hasValidPromo).toBe(false);
     expect(evaluatePromoPricing('1000', '750')).toEqual({
-      hasPromoInput: true,
       hasValidPromo: true,
       discountPercent: 25,
       error: null,

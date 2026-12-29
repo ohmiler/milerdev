@@ -1,10 +1,10 @@
 import 'server-only';
 
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import type { ActivePayment } from '@/lib/db/projections';
-import { bundleCourses, payments } from '@/lib/db/schema';
-import { grantedCourseIds, hasOtherRecordedGrant } from '@/lib/commerce/payment-grants';
+import { bundleCourses } from '@/lib/db/schema';
+import { grantedCourseIds } from '@/lib/commerce/payment-grants';
 
 type DatabaseExecutor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -71,55 +71,4 @@ export async function collectPaymentCourseIds(
   }
 
   return courseIdsToCheck;
-}
-
-/**
- * Returns true if the learner still holds another completed payment covering `courseId`
- * (direct purchase, legacy pre-grant bundle membership, or recorded `payment_course_grants`).
- */
-export async function hasOtherCompletedEntitlement(
-  tx: DatabaseExecutor,
-  {
-    userId,
-    courseId,
-    excludingPaymentId,
-  }: {
-    userId: string;
-    courseId: string;
-    excludingPaymentId: string;
-  },
-): Promise<boolean> {
-  // Check 1: another completed direct course payment
-  const [directPayment] = await tx
-    .select({ count: sql<number>`count(*)` })
-    .from(payments)
-    .where(and(
-      eq(payments.userId, userId),
-      eq(payments.courseId, courseId),
-      eq(payments.status, 'completed'),
-      ne(payments.id, excludingPaymentId),
-    ));
-  if (Number(directPayment?.count ?? 0) > 0) return true;
-
-  // Check 2: another legacy completed bundle payment (without recorded grants) whose
-  // current bundle membership includes this course.
-  const [bundlePayment] = await tx
-    .select({ count: sql<number>`count(*)` })
-    .from(payments)
-    .innerJoin(bundleCourses, eq(payments.bundleId, bundleCourses.bundleId))
-    .where(and(
-      eq(payments.userId, userId),
-      eq(bundleCourses.courseId, courseId),
-      eq(payments.status, 'completed'),
-      ne(payments.id, excludingPaymentId),
-      sql`NOT EXISTS (SELECT 1 FROM payment_course_grants pcg WHERE pcg.payment_id = ${payments.id})`,
-    ));
-  if (Number(bundlePayment?.count ?? 0) > 0) return true;
-
-  // Check 3: another completed payment recorded as granting this course
-  return hasOtherRecordedGrant(tx, {
-    userId,
-    courseId,
-    excludingPaymentId,
-  });
 }

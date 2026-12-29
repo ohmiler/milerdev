@@ -12,7 +12,6 @@ import DraggableLessonList, {
   formatLessonDuration,
   getLessonHealth,
   parseLessonDuration,
-  reorderLessonIds,
   type Lesson,
   type LessonSection,
 } from '@/components/admin/DraggableLessonList';
@@ -66,7 +65,7 @@ function sentBody(fetchMock: ReturnType<typeof stubFetch>) {
 }
 
 describe('DraggableLessonList', () => {
-  it('derives duration, health, filters, and drag ordering', () => {
+  it('derives duration, health and filters', () => {
     expect(formatLessonDuration(630)).toBe('10:30');
     expect(parseLessonDuration('10:30')).toBe(630);
     expect(parseLessonDuration('1.5')).toBe(90);
@@ -74,10 +73,6 @@ describe('DraggableLessonList', () => {
     expect(getLessonHealth(lessons[1])).toEqual({ label: 'ขาดวิดีโอ', tone: 'warning' });
     expect(filterLessons(lessons, 'พร้อม', 'all')).toEqual([lessons[0]]);
     expect(filterLessons(lessons, '', 'no-video')).toEqual([lessons[1]]);
-    expect(reorderLessonIds(lessons, 'lesson-1', 'lesson-2')).toEqual([
-      'lesson-2',
-      'lesson-1',
-    ]);
   });
 
   it('filters with pressed buttons and disables drag handles while filtering', async () => {

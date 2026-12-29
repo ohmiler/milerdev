@@ -148,7 +148,7 @@ export function buildDemoRows(now: Date): DemoRows {
         comment: review.comment,
         displayName: review.name,
         // Public pages list only reviews with isVerified, which also shows a learner badge.
-        // That is acceptable only because target.ts keeps this data on a local database.
+        // That is acceptable only because this data only goes into a local database.
         isVerified: true,
         isHidden: false,
         createdAt: daysAgo(review.daysAgo),

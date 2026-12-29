@@ -6,7 +6,6 @@ const mocks = vi.hoisted(() => ({
   dbTransaction: vi.fn(),
   isDuplicateKeyError: vi.fn(),
   grantedCourseIds: vi.fn(),
-  hasOtherRecordedGrant: vi.fn(),
 }));
 
 vi.mock('@/lib/db', () => ({
@@ -20,7 +19,6 @@ vi.mock('@/lib/db/safe-insert', () => ({
 }));
 vi.mock('@/lib/commerce/payment-grants', () => ({
   grantedCourseIds: mocks.grantedCourseIds,
-  hasOtherRecordedGrant: mocks.hasOtherRecordedGrant,
 }));
 
 import {
@@ -244,7 +242,6 @@ describe('handleStripeChargeRefunded', () => {
     vi.clearAllMocks();
     mocks.isDuplicateKeyError.mockReturnValue(false);
     mocks.grantedCourseIds.mockResolvedValue([]);
-    mocks.hasOtherRecordedGrant.mockResolvedValue(false);
   });
 
   it('ignores partial refunds without querying or opening a transaction', async () => {
@@ -440,7 +437,6 @@ describe('handleStripeChargeDisputeCreated', () => {
     vi.clearAllMocks();
     mocks.isDuplicateKeyError.mockReturnValue(false);
     mocks.grantedCourseIds.mockResolvedValue([]);
-    mocks.hasOtherRecordedGrant.mockResolvedValue(false);
   });
 
   it('returns ignored_no_payment_intent when dispute has no payment_intent', async () => {

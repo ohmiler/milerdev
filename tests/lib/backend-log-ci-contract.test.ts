@@ -98,7 +98,6 @@ function sourceFiles(dir: string): string[] {
 
 const LIB_FILES_EXCLUDED_FROM_LOG_CONTRACT = [
     '/src/lib/error-handler.ts',
-    '/src/lib/memory-diagnostics.ts',
     '/src/lib/db/migrate.ts',
 ];
 

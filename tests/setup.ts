@@ -10,7 +10,6 @@ if (typeof document !== 'undefined') {
 }
 
 // Mock environment variables
-process.env.DATABASE_URL = 'mysql://test:test@localhost:3306/test';
 process.env.AUTH_SECRET = 'test-secret';
 process.env.NEXTAUTH_URL = 'http://localhost:3000';
 

@@ -3,7 +3,6 @@ import {
   courses,
   payments,
   type Certificate,
-  type Course,
   type Payment,
 } from '@/lib/db/schema';
 
@@ -66,8 +65,6 @@ export const activePaymentColumns = {
   lastRetryAt: payments.lastRetryAt,
   createdAt: payments.createdAt,
 } as const;
-
-export type ActiveCourse = Course;
 
 export type ActiveCertificate = Certificate;
 

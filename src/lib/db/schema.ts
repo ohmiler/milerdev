@@ -227,8 +227,6 @@ export const lessonsRelations = relations(lessons, ({ one, many }) => ({
 // =====================
 // Kept in a separate 1:1 table so public and learner queries on `lessons` never read or
 // accidentally expose instructor scripts, cues, or recording markers.
-export type LessonProductionStatus = 'outline' | 'scripted' | 'recorded' | 'edited' | 'published';
-
 export type TeachingScriptStep = {
     id: string;
     title: string;
@@ -603,21 +601,11 @@ export const certificatesRelations = relations(certificates, ({ one }) => ({
 // =====================
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
-export type Course = typeof courses.$inferSelect;
 export type NewCourse = typeof courses.$inferInsert;
 export type NewLesson = typeof lessons.$inferInsert;
-export type LessonTeachingGuide = typeof lessonTeachingGuides.$inferSelect;
-export type NewLessonTeachingGuide = typeof lessonTeachingGuides.$inferInsert;
 export type NewCourseSection = typeof courseSections.$inferInsert;
 export type Payment = typeof payments.$inferSelect;
 export type NewReview = typeof reviews.$inferInsert;
 export type Certificate = typeof certificates.$inferSelect;
 export type NewBundle = typeof bundles.$inferInsert;
 export type NewBundleCourse = typeof bundleCourses.$inferInsert;
-export type RateLimitBucket = typeof rateLimitBuckets.$inferSelect;
-export type RevokedSession = typeof revokedSessions.$inferSelect;
-export type NewRevokedSession = typeof revokedSessions.$inferInsert;
-export type AuthSession = typeof authSessions.$inferSelect;
-export type NewAuthSession = typeof authSessions.$inferInsert;
-export type AuthVerification = typeof authVerifications.$inferSelect;
-export type NewAuthVerification = typeof authVerifications.$inferInsert;

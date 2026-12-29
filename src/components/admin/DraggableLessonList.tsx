@@ -75,7 +75,6 @@ export {
   moveLessonWithinBlock,
   parseLessonDuration,
   readOutlineStructure,
-  reorderLessonIds,
   type CourseOutline,
   type Lesson,
   type LessonFilter,

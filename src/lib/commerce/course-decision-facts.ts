@@ -1,5 +1,3 @@
-export type CourseActorState = 'visitor' | 'member' | 'buyer' | 'learner';
-
 type LinkedCourseActionDescriptor = {
   kind: 'view-details' | 'review-payment' | 'continue-learning';
   label: string;
@@ -11,10 +9,6 @@ type CourseAcquisitionActionDescriptor = {
   label: string;
   href: null;
 };
-
-export type CourseActionDescriptor =
-  | LinkedCourseActionDescriptor
-  | CourseAcquisitionActionDescriptor;
 
 export type VerifiedCourseReviewSummary = {
   average: number | string;

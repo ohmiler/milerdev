@@ -10,7 +10,6 @@ vi.mock('next/link', () => ({
     <a href={href}>{children}</a>
   ),
 }));
-vi.mock('@/components/analytics/LearningWorkspaceAnalytics', () => ({ default: () => null }));
 vi.mock('@/components/course/LearningCurriculum', () => ({ default: () => null }));
 vi.mock('@/components/course/LearningNavbar', () => ({ default: () => null }));
 vi.mock('@/components/ui/Toast', () => ({ showToast: vi.fn() }));

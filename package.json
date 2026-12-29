@@ -14,22 +14,15 @@
     "check": "npm run check:admin-text && npm run lint && npx tsc --noEmit",
     "test": "vitest",
     "test:coverage": "vitest run --coverage",
-    "test:e2e": "playwright test",
     "test:e2e:required": "playwright test --config=playwright.required.config.ts",
     "test:e2e:local": "tsx scripts/run-local-required-e2e.ts",
-    "test:e2e:ui": "playwright test --ui",
     "check:admin-text": "node scripts/check-admin-mojibake.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/lib/db/migrate.ts",
     "db:fixtures:e2e": "tsx scripts/create-e2e-fixtures.ts",
-    "db:studio": "drizzle-kit studio",
     "db:seed": "tsx scripts/seed.ts",
     "db:seed:demo": "tsx scripts/seed-demo-courses.ts",
     "db:local-admin": "tsx scripts/local-admin.ts",
-    "docker:up": "docker compose up -d",
-    "docker:down": "docker compose down",
-    "docker:logs": "docker compose logs mysql",
-    "docker:mysql": "docker exec -it milerdev-mysql mysql -uroot -proot milerdev",
     "start:app": "next start",
     "test:e2e:production": "playwright test --config=playwright.production.config.ts",
     "dev:vinext": "vite dev --port 3001",
@@ -58,7 +51,6 @@
     "html-to-image": "^1.11.13",
     "lowlight": "^3.3.0",
     "lucide-react": "^1.82.0",
-    "mysql2": "^3.24.6",
     "next": "16.4.6",
     "nodemailer": "10.6.1",
     "qrcode": "^1.5.4",
@@ -106,9 +98,6 @@
     "cf": "1.0.0-rc.9",
     "vite-css-modules": "^1.16.1",
     "postcss": "^8.5.23"
-  },
-  "overrides": {
-    "@babel/plugin-transform-runtime": "^7.29.0"
   },
   "type": "module"
 }

@@ -18,7 +18,6 @@ vi.mock('@/lib/auth-client', () => ({
     update: vi.fn(),
   }),
 }));
-vi.mock('@/components/analytics/analytics-client', () => ({ trackClientAnalyticsEvent: vi.fn() }));
 
 const course = (id: string, title: string, orderIndex: number) => ({ id, title, slug: id, orderIndex, regularPrice: 2000, lessonCount: 3 });
 const factsAt = (price: number) => deriveBundleDecisionFacts(

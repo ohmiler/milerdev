@@ -531,7 +531,7 @@ export default async function CourseDetailPage({ params }: Props) {
                         <AccordionItem value="course-description">
                         <AccordionTrigger className="min-h-11 px-6 py-4 text-sm font-semibold hover:no-underline">อ่านคำอธิบายคอร์สฉบับเต็ม</AccordionTrigger>
                         <AccordionContent className="px-6 pb-5">
-                          <div className="rich-content text-sm leading-8 [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg [&_p]:leading-8 [&_li]:leading-8" dangerouslySetInnerHTML={{ __html: getSanitizedRichContentCached(course.description) }} />
+                          <div className="rich-content text-sm leading-8 [&_h2]:text-xl [&_h3]:text-lg [&_p]:leading-8 [&_li]:leading-8" dangerouslySetInnerHTML={{ __html: getSanitizedRichContentCached(course.description) }} />
                         </AccordionContent>
                         </AccordionItem>
                       </Accordion>
@@ -540,7 +540,7 @@ export default async function CourseDetailPage({ params }: Props) {
                 ) : (
                   <CourseDetailSection id="course-overview" title={overviewTitle}>
                     {course.description ? (
-                      <div className="rich-content text-base leading-8 [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg [&_p]:leading-8 [&_li]:leading-8" dangerouslySetInnerHTML={{ __html: getSanitizedRichContentCached(course.description) }} />
+                      <div className="rich-content text-base leading-8 [&_h2]:text-xl [&_h3]:text-lg [&_p]:leading-8 [&_li]:leading-8" dangerouslySetInnerHTML={{ __html: getSanitizedRichContentCached(course.description) }} />
                     ) : (
                       <Empty className="border p-6">
                         <EmptyHeader>

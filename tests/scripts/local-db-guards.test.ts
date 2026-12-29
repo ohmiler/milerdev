@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { assertLocalDatabase } from '../../scripts/local-database-target';
 import { assertLocalSqliteSeedTarget } from '../../scripts/seed';
 
 describe('local developer database script guards', () => {
@@ -15,20 +14,6 @@ describe('local developer database script guards', () => {
 
     expect(() =>
       assertLocalSqliteSeedTarget('.data/milerdev.sqlite', 'development'),
-    ).not.toThrow();
-  });
-
-  it('rejects production NODE_ENV and non-loopback hosts', () => {
-    expect(() =>
-      assertLocalDatabase('mysql://root@127.0.0.1:3307/milerdev', 'production', 'Database seed'),
-    ).toThrow('NODE_ENV=production');
-
-    expect(() =>
-      assertLocalDatabase('mysql://user:pass@prod.railway.internal:3306/milerdev', 'development', 'Database seed'),
-    ).toThrow('localhost');
-
-    expect(() =>
-      assertLocalDatabase('mysql://root@127.0.0.1:3307/milerdev', 'development', 'Database seed'),
     ).not.toThrow();
   });
 });
