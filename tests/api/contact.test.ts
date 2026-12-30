@@ -141,18 +141,39 @@ describe('POST /api/contact', () => {
     expect(mocks.sendContactNotification).toHaveBeenCalledTimes(1);
   });
 
-  it('silently drops honeypot and sub-3-second bot submissions without consuming global quota or sending email', async () => {
-    const honeyRes = await postJson({ ...validPayload(), _honey: 'https://spam.example' });
-    expect(honeyRes.status).toBe(200);
+  it('silently drops a message that filled the hidden field, without using the global quota', async () => {
+    const res = await postJson({ ...validPayload(), _honey: 'https://spam.example' });
+
+    expect(res.status).toBe(200);
     expect(mocks.sendContactNotification).not.toHaveBeenCalled();
     expect(mocks.consumeAuthRateLimit).toHaveBeenCalledTimes(1);
+  });
 
-    mocks.consumeAuthRateLimit.mockClear();
+  it('does not send a message that came within 3 seconds, and does not claim that it was sent', async () => {
+    const res = await postJson({ ...validPayload(), _timestamp: Date.now() - 500 });
 
-    const fastRes = await postJson({ ...validPayload(), _timestamp: Date.now() - 500 });
-    expect(fastRes.status).toBe(200);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: expect.stringContaining('ส่งอีกครั้ง') });
     expect(mocks.sendContactNotification).not.toHaveBeenCalled();
     expect(mocks.consumeAuthRateLimit).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends the message of a visitor whose clock runs ahead of the server', async () => {
+    const res = await postJson({ ...validPayload(), _timestamp: Date.now() + 5 * 60_000 });
+
+    expect(res.status).toBe(200);
+    expect(mocks.sendContactNotification).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers 503 with another way to reach the team when the email could not be sent', async () => {
+    mocks.sendContactNotification.mockResolvedValue(false);
+
+    const res = await postJson(validPayload());
+
+    expect(res.status).toBe(503);
+    const body = await res.json();
+    expect(body.success).toBeUndefined();
+    expect(body.error).toContain('ส่งข้อความไม่ได้');
   });
 
   it('returns 429 when per-IP durable rate limit is exceeded', async () => {

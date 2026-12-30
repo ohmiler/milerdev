@@ -1,5 +1,5 @@
 import type { Transporter } from 'nodemailer';
-import { Resend } from 'resend';
+import { Resend, type ErrorResponse } from 'resend';
 import { CONTACT_EMAIL } from '@/lib/content/contact';
 import { logError, logEvent } from '@/lib/error-handler';
 import type { SafeAuthReturnPath } from '@/lib/auth/safe-auth-return';
@@ -198,7 +198,26 @@ function sanitizeEmailSubject(subject: string): string {
     return subject.replace(/[\r\n]+/g, ' ').trim();
 }
 
+type EmailKind = 'contact' | 'enrollment' | 'registration' | 'password_reset' | 'payment_confirmation' | 'certificate';
+
+const RETRY_DELAY_MS = 1000;
+const QUOTA_ERRORS: ReadonlySet<string> = new Set(['daily_quota_exceeded', 'monthly_quota_exceeded']);
+
+/** Whether the same email may go through a moment later: a lost connection, too many at once, or a provider fault. */
+function isTemporary({ name, statusCode }: ErrorResponse): boolean {
+    if (QUOTA_ERRORS.has(name)) return false;
+    if (statusCode === null) return name === 'application_error';
+    return statusCode === 429 || statusCode >= 500;
+}
+
+/** One line for each email that nobody will get. The reason is a fixed label, never the provider's text. */
+function logNotSent(kind: EmailKind, reason: string): void {
+    logEvent(`email.not_sent.${kind}.${/^[a-z_]{1,40}$/.test(reason) ? reason : 'unknown'}`, 'error');
+}
+
+/** Resolves to false when the email was not sent. Callers must not tell anyone that it was. */
 async function sendEmail(
+    kind: EmailKind,
     to: string,
     subject: string,
     html: string,
@@ -210,7 +229,7 @@ async function sendEmail(
         // Try Resend first (HTTP API — works on Cloudflare Workers)
         const resend = getResend();
         if (resend) {
-            const result = await resend.emails.send({
+            const email = {
                 from: emailFrom,
                 to,
                 subject: safeSubject,
@@ -224,9 +243,18 @@ async function sendEmail(
                         'Importance': 'high',
                     },
                 }),
-            });
+            };
+            // The key makes a second try safe: an email that did go out the first time is not sent again.
+            const idempotencyKey = crypto.randomUUID();
+            let result = await resend.emails.send(email, { idempotencyKey });
+            if (result.error && isTemporary(result.error)) {
+                logEvent('email.provider.retried', 'warn');
+                await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+                result = await resend.emails.send(email, { idempotencyKey });
+            }
             if (result.error) {
                 logEvent('email.provider.rejected', 'warn');
+                logNotSent(kind, result.error.name);
                 return false;
             }
             logEvent('email.resend.sent');
@@ -236,7 +264,7 @@ async function sendEmail(
         // Fallback to nodemailer (local dev)
         const transporter = await getTransporter();
         if (!transporter) {
-            logEvent('email.provider.unavailable', 'warn');
+            logNotSent(kind, 'no_provider');
             return false;
         }
         await transporter.sendMail({
@@ -313,7 +341,7 @@ export async function sendContactNotification({
         `IP: ${clientIP} | ${timestamp}`,
     ].join('\n');
 
-    return sendEmail(adminEmail, `[Contact] ${subject}`, html, { text, replyTo: email });
+    return sendEmail('contact', adminEmail, `[Contact] ${subject}`, html, { text, replyTo: email });
 }
 
 // =====================
@@ -396,7 +424,7 @@ export async function sendEnrollmentEmail({
         `แดชบอร์ดของคุณ: ${dashboardUrl}`,
     ].join('\n');
 
-    return sendEmail(email, `พร้อมเรียนแล้ว: ${courseName} - MilerDev`, html, { text });
+    return sendEmail('enrollment', email, `พร้อมเรียนแล้ว: ${courseName} - MilerDev`, html, { text });
 }
 
 /**
@@ -435,7 +463,7 @@ export async function sendRegistrationVerificationEmail({ email, token, returnTo
         'หากคุณไม่ได้สมัครสมาชิก ให้เพิกเฉยอีเมลนี้ ระบบยังไม่ได้สร้างบัญชีใด ๆ',
     ].join('\n');
 
-    return sendEmail(email, 'ยืนยันอีเมลเพื่อสมัครสมาชิก - MilerDev', html, { text });
+    return sendEmail('registration', email, 'ยืนยันอีเมลเพื่อสมัครสมาชิก - MilerDev', html, { text });
 }
 
 /**
@@ -483,7 +511,7 @@ export async function sendPasswordResetEmail({
         'หากคุณไม่ได้ร้องขอการรีเซ็ตรหัสผ่าน กรุณาเพิกเฉยอีเมลนี้ รหัสผ่านของคุณจะไม่ถูกเปลี่ยนแปลง',
     ].join('\n');
 
-    return sendEmail(email, 'รีเซ็ตรหัสผ่าน - MilerDev', html, { text });
+    return sendEmail('password_reset', email, 'รีเซ็ตรหัสผ่าน - MilerDev', html, { text });
 }
 
 /**
@@ -539,7 +567,7 @@ export async function sendPaymentConfirmation({
         `ไปยังคอร์สของฉัน: ${dashboardUrl}`,
     ].join('\n');
 
-    return sendEmail(email, `ยืนยันการชำระเงิน - ${courseName}`, html, { text });
+    return sendEmail('payment_confirmation', email, `ยืนยันการชำระเงิน - ${courseName}`, html, { text });
 }
 
 /**
@@ -584,5 +612,5 @@ export async function sendCertificateEmail({
         `ดูและดาวน์โหลดใบรับรอง: ${certUrl}`,
     ].join('\n');
 
-    return sendEmail(email, `ใบรับรองสำเร็จหลักสูตร: ${courseName}`, html, { text, priority: 'high' });
+    return sendEmail('certificate', email, `ใบรับรองสำเร็จหลักสูตร: ${courseName}`, html, { text, priority: 'high' });
 }
