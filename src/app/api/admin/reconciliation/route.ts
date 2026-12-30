@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
-import { and, asc, eq, gte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { requireAdmin } from '@/lib/auth/helpers';
 import { createAuditLogValues, getAuditContext } from '@/lib/auditLog';
 import { db } from '@/lib/db';
 import { getAffectedRows, likeContainsSql, likePrefixSql } from '@/lib/db/compat';
 import { auditLogs, payments, users, courses, bundles } from '@/lib/db/schema';
+import { SLIP_REFUSAL_PREFIX, slipRefusalReason } from '@/lib/admin/slip-refusal';
 import { logError } from '@/lib/error-handler';
 
 const bulkReconciliationSchema = z.object({
@@ -18,7 +19,8 @@ const bulkReconciliationSchema = z.object({
 const RECONCILIATION_PAGE_SIZE = 50;
 
 const reconciliationQuerySchema = z.object({
-    status: z.enum(['verifying', 'failed', 'pending']).default('verifying'),
+    // 'slip_refused' is the part of 'pending' where a buyer did send a slip, so they may have paid.
+    status: z.enum(['verifying', 'slip_refused', 'failed', 'pending']).default('verifying'),
     // Open cases never age out of the queue by default; a day window is an explicit narrowing.
     days: z.union([z.literal('all'), z.coerce.number().int().min(1).max(90)]).default('all'),
     page: z.coerce.number().int().min(1).max(100_000).default(1),
@@ -26,6 +28,33 @@ const reconciliationQuerySchema = z.object({
 });
 
 class BulkReconciliationConflict extends Error {}
+
+const slipRefusedSql = sql`EXISTS (
+    SELECT 1 FROM audit_logs refusal
+    WHERE refusal.entity_type = 'payment'
+      AND refusal.entity_id = payments.id
+      AND refusal.new_value LIKE ${`${SLIP_REFUSAL_PREFIX}%`}
+)`;
+
+/** The newest reason a slip did not go through, for each of these payments that has one. */
+async function loadLastSlipRefusals(paymentIds: string[]) {
+    const latest = new Map<string, { reason: string; at: Date | null }>();
+    if (paymentIds.length === 0) return latest;
+    const rows = await db
+        .select({ paymentId: auditLogs.entityId, newValue: auditLogs.newValue, at: auditLogs.createdAt })
+        .from(auditLogs)
+        .where(and(
+            eq(auditLogs.entityType, 'payment'),
+            sql`${auditLogs.entityId} IN (SELECT value FROM json_each(${JSON.stringify(paymentIds)}))`,
+            likePrefixSql(auditLogs.newValue, SLIP_REFUSAL_PREFIX),
+        ))
+        .orderBy(desc(auditLogs.createdAt));
+    for (const row of rows) {
+        const reason = slipRefusalReason(row.newValue);
+        if (reason && row.paymentId && !latest.has(row.paymentId)) latest.set(row.paymentId, { reason, at: row.at });
+    }
+    return latest;
+}
 
 // GET /api/admin/reconciliation - List payments needing reconciliation
 export async function GET(request: Request) {
@@ -51,8 +80,9 @@ export async function GET(request: Request) {
             )
             : undefined;
         const listWhere = and(
-            eq(payments.status, status),
+            eq(payments.status, status === 'slip_refused' ? 'pending' : status),
             eq(payments.method, 'promptpay'),
+            status === 'slip_refused' ? slipRefusedSql : undefined,
             sinceCondition,
             searchCondition,
         );
@@ -98,19 +128,25 @@ export async function GET(request: Request) {
                     verifying: sql<number>`SUM(CASE WHEN ${payments.status} = 'verifying' THEN 1 ELSE 0 END)`,
                     failed: sql<number>`SUM(CASE WHEN ${payments.status} = 'failed' THEN 1 ELSE 0 END)`,
                     pending: sql<number>`SUM(CASE WHEN ${payments.status} = 'pending' THEN 1 ELSE 0 END)`,
+                    slipRefused: sql<number>`SUM(CASE WHEN ${payments.status} = 'pending' AND ${slipRefusedSql} THEN 1 ELSE 0 END)`,
                 })
                 .from(payments)
                 .where(and(eq(payments.method, 'promptpay'), sinceCondition)),
         ]);
 
         const total = Number(countRow?.total || 0);
+        const lastSlipRefusals = await loadLastSlipRefusals(results.map((payment) => payment.id));
 
         return NextResponse.json({
-            payments: results,
+            payments: results.map((payment) => ({
+                ...payment,
+                lastSlipRefusal: lastSlipRefusals.get(payment.id) ?? null,
+            })),
             summary: {
                 verifying: Number(summary?.verifying || 0),
                 failed: Number(summary?.failed || 0),
                 pending: Number(summary?.pending || 0),
+                slipRefused: Number(summary?.slipRefused || 0),
             },
             pagination: {
                 page,
