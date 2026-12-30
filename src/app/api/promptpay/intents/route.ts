@@ -282,7 +282,9 @@ export async function GET(request: Request) {
     let promptpayQr: string | null = null;
     // An attempt takes a slip for longer than it may be paid, so the QR stops at the earlier of the two.
     const expiresAt = result.presentation.attempt?.expiresAt;
-    const canStillPay = expiresAt != null && new Date(expiresAt).getTime() > Date.now();
+    // A payment whose slip already passed takes the slip again, but never another transfer.
+    const canStillPay = result.presentation.payment.state === 'pending'
+      && expiresAt != null && new Date(expiresAt).getTime() > Date.now();
     if (result.canSubmitSlip && canStillPay && result.presentation.quote?.amountDue) {
       const amountDue = Number(result.presentation.quote.amountDue);
       if (Number.isFinite(amountDue) && amountDue > 0) {

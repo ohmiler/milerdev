@@ -37,6 +37,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { describeSlipRefusal } from '@/lib/admin/slip-refusal';
 import { formatTHBExact, formatThaiShortDateTime } from '@/lib/format';
 import { loadErrorMessage, useLoad } from '@/lib/hooks/use-load';
 
@@ -58,12 +59,14 @@ interface PaymentRecord {
   userEmail: string | null;
   courseTitle: string | null;
   bundleTitle: string | null;
+  lastSlipRefusal?: { reason: string; at: string | null } | null;
 }
 
 export interface ReconciliationSummary {
   verifying: number;
   failed: number;
   pending: number;
+  slipRefused?: number;
 }
 
 interface Pagination {
@@ -73,7 +76,7 @@ interface Pagination {
   totalPages: number;
 }
 
-type StatusFilter = 'verifying' | 'failed' | 'pending';
+type StatusFilter = 'verifying' | 'slip_refused' | 'failed' | 'pending';
 type DaysFilter = number | 'all';
 type ActionIntent =
   | { type: 'single'; payment: PaymentRecord; action: 'approve' | 'reject' }
@@ -87,9 +90,14 @@ const NO_SELECTION: ReadonlySet<string> = new Set();
 
 const statusLabels: Record<StatusFilter, string> = {
   verifying: 'รอตรวจสอบ',
+  slip_refused: 'สลิปไม่ผ่าน',
   failed: 'ล้มเหลว',
   pending: 'รอดำเนินการ',
 };
+
+function countFor(summary: ReconciliationSummary, status: StatusFilter) {
+  return status === 'slip_refused' ? summary.slipRefused ?? 0 : summary[status];
+}
 
 function isStatusFilter(value: string | null): value is StatusFilter {
   return value !== null && Object.hasOwn(statusLabels, value);
@@ -298,7 +306,7 @@ export default function AdminReconciliationPanel({
           </div>
         }
       >
-        <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
           <ToggleGroup
             type="single"
             value={statusFilter}
@@ -309,7 +317,7 @@ export default function AdminReconciliationPanel({
             className="max-w-full overflow-x-auto"
           >
             {(Object.keys(statusLabels) as StatusFilter[]).map((status) => (
-              <ToggleGroupItem key={status} value={status}>{statusLabels[status]} {summary[status].toLocaleString('th-TH')}</ToggleGroupItem>
+              <ToggleGroupItem key={status} value={status}>{statusLabels[status]} {countFor(summary, status).toLocaleString('th-TH')}</ToggleGroupItem>
             ))}
           </ToggleGroup>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -325,7 +333,7 @@ export default function AdminReconciliationPanel({
               <Button type="submit" variant="outline" size="sm"><Search data-icon="inline-start" aria-hidden />ค้นหา</Button>
             </form>
             <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground">ช่วงเวลา</span>
+              <span className="text-sm whitespace-nowrap text-muted-foreground">ช่วงเวลา</span>
               <NativeSelect value={String(daysBack)} onChange={(event) => changeDays(event.target.value === 'all' ? 'all' : Number(event.target.value))} aria-label="ช่วงเวลา">
                 {DAY_OPTIONS.map((days) => <NativeSelectOption key={days} value={String(days)}>{days === 'all' ? 'ทั้งหมด' : `ย้อนหลัง ${days} วัน`}</NativeSelectOption>)}
               </NativeSelect>
@@ -412,7 +420,15 @@ export default function AdminReconciliationPanel({
                     <div className="mt-1 font-mono text-xs text-muted-foreground">{payment.bundleId ? 'ชุดคอร์ส' : 'คอร์ส'} · {payment.id.slice(0, 8)}</div>
                   </TableCell>
                   <TableCell className="text-right font-semibold tabular-nums" data-label="จำนวน">{formatAmount(payment.amount)}</TableCell>
-                  <TableCell data-label="สถานะ"><AdminStatusBadge tone={statusTone(payment.status)}>{statusLabels[payment.status as StatusFilter] || payment.status}</AdminStatusBadge></TableCell>
+                  <TableCell className={payment.lastSlipRefusal ? 'max-md:col-span-2' : undefined} data-label="สถานะ">
+                    <AdminStatusBadge tone={statusTone(payment.status)}>{statusLabels[payment.status as StatusFilter] || payment.status}</AdminStatusBadge>
+                    {payment.lastSlipRefusal ? (
+                      <div className="mt-1.5 max-w-56 text-xs leading-5 whitespace-normal text-muted-foreground max-md:max-w-none">
+                        <span className="block text-foreground">{describeSlipRefusal(payment.lastSlipRefusal.reason)}</span>
+                        ส่งสลิปล่าสุด {formatDate(payment.lastSlipRefusal.at)}
+                      </div>
+                    ) : null}
+                  </TableCell>
                   <TableCell className="text-center tabular-nums text-muted-foreground" data-label="ลองซ้ำ">{payment.retryCount || 0}</TableCell>
                   <TableCell className="max-md:col-span-2" data-label="จัดการ">
                     <div className="flex justify-end gap-2 max-md:justify-start max-md:pt-1">

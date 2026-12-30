@@ -82,9 +82,11 @@ describe('GET /api/admin/reconciliation', () => {
     expect(response.status).toBe(200);
     expect(mocks.limit).toHaveBeenCalledWith(50);
     expect(mocks.offset).toHaveBeenCalledWith(0);
-    expect(mocks.orderBy).toHaveBeenCalledTimes(1);
+    // Once for the queue itself and once for the reasons of the rows on this page.
+    expect(mocks.orderBy).toHaveBeenCalledTimes(2);
     expect(body.pagination).toEqual({ page: 1, pageSize: 50, total: 120, totalPages: 3 });
-    expect(body.summary).toEqual({ verifying: 120, failed: 3, pending: 7 });
+    expect(body.payments).toEqual([{ id: 'p1', lastSlipRefusal: null }]);
+    expect(body.summary).toEqual({ verifying: 120, failed: 3, pending: 7, slipRefused: 0 });
     // Open cases must not age out of the default queue.
     expect(body.filter).toEqual({ status: 'verifying', days: 'all', q: null });
   });

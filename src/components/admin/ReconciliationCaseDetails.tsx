@@ -3,6 +3,7 @@
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { describeSlipRefusal, slipRefusalReason } from '@/lib/admin/slip-refusal';
 import { formatTHBExact, formatThaiShortDateTime } from '@/lib/format';
 
 export interface ReconciliationCase {
@@ -53,6 +54,11 @@ const actionLabels: Record<string, string> = {
   update: 'อัปเดต',
   delete: 'ลบ',
 };
+
+function historyText(newValue: string) {
+  const reason = slipRefusalReason(newValue);
+  return reason ? `ผู้ซื้อส่งสลิป: ${describeSlipRefusal(reason)}` : newValue;
+}
 
 function formatDate(value: string | null) {
   return formatThaiShortDateTime(value);
@@ -187,7 +193,7 @@ export default function ReconciliationCaseDetails({
                 <span className="text-xs text-muted-foreground">
                   {formatDate(entry.createdAt)} · {entry.actorName || 'ไม่ทราบผู้ดำเนินการ'} · {actionLabels[entry.action] ?? entry.action}
                 </span>
-                {entry.newValue ? <span className="block break-words">{entry.newValue}</span> : null}
+                {entry.newValue ? <span className="block break-words">{historyText(entry.newValue)}</span> : null}
               </li>
             ))}
           </ul>

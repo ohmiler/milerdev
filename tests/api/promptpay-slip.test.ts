@@ -18,6 +18,7 @@ vi.mock('@/lib/error-handler', () => ({ logError: vi.fn(), logEvent: vi.fn() }))
 vi.mock('@/lib/commerce/promptpay-fulfillment', () => ({
   claimPromptPayIntent: vi.fn(),
   fulfillPromptPayIntent: vi.fn(),
+  recordSlipRefusal: vi.fn(() => Promise.resolve()),
   releasePromptPayIntent: vi.fn(() => Promise.resolve()),
 }));
 

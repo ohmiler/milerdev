@@ -77,6 +77,23 @@ describe('Admin reconciliation queue states', () => {
     expect(screen.queryByText('ไม่สามารถโหลดข้อมูลได้')).toBeNull();
   });
 
+  it('tells the owner which waiting payments had a slip refused, why and when', async () => {
+    const [payment] = makePayments(1, 'pending');
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(okResponse(
+      [{ ...payment, lastSlipRefusal: { reason: 'slipok_1012', at: '2026-09-02T03:00:00.000Z' } }],
+      { ...summary, pending: 40, slipRefused: 1 } as typeof summary,
+    ));
+
+    navigation.searchParams = new URLSearchParams('status=slip_refused');
+    render(<ReconciliationPage />);
+
+    expect(await screen.findByText('สลิปนี้เคยส่งตรวจแล้ว ผู้ซื้ออาจโอนเงินจริง')).toBeTruthy();
+    expect(screen.getByText(/ส่งสลิปล่าสุด 2 ก\.ย\./)).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'สลิปไม่ผ่าน 1' }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('button', { name: 'อนุมัติ' })).toBeTruthy();
+    navigation.searchParams = new URLSearchParams();
+  });
+
   it('marks rows as possibly out of date and disables decisions after a failed refresh', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(okResponse(makePayments(2), { ...summary, verifying: 2 }))

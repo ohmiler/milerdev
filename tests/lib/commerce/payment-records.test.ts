@@ -50,6 +50,16 @@ describe('owner-scoped payment recovery records', () => {
     expect(record.canSubmitSlip).toBe(false);
     if (status === 'completed') expect(record.presentation.payment.state).toBe('completed-access-pending');
   });
+  it('lets a buyer whose slip passed send it again for access, without asking for another transfer', async () => {
+    const passed = { ...attempt, status: 'verifying', promptpayTransRef: 'ref-1', createdAt: new Date(Date.now() - 48 * 60 * 60 * 1000) };
+    setup([passed]);
+    const [record] = await loadPaymentRecords('member-1');
+    expect(record).toMatchObject({ canSubmitSlip: true, presentation: { recovery: { kind: 'resume' }, payment: { state: 'verifying', preventDuplicatePayment: true } } });
+    expect(record.presentation.payment.description).toMatch(/แนบสลิปเดิม.*อย่าโอนซ้ำ/);
+
+    setup([passed, { ...attempt, id: 'other', status: 'completed' }]);
+    expect((await loadPaymentRecords('member-1'))[0].canSubmitSlip).toBe(false);
+  });
   it('keeps taking the slip of an attempt whose 30 minutes ran out', async () => {
     setup([{ ...attempt, createdAt: new Date(Date.now() - 45 * 60 * 1000) }]);
     const [record] = await loadPaymentRecords('member-1');
