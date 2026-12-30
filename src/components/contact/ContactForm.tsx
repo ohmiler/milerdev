@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { CONTACT_TOPICS, type ContactTopic } from '@/lib/content/contact';
+import { CONTACT_EMAIL, CONTACT_TOPICS, type ContactTopic } from '@/lib/content/contact';
 import TurnstileWidget from '@/components/security/TurnstileWidget';
 
 type SubmitStatus = 'idle' | 'success' | 'error';
@@ -28,6 +28,9 @@ function validateContactForm(form: typeof emptyForm): FieldErrors {
   if (form.message.trim().length < 10) errors.message = 'กรุณากรอกรายละเอียดอย่างน้อย 10 ตัวอักษร';
   return errors;
 }
+
+// Takes the focus only so that the answer is scrolled into view and read out, below the sticky header.
+const resultClass = 'scroll-mt-28 rounded-xl outline-none';
 
 const PAYMENT_REF_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
 
@@ -58,6 +61,8 @@ export default function ContactForm({
   const submitBusyRef = useRef(false);
   const [submitStatus, setSubmitStatus] = useState<SubmitStatus>('idle');
   const [errorMessage, setErrorMessage] = useState('');
+  const [offerEmail, setOfferEmail] = useState(false);
+  const resultRef = useRef<HTMLDivElement>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [turnstileToken, setTurnstileToken] = useState('');
   const [turnstileResetSignal, setTurnstileResetSignal] = useState(0);
@@ -67,6 +72,10 @@ export default function ContactForm({
   useEffect(() => {
     formLoadTime.current = Date.now();
   }, []);
+  // The button is at the end of a long form and the answer at its start, out of sight on a phone.
+  useEffect(() => {
+    if (submitStatus !== 'idle') resultRef.current?.focus();
+  }, [submitStatus]);
   const { data: session } = useSession();
   const member = session?.user;
   const [prefilledFor, setPrefilledFor] = useState<string | null>(null);
@@ -107,6 +116,7 @@ export default function ContactForm({
     setIsSubmitting(true);
     setSubmitStatus('idle');
     setErrorMessage('');
+    setOfferEmail(false);
     setFieldErrors({});
 
     try {
@@ -124,6 +134,8 @@ export default function ContactForm({
 
       if (!response.ok) {
         setErrorMessage(data.error || 'ส่งข้อความไม่สำเร็จ กรุณาตรวจข้อมูลแล้วลองอีกครั้ง');
+        // Our side failed, so trying again may not help.
+        setOfferEmail(response.status >= 500);
         setSubmitStatus('error');
       } else {
         setSubmitStatus('success');
@@ -145,19 +157,21 @@ export default function ContactForm({
 
   if (submitStatus === 'success') {
     return (
-      <FeedbackState
-        state={'success'}
-        title={'ส่งข้อความเรียบร้อย'}
-        description={'ทีมได้รับรายละเอียดแล้ว และจะตอบกลับผ่านอีเมลที่คุณระบุ'}
-        action={(
-          <div className={'flex flex-wrap gap-2'}>
-            <Button type={'button'} onClick={() => setSubmitStatus('idle')}>ส่งข้อความใหม่</Button>
-            <Button asChild variant={'outline'}>
-              <Link href={'/faq'}>กลับไปดูคำถามที่พบบ่อย</Link>
-            </Button>
-          </div>
-        )}
-      />
+      <div ref={resultRef} tabIndex={-1} className={resultClass}>
+        <FeedbackState
+          state={'success'}
+          title={'ส่งข้อความเรียบร้อย'}
+          description={'ทีมได้รับรายละเอียดแล้ว และจะตอบกลับผ่านอีเมลที่คุณระบุ'}
+          action={(
+            <div className={'flex flex-wrap gap-2'}>
+              <Button type={'button'} onClick={() => setSubmitStatus('idle')}>ส่งข้อความใหม่</Button>
+              <Button asChild variant={'outline'}>
+                <Link href={'/faq'}>กลับไปดูคำถามที่พบบ่อย</Link>
+              </Button>
+            </div>
+          )}
+        />
+      </div>
     );
   }
 
@@ -175,7 +189,18 @@ export default function ContactForm({
       </div>
 
       {submitStatus === 'error' && errorMessage ? (
-        <FeedbackState state={'error'} title={'ส่งข้อความไม่สำเร็จ'} description={errorMessage} />
+        <div ref={resultRef} tabIndex={-1} className={resultClass}>
+          <FeedbackState
+            state={'error'}
+            title={'ส่งข้อความไม่สำเร็จ'}
+            description={errorMessage}
+            action={offerEmail ? (
+              <Button asChild variant={'outline'} className={'h-auto min-h-11 text-center whitespace-normal'}>
+                <a href={`mailto:${CONTACT_EMAIL}`}>ส่งอีเมลไปที่ {CONTACT_EMAIL}</a>
+              </Button>
+            ) : undefined}
+          />
+        </div>
       ) : null}
 
       <FieldGroup className={'gap-5'}>

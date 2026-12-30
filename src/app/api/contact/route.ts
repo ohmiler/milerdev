@@ -77,9 +77,12 @@ export async function POST(request: Request) {
             return NextResponse.json({ success: true });
         }
 
-        // Optional non-security-critical bot heuristic when client supplies form load timestamp
-        if (typeof _timestamp === 'number' && Date.now() - _timestamp < 3000) {
-            return NextResponse.json({ success: true });
+        // Optional non-security-critical bot heuristic when client supplies form load timestamp. It can also catch a
+        // person whose form came filled in, so it says that nothing was sent. The time comes from the visitor's own
+        // clock: one that runs ahead of ours gives a negative number and proves nothing.
+        const sinceFormLoad = typeof _timestamp === 'number' ? Date.now() - _timestamp : -1;
+        if (sinceFormLoad >= 0 && sinceFormLoad < 3000) {
+            return NextResponse.json({ error: 'กดส่งเร็วเกินไป กรุณารอสักครู่แล้วกดส่งอีกครั้ง' }, { status: 400 });
         }
 
         // Global circuit breaker — cap total contact notifications across all IPs
@@ -92,7 +95,14 @@ export async function POST(request: Request) {
         }
 
         // Send email to admin via Resend (or SMTP fallback)
-        await sendContactNotification({ name, email, subject, message, clientIP });
+        const sent = await sendContactNotification({ name, email, subject, message, clientIP });
+        if (!sent) {
+            // The message is kept nowhere else, so the sender must know that it did not arrive.
+            return NextResponse.json(
+                { error: 'ระบบส่งข้อความไม่ได้ในขณะนี้ ข้อความของคุณยังอยู่ในฟอร์มนี้ ลองส่งอีกครั้ง หรือส่งอีเมลถึงทีมโดยตรง' },
+                { status: 503 },
+            );
+        }
 
         return NextResponse.json({ success: true });
     } catch (error) {
