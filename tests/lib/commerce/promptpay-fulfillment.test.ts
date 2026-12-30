@@ -39,6 +39,7 @@ const tx = {
 vi.mock('@/lib/db', () => ({
   db: {
     transaction: vi.fn((work: (transaction: typeof tx) => unknown) => work(tx)),
+    update: () => tx.update(),
   },
 }));
 
@@ -104,7 +105,8 @@ describe('PromptPay fulfillment after course retirement', () => {
     });
 
     expect(result.status).toBe('already_fulfilled');
-    expect(updates).toHaveLength(0);
+    // Saving the reference only touches a locked payment (checked on a real database); nothing sets a status here.
+    expect(updates).toEqual([{ promptpayTransRef: 'provider-ref-1' }]);
     expect(inserted).toHaveLength(0);
   });
 

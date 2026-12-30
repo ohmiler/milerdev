@@ -14,7 +14,7 @@ export async function loadPaymentRecords(userId: string): Promise<PaymentRecord[
   const rows = await db.select({
     id: payments.id, userId: payments.userId, courseId: payments.courseId, bundleId: payments.bundleId,
     itemTitle: payments.itemTitle, amount: payments.amount, currency: payments.currency,
-    method: payments.method, status: payments.status, createdAt: payments.createdAt,
+    method: payments.method, status: payments.status, promptpayTransRef: payments.promptpayTransRef, createdAt: payments.createdAt,
     courseSlug: courses.slug, bundleSlug: bundles.slug,
   }).from(payments)
     .leftJoin(courses, eq(payments.courseId, courses.id))
@@ -70,11 +70,14 @@ export async function loadPaymentRecords(userId: string): Promise<PaymentRecord[
     const conflictingAttempt = settledElsewhere
       || hasSameProductAttempt((other, otherIndex) => other.status === 'pending' && otherIndex < index);
     let canSubmitSlip = false;
+    let slipPassed = false;
     if (presentation.attempt && courseIds.length && presentation.access.state !== 'ready' && !settledElsewhere) {
       // A newer attempt that is only pending does not block this one: the buyer may have paid this one and then
       // pressed buy again, and only this one matches the amount and time of their transfer.
       try {
-        canSubmitSlip = assertPromptPayIntentClaim(attempt, { userId, targetType: type, now }).status === 'claimable';
+        const claim = assertPromptPayIntentClaim(attempt, { userId, targetType: type, now });
+        slipPassed = claim.status === 'slip_passed';
+        canSubmitSlip = slipPassed || claim.status === 'claimable';
       } catch { /* Only a currently eligible, owner-checked PromptPay attempt may resume. */ }
     }
     if (presentation.recovery.kind === 'restart'
@@ -103,7 +106,15 @@ export async function loadPaymentRecords(userId: string): Promise<PaymentRecord[
         preventDuplicatePayment: true,
       };
     }
-    if (canSubmitSlip) {
+    if (slipPassed) {
+      presentation.payment = {
+        ...presentation.payment,
+        label: 'สลิปผ่านแล้ว · ยังไม่ได้เปิดสิทธิ์',
+        heading: 'สลิปผ่านแล้ว แต่ยังเปิดสิทธิ์เรียนไม่สำเร็จ',
+        description: 'แนบสลิปเดิมแล้วกดตรวจสอบอีกครั้งเพื่อเปิดสิทธิ์เรียน อย่าโอนซ้ำ',
+      };
+      presentation.recovery = { kind: 'resume', label: 'แนบสลิปเดิมเพื่อเปิดสิทธิ์', href: `/dashboard/payments/${encodeURIComponent(attempt.id)}` };
+    } else if (canSubmitSlip) {
       const expiresAt = presentation.attempt?.expiresAt;
       if (expiresAt && new Date(expiresAt) <= now) {
         presentation.payment.description = 'หากโอนเงินแล้วอย่าชำระซ้ำ แนบสลิปในรายการนี้ได้เลย หากยังไม่ได้โอน ให้เริ่มรายการใหม่จากหน้าสินค้า';

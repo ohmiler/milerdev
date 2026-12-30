@@ -31,6 +31,7 @@ export type PromptPayIntentRecord = {
   currency: string;
   method: 'stripe' | 'promptpay' | 'bank_transfer';
   status: PromptPayIntentStatus;
+  promptpayTransRef?: string | null;
   createdAt: Date | null;
 };
 
@@ -41,6 +42,10 @@ export type PromptPayIntentErrorCode =
   | 'PAYMENT_INTENT_EXPIRED'
   | 'PAYMENT_AMOUNT_INVALID'
   | `PAYMENT_STATUS_${Uppercase<PromptPayIntentStatus>}`;
+
+export type PromptPayIntentClaim =
+  | { status: 'claimable' | 'already_fulfilled'; amount: number }
+  | { status: 'slip_passed'; amount: number; promptpayTransRef: string };
 
 export class PromptPayIntentError extends Error {
   constructor(readonly code: PromptPayIntentErrorCode) {
@@ -64,7 +69,7 @@ export function assertPromptPayIntentClaim(
     targetType: 'course' | 'bundle';
     now?: Date;
   },
-): { status: 'claimable' | 'already_fulfilled'; amount: number } {
+): PromptPayIntentClaim {
   if (payment.userId !== userId) fail('PAYMENT_OWNER_MISMATCH');
   if (payment.method !== 'promptpay') fail('PAYMENT_METHOD_MISMATCH');
 
@@ -85,6 +90,11 @@ export function assertPromptPayIntentClaim(
 
   if (payment.status === 'completed') {
     return { status: 'already_fulfilled', amount };
+  }
+  // A locked payment holds a bank reference only when its slip passed every check and giving access then failed
+  // (see fulfillPromptPayIntent). The buyer has paid, so this never expires.
+  if (payment.status === 'verifying' && payment.promptpayTransRef) {
+    return { status: 'slip_passed', amount, promptpayTransRef: payment.promptpayTransRef };
   }
   if (payment.status !== 'pending') {
     fail(`PAYMENT_STATUS_${payment.status.toUpperCase()}` as PromptPayIntentErrorCode);

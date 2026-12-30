@@ -49,7 +49,8 @@ export default function TransactionReceipt({
             <Button asChild size="lg" className="mt-5 h-auto min-h-12 whitespace-normal print:hidden"><Link href={start.href}>{start.label}<ArrowRight data-icon="inline-end" aria-hidden="true" /></Link></Button>
           </> : null}
         </header>
-        <ReceiptAutoRefresh state={record.presentation.payment.state} />
+        {/* Waiting changes nothing while the buyer still has a slip to send. */}
+        {record.canSubmitSlip ? null : <ReceiptAutoRefresh state={record.presentation.payment.state} />}
         <PaymentRecordDetails record={record} />
         <nav aria-label="ติดตามรายการและสิทธิ์เรียน" className="flex flex-wrap gap-3 print:hidden">
           {canPrintReceipt ? <PrintReceiptButton /> : null}

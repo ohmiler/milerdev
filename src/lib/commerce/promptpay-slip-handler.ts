@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 
 import { auth } from '@/lib/auth';
 import { authRateLimitUnavailableResponse, consumeAuthRateLimit } from '@/lib/auth/rate-limit';
@@ -12,6 +13,7 @@ import { decimalToMinorUnits } from '@/lib/commerce/payment-fulfillment';
 import {
   claimPromptPayIntent,
   fulfillPromptPayIntent,
+  recordSlipRefusal,
   releasePromptPayIntent,
 } from '@/lib/commerce/promptpay-fulfillment';
 import { PromptPayIntentError } from '@/lib/commerce/promptpay-intent';
@@ -31,6 +33,7 @@ const SLIPOK_WRONG_RECEIVER = 1014;
 const WRONG_RECEIVER_ERROR = 'สลิปนี้ไม่ได้โอนเข้าบัญชีของ MilerDev กรุณาตรวจสอบบัญชีปลายทาง';
 const AMOUNT_MISMATCH_ERROR = 'ยอดเงินในสลิปไม่ตรงกับยอดที่ต้องชำระ กรุณาตรวจสอบสลิปหรือติดต่อทีมงาน';
 const GENERIC_SLIP_ERROR = 'ไม่สามารถตรวจสอบสลิปได้ กรุณาลองใหม่';
+const PROVIDER_UNREACHABLE_ERROR = 'ไม่สามารถเชื่อมต่อระบบตรวจสอบสลิปได้ กรุณาลองใหม่';
 // With log=true SlipOK remembers every slip it accepted, so a buyer whose slip we then refused gets 1012 on
 // the next try. They have paid: never ask them for a new transfer.
 const SLIP_ALREADY_SUBMITTED_ERROR = 'สลิปนี้เคยส่งตรวจแล้ว อย่าโอนซ้ำ กรุณาติดต่อทีมงานพร้อมเลขอ้างอิง';
@@ -59,10 +62,10 @@ function logRefusal(reason: string, level: 'warn' | 'error' = 'warn') {
   logEvent(`commerce.promptpay.slip_refused.${reason}`, level);
 }
 
-function logSlipOkRefusal(code: number | undefined) {
+function slipOkRefusal(code: number | undefined): [reason: string, level: 'warn' | 'error'] {
   // The code comes from outside, so only one that looks like a SlipOK code is copied into the log.
-  if (code === undefined || !Number.isInteger(code) || code < 1000 || code > 1999) logRefusal('slipok_unknown_code', 'error');
-  else logRefusal(`slipok_${code}`, SLIPOK_ACCOUNT_CODES.has(code) ? 'error' : 'warn');
+  if (code === undefined || !Number.isInteger(code) || code < 1000 || code > 1999) return ['slipok_unknown_code', 'error'];
+  return [`slipok_${code}`, SLIPOK_ACCOUNT_CODES.has(code) ? 'error' : 'warn'];
 }
 
 function mapSlipOkErrorMessage(code: number | undefined): string {
@@ -79,6 +82,26 @@ interface SlipReceiver {
   proxy?: { type?: unknown; value?: unknown } | null;
   account?: { type?: unknown; value?: unknown } | null;
 }
+
+/** A field of the wrong type counts as missing, so the checks below refuse the slip instead of failing on it. */
+const orMissing = <T extends z.ZodType>(schema: T) => schema.optional().catch(undefined);
+
+const slipOkAnswerSchema = z.object({
+  success: orMissing(z.boolean()),
+  code: orMissing(z.number()),
+  data: orMissing(z.object({
+    code: orMissing(z.number()),
+    amount: orMissing(z.number()),
+    transRef: orMissing(z.string().trim().min(1).max(255)),
+    transTimestamp: orMissing(z.string()),
+    transDate: orMissing(z.string()),
+    transTime: orMissing(z.string()),
+    receiver: orMissing(z.custom<SlipReceiver>((value) => typeof value === 'object' && value !== null)),
+  })),
+});
+
+// The buyer sent a slip for their own payment, but the attempt no longer takes one. The owner should know.
+const RECORDED_CLAIM_REFUSALS: ReadonlySet<string> = new Set(['PAYMENT_INTENT_EXPIRED', 'PAYMENT_STATUS_FAILED']);
 
 const slipTimeErrors: Record<SlipTimeProblem, string> = {
   unknown_time: 'ไม่สามารถอ่านเวลาโอนจากสลิปได้ กรุณาลองใหม่หรือติดต่อทีมงาน',
@@ -141,14 +164,95 @@ function tooManySlips(resetTime: number) {
   return rateLimitResponse(resetTime);
 }
 
+/** Sends a claimed payment's slip to SlipOK and gives back its bank reference, or the answer for the buyer. */
+async function checkSlip({ paymentId, userId, slipFile, amount, intentCreatedAt }: {
+  paymentId: string;
+  userId: string;
+  slipFile: File;
+  amount: number;
+  intentCreatedAt: Date | null;
+}): Promise<{ promptpayTransRef: string } | { response: NextResponse }> {
+  /** Says why in the log and on the payment, then unlocks it so that the buyer can send a slip again. */
+  const refuse = async (reason: string, error: string, { status = 400, level = 'warn' as 'warn' | 'error' } = {}) => {
+    logRefusal(reason, level);
+    await recordSlipRefusal({ paymentId, userId, reason });
+    await releasePromptPayIntent(paymentId);
+    return { response: NextResponse.json({ success: false, error }, { status }) };
+  };
+
+  const providerForm = new FormData();
+  providerForm.append('files', slipFile);
+  providerForm.append('amount', amount.toString());
+  // Required: with log=true SlipOK checks the receiver against the account bound to the
+  // branch (error 1014) and rejects slips it has seen before. Without it, neither check runs.
+  providerForm.append('log', 'true');
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30_000);
+  let answer: unknown;
+  try {
+    const response = await fetch(
+      `https://api.slipok.com/api/line/apikey/${(process.env.SLIPOK_BRANCH_ID || '').trim()}`,
+      {
+        method: 'POST',
+        headers: { 'x-authorization': (process.env.SLIPOK_API_KEY || '').trim() },
+        body: providerForm,
+        signal: controller.signal,
+      },
+    );
+    answer = await response.json();
+  } catch (error) {
+    const timedOut = error instanceof DOMException && error.name === 'AbortError';
+    if (!timedOut) return await refuse('slipok_unreachable', PROVIDER_UNREACHABLE_ERROR, { status: 503, level: 'error' });
+    // SlipOK may still have accepted the slip, so a timeout keeps the payment locked for the owner to settle.
+    logRefusal('slipok_timeout', 'error');
+    await recordSlipRefusal({ paymentId, userId, reason: 'slipok_timeout' });
+    return {
+      response: NextResponse.json({
+        success: false,
+        error: 'การตรวจสอบใช้เวลานานเกินไป ระบบจะเก็บรายการไว้เพื่อตรวจสอบ',
+      }, { status: 503 }),
+    };
+  } finally {
+    clearTimeout(timeout);
+  }
+
+  const parsed = slipOkAnswerSchema.safeParse(answer);
+  if (!parsed.success) {
+    return refuse('slipok_bad_answer', PROVIDER_UNREACHABLE_ERROR, { status: 503, level: 'error' });
+  }
+  const { success, code, data } = parsed.data;
+
+  if (!success) {
+    const providerCode = code ?? data?.code;
+    const [reason, level] = slipOkRefusal(providerCode);
+    return refuse(reason, mapSlipOkErrorMessage(providerCode), { level });
+  }
+  const expectedAmountMinor = Number.isFinite(amount) ? decimalToMinorUnits(String(amount)) : null;
+  const slipAmountMinor = data?.amount === undefined ? null : decimalToMinorUnits(String(data.amount));
+  if (expectedAmountMinor === null || slipAmountMinor !== expectedAmountMinor) {
+    return refuse('amount_mismatch', AMOUNT_MISMATCH_ERROR);
+  }
+  if (!data?.transRef) return refuse('no_reference', GENERIC_SLIP_ERROR);
+  if (!matchesExpectedReceiver(data.receiver)) return refuse('wrong_receiver', WRONG_RECEIVER_ERROR);
+
+  const timeProblem = slipTimeProblem(slipTransferredAt(data), intentCreatedAt, new Date());
+  if (timeProblem) return refuse(`time_${timeProblem}`, slipTimeErrors[timeProblem]);
+
+  return { promptpayTransRef: data.transRef };
+}
+
 export async function handlePromptPaySlip(
   request: Request,
   targetType: 'course' | 'bundle',
 ) {
-  let claimedPaymentId: string | null = null;
+  // What the failure handling below may act on: the buyer's payment, and how far this try got with it.
+  let attempt: { paymentId: string; userId: string } | null = null;
+  let stage: 'claiming' | 'checking' | 'granting' | 'done' = 'claiming';
   try {
     const session = await auth();
     if (!session?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const userId = session.user.id!;
 
     const rateLimit = await consumeAuthRateLimit({
       namespace: 'slip-verify',
@@ -217,115 +321,30 @@ export async function handlePromptPaySlip(
     if (!intentRateLimit) return rateLimiterUnavailable();
     if (!intentRateLimit.success) return tooManySlips(intentRateLimit.resetTime);
 
+    attempt = { paymentId, userId };
     const claim = await claimPromptPayIntent({
       paymentId,
-      userId: session.user.id,
+      userId,
       targetType,
     });
     if (claim.status === 'already_fulfilled') {
       return NextResponse.json({ success: true, paymentId, alreadyFulfilled: true });
     }
-    claimedPaymentId = paymentId;
+    stage = 'checking';
 
-    const providerForm = new FormData();
-    providerForm.append('files', slipFile);
-    providerForm.append('amount', claim.amount.toString());
-    // Required: with log=true SlipOK checks the receiver against the account bound to the
-    // branch (error 1014) and rejects slips it has seen before. Without it, neither check runs.
-    providerForm.append('log', 'true');
+    // A slip that passed on an earlier try is not checked again: SlipOK would refuse it as already used.
+    const checked = claim.status === 'slip_passed'
+      ? { promptpayTransRef: claim.promptpayTransRef }
+      : await checkSlip({ paymentId, userId, slipFile, amount: claim.amount, intentCreatedAt: claim.payment.createdAt });
+    if ('response' in checked) return checked.response;
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 30_000);
-    let slipResult: {
-      success?: boolean;
-      code?: number;
-      message?: string;
-      data?: {
-        code?: number;
-        amount?: number;
-        transRef?: string;
-        transTimestamp?: string;
-        transDate?: string;
-        transTime?: string;
-        receiver?: SlipReceiver;
-      };
-    };
-    try {
-      const response = await fetch(
-        `https://api.slipok.com/api/line/apikey/${(process.env.SLIPOK_BRANCH_ID || '').trim()}`,
-        {
-          method: 'POST',
-          headers: { 'x-authorization': (process.env.SLIPOK_API_KEY || '').trim() },
-          body: providerForm,
-          signal: controller.signal,
-        },
-      );
-      slipResult = await response.json();
-    } catch (error) {
-      const timedOut = error instanceof DOMException && error.name === 'AbortError';
-      // SlipOK may still have accepted the slip, so a timeout keeps the payment locked for the owner to settle.
-      logRefusal(timedOut ? 'slipok_timeout' : 'slipok_unreachable', 'error');
-      if (!timedOut) await releasePromptPayIntent(paymentId);
-      return NextResponse.json({
-        success: false,
-        error: timedOut
-          ? 'การตรวจสอบใช้เวลานานเกินไป ระบบจะเก็บรายการไว้เพื่อตรวจสอบ'
-          : 'ไม่สามารถเชื่อมต่อระบบตรวจสอบสลิปได้ กรุณาลองใหม่',
-      }, { status: 503 });
-    } finally {
-      clearTimeout(timeout);
-    }
-
-    const slipAmount = slipResult.data?.amount;
-    const promptpayTransRef = slipResult.data?.transRef;
-    const expectedAmountMinor = typeof claim.amount === 'number' && Number.isFinite(claim.amount)
-      ? decimalToMinorUnits(String(claim.amount))
-      : null;
-    const slipAmountMinor = typeof slipAmount === 'number' && Number.isFinite(slipAmount)
-      ? decimalToMinorUnits(String(slipAmount))
-      : null;
-    const amountMismatch = expectedAmountMinor === null
-      || slipAmountMinor === null
-      || slipAmountMinor !== expectedAmountMinor;
-
-    if (!slipResult.success || amountMismatch || !promptpayTransRef) {
-      await releasePromptPayIntent(paymentId);
-      const providerCode = typeof slipResult.code === 'number'
-        ? slipResult.code
-        : typeof slipResult.data?.code === 'number'
-          ? slipResult.data.code
-          : undefined;
-      if (slipResult.success) logRefusal(amountMismatch ? 'amount_mismatch' : 'no_reference');
-      else logSlipOkRefusal(providerCode);
-      return NextResponse.json({
-        success: false,
-        error: providerCode === SLIPOK_WRONG_RECEIVER
-          ? WRONG_RECEIVER_ERROR
-          : slipResult.success && amountMismatch
-            ? AMOUNT_MISMATCH_ERROR
-            : mapSlipOkErrorMessage(providerCode),
-      }, { status: 400 });
-    }
-
-    if (!matchesExpectedReceiver(slipResult.data?.receiver)) {
-      logRefusal('wrong_receiver');
-      await releasePromptPayIntent(paymentId);
-      return NextResponse.json({ success: false, error: WRONG_RECEIVER_ERROR }, { status: 400 });
-    }
-
-    const timeProblem = slipTimeProblem(slipTransferredAt(slipResult.data), claim.payment.createdAt, new Date());
-    if (timeProblem) {
-      logRefusal(`time_${timeProblem}`);
-      await releasePromptPayIntent(paymentId);
-      return NextResponse.json({ success: false, error: slipTimeErrors[timeProblem] }, { status: 400 });
-    }
-
+    stage = 'granting';
     const fulfilled = await fulfillPromptPayIntent({
       paymentId,
-      userId: session.user.id,
-      promptpayTransRef,
+      userId,
+      promptpayTransRef: checked.promptpayTransRef,
     });
-    claimedPaymentId = null;
+    stage = 'done';
 
     if (session.user.email && session.user.name && fulfilled.status === 'fulfilled' && fulfilled.emailDetails) {
       const details = fulfilled.emailDetails;
@@ -356,13 +375,18 @@ export async function handlePromptPaySlip(
       alreadyFulfilled: fulfilled.status === 'already_fulfilled',
     });
   } catch (error) {
-    if (claimedPaymentId && isDuplicateKeyError(error)) {
+    if (attempt && stage === 'granting' && isDuplicateKeyError(error)) {
       logRefusal('duplicate_reference');
-      await releasePromptPayIntent(claimedPaymentId);
+      await recordSlipRefusal({ ...attempt, reason: 'duplicate_reference' });
+      await releasePromptPayIntent(attempt.paymentId);
       return NextResponse.json({ success: false, error: SLIP_ALREADY_SUBMITTED_ERROR }, { status: 400 });
     }
     if (error instanceof PromptPayIntentError) {
       logRefusal(error.code.toLowerCase());
+      // These codes come after the owner check, so nobody can write notes on another buyer's payment.
+      if (attempt && RECORDED_CLAIM_REFUSALS.has(error.code)) {
+        await recordSlipRefusal({ ...attempt, reason: error.code.toLowerCase() });
+      }
       const status = error.code === 'PAYMENT_INTENT_EXPIRED' ? 410
         : error.code === 'PAYMENT_OWNER_MISMATCH' ? 404
           : 409;
@@ -371,6 +395,10 @@ export async function handlePromptPaySlip(
     logError(error instanceof Error ? error : new Error(String(error)), {
       action: 'commerce.promptpay.verify_failed',
     });
+    // The payment stays locked, in the owner's queue. A slip that passed can be finished by the buyer too.
+    if (attempt && (stage === 'checking' || stage === 'granting')) {
+      await recordSlipRefusal({ ...attempt, reason: stage === 'granting' ? 'grant_failed' : 'check_failed' });
+    }
     return NextResponse.json({ error: 'Failed to verify slip' }, { status: 500 });
   }
 }

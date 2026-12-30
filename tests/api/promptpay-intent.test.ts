@@ -308,14 +308,21 @@ describe('PromptPay intent creation boundary', () => {
   it('does not hand out the QR again once the time to pay is over, even while the slip is still taken', async () => {
     vi.stubEnv('PROMPTPAY_ID', '0812345678');
     const quote = { amountDue: '990.00', amountFormatted: '฿990.00', currency: 'THB' };
+    const attemptIn = (state: string, msLeft: number) => ({
+      canSubmitSlip: true,
+      presentation: { quote, payment: { state }, attempt: { expiresAt: new Date(Date.now() + msLeft).toISOString() } },
+    }) as never;
     vi.mocked(loadPromptPayPresentation)
-      .mockResolvedValueOnce({ canSubmitSlip: true, presentation: { quote, attempt: { expiresAt: new Date(Date.now() + 60_000).toISOString() } } } as never)
-      .mockResolvedValueOnce({ canSubmitSlip: true, presentation: { quote, attempt: { expiresAt: new Date(Date.now() - 60_000).toISOString() } } } as never);
+      .mockResolvedValueOnce(attemptIn('pending', 60_000))
+      .mockResolvedValueOnce(attemptIn('pending', -60_000))
+      // The slip already passed: the buyer sends it again to get access, and must not transfer again.
+      .mockResolvedValueOnce(attemptIn('verifying', 60_000));
 
     const { GET } = await import('@/app/api/promptpay/intents/route');
     const read = async () => (await GET(new Request('http://localhost/api/promptpay/intents?paymentId=pay-1'))).json();
 
     await expect(read()).resolves.toMatchObject({ canSubmitSlip: true, promptpayQr: expect.stringMatching(/^data:image/) });
+    await expect(read()).resolves.toMatchObject({ canSubmitSlip: true, promptpayQr: null });
     await expect(read()).resolves.toMatchObject({ canSubmitSlip: true, promptpayQr: null });
   });
 
@@ -325,6 +332,7 @@ describe('PromptPay intent creation boundary', () => {
       .mockResolvedValueOnce({
         canSubmitSlip: true,
         presentation: {
+          payment: { state: 'pending' },
           quote: { amountDue: '990.00', amountFormatted: '฿990.00', currency: 'THB' },
           attempt: { expiresAt: new Date(Date.now() + 60_000).toISOString() },
         },
@@ -332,6 +340,7 @@ describe('PromptPay intent creation boundary', () => {
       .mockResolvedValueOnce({
         canSubmitSlip: false,
         presentation: {
+          payment: { state: 'pending' },
           quote: { amountDue: '990.00', amountFormatted: '฿990.00', currency: 'THB' },
           attempt: { expiresAt: new Date(Date.now() + 60_000).toISOString() },
         },
