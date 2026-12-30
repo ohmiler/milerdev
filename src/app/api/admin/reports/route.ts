@@ -20,6 +20,7 @@ export async function GET(request: Request) {
     startDate.setMonth(startDate.getMonth() - period);
     
     // Recent Activity date range (last 30 days)
+    // Compare with gte(): D1 refuses a Date placed directly in an sql template.
     const last30Days = new Date();
     last30Days.setDate(last30Days.getDate() - 30);
 
@@ -36,7 +37,7 @@ export async function GET(request: Request) {
         .select({
           total: sql<number>`COALESCE(SUM(CASE WHEN ${payments.status} = 'completed' THEN ${payments.amount} ELSE 0 END), 0)`,
           count: sql<number>`COUNT(CASE WHEN ${payments.status} = 'completed' THEN 1 END)`,
-          recentRevenue: sql<number>`COALESCE(SUM(CASE WHEN ${payments.status} = 'completed' AND ${payments.createdAt} >= ${last30Days} THEN ${payments.amount} ELSE 0 END), 0)`,
+          recentRevenue: sql<number>`COALESCE(SUM(CASE WHEN ${payments.status} = 'completed' AND ${gte(payments.createdAt, last30Days)} THEN ${payments.amount} ELSE 0 END), 0)`,
         })
         .from(payments),
       // User Overview + Role Breakdown + Recent 30-day Signups (single scan of users)
@@ -46,7 +47,7 @@ export async function GET(request: Request) {
           admins: sql<number>`COUNT(CASE WHEN ${users.role} = 'admin' THEN 1 END)`,
           instructors: sql<number>`COUNT(CASE WHEN ${users.role} = 'instructor' THEN 1 END)`,
           students: sql<number>`COUNT(CASE WHEN ${users.role} = 'student' THEN 1 END)`,
-          recentNewUsers: sql<number>`COUNT(CASE WHEN ${users.createdAt} >= ${last30Days} THEN 1 END)`,
+          recentNewUsers: sql<number>`COUNT(CASE WHEN ${gte(users.createdAt, last30Days)} THEN 1 END)`,
         })
         .from(users),
       // Enrollment Overview + Completion Breakdown + Recent 30-day Enrollments (active only)
@@ -56,7 +57,7 @@ export async function GET(request: Request) {
           completed: sql<number>`COUNT(CASE WHEN ${enrollments.completedAt} IS NOT NULL THEN 1 END)`,
           inProgress: sql<number>`COUNT(CASE WHEN ${enrollments.completedAt} IS NULL AND ${enrollments.progressPercent} > 0 THEN 1 END)`,
           notStarted: sql<number>`COUNT(CASE WHEN ${enrollments.progressPercent} = 0 OR ${enrollments.progressPercent} IS NULL THEN 1 END)`,
-          recentNewEnrollments: sql<number>`COUNT(CASE WHEN ${enrollments.enrolledAt} >= ${last30Days} THEN 1 END)`,
+          recentNewEnrollments: sql<number>`COUNT(CASE WHEN ${gte(enrollments.enrolledAt, last30Days)} THEN 1 END)`,
         })
         .from(enrollments)
         .where(isNull(enrollments.revokedAt)),
